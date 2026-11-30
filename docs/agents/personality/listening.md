@@ -35,6 +35,19 @@ Papa, so each pool must also suit a « merci », a « bonjour » or an « ok ».
   (`GreetingPickAsync`, Papa his own), which follow the hour; so does any greeting anywhere else.
   Anything else under the hello gets `ReplyContextLines[MorningHello]`, where no line greets back. A
   « bonjour » to every reply was the misfire; checks section 58 holds the halves.
+- **A reaction to the fun fact gets `FunFactReactionLines`** (« intéressant », « je savais pas »,
+  « wow », « sérieux ? », « ah bon ? », 🤯: `MessageCues.ReactsToFact`, eight words at most), only
+  under a hello that carries one (`MorningGreetingService.HasFunFact`; not the birthday's), never
+  Papa. It outranks the intent fallbacks below and the plain hello pool, whose « T'as lu le fun
+  fact ? » answered an « Intéressant » in the wild, and `Disbelief` (« sérieux ? » doubts the fact;
+  Disbelief's lines deny something she never said). A greeting still gets her bonjour first. Counted
+  as `context:MorningHello:fun-fact`. Its words are bare (« wow », « cool »), which is why it is read
+  nowhere else.
+  - **Its negation is its own, narrower than the mood's** (`_factNegators`): « non mais c'est fou »,
+    « intéressant, non ? », « encore plus intéressant » are reactions, so « non » and « plus » don't
+    cancel; « pas ouf », « moyennement intéressant », « intéressant ou pas » do, and « bof » or
+    « mouais » anywhere does. « vraiment ? », « ah bon ? » count only as the whole message; « c'est
+    vrai que… » is about her, not the fact.
 - **Under the hello, the reply's intent comes first** (`ReplyContexts.YieldsToIntent`): a
   `Question`, `Sharing` or `LowEffort` gets that intent's lines, greeting or not, since the hello
   says nothing in particular. Every other post keeps its context line over those three

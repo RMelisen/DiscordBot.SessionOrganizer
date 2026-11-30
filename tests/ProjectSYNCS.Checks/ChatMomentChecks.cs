@@ -123,6 +123,55 @@ public static class ChatMomentChecks
                 var got = readIntent.Invoke(null, [text])!.ToString();
                 if (got != expected) Fail($"hello reply: ReadIntent(\"{text}\") = {got}, expected {expected}");
             }
+
+            // A reaction to the fun fact (ReactsToFact) gets FunFactReactionLines: in the wild, « Intéressant »
+            // drew the plain hello pool, whose « T'as lu le fun fact, au moins ? » would have answered it.
+            var reacts = cues.GetMethod("ReactsToFact")!;
+            foreach (var (text, expected) in new[]
+            {
+                ("Intéressant", true), ("intéressant !", true), ("ah je savais pas ça", true), ("woooow", true),
+                ("sérieux ?", true), ("c'est fou", true), ("j'ignorais", true), ("trop cool", true), ("TIL", true),
+                // Narrower negation than the mood's: « non » and « plus » don't cancel a reaction.
+                ("non mais c'est fou", true), ("intéressant, non ?", true), ("encore plus intéressant", true),
+                ("pas mal", true), ("c'est pas mal du tout", true), ("ah bon ?", true), ("vraiment ?", true),
+                ("on en apprend tous les jours", true), ("merci pour l'info", true), ("bon à savoir", true),
+                ("🤯", true), ("😮😮", true), ("wow 🤯", true), ("interessaaant", true), ("syncs c'est dingue", true),
+                ("pas intéressant", false), ("intéressant ou pas", false), ("pas ouf", false), ("c'est pas fou", false),
+                ("moyennement intéressant", false), ("bof, intéressant", false), ("mouais", false), ("pas 🤯", false),
+                ("ok", false), ("bonjour !", false), ("j'ai mal dormi", false), ("t'es matinale", false),
+                ("c'est vrai que t'es matinale", false), ("je le savais", false), ("nan", false), ("👀", false),
+                ("🤓", false), ("", false),
+                ("wow mais du coup on fait quoi ce soir pour la session avec les autres", false),
+            })
+                if ((bool)reacts.Invoke(null, [text])! != expected) Fail($"hello reply: ReactsToFact(\"{text}\") = {!expected}");
+            // Nothing specific steals the common reactions before the hello branch reads them.
+            foreach (var text in new[]
+                     {
+                         "Intéressant", "je savais pas", "wow", "c'est fou", "dingue", "trop cool", "j'ignorais",
+                         "non mais c'est fou", "ah bon ?", "vraiment ?", "pas mal", "bon à savoir", "🤯",
+                     })
+                if (readIntent.Invoke(null, [text])!.ToString() is not ("None" or "Question" or "Sharing" or "LowEffort") and var got)
+                    Fail($"hello reply: « {text} » reads as {got}, so the fun-fact lines never answer it");
+            // « sérieux ? » is Disbelief elsewhere; under a fun fact ChatterService lets the fact reading win, which
+            // needs the cue to hold it.
+            if (readIntent.Invoke(null, ["sérieux ?"])!.ToString() == "Disbelief" && !(bool)reacts.Invoke(null, ["sérieux ?"])!)
+                Fail("hello reply: « sérieux ? » under a fun fact gets her denials");
+            var factLines = (string[])Field("FunFactReactionLines");
+            foreach (var l in factLines)
+            {
+                var s = Sticker.Strip(string.Format(l, "Nom", "lundi")).ToLowerInvariant();
+                if (Greets(s) || s.Contains("bonjour") || s.Contains("bonsoir")) Fail($"FunFactReactionLines: greets: {s}");
+                if (s.Contains("t'as lu") || s.Contains("tu as lu")) Fail($"FunFactReactionLines: asks whether they read it: {s}");
+            }
+            if (factLines.Intersect(helloPlain).Any()) Fail("FunFactReactionLines: a line also in the plain hello pool");
+
+            // Only a hello with a fun fact under it: the birthday hello has none.
+            var hasFact = asm.GetType("ProjectSYNCS.Services.MorningGreetingService")!.GetMethod("HasFunFact")!;
+            var facts = (string[])Field("MorningFunFacts");
+            var greetings = (string[])Field("MorningGreetings");
+            if (!(bool)hasFact.Invoke(null, [greetings[0] + "\n" + facts[0]])!) Fail("HasFunFact: missed the fact");
+            if (!(bool)hasFact.Invoke(null, [greetings[0] + "\n" + facts[1] + "\nmerci <@1> !"])!) Fail("HasFunFact: missed the fact under a credit");
+            if ((bool)hasFact.Invoke(null, [greetings[0]])!) Fail("HasFunFact: a hello alone has one");
         }
 
         // 48. Edits of a message she answered (EditReading): a typo, a case change or a link preview is

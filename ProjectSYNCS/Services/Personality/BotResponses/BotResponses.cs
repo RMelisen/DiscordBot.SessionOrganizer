@@ -89,6 +89,7 @@ namespace ProjectSYNCS.Services;
 //     ReplyContextLines ........ keyed by ReplyContext: the welcome, the late call, the poll…
 //     MorningHelloGreetedLines . the hello greeted back, by day; Owner…, Tata…, Chouchou… twins
 //                                (MorningHelloGreetedPool picks by HelloGreeter)
+//     FunFactReactionLines ..... a reply under the hello struck by its fun fact (MessageCues.ReactsToFact)
 //
 //   [Replies.Conversation] Long back-and-forths (ConversationStreak)
 //     StreakNudgeLines ......... the third insult or empty message

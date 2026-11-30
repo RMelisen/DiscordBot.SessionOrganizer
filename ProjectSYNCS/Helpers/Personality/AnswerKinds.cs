@@ -63,6 +63,8 @@ public static class AnswerKinds
     public const string ShipTalk = "talked-about:ship";
     public const string Dig = "talked-about:dig";
     public const string PapaDig = "papa:dig";
+    // A reply under the morning hello struck by its fun fact (FunFactReactionLines).
+    public const string FunFactReaction = "context:MorningHello:fun-fact";
 
     internal static string Intent(ChatIntent intent) => "intent:" + intent;
     // A request she acted on (a session or vote offered, a reminder saved, teams dealt), apart from

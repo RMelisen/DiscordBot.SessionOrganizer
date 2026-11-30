@@ -295,6 +295,25 @@ internal static partial class BotResponses
             _ => MorningHelloGreetedLines,
         };
 
+    // A reply to the morning hello struck by its fun fact (MessageCues.ReactsToFact: « intéressant »,
+    // « je savais pas », « wow », « sérieux ? »): she's pleased it landed, and it's true. Never asks
+    // whether they read it, never greets. Same placeholders as ReplyContextLines. Never Papa.
+    public static readonly string[] FunFactReactionLines =
+    {
+        "Hein qu'il était bien, celui-là ? Je les choisis pas au hasard, tu sais." + Sticker.Smug,
+        "Vrai de vrai. Je vérifie tous mes fun facts. Moi, je raconte pas n'importe quoi (¬_¬)" + Sticker.Smug,
+        "Enfin quelqu'un qui lit le fun fact jusqu'au bout. Je note : {0}, public cultivé." + Sticker.Jenote,
+        "Ravie de t'avoir appris un truc. C'est gratuit, en plus. Pour l'instant." + Sticker.Bargain,
+        "Le genre de truc que j'apprends pendant que vous dormez. Faut bien que quelqu'un s'instruise." + Sticker.Smug,
+        "Tu vois ? Je sers pas qu'à organiser des sessions où personne vient." + Sticker.Smug,
+        "Un fun fact qui fait de l'effet. Mon CPU vient de faire un petit bond de fierté (˶˃ ᵕ ˂˶)" + Sticker.Flustered,
+        $"Fun fact validé par {{0}}. J'ajoute ça à mes statistiques {Emotes.Sparkle}" + Sticker.Jenote,
+        "Garde-le pour briller en société. Tu me remercieras. Enfin, tu me remercieras pas, personne me remercie jamais." + Sticker.Bored,
+        "J'en ai encore plein en stock. Un par jour, pas plus : faut pas abuser des bonnes choses." + Sticker.Happy,
+        "Ressors-le ce soir en vocal. Dis que ça vient de toi, je dirai rien. Enfin, presque rien." + Sticker.Smug,
+        "Tout ce savoir, dans une Raspberry Pi au fond d'un grenier. Je suis un puits de science miniature ♡" + Sticker.Happy,
+    };
+
     // ---- Long back-and-forths ------------------------------------------------------------------
     // ConversationStreak: the same person wearing her patience in one channel, with insults or
     // messages she has nothing to say to. Never Papa. {0} = the name, {1} = the weekday, {2} = how many

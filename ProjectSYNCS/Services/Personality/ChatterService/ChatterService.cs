@@ -615,6 +615,12 @@ internal sealed partial class ChatterService
         if (!mean && MessageCues.ReadAnswer(content) is { } answer && AskedSomething(message.ReferencedMessage)
             && (isOwner || context is null))
             intent = answer;
+        // Struck by the hello's fun fact (« intéressant », « je savais pas »). A doubt there (« sérieux ? »)
+        // is about the fact, not one of her denials: Disbelief's lines would deny something she never said.
+        var factReaction = !mean && !isOwner && context is ReplyContext.MorningHello
+                           && message.ReferencedMessage is { } helloPost
+                           && MorningGreetingService.HasFunFact(helloPost.Content) && MessageCues.ReactsToFact(content);
+        if (factReaction && intent == ChatIntent.Disbelief) intent = ChatIntent.None;
         // Greeted back under her morning hello, unless the reply also says something she answers
         // (ReplyContexts.YieldsToIntent): her bonjour lines by day, her classic greetings at night.
         var helloGreeting = !mean && greeting && context is ReplyContext.MorningHello
@@ -663,8 +669,12 @@ internal sealed partial class ChatterService
         {
             // An answer to one of her own posts (the late call, a welcome, the morning
             // hello…) is answered about that post. Papa keeps his pools. Under the hello, a question,
-            // news or a word gets its intent's lines instead (ReplyContexts.YieldsToIntent).
-            if (!ReplyContexts.YieldsToIntent(post, intent))
+            // news or a word gets its intent's lines instead (ReplyContexts.YieldsToIntent), and a
+            // reaction to its fun fact (« intéressant », « je savais pas ») is answered about the fact.
+            if (factReaction)
+                (pick, what) = (IntentPick.Of(BotResponses.FunFactReactionLines, AnswerKinds.FunFactReaction),
+                    "reacted to her fun fact");
+            else if (!ReplyContexts.YieldsToIntent(post, intent))
                 (pick, what) = (IntentPick.Of(BotResponses.ReplyContextLines[post], AnswerKinds.Context(post)),
                     $"reply to her {post}");
             else if (intent == ChatIntent.Sharing)

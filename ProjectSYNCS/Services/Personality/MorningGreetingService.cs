@@ -329,6 +329,15 @@ internal sealed class MorningGreetingService : BackgroundService
         IsHelloLine(message.Content.Split('\n')[0])
         || message.Content == BotResponses.BirthdayGreeting(MorningGreeting.Age(message.Timestamp));
 
+    /// <summary>
+    /// Whether a morning hello carries a fun fact: any line after the first is a MorningFunFacts line
+    /// (every shape but the birthday's). ChatterService answers a reaction to it (« intéressant »).
+    /// </summary>
+    public static bool HasFunFact(string helloText) =>
+        helloText.Split('\n').Skip(1).Any(FunFacts.Contains);
+
+    private static readonly HashSet<string> FunFacts = new(BotResponses.MorningFunFacts);
+
     // A pool hello, or a /shoutout dedication in its place.
     private static bool IsHelloLine(string firstLine) =>
         Lines.Contains(firstLine) || MorningGreeting.IsDedicationLine(firstLine);
