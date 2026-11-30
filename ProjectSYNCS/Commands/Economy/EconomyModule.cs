@@ -128,14 +128,21 @@ public class EconomyModule : SyncsModuleBase
         "🔔 C'est noté. Je t'écris en MP à la fin de chaque repos.\n-# Il faut que tes MP soient ouverts aux membres du serveur.";
     public const string RemindOffNotice = "🔕 Plus de rappel en MP.";
 
-    // The reminder DM's button: the shift itself, for the server the reminder is about (a DM has
-    // no guild, so the id carries it). EconomyComponentHandler answers it.
+    // The reminder DM's buttons: the shift itself, or the shift then a forage (/plynling forage, no
+    // place), for the server the reminder is about (a DM has no guild, so the id carries it).
+    // EconomyComponentHandler answers both. The second only for a member with a living Plynling when
+    // the DM goes out; one who loses it before clicking gets the forage refusal, the shift still paid.
     public const string WorkFromDmPrefix = "work:dm:";
+    public const string WorkForageFromDmPrefix = "work:dmforage:";
 
-    public static MessageComponent WorkReadyComponents(ulong guildId) =>
-        new ComponentBuilder()
-            .WithButton("Travailler", $"{WorkFromDmPrefix}{guildId}", ButtonStyle.Primary)
-            .Build();
+    public static MessageComponent WorkReadyComponents(ulong guildId, bool hasPlynling)
+    {
+        var buttons = new ComponentBuilder()
+            .WithButton("Travailler", $"{WorkFromDmPrefix}{guildId}", ButtonStyle.Primary);
+        if (hasPlynling)
+            buttons.WithButton("Travailler et fouiller", $"{WorkForageFromDmPrefix}{guildId}", ButtonStyle.Primary, new Emoji("🧺"));
+        return buttons.Build();
+    }
 
     public const string WorkFromDmGone = "Tu n'es plus sur ce serveur. Pas de serveur, pas de boulot.";
 

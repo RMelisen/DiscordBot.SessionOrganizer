@@ -129,7 +129,16 @@ guild, so the id carries it) runs the same `PebbleService.WorkAsync` + `EconomyM
 the Plynling channel** (`ResolveGameChannelAsync`, where deaths go; no fallback), the clicker as a silent pill, so a shift done from a DM
 stays as visible as one done there; the DM then shows the result and a link button to that post (a
 button cannot move anyone to a channel by itself). A failed post costs the post, never the pay. A
-refusal (already worked elsewhere) stays private. Either way the button is removed.
+refusal (already worked elsewhere) stays private. Either way the buttons are removed.
+
+**« Travailler et fouiller »** (`work:dmforage:<guildId>`, same handler) does that shift, then
+`PlynlingService.ForageAsync` + `PlynlingModule.ForageReply` with no place (a placeless forage, as
+`/plynling forage` without `place:`). **Each half stands alone**: a refused forage (no Plynling, dead,
+too soon) never costs the shift, nor the reverse. What went through is posted together in the
+Plynling channel and appended to the DM; the refusals come back in one private follow-up. **The button
+is only on the DM of a member with a living Plynling** (`HasLivingAsync`, read before the claim so a
+failed read retries next pass); one who loses it before clicking gets the forage refusal, the shift
+still paid.
 
 ## `/daily` — the streak
 

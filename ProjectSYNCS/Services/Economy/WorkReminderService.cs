@@ -15,7 +15,8 @@ namespace ProjectSYNCS.Services;
 /// 4-hour cooldown). Each wallet is claimed before the DM goes out, so a crash costs the DM and never
 /// sends a second; a refused DM is dropped, never relayed to a channel. Not muted by silence mode:
 /// the member asked for it, like a /remindme. The DM carries a « Travailler » button that does the
-/// shift from there (EconomyComponentHandler).
+/// shift from there (EconomyComponentHandler), and « Travailler et fouiller » for members with a
+/// living Plynling.
 /// </summary>
 public class WorkReminderService : BackgroundService
 {
@@ -75,8 +76,12 @@ public class WorkReminderService : BackgroundService
 
     private async Task RemindAsync(int walletId, ulong guildId, ulong userId)
     {
+        // The Plynling is read before the claim: a failed read retries next pass instead of costing the DM.
+        bool hasPlynling;
         await using (var scope = _services.CreateAsyncScope())
         {
+            hasPlynling = await scope.ServiceProvider.GetRequiredService<PlynlingService>()
+                .HasLivingAsync(guildId, userId, DateTimeOffset.UtcNow);
             if (!await scope.ServiceProvider.GetRequiredService<PebbleService>().ClaimWorkReminderAsync(walletId))
                 return;
         }
@@ -86,7 +91,7 @@ public class WorkReminderService : BackgroundService
             var user = await _client.GetUserAsync(userId);
             if (user is null) return;
             await user.SendMessageAsync(_picker.Pick(BotResponses.WorkReadyLines), allowedMentions: AllowedMentions.None,
-                components: EconomyModule.WorkReadyComponents(guildId));
+                components: EconomyModule.WorkReadyComponents(guildId, hasPlynling));
         }
         catch (HttpException ex) when (ex.DiscordCode == DiscordErrorCode.CannotSendMessageToUser)
         {

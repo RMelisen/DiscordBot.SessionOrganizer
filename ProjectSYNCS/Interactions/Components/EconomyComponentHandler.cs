@@ -7,18 +7,21 @@ using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Interactions.Components;
 
-// /balance's reminder button, and the « Travailler » button on the reminder DM.
+// /balance's reminder button, and the « Travailler » / « Travailler et fouiller » buttons on the
+// reminder DM.
 public class EconomyComponentHandler : InteractionModuleBase<SocketInteractionContext>
 {
     private readonly PebbleService _pebbles;
+    private readonly PlynlingService _plynlings;
     private readonly ResponsePicker _picker;
     private readonly PlynlingAnnouncer _announcer;
     private readonly ILogger<EconomyComponentHandler> _logger;
 
-    public EconomyComponentHandler(PebbleService pebbles, ResponsePicker picker, PlynlingAnnouncer announcer,
-        ILogger<EconomyComponentHandler> logger)
+    public EconomyComponentHandler(PebbleService pebbles, PlynlingService plynlings, ResponsePicker picker,
+        PlynlingAnnouncer announcer, ILogger<EconomyComponentHandler> logger)
     {
         _pebbles = pebbles;
+        _plynlings = plynlings;
         _picker = picker;
         _announcer = announcer;
         _logger = logger;
@@ -49,9 +52,17 @@ public class EconomyComponentHandler : InteractionModuleBase<SocketInteractionCo
     // a DM, so there is no Context.Guild and only the recipient can click. A paid shift is also posted
     // in the Plynling channel, so it stays as visible as a /work there, and the DM becomes the result
     // with a link to that post (a button cannot move anyone to a channel by itself). A refusal stays
-    // private; either way the button goes, it has done its job.
+    // private; either way the buttons go, they have done their job.
     [ComponentInteraction(EconomyModule.WorkFromDmPrefix + "*", ignoreGroupNames: true)]
-    public async Task OnWorkFromDmAsync(string guildIdText)
+    public Task OnWorkFromDmAsync(string guildIdText) => FromDmAsync(guildIdText, forage: false);
+
+    // « Travailler et fouiller »: the same shift, then the same forage as /plynling forage with no
+    // place. Each half stands alone: a refused forage (no Plynling, too soon) never costs the shift,
+    // and the reverse. What went through is posted together; the refusals come back privately.
+    [ComponentInteraction(EconomyModule.WorkForageFromDmPrefix + "*", ignoreGroupNames: true)]
+    public Task OnWorkForageFromDmAsync(string guildIdText) => FromDmAsync(guildIdText, forage: true);
+
+    private async Task FromDmAsync(string guildIdText, bool forage)
     {
         await DeferAsync();
         if (!ulong.TryParse(guildIdText, out var guildId)) return;
@@ -64,15 +75,29 @@ public class EconomyComponentHandler : InteractionModuleBase<SocketInteractionCo
             return;
         }
 
-        var result = await _pebbles.WorkAsync(guildId, Context.User.Id, PebbleEconomy.RollWorkPay(), DateTimeOffset.UtcNow);
-        var (text, refused) = EconomyModule.WorkReply(result, _picker);
-        if (refused)
+        var now = DateTimeOffset.UtcNow;
+        var done = new List<string>();
+        var refusals = new List<string>();
+
+        var work = await _pebbles.WorkAsync(guildId, Context.User.Id, PebbleEconomy.RollWorkPay(), now);
+        var (workText, workRefused) = EconomyModule.WorkReply(work, _picker);
+        (workRefused ? refusals : done).Add(workText);
+
+        if (forage)
+        {
+            var found = await _plynlings.ForageAsync(guildId, Context.User.Id, now, Random.Shared);
+            var (forageText, forageRefused) = PlynlingModule.ForageReply(found, Context.User.Id, _picker);
+            (forageRefused ? refusals : done).Add(forageText);
+        }
+
+        if (done.Count == 0)
         {
             await ModifyOriginalResponseAsync(m => m.Components = new ComponentBuilder().Build());
-            await FollowupAsync(text, ephemeral: true, allowedMentions: AllowedMentions.None);
+            await FollowupAsync(string.Join("\n\n", refusals), ephemeral: true, allowedMentions: AllowedMentions.None);
             return;
         }
 
+        var text = string.Join("\n\n", done);
         var posted = await PostInChannelAsync(guildId, text);
         await ModifyOriginalResponseAsync(m =>
         {
@@ -84,11 +109,13 @@ public class EconomyComponentHandler : InteractionModuleBase<SocketInteractionCo
                     .WithButton("Voir dans le salon", style: ButtonStyle.Link, url: posted.GetJumpUrl())
                     .Build();
         });
+        if (refusals.Count > 0)
+            await FollowupAsync(string.Join("\n\n", refusals), ephemeral: true, allowedMentions: AllowedMentions.None);
     }
 
-    // The public copy of the shift, as a /work in the channel would read: who worked, as a pill
-    // that never pings. The Plynling channel, where deaths go, with no fallback. A Discord failure
-    // costs the post, never the pay.
+    // The public copy of what was done, as a /work (and /plynling forage) in the channel would read:
+    // who did it, as a pill that never pings. The Plynling channel, where deaths go, with no fallback.
+    // A Discord failure costs the post, never the pay or the find.
     private async Task<IUserMessage?> PostInChannelAsync(ulong guildId, string text)
     {
         try
@@ -100,7 +127,7 @@ public class EconomyComponentHandler : InteractionModuleBase<SocketInteractionCo
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to post the /work shift from the DM in guild {GuildId}.", guildId);
+            _logger.LogWarning(ex, "Failed to post the /work shift (and forage) from the DM in guild {GuildId}.", guildId);
             return null;
         }
     }

@@ -3,6 +3,11 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.29.0 — 2026-11-30
+
+- The `/work` reminder DM has a second button, « Travailler et fouiller » for anyone with a living Plynling: it does the shift and sends the Plynling foraging in one click, and posts both in the Plynling channel.
+- Replying « intéressant », « je savais pas », « ah bon ? », « sérieux ? » or 🤯 under the morning hello now gets an answer about the fun fact, instead of a generic line that could ask whether you had read it.
+
 ## 8.28.3 — 2026-11-27
 
 - 32 of the first collectibles' icons are redrawn to read at emoji size: an arrowhead silex, an open amethyst geode, a banded agate, a scale-patterned pine cone, a feather with its quill, a treasure map with its X, a scallop shell, a poppy with its black heart, a fan of frost crystals, a fly seen from above, a striped bee, an inchworm with a head, and more.
