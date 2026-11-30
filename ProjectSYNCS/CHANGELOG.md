@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.29.1 — 2026-11-30
+
+- The reminder DM's « Travailler et fouiller » button no longer has an emoji, like « Travailler » beside it.
+
 ## 8.29.0 — 2026-11-30
 
 - The `/work` reminder DM has a second button, « Travailler et fouiller » for anyone with a living Plynling: it does the shift and sends the Plynling foraging in one click, and posts both in the Plynling channel.

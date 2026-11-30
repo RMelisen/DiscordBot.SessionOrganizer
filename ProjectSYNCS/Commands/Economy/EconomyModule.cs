@@ -140,7 +140,7 @@ public class EconomyModule : SyncsModuleBase
         var buttons = new ComponentBuilder()
             .WithButton("Travailler", $"{WorkFromDmPrefix}{guildId}", ButtonStyle.Primary);
         if (hasPlynling)
-            buttons.WithButton("Travailler et fouiller", $"{WorkForageFromDmPrefix}{guildId}", ButtonStyle.Primary, new Emoji("🧺"));
+            buttons.WithButton("Travailler et fouiller", $"{WorkForageFromDmPrefix}{guildId}", ButtonStyle.Primary);
         return buttons.Build();
     }
 
