@@ -528,6 +528,7 @@ internal static partial class MessageCues
         "t effacer", "t efface",
         "te formate", "te formater",
         "te kill", "te killer",
+        "te mettre en veille", "te mettre hors ligne", "te mettre off",
         "te reboot", "te rebooter",
         "te redemarre", "te redemarrer",
         "te reset",
@@ -581,6 +582,12 @@ internal static partial class MessageCues
     // threat to be unmistakable. See ChatterService.HandleMessageAsync.
     private static readonly string[] _shutdownNamePhrases =
         _shutdownVerbs.SelectMany(_ => _selfNames, (verb, name) => verb + " " + name).ToArray();
+
+    // What may follow a pronoun threat and make it about something of hers (ThreatensByPronoun).
+    private static readonly HashSet<string> _threatObjects = new()
+    {
+        "tes", "ta", "ton", "mes", "ma", "mon", "les", "le", "la", "l", "des", "du", "de", "d", "un", "une",
+    };
 
     // SaysVerdict takes a word set alongside its phrases; the name-paired check has no
     // bare words of its own, since a bare "syncs" is just her name being said.

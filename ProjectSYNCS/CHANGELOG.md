@@ -3,6 +3,13 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.30.1 — 2026-12-01
+
+- SYNCS reads the new chat cues more finely: « tu triches », « les dés sont pipés » and « rends-moi mes cailloux » are complaints too, while « je te rembourse demain » and « du vol plané » no longer are.
+- « mêle-toi de tes affaires », « on t'a pas demandé ton avis » and « ça te regarde pas » quiet her; « dit celle qui… », « regarde-toi » and « c'est l'hôpital qui se fout de la charité » are ripostes; « objection » disagrees.
+- « syncs doit savoir », « syncs me soutient » and « syncs vote pour moi » get their answers, and « syncs le sait pas » or « le bug vient de syncs du côté de la base » no longer do.
+- « te mettre en veille » is a threat to switch her off; « te désactiver tes notifs » or « te couper le micro » no longer are.
+
 ## 8.30.0 — 2026-12-01
 
 - SYNCS answers more of what is said to her: « on ne t'a rien demandé » and « je t'ai pas mentionnée » quiet her like « chut », « parle pour toi » is a riposte, « argument non validé » disagrees, and « quelle arnaque » or « c'est truqué » gets her defending the house.

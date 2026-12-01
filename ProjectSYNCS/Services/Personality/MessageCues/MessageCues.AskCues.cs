@@ -262,6 +262,23 @@ internal static partial class MessageCues
         "je t ai pas tag", "je t ai pas taguee", "je t ai pas tague", "je ne t ai pas tag", "je ne t ai pas taguee",
         "je parlais pas a toi", "je ne parlais pas a toi", "je parle pas a toi", "je ne parle pas a toi",
         "on parlait pas a toi", "on ne parlait pas a toi", "c est pas a toi que je parle", "c etait pas pour toi",
+        "c est pas a toi que je parlais", "c etait pas a toi que je parlais", "je t ai pas parle", "je ne t ai pas parle",
+        "je m adressais pas a toi", "je ne m adressais pas a toi", "je parlais pas de toi", "je ne parlais pas de toi",
+        "on parlait pas de toi", "on ne parlait pas de toi",
+        "on t a pas demande ton avis", "on ne t a pas demande ton avis", "personne t a demande ton avis",
+        "personne ne t a demande ton avis", "on t a rien demande",
+        "mele toi de tes affaires", "mele toi de tes oignons", "occupe toi de tes affaires", "occupe toi de tes oignons",
+        "de quoi je me mele", "de quoi tu te meles", "t es pas concernee", "tu es pas concernee", "t es pas concerne",
+        "tu n es pas concernee",
+    };
+    // Only closing the message: « ça te regarde pas », but not « ça te regarde pas trop, ce jeu ? ».
+    private static readonly string[] _notConcernedClosing =
+    {
+        "ca te regarde pas", "ca ne te regarde pas", "ca te concerne pas", "ca ne te concerne pas",
+    };
+    private static readonly HashSet<string> _notConcernedFollowers = new()
+    {
+        "syncs", "sync", "hein", "du", "tout", "toi", "ok", "stp", "merci",
     };
     private const int MaxNotAskedTokens = 10;
     private static readonly HashSet<int> _noBreaks = new();

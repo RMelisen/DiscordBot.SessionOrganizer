@@ -240,6 +240,49 @@ public static class ChatAskChecks
             if (got == notExpected) Fail($"ReadIntent(\"{text}\") = {got}, should not be");
         }
 
+        // The refining sweep: what each new cue now reads, and what it must leave alone.
+        foreach (var (text, expected) in new[]
+        {
+            ("rends-moi mes cailloux", "Scam"), ("tu m'as volé", "Scam"), ("tu triches", "Scam"), ("t'as triché", "Scam"),
+            ("tricheuse", "Scam"), ("les dés sont pipés", "Scam"), ("c'est rigged", "Scam"), ("avoue que t'as triché", "Disbelief"),
+            ("je te rembourse demain", "None"), ("il m'a remboursé", "None"), ("c'est du vol plané", "None"),
+            ("attention aux arnaques", "None"), ("mode vol", "None"),
+            ("on t'a pas demandé ton avis", "ShutUp"), ("mêle-toi de tes affaires", "ShutUp"), ("occupe-toi de tes oignons", "ShutUp"),
+            ("de quoi je me mêle", "ShutUp"), ("t'es pas concernée", "ShutUp"), ("ça te regarde pas", "ShutUp"),
+            ("je m'adressais pas à toi", "ShutUp"), ("je parlais pas de toi", "ShutUp"), ("c'est pas à toi que je parlais", "ShutUp"),
+            ("ça te regarde pas trop ce jeu ?", "Question"), ("je parlais à Luca", "Sharing"), ("occupe toi du sondage stp", "Request"),
+            ("dit la bot qui plante tous les jours", "BackAtYou"), ("c'est l'hôpital qui se fout de la charité", "BackAtYou"),
+            ("venant de toi c'est drôle", "BackAtYou"), ("c'est toi qui dis ça ?", "BackAtYou"), ("regarde-toi", "BackAtYou"),
+            ("regarde-toi ce clip", "None"), ("toi même tu sais", "None"), ("toi aussi tu viens ce soir ?", "Question"),
+            ("objection", "YouAreWrong"), ("argument irrecevable", "YouAreWrong"),
+        })
+        {
+            var got = readIntent.Invoke(null, new object[] { text })!.ToString();
+            if (got != expected) Fail($"ReadIntent(\"{text}\") = {got}, expected {expected}");
+        }
+        var readNameTalk = cues.GetMethod("ReadNameTalk", BindingFlags.Public | BindingFlags.Static)!;
+        foreach (var (text, expected) in new[]
+        {
+            ("pose la question à syncs", "Consulted"), ("syncs doit savoir", "Consulted"), ("syncs pourra te dire", "Consulted"),
+            ("voyez avec syncs", "Consulted"), ("syncs le sait pas", "None"), ("syncs saura jamais", "None"), ("syncs sait", "None"),
+            ("syncs vote pour moi", "Sides"), ("syncs me soutient", "Sides"), ("syncs prend toujours sa défense", "Sides"),
+            ("syncs est pour moi", "Sides"), ("le bug vient de syncs du côté de la base", "None"), ("syncs elle est de quel côté ?", "None"),
+            ("mdr syncs a planté pendant le raid", "Laughed"), ("syncs 💀", "Laughed"),
+        })
+        {
+            var got = readNameTalk.Invoke(null, new object[] { text })!.ToString();
+            if (got != expected) Fail($"ReadNameTalk(\"{text}\") = {got}, expected {expected}");
+        }
+        foreach (var (text, expected) in new[]
+        {
+            ("je vais te mettre en veille", true), ("je vais te mettre hors ligne", true), ("je vais te désactiver tes notifs", false),
+            ("je t'efface de ma liste d'amis", false), ("on va te reset tes stats", false), ("je vais te couper le micro", false),
+        })
+        {
+            var got = (bool)threatens.Invoke(null, new object[] { text })!;
+            if (got != expected) Fail($"ThreatensShutdown(\"{text}\") = {got}, expected {expected}");
+        }
+
         var paths = new[] { "plynling visit", "plynling view", "work", "arcade guess", "debug answers", "inventory list", "admin list" };
         foreach (var (text, expected) in new (string, string?)[]
         {

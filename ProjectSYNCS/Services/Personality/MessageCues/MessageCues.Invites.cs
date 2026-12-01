@@ -153,26 +153,33 @@ internal static partial class MessageCues
     {
         "demande a syncs", "demandez a syncs", "demande donc a syncs", "demandez donc a syncs", "demander a syncs",
         "demande plutot a syncs", "demandez plutot a syncs", "ask syncs", "faut voir avec syncs", "voir avec syncs",
+        "vois avec syncs", "voyez avec syncs", "check avec syncs", "pose la question a syncs", "posez la question a syncs",
     };
     private static readonly HashSet<string> _notConsultedAfter = SquashAll(
         "ai", "as", "a", "avait", "avais", "avons", "avez", "ont", "deja");
-    // Her name as the subject: « syncs saura », « syncs le sait », « syncs va te dire ».
+    // Her name as the subject: « syncs saura », « syncs le sait », « syncs va te dire ». Not negated after
+    // (« syncs le sait pas », « syncs saura jamais »). No bare « sait » (« syncs sait faire des sondages »).
     private static readonly string[] _consultedSubjectPhrases =
     {
         "saura", "sait tout", "le sait", "le saura", "te dira", "vous dira", "va te dire", "va vous dire",
-        "a la reponse", "a reponse a tout", "connait la reponse",
+        "a la reponse", "a reponse a tout", "connait la reponse", "doit savoir", "devrait savoir", "pourra te dire",
+        "pourra vous dire", "pourrait te dire", "pourrait vous dire", "peut te dire", "peut vous dire",
+        "a surement la reponse", "a la solution",
     };
 
     // Put on someone's side: « syncs est du côté de @Luca », « syncs est dans mon camp », « syncs me donne
-    // raison ». Her name as the subject, like a subject dig. No bare « avec moi » (« syncs avec moi en
-    // vocal ? »).
+    // raison ». Her name as the subject, like a subject dig, not negated after. A place needs « est »: « le
+    // bug vient de syncs du côté de la base » is a place. No bare « avec moi » (« syncs avec moi en vocal ? »).
     private static readonly string[] _sidesSubjectPhrases =
     {
-        "du cote de", "de mon cote", "de ton cote", "de notre cote", "de son cote", "de leur cote", "dans mon camp",
-        "dans ton camp", "dans notre camp", "dans le camp de", "dans l equipe de", "team", "d accord avec moi",
-        "d accord avec nous", "me donne raison", "nous donne raison", "lui donne raison", "te donne raison",
-        "prend parti", "a pris parti", "prend mon parti", "a pris mon parti", "prend ton parti", "a pris ton parti",
-        "a choisi son camp", "a choisi son cote",
+        "est du cote de", "est de mon cote", "est de ton cote", "est de notre cote", "est de son cote", "est de leur cote",
+        "est dans mon camp", "est dans ton camp", "est dans notre camp", "est dans le camp de", "est dans l equipe de",
+        "est pour moi", "est pour nous", "team", "est team", "d accord avec moi", "d accord avec nous",
+        "me donne raison", "nous donne raison", "lui donne raison", "te donne raison", "vote pour moi", "vote pour nous",
+        "me soutient", "nous soutient", "te soutient", "le soutient", "la soutient", "soutient",
+        "prend sa defense", "prend ma defense", "prend ta defense", "prend la defense de", "prend toujours sa defense",
+        "prend toujours ma defense", "prend parti", "a pris parti", "prend mon parti", "a pris mon parti", "prend ton parti",
+        "a pris ton parti", "a choisi son camp", "a choisi son cote",
     };
 
     // A laugh in a short message naming her (« bahahaha la réaction de syncs »): she is what is funny.
@@ -201,9 +208,9 @@ internal static partial class MessageCues
             for (var j = Math.Max(0, i - ShipTalkWindow); j <= Math.Min(t.Count - 1, i + ShipTalkWindow); j++)
                 if (_loveTalkWords.Contains(t[j])) return NameTalk.Ship;
         if (FindPhrase(t, _consultedPhrases, cancelAfter: false, cancelBefore: true, notAfter: _notConsultedAfter)
-            || names.Any(i => IsSubjectPhrase(t, i, _consultedSubjectPhrases)))
+            || names.Any(i => IsSubjectPhrase(t, i, _consultedSubjectPhrases, negatedAfter: true)))
             return NameTalk.Consulted;
-        if (names.Any(i => IsSubjectPhrase(t, i, _sidesSubjectPhrases))) return NameTalk.Sides;
+        if (names.Any(i => IsSubjectPhrase(t, i, _sidesSubjectPhrases, negatedAfter: true))) return NameTalk.Sides;
         if (t.Count <= MaxLaughedTokens && IsLaughing(t, content, content)) return NameTalk.Laughed;
         return NameTalk.None;
     }
@@ -213,14 +220,25 @@ internal static partial class MessageCues
     private static bool IsSubjectDig(List<string> t, int name) => IsSubjectPhrase(t, name, _subjectDigPhrases);
 
     // One of the phrases right after her name, as what she is or does: past at most three glue words
-    // (« syncs elle… », « syncs est… »), with no negator on the way.
-    private static bool IsSubjectPhrase(List<string> t, int name, string[] phrases)
+    // (« syncs elle… », « syncs est… »), with no negator on the way. A phrase may start on a glue word
+    // (« est du côté de »). With negatedAfter, a negator in the two words after it cancels it too
+    // (« syncs le sait pas »).
+    private static bool IsSubjectPhrase(List<string> t, int name, string[] phrases, bool negatedAfter = false)
     {
         var j = name + 1;
         while (j < t.Count && j - name <= 3 && _digSubjectGlue.Contains(t[j])) j++;
-        if (j >= t.Count) return false;
-        if (Enumerable.Range(name + 1, j - name - 1).Any(k => IsNegator(t[k]))) return false;
-        return phrases.Any(p => PhraseStartsAt(t, j, p));
+        for (var k = name + 1; k <= Math.Min(j, t.Count - 1); k++)
+        {
+            if (Enumerable.Range(name + 1, k - name - 1).Any(n => IsNegator(t[n]))) return false;
+            foreach (var p in phrases)
+            {
+                if (!PhraseStartsAt(t, k, p)) continue;
+                var end = k + p.Split(' ').Length;
+                if (negatedAfter && Enumerable.Range(end, Math.Min(2, t.Count - end)).Any(n => IsNegator(t[n]))) continue;
+                return true;
+            }
+        }
+        return false;
     }
 
     // A near dig within DigWindow words of one of her names, no negator just before it (« pas trop présente »).

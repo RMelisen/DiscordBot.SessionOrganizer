@@ -134,7 +134,10 @@ internal static partial class MessageCues
         }
 
         // Before disbelief and disagreement: « mais c'est truqué » accuses, it doesn't doubt.
-        if (t.Count <= MaxScamTokens && FindPhrase(t, _scamPhrases, cancelAfter: false, cancelBefore: true))
+        if (t.Count <= MaxScamTokens
+            && (FindPhrase(t, _scamPhrases, cancelAfter: false, cancelBefore: true)
+                || FindPhrase(t, _cheatPhrases, cancelAfter: false, cancelBefore: true, notAfter: _notCheatAfter)
+                || FindPhrase(t, _theftPhrases, cancelAfter: false, cancelBefore: true, notFollowedBy: _notTheftAfter)))
             return ChatIntent.Scam;
 
         // Before agreement and disagreement: « mais oui c'est ça » agrees with nothing, and « mais

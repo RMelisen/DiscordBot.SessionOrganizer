@@ -66,6 +66,8 @@ breakdown (the loop, the wipe, forgetting).
 **Detection is almost all phrases.** `arrête`, `kill`, `delete`, `couper`, `reboot` are constant on
 a gaming server. Only `shutdown` and `unplug` survive bare; every French verb needs a pronoun or
 `le bot` beside it ("désinstalle ce jeu", "débranche la console" misfired). Don't add bare verbs.
+A pronoun phrase followed by an object is about something of hers, not her (`ThreatensByPronoun`,
+`_threatObjects`): « te désactiver tes notifs », « te couper le micro », « t'effacer de ma liste ».
 
 **Two vocabularies.** `ThreatensShutdown` (pronoun / `le bot` phrasing) is checked **only on
 messages aimed at her**. `ThreatensShutdownByName` ("redémarrer syncs") is checked on **every**
@@ -110,10 +112,13 @@ on her (« c'est quoi la version de syncs ? » asks). Counted as
 
 **Consulted, sides and laughs** are read last, after ship talk. Consulted is a phrase (`_consultedPhrases`),
 never after a past tense (« j'ai demandé à syncs », « il a déjà demandé à syncs » report), or her name as the
-subject of « saura », « le sait », « te dira »…; she invites the question, and the call already set by her name
+subject of « saura », « le sait », « doit savoir », « pourra te dire »…, not negated after (« syncs le sait
+pas », « syncs saura jamais »); she invites the question, and the call already set by her name
 (`ChatListening`) keeps listening to the speaker. Sides is her name as the subject of « du côté de », « dans
-mon camp », « me donne raison »…, through the same glue words as a subject dig, a negator cancelling; no bare
-« avec moi » (« syncs avec moi en vocal ? »). A laugh anywhere in a short message (`IsLaughing`, emoji and
+mon camp », « me donne raison », « me soutient », « prend sa défense », « vote pour moi »…, through the same
+glue words as a subject dig, a negator before or just after cancelling. A side as a place needs « est » (« syncs
+est du côté de @Luca »; « le bug vient de syncs du côté de la base » is a place); no bare « avec moi » (« syncs
+avec moi en vocal ? »). A laugh anywhere in a short message (`IsLaughing`, emoji and
 GigaLaugh included); in a longer one the laugh is about anything.
 
 **A command written as a message** (« /visit syncs », « ;visit syncs »: Discord sends the text when nothing

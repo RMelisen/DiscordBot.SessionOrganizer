@@ -237,6 +237,7 @@ internal static partial class MessageCues
         "tu te plantes", "tu t es plantee", "tu t es trompe", "you re wrong", "youre wrong",
         "ca veut rien dire", "sa veut rien dire", "ca a aucun sens", "ca n a aucun sens", "c est a dire rien", "cest a dire rien",
         "argument non valide", "argument non valable", "argument invalide", "argument refuse", "argument rejete",
+        "argument irrecevable", "objection rejetee",
     };
 
     // Answering her back: not what she said, but who she is to say it. Both in a short reply, like the
@@ -252,12 +253,15 @@ internal static partial class MessageCues
     {
         "je te retourne le compliment", "je te retourne la politesse", "je te le retourne", "retour a l envoyeur",
         "c est celui qui dit qui est", "celui qui dit qui est", "je peux en dire autant", "je pourrais en dire autant",
+        "dit celle qui", "dixit celle qui", "dit la bot qui", "dit le bot qui", "c est l hopital qui se fout de la charite",
+        "l hopital qui se fout de la charite", "l hopital qui se moque de la charite", "venant de toi",
+        "ca vient de toi ca", "c est toi qui dis ca", "regarde toi dans un miroir", "regarde toi dans une glace",
     };
     // Closing a sentence only: « toi-même », but not « fais-le toi-même demain ». « toi aussi » only with a
     // word that makes it a riposte (« oh toi aussi visiblement »): alone it answers « bonne nuit ».
     private static readonly string[] _backAtYouClosing =
     {
-        "toi meme", "pareil pour toi", "ca vaut pour toi", "parle pour toi", "toi aussi visiblement",
+        "toi meme", "pareil pour toi", "ca vaut pour toi", "parle pour toi", "regarde toi", "toi aussi visiblement",
         "toi aussi apparemment", "toi aussi clairement", "toi aussi on dirait",
     };
     private static readonly HashSet<string> _backAtYouFollowers = new() { "syncs", "sync", "hein", "aussi" };
@@ -274,19 +278,30 @@ internal static partial class MessageCues
     {
         "syncs", "sync", "hein", "encore", "la", "exactement", "au", "juste", "franchement", "aujourd",
     };
-    // Cheated by her: « quelle arnaque », « c'est truqué », « remboursez ». Her games, her shop, her draws:
-    // she defends the house. In a short message (« y a une arnaque sur Steam, regardez » warns the room),
-    // and not negated (« c'est pas une arnaque »).
+    // Cheated by her: « quelle arnaque », « c'est truqué », « tu triches », « remboursez ». Her games, her
+    // shop, her draws: she defends the house. In a short message (« y a une arnaque sur Steam, regardez »
+    // warns the room), and not negated (« c'est pas une arnaque »). No plural « arnaques » (« attention aux
+    // arnaques » warns), no bare « rembourse » (« je te rembourse demain » pays back), no bare « pipé » (a
+    // pipe), and « du vol » only as « c'est du vol » with no flight after it (_theftPhrases).
     private static readonly string[] _scamPhrases =
     {
-        "arnaque", "arnaques", "arnaquee", "arnaquer", "arnaqueuse", "arnaqueur", "escroquerie", "escroquee",
-        "escroc", "c est truque", "c est truquee", "c etait truque", "truque", "rigged", "scam", "scammed",
-        "c est du vol", "du vol", "voleuse", "rembourse", "remboursez", "rembourse moi", "je veux etre rembourse",
-        "je veux un remboursement",
+        "arnaque", "arnaquee", "arnaquer", "arnaqueuse", "arnaqueur", "escroquerie", "escroquee", "escroc",
+        "c est truque", "c est truquee", "c etait truque", "truque", "truquee", "rigged", "scam", "scammed",
+        "c est pipe", "est pipe", "sont pipes", "tricheuse",
+        "tu m as vole", "tu m as volee", "voleuse", "remboursez", "remboursez moi", "rembourse moi",
+        "je veux etre rembourse", "je veux etre remboursee", "je veux un remboursement",
+        "rends moi mes cailloux", "rends moi mon argent", "rends l argent", "rends mes cailloux", "rendez l argent",
+        "je veux mes cailloux",
     };
+    // Cheating said outright; after « que » it is teasing (« avoue que t'as triché » is Disbelief).
+    private static readonly string[] _cheatPhrases = { "tu triches", "t as triche", "tu as triche" };
+    private static readonly HashSet<string> _notCheatAfter = new() { "que", "qu" };
+    private static readonly string[] _theftPhrases = { "c est du vol", "c etait du vol", "c est du vol pur" };
+    // « c'est du vol plané », « … en planeur », « … de nuit »: flying.
+    private static readonly HashSet<string> _notTheftAfter = new() { "plane", "libre", "en", "de", "d", "a", "au", "dans", "pour" };
     private const int MaxScamTokens = 8;
 
-    private static readonly string[] _youAreWrongWords = { "faux", "fake", "nope", "nimp", "wrong", "erreur" };
+    private static readonly string[] _youAreWrongWords = { "faux", "fake", "nope", "nimp", "wrong", "erreur", "objection", "irrecevable" };
     private const int MaxDisagreementTokens = 8;
 
     // Adverbs that negate whatever verb they follow: « pas du tout » contradicts her as (nearly) the

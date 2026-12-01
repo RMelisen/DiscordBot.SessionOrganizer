@@ -14,7 +14,9 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   message refuses what she said and doesn't cancel the hush (« non, tais-toi »). She answers once, then keeps quiet in that channel for
   `ChatHush.Quiet` (30 min). **Told she wasn't the one spoken to** is the same hush, in ten words at most
   (`_notAskedPhrases`: « on ne t'a rien demandé non plus », « je ne t'ai pas mentionnée », « je parlais pas à
-  toi », « c'était pas pour toi »), both with and without the « ne » written French keeps; never « qui t'a
+  toi », « c'était pas pour toi », « on t'a pas demandé ton avis » — read before `Opinion`, « mêle-toi de tes
+  affaires », « occupe-toi de tes oignons », « t'es pas concernée »; « ça te regarde pas » and « ça te concerne
+  pas » only closing: « ça te regarde pas trop, ce jeu ? » asks), both with and without the « ne » written French keeps; never « qui t'a
   demandé » (« … de remonter le sondage ? ») or « je te parlais pas » (« … de ça » is said to her). **`ChatHush`** is one singleton shared by `ChatterService` (every path; a
   reply or mention gets a `StreakSulkReactions` emote, counted `hushed`; her name and the eggs, nothing),
   `RobotHeartService` and `RivalryService`'s mutters (the silent reaction stays). Papa is never refused,
@@ -60,12 +62,17 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   are something else), with or without a `?`; the other two in ten words at most, « toi-même » closing a sentence
   (« fais-le toi-même demain »). All three are in `RoomIntents`: people say them to each other. Papa has no
   twins for them, so he goes on to his own pools.
-  « toi aussi » is a riposte only with a word that makes it one (« oh toi aussi visiblement », « … apparemment »,
+  Also the French classics: « dit celle qui… », « dit la bot qui… », « c'est l'hôpital qui se fout de la
+  charité », « venant de toi », « c'est toi qui dis ça ? », « regarde-toi » (closing, or « … dans un miroir »;
+  « regarde-toi ce clip » isn't). « toi aussi » is a riposte only with a word that makes it one (« oh toi aussi visiblement », « … apparemment »,
   « … on dirait »): alone it answers « bonne nuit ».
-- **`Scam`** (« quelle arnaque », « c'est truqué », « c'est du vol », « remboursez », « arnaqueuse »): cheated by
+- **`Scam`** (« quelle arnaque », « c'est truqué », « les dés sont pipés », « tu triches », « tu m'as volé »,
+  « rends-moi mes cailloux », « c'est du vol », « remboursez », « arnaqueuse »): cheated by
   her games, her shop or her draws, she defends the house (`IntentLines[Scam]`, `Replies.Conversation.cs`).
   Eight words at most (« y a une arnaque qui tourne sur Steam, faites gaffe » warns the room) and not negated
-  (« c'est pas une arnaque »). No Papa twin.
+  (« c'est pas une arnaque »). No plural « arnaques » (« attention aux arnaques » warns), no bare « rembourse »
+  (« je te rembourse demain » pays back), no bare « pipé »; « c'est du vol » with no flight after it (« … plané »,
+  « … en planeur »); cheating not after « que » (« avoue que t'as triché » is `Disbelief`). No Papa twin.
 - **A compliment claimed** (« je te fais un compliment », « c'était un compliment ») is no intent: a
   `_nicePhrases` entry, answered by `NiceReplies`.
 - **`Down`**: feeling low, said about themselves: « je suis (trop) triste », « je me sens mal »,
@@ -131,7 +138,7 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   qu'un tas… », « espèce de tas… »): a mech is one too. A bot and
   proud; never human, never the loop (`docs/syncs-voice.md`, rules 5 and 6).
 - **`YouAreRight` / `YouAreWrong`**: phrases (« t'as raison », « bien vu », « t'as tort », « c'est
-  faux », « argument non validé »…), and single words (« exactement », « faux ») only as a reply of three words at most.
+  faux », « argument non validé », « argument irrecevable »…), and single words (« exactement », « faux », « objection ») only as a reply of three words at most.
   « c'est vrai ? », « c'est clair ? » and « vrai ? » are questions. Both are read in replies of
   eight words at most (« j'ai bien vu le film hier… » agrees with nobody, « c'est un faux compte »
   is not a contradiction), and « pas du tout », « pas vraiment »… only in four (« je m'ennuie pas du

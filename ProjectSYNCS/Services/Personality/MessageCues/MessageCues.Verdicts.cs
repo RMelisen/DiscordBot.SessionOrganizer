@@ -160,7 +160,22 @@ internal static partial class MessageCues
         if (SaysVerdict(tokens, joined, squashed, _shutdownNamePhrases, _noWords)) return true;
 
         return !byNameOnly
-            && SaysVerdict(tokens, joined, squashed, _shutdownPhrases, _shutdownWords);
+            && (SaysVerdict(tokens, joined, squashed, [], _shutdownWords) || ThreatensByPronoun(tokens));
+    }
+
+    // « te désactiver », « la débrancher », but not with an object after it: « te désactiver tes notifs »,
+    // « te couper le micro », « te supprimer de la liste » are about something of hers, not her.
+    private static bool ThreatensByPronoun(List<string> tokens)
+    {
+        for (var i = 0; i < tokens.Count; i++)
+            foreach (var p in _shutdownPhrases)
+            {
+                if (!PhraseStartsAt(tokens, i, p)) continue;
+                var end = i + p.Split(' ').Length;
+                if (end < tokens.Count && _threatObjects.Contains(tokens[end])) continue;
+                return true;
+            }
+        return false;
     }
 
     private static bool SaysVerdict(
