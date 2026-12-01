@@ -90,6 +90,9 @@ tagging or replying to her. She heard her name and has no idea why.
 | Papa announcing tests or an update (« deux trois tests sur SYNCS », « update syncs ») | `OwnerWorksOnHerLines`: the updates side of her dilemma; from anyone else, the row below |
 | A dig that isn't an insult (« à côté de la plaque comme syncs », « je trouve syncs trop présente », « syncs sert à rien ») | `TalkedAboutDigLines`: wounded pride, softer than a backbite; Papa's lands (`OwnerMeanReplies`) |
 | Ship talk (« vous la shippez avec qui ? », « syncs est jalouse ») | `TalkedAboutShipLines`, the same for Papa |
+| She is the one to ask (« demande à syncs », « syncs saura ») | `TalkedAboutConsultedLines`, the same for Papa |
+| Put on someone's side (« syncs est du côté de @Luca », « syncs me donne raison ») | `TalkedAboutSidesLines`, Papa `OwnerSidesLines` |
+| A laugh about her, in fifteen words at most (« bahahaha la réaction de syncs ») | `TalkedAboutLaughLines`, the same for Papa |
 | Anything else | `TalkedAboutLines`, Papa `TalkedAboutOwnerLines` |
 
 **What is said about her** is `MessageCues.ReadNameTalk`, read whether or not `AddressesHer` thinks
@@ -102,7 +105,32 @@ ship verb with her as its object (`_shipHerPhrases`: « vous la shippez », « s
 syncs a planté »), no « mariée » (it squashes onto Marie). « version de syncs » alone isn't Papa working
 on her (« c'est quoi la version de syncs ? » asks). Counted as
 `talked-about:defended`, `papa:defended`, `papa:works-on-her`, `talked-about:ship`,
-`talked-about:dig` and `papa:dig`, none of them unrecognised.
+`talked-about:dig`, `papa:dig`, `talked-about:consulted`, `talked-about:sides`, `papa:sides` and
+`talked-about:laughed`, none of them unrecognised.
+
+**Consulted, sides and laughs** are read last, after ship talk. Consulted is a phrase (`_consultedPhrases`),
+never after a past tense (« j'ai demandé à syncs », « il a déjà demandé à syncs » report), or her name as the
+subject of « saura », « le sait », « te dira »…; she invites the question, and the call already set by her name
+(`ChatListening`) keeps listening to the speaker. Sides is her name as the subject of « du côté de », « dans
+mon camp », « me donne raison »…, through the same glue words as a subject dig, a negator cancelling; no bare
+« avec moi » (« syncs avec moi en vocal ? »). A laugh anywhere in a short message (`IsLaughing`, emoji and
+GigaLaugh included); in a longer one the laugh is about anything.
+
+**A command written as a message** (« /visit syncs », « ;visit syncs »: Discord sends the text when nothing
+was picked from the list) gets where to type it, `TypedCommandLines` with `{2}` the real command, before
+anything else is read (`Helpers/Personality/TypedCommand`, over `InteractionService.SlashCommands` through
+`CommandPath.Of`). Only a prefix opening the message (`/`, `;`, `!`) then a word naming one of her commands:
+the whole path, a subcommand that names exactly one (« /visit » is `/plynling visit`), or a top-level command;
+« !play » (another bot's) or « /s » stay chatter, `/debug` is never named. Not for Papa. The mention path
+reads it too, below the shutdown threat and the rescue, and not through a « chut ». Counted `typed-command`.
+A real shortcut (« ;visit syncs », « ;pl visit syncs ») never gets here: `PlynlingShortcutService` runs first
+in `BotService`'s fan-out and ends it.
+
+**Her tag used as her name** (« ni à @SYNCS », « …parce que @SYNCS a refusé le bg ») is talked about, not a
+call: on the mention path, a message no other branch answered whose tag, read as « syncs »
+(`MessageCues.TagAsName`), is not an address (`AddressesHer`) gets the name-talk pool (`ReadNameTalk`), or
+`TalkedAboutLines`, instead of `Interrogations`. Never the backbite: the tag is to her face. Not for a mean
+message, which keeps its fallback.
 
 **Digs stay out of the mood cues on purpose** (`_digPhrases`): as mean cues they would score on
 `/shame` and draw her reactions on every message nobody aimed at her. They are read only here, below the mean reading

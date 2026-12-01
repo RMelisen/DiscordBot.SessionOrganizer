@@ -111,6 +111,8 @@ internal enum ChatIntent
     Bored,
     Goodnight,
     Goodbye,
+    // « quelle arnaque », « c'est truqué », « remboursez ».
+    Scam,
     Disbelief,
     Maybe,
     Yes,
@@ -521,11 +523,14 @@ internal static partial class MessageCues
         "te debranche", "te debrancher",
         "te deconnecte", "te deconnecter",
         "te delete", "te deleter",
+        "te desactive", "te desactiver",
         "te desinstalle", "te desinstaller",
+        "t effacer", "t efface",
         "te formate", "te formater",
         "te kill", "te killer",
         "te reboot", "te rebooter",
         "te redemarre", "te redemarrer",
+        "te reset",
         "te supprime", "te supprimer",
         "virer le bot",
     };

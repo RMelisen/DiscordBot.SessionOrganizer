@@ -69,9 +69,11 @@ Sur téléphone, `/plynling` c'est long. Je suis attentionnée, alors :
 |---|---|
 | `;pl` (ou `;pl v`, `;pl view`) | Affiche la carte de ton Plynling |
 | `;pl @quelqu'un` | Affiche la carte du Plynling de cette personne |
-| `;pl visit @quelqu'un` | Emmène ton Plynling en visite chez cette personne |
+| `;pl visit @quelqu'un` (ou `;visit @quelqu'un`) | Emmène ton Plynling en visite chez cette personne |
 | `;forage` ou `;forage riviere` | Envoie ton Plynling fouiller (au hasard, ou à un endroit) |
 | `;work` et `;daily` | Les mêmes que `/work` et `/daily` (marchent aussi en `;pl work`, `;pl daily`) |
+
+Pour moi, pas besoin de me taguer : `;pl syncs` montre Ping-Qilin, et `;visit syncs` t'emmène chez elle.
 
 Pour `;forage`, le lieu peut s'écrire sans accent : `sommeille` ou `riviere`, `lisiere` ou `foret`, `mouilles` ou `marais`, `communal`, `puits` ou `place`.
 

@@ -63,6 +63,13 @@ public static class ForagePlaceChecks
             (";pl forage blabla", new Shortcut(ShortcutKind.Forage, BadPlace: true)),
             (";foragex", null),
             (";work x", new Shortcut(ShortcutKind.Unknown)),
+            // ;visit stands alone (typed in the wild), and her name stands for her tag.
+            (";visit", new Shortcut(ShortcutKind.Visit)), (";pl visit", new Shortcut(ShortcutKind.Visit)),
+            (";visit <@123>", new Shortcut(ShortcutKind.Visit, 123)), (";VISIT <@!123>", new Shortcut(ShortcutKind.Visit, 123)),
+            (";visit syncs", new Shortcut(ShortcutKind.Visit, Her: true)), (";pl visit SYNCS", new Shortcut(ShortcutKind.Visit, Her: true)),
+            (";pl syncs", new Shortcut(ShortcutKind.View, Her: true)), (";pl v @syncs", new Shortcut(ShortcutKind.View, Her: true)),
+            (";visit luca", new Shortcut(ShortcutKind.Unknown)), (";visit <@1> <@2>", new Shortcut(ShortcutKind.Unknown)),
+            (";pl luca", new Shortcut(ShortcutKind.Unknown)), (";visitx", null),
         };
         foreach (var (text, want) in cases)
             Expect(PlynlingShortcut.Parse(text) == want, $"Parse(\"{text}\") = {PlynlingShortcut.Parse(text)}, want {want}");

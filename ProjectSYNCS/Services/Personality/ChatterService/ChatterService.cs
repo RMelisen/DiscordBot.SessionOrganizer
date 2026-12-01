@@ -1,5 +1,6 @@
 using System.Globalization;
 using Discord;
+using Discord.Interactions;
 using Discord.Net;
 using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
@@ -232,6 +233,8 @@ internal sealed partial class ChatterService
         // said in passing. Papa is never kept waiting.
         if (_breakdown.IsActive(message.Channel.Id)) return true;
         if (!isOwner && _hush.IsHushed(message.Channel.Id, DateTimeOffset.UtcNow)) return true;
+        // « /visit syncs »: a command written as a message. Not Papa's: he knows where the list is.
+        if (!isOwner && await TryTypedCommandAsync(message, ChatPath.Name)) return true;
         // « syncs ? », « hé syncs »: a call, so their next message is for her (ChatListening).
         MarkCall(message);
 
@@ -303,20 +306,11 @@ internal sealed partial class ChatterService
             what = "Papa working on her";
             pick = IntentPick.Of(BotResponses.OwnerWorksOnHerLines, AnswerKinds.PapaWorksOnHer);
         }
-        // « à côté de la plaque comme syncs »: wounded pride, not a roast; she was dug at, not insulted.
-        // From Papa it lands, quietly (his mean pool).
-        else if (talk == NameTalk.Dig)
+        // A dig, ship talk, her consulted, put on a side or laughed about (NameTalkPick).
+        else if (NameTalkPick(talk, isOwner) is { } talkPick)
         {
-            what = "dig behind her back";
-            pick = isOwner
-                ? IntentPick.Of(BotResponses.OwnerMeanReplies, AnswerKinds.PapaDig)
-                : IntentPick.Of(BotResponses.TalkedAboutDigLines, AnswerKinds.Dig);
-        }
-        // « vous la shippez avec qui ? », « syncs est jalouse »: denial that confirms, Papa included.
-        else if (talk == NameTalk.Ship)
-        {
-            what = "ship talk";
-            pick = IntentPick.Of(BotResponses.TalkedAboutShipLines, AnswerKinds.ShipTalk);
+            what = $"name talk ({talk})";
+            pick = talkPick;
         }
         else if (mood.IsGreeting)
         {
@@ -334,6 +328,42 @@ internal sealed partial class ChatterService
         _logger.LogInformation("{Name} said her name without addressing her — {What}.", name, what);
         Count(message, ChatPath.Name, pick.Kind);
         await SendPickAsync(message, pick, name, CurrentWeekday(), what);
+        return true;
+    }
+
+    // What is said about her, as its pool; null for nothing said, and for Defended and WorkOnHer, which the
+    // talked-about path reads above the rest. Shared with a tag used as her name (HandleMentionAsync).
+    private static IntentPick? NameTalkPick(NameTalk talk, bool isOwner) => talk switch
+    {
+        // « à côté de la plaque comme syncs »: wounded pride, not a roast; she was dug at, not insulted.
+        // From Papa it lands, quietly (his mean pool).
+        NameTalk.Dig => isOwner
+            ? IntentPick.Of(BotResponses.OwnerMeanReplies, AnswerKinds.PapaDig)
+            : IntentPick.Of(BotResponses.TalkedAboutDigLines, AnswerKinds.Dig),
+        // « vous la shippez avec qui ? », « syncs est jalouse »: denial that confirms, Papa included.
+        NameTalk.Ship => IntentPick.Of(BotResponses.TalkedAboutShipLines, AnswerKinds.ShipTalk),
+        // « demande à syncs »: pleased to be asked, Papa included.
+        NameTalk.Consulted => IntentPick.Of(BotResponses.TalkedAboutConsultedLines, AnswerKinds.Consulted),
+        // « syncs est du côté de @Luca »: nobody enlists her. Papa does: always on his side.
+        NameTalk.Sides => isOwner
+            ? IntentPick.Of(BotResponses.OwnerSidesLines, AnswerKinds.PapaSides)
+            : IntentPick.Of(BotResponses.TalkedAboutSidesLines, AnswerKinds.Sides),
+        // « bahahaha la réaction de syncs »: it was on purpose. Papa included.
+        NameTalk.Laughed => IntentPick.Of(BotResponses.TalkedAboutLaughLines, AnswerKinds.Laughed),
+        _ => null,
+    };
+
+    // « /visit syncs », « ;visit syncs »: one of her commands written as a message, which Discord sent as
+    // text. She says where to type it (TypedCommand). True when answered.
+    private async Task<bool> TryTypedCommandAsync(SocketUserMessage message, ChatPath path)
+    {
+        if (_services.GetService<InteractionService>() is not { } interactions) return false;
+        if (TypedCommand.Read(message.Content, interactions.SlashCommands.Select(CommandPath.Of)) is not { } command)
+            return false;
+        _logger.LogInformation("{Name} wrote /{Command} as a message.", ResolveName(message.Author), command);
+        var pick = new IntentPick(BotResponses.TypedCommandLines, $"`/{command}`", string.Empty, null, AnswerKinds.TypedCommand);
+        Count(message, path, pick.Kind);
+        await SendPickAsync(message, pick, ResolveName(message.Author), CurrentWeekday(), "typed command");
         return true;
     }
 
@@ -449,6 +479,11 @@ internal sealed partial class ChatterService
         // handled and never mistaken for an insult to her.
         var content = message.Content ?? string.Empty;
 
+        // « /visit @SYNCS »: a command written as a message. Not Papa's, and not through a « chut ».
+        if (message.Author.Id != OwnerId && !_hush.IsHushed(message.Channel.Id, DateTimeOffset.UtcNow)
+            && await TryTypedCommandAsync(message, ChatPath.Mention))
+            return;
+
         // « @SYNCS remonte le sondage »: Papa too (reposts are the same whoever asks), not through a « chut ».
         if ((message.Author.Id == OwnerId || !_hush.IsHushed(message.Channel.Id, DateTimeOffset.UtcNow))
             && TryNamedRepost(message, ResolveName(message.Author), ChatPath.Mention))
@@ -534,6 +569,12 @@ internal sealed partial class ChatterService
         else if (intent == ChatIntent.Question)
             (pick, what) = (IntentPick.Of(BotResponses.IntentLines[ChatIntent.Question], AnswerKinds.Intent(ChatIntent.Question)),
                 "mention question");
+        // The tag used as her name, mid-sentence (« ni à @SYNCS », « @SYNCS a refusé… »): talked about, not
+        // called. What is said about her, or her puzzled line; never the backbite, the tag is to her face.
+        else if (!mean && MessageCues.TagAsName(content, _client.CurrentUser.Id) is var asName
+                 && !MessageCues.AddressesHer(asName, _client.CurrentUser.Id))
+            (pick, what) = (NameTalkPick(MessageCues.ReadNameTalk(asName), isOwner: false)
+                            ?? IntentPick.Of(BotResponses.TalkedAboutLines, AnswerKinds.TalkedAbout), "tag as her name");
         else
         {
             _logger.LogInformation("{Name} mentioned the bot.", name);

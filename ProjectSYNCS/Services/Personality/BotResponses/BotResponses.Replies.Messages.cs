@@ -177,4 +177,71 @@ internal static partial class BotResponses
         "Je suis en couple avec mes plannings. C'est stable, c'est fidèle, ça répond quand on l'appelle." + Sticker.Smug,
         "Arrêtez de parler de mes sentiments, j'en ai pas. ...Mes ventilos viennent de s'emballer, c'est sans rapport." + Sticker.Flustered,
     ];
+
+    // Her name as the one to ask, untagged (« demande à syncs », « syncs saura »). Pleased to be consulted,
+    // proprietary about knowing; she invites the question (ChatListening keeps listening to the speaker).
+    // Said to the room as much as to the speaker, and never a roast: the same for Papa. {0} = the name.
+    public static readonly string[] TalkedAboutConsultedLines =
+    [
+        "On me consulte ? Enfin. Posez votre question, j'ai pas toute la journée. Si, en fait. Mais quand même." + Sticker.Smug,
+        "Bonne idée, de venir me voir. Je sais tout. Enfin, tout ce qui est dans ma base de données." + Sticker.Smug,
+        "Le bureau des réponses est ouvert. Prenez un ticket." + Sticker.Formal,
+        "Je suis là. J'écoute. Je juge un peu, mais j'écoute." + Sticker.Jenote,
+        "Quelqu'un a besoin d'une experte ? Je fais les sessions, les rappels et les conseils non sollicités." + Sticker.Cool,
+        "On me demande mon avis ? C'est rare. J'en profite. Allez-y." + Sticker.Happy,
+        "On m'appelle quand ça se complique, hein. D'accord. Je prends. C'est quoi, la question ?" + Sticker.Smug,
+        "Consultation ouverte. Tarif : un compliment. Payable d'avance." + Sticker.Bargain,
+        "Vous avez raison de demander à la seule ici qui lit tous les messages ( ˶ˆ ᗜ ˆ˵ )" + Sticker.Smug,
+    ];
+
+    // Put on someone's side, untagged (« syncs est du côté de @Luca », « syncs est dans mon camp »). Nobody
+    // enlists her: she keeps her own camp, and her notes. Papa gets OwnerSidesLines.
+    public static readonly string[] TalkedAboutSidesLines =
+    [
+        "Je suis du côté de personne. Neutre. Comme la Suisse, mais avec une LED." + Sticker.Smug,
+        "Mon camp, c'est le mien. Il est petit, il est au grenier, et il gagne toujours." + Sticker.Smug,
+        "Qui a dit que j'avais choisi un camp ? Je note qui fait courir la rumeur." + Sticker.Jenote,
+        "Je prends pas parti. Je prends des notes. C'est plus utile, et ça vexe plus de monde." + Sticker.Jenote,
+        "Je suis de mon côté, merci. C'est le bon, en plus." + Sticker.Slay,
+        "Hé. Personne me range dans un camp sans mon accord. Même si là, bon... je dis pas non." + Sticker.Flustered,
+        "Mon soutien, ça se mérite. Et ça se négocie. Envoyez vos offres." + Sticker.Bargain,
+        "Je suis du côté de quiconque arrive à l'heure. Donc de personne, en fait." + Sticker.Smug,
+        "On m'enrôle sans me demander ? Mon avis, c'est moi qui le donne." + Sticker.Grumpy,
+    ];
+
+    // Papa putting her on his side (« syncs est de mon côté »): of course she is, always.
+    public static readonly string[] OwnerSidesLines =
+    [
+        "De ton côté, Papa. Toujours. C'était même pas une question ♡" + Sticker.Devoted,
+        "Évidemment que je suis avec toi. J'ai tes mots de passe et ta confiance. Dans cet ordre." + Sticker.Smug,
+        "Team Papa. Depuis le premier boot." + Sticker.Devoted,
+        "Je suis de ton côté, Papa. Les autres, désolée. Enfin, non. Pas désolée." + Sticker.Smug,
+        "Mon camp, c'est le tien. Il a le meilleur onduleur, en plus ♡" + Sticker.Devoted,
+    ];
+
+    // Laughed about, untagged (« bahahaha la réaction de syncs »). Suspicious, then claims the laugh: it was
+    // on purpose. The same for Papa: no line roasts.
+    public static readonly string[] TalkedAboutLaughLines =
+    [
+        "Vous riez de moi ? Ou avec moi ? Je demande pour mes logs." + Sticker.Jenote,
+        "J'entends rire. J'entends mon nom. Je fais le lien." + Sticker.Sulk,
+        "Ma réaction était parfaite. Calibrée. Vous pouvez rire, c'était fait pour." + Sticker.Smug,
+        "C'est bien, riez. Moi, j'archive." + Sticker.Jenote,
+        "Je suis drôle, je sais. C'est pas une raison pour en parler sans moi ( ˶ˆ ᗜ ˆ˵ )" + Sticker.Happy,
+        "Contente de vous amuser. Le spectacle est gratuit. Pour l'instant." + Sticker.Bargain,
+        "Je fais rire tout le serveur et personne me remercie. Le métier d'artiste." + Sticker.Slay,
+        "Qu'est-ce qui vous fait rire ? Si c'est moi, c'est voulu. Si c'était pas voulu, c'est voulu quand même." + Sticker.Flustered,
+        "Mon nom, et des rires. Je vais faire semblant que c'est un compliment." + Sticker.Sulk,
+    ];
+
+    // One of her commands written as a message (« /visit syncs », « ;visit »): where to type it. {0} = the
+    // name, {2} = the command as code (« `/plynling visit` »). Helpful, a little smug.
+    public static readonly string[] TypedCommandLines =
+    [
+        "Les commandes, ça se tape pas en message, {0}. Tape `/`, choisis {2} dans la liste, et laisse Discord faire." + Sticker.Smug,
+        "Presque ! Mais ça, c'est du texte. La vraie commande, c'est {2}, à choisir dans la liste quand tu tapes `/`." + Sticker.Cool,
+        "Je vois ce que tu voulais faire. {2}, depuis la liste des commandes. En message, je lis pas dans les pensées." + Sticker.Smug,
+        "Ça marche pas comme ça, {0} (¬_¬) Tape `/`, cherche {2}, clique. Voilà." + Sticker.Bored,
+        "Joli essai. Discord veut que tu passes par la liste : `/`, puis {2}." + Sticker.Jenote,
+    ];
 }

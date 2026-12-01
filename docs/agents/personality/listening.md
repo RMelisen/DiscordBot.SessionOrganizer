@@ -229,7 +229,7 @@ The fallback of both paths (a roast, or `Interrogations`), in a guild and never 
 
 ### Requests she acts on — `ChatterService.Requests`, `ChatRequest`, `ChatOffers`
 
-A `Request` for a session, a `/tonight` call, a vote, a reminder or teams (`personality/intents.md`,
+A `Request` for a session, a `/tonight` call, a vote, a reminder or teams (`personality/intents/asks.md`,
 *Request*) is answered with the thing, not a pointer to the command. It hooks into
 `TryAnswerFromRecords`, so all three paths (reply, mention, name) get it, off the gateway handler.
 

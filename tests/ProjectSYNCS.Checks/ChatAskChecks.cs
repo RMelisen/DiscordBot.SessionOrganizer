@@ -209,5 +209,63 @@ public static class ChatAskChecks
             var got = (bool)addressesByPet.Invoke(null, new object[] { text, 999UL })!;
             if (got != expected) Fail($"AddressesHerByPetName(\"{text}\") = {got}, expected {expected}");
         }
+
+        UnansweredSweep();
+    }
+
+    // 22b. The /debug answers sweep of 2026-12: what she had no answer for, and the misfires the fixes must
+    // not cause.
+    private static void UnansweredSweep()
+    {
+        var threatens = cues.GetMethod("ThreatensShutdown", BindingFlags.Public | BindingFlags.Static)!;
+        foreach (var (text, expected) in new[]
+        {
+            ("Je vais DDOS Romain, sur un malentendu, ça va te désactiver", true), ("je vais t'effacer", true),
+            ("on va te reset", true), ("désactive les notifs", false), ("t'effaces tes messages ?", false),
+        })
+        {
+            var got = (bool)threatens.Invoke(null, new object[] { text })!;
+            if (got != expected) Fail($"ThreatensShutdown(\"{text}\") = {got}, expected {expected}");
+        }
+
+        // What the widened intents must leave alone.
+        foreach (var (text, notExpected) in new[]
+        {
+            ("toi aussi", "BackAtYou"), ("bonne nuit, toi aussi", "BackAtYou"), ("c'est pas une arnaque", "Scam"),
+            ("y a une arnaque qui tourne sur Steam en ce moment, faites gaffe", "Scam"), ("qui t'a demandé de remonter le sondage ?", "ShutUp"),
+            ("je te parlais pas de ça", "ShutUp"), ("je joue à un simulateur de vol", "Scam"),
+        })
+        {
+            var got = readIntent.Invoke(null, new object[] { text })!.ToString();
+            if (got == notExpected) Fail($"ReadIntent(\"{text}\") = {got}, should not be");
+        }
+
+        var paths = new[] { "plynling visit", "plynling view", "work", "arcade guess", "debug answers", "inventory list", "admin list" };
+        foreach (var (text, expected) in new (string, string?)[]
+        {
+            ("/visit syncs", "plynling visit"), (";visit syncs", null), (";visite syncs", null), ("/work", "work"), ("/pl visit <@1>", "plynling visit"),
+            ("/plynling view", "plynling view"), ("/arcade", "arcade"), (";pl visit syncs", null), (";work", null), ("/list", null),
+            ("/debug answers", null), ("!play syncs", null), ("je fais /work syncs", null), ("/s", null), (";-;", null),
+        })
+        {
+            var got = TypedCommand.Read(text, paths);
+            if (got != expected) Fail($"TypedCommand.Read(\"{text}\") = {got ?? "null"}, expected {expected ?? "null"}");
+        }
+        foreach (var l in (string[])Field("TypedCommandLines"))
+            if (!l.Contains("{2}")) Fail($"TypedCommandLines: no {{2}}: {l}");
+
+        // Her tag used as her name: a call, or talk about her (the mention path's « tag as her name »).
+        var tagAsName = cues.GetMethod("TagAsName", BindingFlags.Public | BindingFlags.Static)!;
+        foreach (var (text, expected) in new[]
+        {
+            ("Ni a <@999>", false), ("Bah voilà tout ça parce <@999> a refusé le bg que je suis", false),
+            ("c'est <@999> qui gère ça", false), ("<@999>", true), ("<@999> t'es où ?", true), ("salut <@999>", true),
+            ("<@!999> tu fais quoi", true),
+        })
+        {
+            var asName = (string)tagAsName.Invoke(null, new object[] { text, 999UL })!;
+            var got = (bool)addresses.Invoke(null, new object[] { asName, 999UL })!;
+            if (got != expected) Fail($"AddressesHer(TagAsName(\"{text}\")) = {got}, expected {expected}");
+        }
     }
 }

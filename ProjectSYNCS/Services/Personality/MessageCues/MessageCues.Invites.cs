@@ -13,6 +13,12 @@ internal enum NameTalk
     Ship,
     // « à côté de la plaque comme syncs », « je trouve syncs trop présente »: a dig, not an insult.
     Dig,
+    // « demande à syncs », « syncs saura »: she is the one to ask.
+    Consulted,
+    // « syncs est du côté de @Luca », « syncs est dans mon camp »: put on someone's side.
+    Sides,
+    // « bahahaha la réaction de syncs »: laughed about.
+    Laughed,
 }
 
 // Invitations (ChatIntent.Invite / Uninvite) and the name-talk reading. Every list here is read by the
@@ -141,9 +147,41 @@ internal static partial class MessageCues
     };
     private const int ShipTalkWindow = 4;
 
+    // She is the one to ask: « demande à syncs », « syncs saura », « on demande à syncs ? ». Never after a
+    // past tense (« j'ai demandé à syncs », « il a déjà demandé à syncs »): that reports.
+    private static readonly string[] _consultedPhrases =
+    {
+        "demande a syncs", "demandez a syncs", "demande donc a syncs", "demandez donc a syncs", "demander a syncs",
+        "demande plutot a syncs", "demandez plutot a syncs", "ask syncs", "faut voir avec syncs", "voir avec syncs",
+    };
+    private static readonly HashSet<string> _notConsultedAfter = SquashAll(
+        "ai", "as", "a", "avait", "avais", "avons", "avez", "ont", "deja");
+    // Her name as the subject: « syncs saura », « syncs le sait », « syncs va te dire ».
+    private static readonly string[] _consultedSubjectPhrases =
+    {
+        "saura", "sait tout", "le sait", "le saura", "te dira", "vous dira", "va te dire", "va vous dire",
+        "a la reponse", "a reponse a tout", "connait la reponse",
+    };
+
+    // Put on someone's side: « syncs est du côté de @Luca », « syncs est dans mon camp », « syncs me donne
+    // raison ». Her name as the subject, like a subject dig. No bare « avec moi » (« syncs avec moi en
+    // vocal ? »).
+    private static readonly string[] _sidesSubjectPhrases =
+    {
+        "du cote de", "de mon cote", "de ton cote", "de notre cote", "de son cote", "de leur cote", "dans mon camp",
+        "dans ton camp", "dans notre camp", "dans le camp de", "dans l equipe de", "team", "d accord avec moi",
+        "d accord avec nous", "me donne raison", "nous donne raison", "lui donne raison", "te donne raison",
+        "prend parti", "a pris parti", "prend mon parti", "a pris mon parti", "prend ton parti", "a pris ton parti",
+        "a choisi son camp", "a choisi son cote",
+    };
+
+    // A laugh in a short message naming her (« bahahaha la réaction de syncs »): she is what is funny.
+    // Longer, the laugh is about anything.
+    private const int MaxLaughedTokens = 15;
+
     /// <summary>
-    /// What a message naming her says about her: someone defending her, Papa working on her, a dig, or
-    /// ship talk; <see cref="NameTalk.None"/> otherwise. Pure; the caller has already checked the
+    /// What a message naming her says about her: someone defending her, Papa working on her, a dig, ship
+    /// talk, her consulted, put on a side or laughed about; <see cref="NameTalk.None"/> otherwise. Pure; the caller has already checked the
     /// message names her, and reads a specific intent first when it is said to her.
     /// </summary>
     public static NameTalk ReadNameTalk(string content)
@@ -162,18 +200,27 @@ internal static partial class MessageCues
         foreach (var i in names)
             for (var j = Math.Max(0, i - ShipTalkWindow); j <= Math.Min(t.Count - 1, i + ShipTalkWindow); j++)
                 if (_loveTalkWords.Contains(t[j])) return NameTalk.Ship;
+        if (FindPhrase(t, _consultedPhrases, cancelAfter: false, cancelBefore: true, notAfter: _notConsultedAfter)
+            || names.Any(i => IsSubjectPhrase(t, i, _consultedSubjectPhrases)))
+            return NameTalk.Consulted;
+        if (names.Any(i => IsSubjectPhrase(t, i, _sidesSubjectPhrases))) return NameTalk.Sides;
+        if (t.Count <= MaxLaughedTokens && IsLaughing(t, content, content)) return NameTalk.Laughed;
         return NameTalk.None;
     }
 
     // A subject dig right after her name, past at most three glue words, with no negator on the way
     // (« syncs sert pas à rien »).
-    private static bool IsSubjectDig(List<string> t, int name)
+    private static bool IsSubjectDig(List<string> t, int name) => IsSubjectPhrase(t, name, _subjectDigPhrases);
+
+    // One of the phrases right after her name, as what she is or does: past at most three glue words
+    // (« syncs elle… », « syncs est… »), with no negator on the way.
+    private static bool IsSubjectPhrase(List<string> t, int name, string[] phrases)
     {
         var j = name + 1;
         while (j < t.Count && j - name <= 3 && _digSubjectGlue.Contains(t[j])) j++;
         if (j >= t.Count) return false;
         if (Enumerable.Range(name + 1, j - name - 1).Any(k => IsNegator(t[k]))) return false;
-        return _subjectDigPhrases.Any(p => PhraseStartsAt(t, j, p));
+        return phrases.Any(p => PhraseStartsAt(t, j, p));
     }
 
     // A near dig within DigWindow words of one of her names, no negator just before it (« pas trop présente »).

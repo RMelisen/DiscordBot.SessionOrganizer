@@ -236,6 +236,7 @@ internal static partial class MessageCues
         "jamais de la vie", "que nenni", "dans tes reves",
         "tu te plantes", "tu t es plantee", "tu t es trompe", "you re wrong", "youre wrong",
         "ca veut rien dire", "sa veut rien dire", "ca a aucun sens", "ca n a aucun sens", "c est a dire rien", "cest a dire rien",
+        "argument non valide", "argument non valable", "argument invalide", "argument refuse", "argument rejete",
     };
 
     // Answering her back: not what she said, but who she is to say it. Both in a short reply, like the
@@ -252,8 +253,13 @@ internal static partial class MessageCues
         "je te retourne le compliment", "je te retourne la politesse", "je te le retourne", "retour a l envoyeur",
         "c est celui qui dit qui est", "celui qui dit qui est", "je peux en dire autant", "je pourrais en dire autant",
     };
-    // Closing a sentence only: « toi-même », but not « fais-le toi-même demain ».
-    private static readonly string[] _backAtYouClosing = { "toi meme", "pareil pour toi", "ca vaut pour toi" };
+    // Closing a sentence only: « toi-même », but not « fais-le toi-même demain ». « toi aussi » only with a
+    // word that makes it a riposte (« oh toi aussi visiblement »): alone it answers « bonne nuit ».
+    private static readonly string[] _backAtYouClosing =
+    {
+        "toi meme", "pareil pour toi", "ca vaut pour toi", "parle pour toi", "toi aussi visiblement",
+        "toi aussi apparemment", "toi aussi clairement", "toi aussi on dirait",
+    };
     private static readonly HashSet<string> _backAtYouFollowers = new() { "syncs", "sync", "hein", "aussi" };
 
     // « c'est quoi ton problème », with or without a « ? ». Closing only: « t'as un problème de ping ? »,
@@ -268,6 +274,18 @@ internal static partial class MessageCues
     {
         "syncs", "sync", "hein", "encore", "la", "exactement", "au", "juste", "franchement", "aujourd",
     };
+    // Cheated by her: « quelle arnaque », « c'est truqué », « remboursez ». Her games, her shop, her draws:
+    // she defends the house. In a short message (« y a une arnaque sur Steam, regardez » warns the room),
+    // and not negated (« c'est pas une arnaque »).
+    private static readonly string[] _scamPhrases =
+    {
+        "arnaque", "arnaques", "arnaquee", "arnaquer", "arnaqueuse", "arnaqueur", "escroquerie", "escroquee",
+        "escroc", "c est truque", "c est truquee", "c etait truque", "truque", "rigged", "scam", "scammed",
+        "c est du vol", "du vol", "voleuse", "rembourse", "remboursez", "rembourse moi", "je veux etre rembourse",
+        "je veux un remboursement",
+    };
+    private const int MaxScamTokens = 8;
+
     private static readonly string[] _youAreWrongWords = { "faux", "fake", "nope", "nimp", "wrong", "erreur" };
     private const int MaxDisagreementTokens = 8;
 

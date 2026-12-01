@@ -84,6 +84,7 @@ internal static partial class MessageCues
     private static bool IsShutUp(List<string> t)
     {
         if (t.Count is >= 2 and <= MaxChutAddressTokens && Squash(t[0]) == "chut" && _chutAddress.Contains(t[1])) return true;
+        if (t.Count <= MaxNotAskedTokens && FindPhrase(t, _notAskedPhrases, cancelAfter: false, cancelBefore: false)) return true;
         if (t.Count is 0 or > MaxShutUpTokens) return false;
         // A « non » opening the message refuses what she said, it doesn't negate the shush: « non,
         // tais-toi », « non mais tais-toi ».

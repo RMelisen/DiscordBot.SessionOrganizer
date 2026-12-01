@@ -63,6 +63,13 @@ public static class AnswerKinds
     public const string ShipTalk = "talked-about:ship";
     public const string Dig = "talked-about:dig";
     public const string PapaDig = "papa:dig";
+    // « demande à syncs », « syncs est du côté de @Luca », a laugh about her (TalkedAbout*Lines).
+    public const string Consulted = "talked-about:consulted";
+    public const string Sides = "talked-about:sides";
+    public const string PapaSides = "papa:sides";
+    public const string Laughed = "talked-about:laughed";
+    // One of her commands written as a message (« /visit syncs »): where to type it (TypedCommandLines).
+    public const string TypedCommand = "typed-command";
     // A reply under the morning hello struck by its fun fact (FunFactReactionLines).
     public const string FunFactReaction = "context:MorningHello:fun-fact";
 

@@ -3,6 +3,15 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.30.0 — 2026-12-01
+
+- SYNCS answers more of what is said to her: « on ne t'a rien demandé » and « je t'ai pas mentionnée » quiet her like « chut », « parle pour toi » is a riposte, « argument non validé » disagrees, and « quelle arnaque » or « c'est truqué » gets her defending the house.
+- A threat to « te désactiver » or « t'effacer » now reads as a threat to switch her off.
+- Her name in the chat gets a fitting answer when someone tells others to ask her, puts her on someone's side, or laughs about her.
+- One of her commands typed as a plain message (« /visit syncs ») gets a pointer to the real command.
+- A tag of SYNCS used mid-sentence to talk about her is answered as talk about her, not as a call.
+- `;visit @someone` works like `;pl visit @someone`, and SYNCS's name stands for her tag in the shortcuts: `;visit syncs` visits Ping-Qilin, `;pl syncs` shows her card.
+
 ## 8.29.1 — 2026-11-30
 
 - The reminder DM's « Travailler et fouiller » button no longer has an emoji, like « Travailler » beside it.

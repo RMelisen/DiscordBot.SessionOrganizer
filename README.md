@@ -48,7 +48,7 @@ sources in [`guide/`](guide/), linked from `/help`.
 | `/bribe favourite · shame` | Pay her off: 24 h as her favourite, or one `/shame` hit erased (100 cailloux, doubling with each bribe in the same week) | everyone |
 | `/shoutout bid · status` | Bid for a dedication in tomorrow's morning hello (bids close at 20:00; an outbid bid is refunded) | everyone |
 | `/jar give · status` | Pour cailloux into the server's jar; each goal reached unlocks a reward for everyone | everyone |
-| `;pl · ;pl @someone · ;pl visit @someone · ;forage [place] · ;work · ;daily` | Typed shortcuts, sent as a plain message: your card (or someone's), a visit, a forage (`;forage riviere`), a shift, the daily reward. `;pl forage`, `;pl work` and `;pl daily` work too | everyone |
+| `;pl · ;pl @someone · ;pl visit @someone · ;forage [place] · ;work · ;daily` | Typed shortcuts, sent as a plain message: your card (or someone's), a visit, a forage (`;forage riviere`), a shift, the daily reward. `;pl forage`, `;pl work` and `;pl daily` work too, `;visit @someone` is `;pl visit`, and SYNCS's name stands for her tag (`;visit syncs`) | everyone |
 | `/shame user:@someone` | Put someone on it | staff |
 | `/config` | Per-server settings, no redeploy | staff |
 | `/admin xp add · remove` | Manual XP adjustment | staff |

@@ -67,8 +67,9 @@ Everything aimed at her returns before the two ambient branches are reached.
 pet name → **reply context** → nice → greeting → **question / low effort** → **open answer** → reference roll → Tata warmth → fallback
 (`OwnerComebacks` for Papa; otherwise a fact line, or `Comebacks`). A mean reply
 from anyone else skips intents and context and is roasted, as it always was. **The mention path**
-runs the same streak gate, then specific intent → greeting → Tata warmth → question → fallback
-(`Interrogations`, or a fact line); Papa's mentions try his intent twin, then his pet
+runs the same streak gate, then specific intent → greeting → Tata warmth → question → her tag used as her
+name (talked about, `people.md`) → fallback (`Interrogations`, or a fact line), with a command written as a
+message read first of all, below the threat and the rescue; Papa's mentions try his intent twin, then his pet
 name, before `OwnerGreetings`. **The talked-about path** answers a specific intent too (« syncs, ça va ? »
 addresses her), before the greeting. Answering the content outranks Tata's warmth roll.
 

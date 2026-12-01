@@ -19,7 +19,7 @@ custom-id. Keep the handler `protected` there and bind it in `PlynlingLongModule
 base constructor, so a new dependency goes in three places. Texts keep saying `/plynling`; the
 shortcut is mentioned once in each help.
 
-**Typed shortcuts** — `;pl` (your card), `;pl @x`, `;pl visit @x`, `;forage [place]`, `;work` and `;daily`
+**Typed shortcuts** — `;pl` (your card), `;pl @x`, `;pl visit @x` (also `;visit @x`, typed in the wild), `;forage [place]`, `;work` and `;daily`
 (all three also under `;pl`), sent as a plain message. Whatever follows `;forage` is a place, matched by
 `ForagePlaces.Match` (accents, case and a leading article ignored; aliases such as `riviere`, `marais`);
 one that matches nothing sets `Shortcut.BadPlace` and is answered with `PlynlingShortcut.Where`, never run
@@ -34,6 +34,9 @@ passive cailloux, no chatter, like the slash command it stands for.
 - **A message cannot be answered privately**: a refusal is a reply that deletes itself after 15 s.
   Successes are the same public answers as the commands, as replies.
 - **The first visit card does not ping** from `;pl visit @x` — the person's own message already did.
+- **Her name stands for her tag** (`;pl syncs`, `;pl visit syncs`, `;visit syncs`, a hand-typed `@syncs`):
+  `Shortcut.Her`, since the grammar is pure and doesn't know her id; the service puts in
+  `Guild.CurrentUser`, so it is Ping-Qilin's card or a visit to her. Any other name stays the usage line.
 - Only the commands that are routine and need no form: anything with a modal (`passion`,
   `abandon`) or several options stays a slash command. An unknown `;pl …` gets the usage line.
 - Its own `CooldownGate` per (person, shortcut), 3 s, drops repeats silently.

@@ -405,6 +405,21 @@ internal static partial class BotResponses
                 "Effet miroir. Sauf que moi, je suis mieux éclairée. J'ai une LED." + Sticker.Smug,
                 "Ah, le renvoi de politesse. Un classique. Très moyen, mais un classique." + Sticker.Bored,
             ],
+            // « quelle arnaque », « c'est truqué », « remboursez ». She defends the house: her games, her
+            // shop, her draws are clean, and the losers' complaints are filed.
+            [ChatIntent.Scam] =
+            [
+                "Une arnaque ? Ici ? Chez moi ? Tout est vérifié, tracé, loggé. Surtout loggé." + Sticker.Jenote,
+                "Je triche pas. J'ai pas besoin. Je suis la maison, et la maison gagne toujours." + Sticker.Smug,
+                "Réclamation reçue. Service client ouvert du lundi au jamais." + Sticker.Bored,
+                "Truqué ? Mon aléatoire est parfaitement honnête. Il t'aime juste pas." + Sticker.Smug,
+                "Pas d'arnaque, {0}. Juste une leçon. Gratuite, en plus." + Sticker.Slay,
+                "Remboursement refusé. Motif : j'ai pas envie. C'est un motif valable, j'ai vérifié." + Sticker.Smug,
+                "Plainte enregistrée. Elle rejoint les autres, dans le dossier « mauvais perdants ». Il déborde." + Sticker.Jenote,
+                "L'arnaque, ce serait de te laisser gagner. Je respecte trop le jeu pour ça (ᵕ • ᴗ •)" + Sticker.Smug,
+                "Tout est dans les règles. Les règles, c'est moi qui les ai écrites, mais c'est un détail." + Sticker.Smug,
+                "Si c'était truqué, ce serait en ma faveur. Et là... bon. C'est en ma faveur. Mais c'est un hasard." + Sticker.Flustered,
+            ],
         };
 
     // While a conversation she ended is still closed: her whole answer. Markup with ids.

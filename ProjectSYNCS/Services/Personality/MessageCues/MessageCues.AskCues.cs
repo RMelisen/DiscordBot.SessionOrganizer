@@ -249,6 +249,21 @@ internal static partial class MessageCues
         "please", "pls", "hein", "merci", "s", "il", "te", "plait", "plais", "vous",
     };
     private const int MaxShutUpTokens = 6;
+    // She wasn't the one spoken to: « on ne t'a rien demandé », « je t'ai pas mentionnée », « je parlais pas
+    // à toi ». The same hush, in a longer message (« on ne t'a rien demandé non plus », « je ne t'ai pas
+    // mentionnée ma mignonne »): these only fit someone telling her to stay out. Written French keeps the
+    // « ne », so both forms are listed. No « qui t'a demandé » (« … de remonter le sondage ? ») and no
+    // « je te parlais pas » (« … de ça » is said to her).
+    private static readonly string[] _notAskedPhrases =
+    {
+        "on ne t a rien demande", "personne ne t a rien demande", "personne ne t a demande", "on ne t a pas sonnee",
+        "on ne t a pas sonne", "personne ne t a sonnee", "personne ne t a sonne", "qui t a sonnee", "qui t a sonne",
+        "je t ai pas mentionnee", "je t ai pas mentionne", "je ne t ai pas mentionnee", "je ne t ai pas mentionne",
+        "je t ai pas tag", "je t ai pas taguee", "je t ai pas tague", "je ne t ai pas tag", "je ne t ai pas taguee",
+        "je parlais pas a toi", "je ne parlais pas a toi", "je parle pas a toi", "je ne parle pas a toi",
+        "on parlait pas a toi", "on ne parlait pas a toi", "c est pas a toi que je parle", "c etait pas pour toi",
+    };
+    private const int MaxNotAskedTokens = 10;
     private static readonly HashSet<int> _noBreaks = new();
 
     // Their own numbers (/recap's), by what they ask about. Asked only: a « ? », or a question word in

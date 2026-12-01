@@ -310,6 +310,15 @@ public static class ChatRequestChecks
                 ("syncs a ship Luca et Sandra", "None"), ("le ship de syncs était nul", "None"), ("le bot syncs fait des ships", "None"),
                 ("syncs on la ship avec wall-e ?", "Ship"), ("shippez syncs avec quelqu'un", "Ship"), ("syncs est en couple avec quokka ?", "Ship"),
                 ("c'est quoi la version de syncs ?", "None"), ("je vais ajouter un truc à syncs", "WorkOnHer"), ("je code syncs", "WorkOnHer"),
+                // From /debug answers: consulted, put on a side, laughed about. A past « demandé » reports,
+                // and a laugh in a long message is about anything.
+                ("Demande a syncs", "Consulted"), ("demandez à SYNCS, elle saura", "Consulted"), ("syncs saura", "Consulted"),
+                ("on demande à syncs ?", "Consulted"), ("j'ai demandé à syncs hier", "None"), ("il a déjà demandé à syncs", "None"),
+                ("Syncs est du côté de <@324768221372743681>", "Sides"), ("syncs est dans mon camp", "Sides"),
+                ("syncs me donne raison", "Sides"), ("syncs elle est de mon côté", "Sides"), ("syncs joue avec moi", "None"),
+                ("syncs est pas de ton côté", "None"),
+                ("Bahahaha la réaction de Syncs", "Laughed"), ("la tête de syncs 😂", "Laughed"),
+                ("mdr hier soir on a joué jusqu'à 3h et après on a parlé de syncs et de tout le reste avec Luca", "None"),
             })
             {
                 var got = readNameTalk.Invoke(null, new object[] { text })!.ToString();

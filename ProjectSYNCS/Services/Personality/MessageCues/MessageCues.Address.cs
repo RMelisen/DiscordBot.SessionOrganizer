@@ -126,6 +126,15 @@ internal static partial class MessageCues
     }
 
     /// <summary>
+    /// The message with her own tag written as her name, so a tag mid-sentence reads like « syncs »
+    /// (« ni à @SYNCS » is « ni à syncs »): <see cref="AddressesHer"/> and <see cref="ReadNameTalk"/> then
+    /// tell a call from talk about her. Other tags are left alone.
+    /// </summary>
+    public static string TagAsName(string content, ulong selfId) =>
+        _mentionId.Replace(content ?? string.Empty,
+            m => !m.Groups["role"].Success && m.Groups["id"].Value == selfId.ToString() ? " syncs " : m.Value);
+
+    /// <summary>
     /// The same for Papa's pet names (<see cref="ReadPetName"/>): « ma framboise, ça va ? » is said
     /// to her, « ma fille a planté le bot » and « je joue avec ma fille » are not.
     /// </summary>

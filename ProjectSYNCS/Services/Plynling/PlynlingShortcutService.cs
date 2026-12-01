@@ -7,7 +7,7 @@ using ProjectSYNCS.Helpers;
 
 namespace ProjectSYNCS.Services;
 
-// The typed shortcuts (Helpers/Plynling/PlynlingShortcut): ;pl, ;pl @x, ;pl visit @x, ;forage,
+// The typed shortcuts (Helpers/Plynling/PlynlingShortcut): ;pl, ;pl @x, ;pl visit @x (or ;visit @x), ;forage,
 // ;work and ;daily. Each runs the code its slash command runs (PlynlingModule.ViewLineAsync, BuildCardAsync,
 // ForageReply and OpenVisitAsync, EconomyModule.WorkReply and DailyReply) and posts the same answer as a reply,
 // so the two entry points cannot drift.
@@ -52,6 +52,8 @@ public sealed class PlynlingShortcutService
         // Guild-only, like the commands: a wallet and a Plynling belong to one server.
         if (message.Channel is not SocketGuildChannel channel) return false;
         if (PlynlingShortcut.Parse(message.Content) is not { } shortcut) return false;
+        // Her name for her tag (« ;pl visit syncs »): her Ping-Qilin, like « ;pl visit @SYNCS ».
+        if (shortcut.Her) shortcut = shortcut with { UserId = channel.Guild.CurrentUser.Id, Her = false };
         if (!_repeat.TryClaim((message.Author.Id, shortcut.Kind))) return true;
 
         var success = true;
@@ -139,8 +141,10 @@ public sealed class PlynlingShortcutService
             await RefuseAsync(message, PlynlingShortcut.VisitWho);
             return;
         }
-        // OpenVisitAsync needs to know whether the host is a bot; a mention always carries the user.
-        IUser? host = message.MentionedUsers.FirstOrDefault(u => u.Id == id) ?? guild.GetUser(id);
+        // OpenVisitAsync needs to know whether the host is a bot; a mention always carries the user, and her
+        // name (Shortcut.Her) is her own.
+        IUser? host = message.MentionedUsers.FirstOrDefault(u => u.Id == id)
+                      ?? (id == guild.CurrentUser.Id ? guild.CurrentUser : guild.GetUser(id));
         if (host is null)
         {
             await RefuseAsync(message, PlynlingText.NoneFor(id));

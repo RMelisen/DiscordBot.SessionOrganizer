@@ -61,6 +61,10 @@ namespace ProjectSYNCS.Services;
 //     OwnerWorksOnHerLines ..... Papa announcing tests or an update on her
 //     TalkedAboutShipLines ..... ship talk about her, untagged
 //     TalkedAboutDigLines ...... a dig behind her back that isn't an insult
+//     TalkedAboutConsultedLines  « demande à syncs », « syncs saura »
+//     TalkedAboutSidesLines · OwnerSidesLines « syncs est du côté de @Luca »
+//     TalkedAboutLaughLines .... a laugh about her, untagged
+//     TypedCommandLines ........ « /visit syncs »: one of her commands written as a message
 //
 //   [Replies.Week] The week in her greetings and goodbyes (GreetingLines, ClockIntentLines)
 //     WeekGreetingLines · WeekGoodbyeLines .......... keyed by WeekMoment: Monday morning, Friday evening…
