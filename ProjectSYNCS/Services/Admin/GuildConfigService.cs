@@ -32,7 +32,8 @@ public sealed record GuildConfig(
     ulong LevelUpChannelId,
     ulong ConfessChannelId,
     ulong FreeGamesChannelId,
-    IReadOnlyDictionary<string, bool> Features)
+    IReadOnlyDictionary<string, bool> Features,
+    IReadOnlyList<LevelRoleTier> LevelRoles)
 {
     /// <summary>Whether a feature is on here: staff's choice, else its default (ServerFeatures).</summary>
     public bool IsOn(string feature, ulong guildId) => ServerFeatures.IsOn(Features, feature, guildId);
@@ -40,7 +41,7 @@ public sealed record GuildConfig(
     /// <summary>What an unconfigured guild looks like — nothing set, nothing added.</summary>
     public static readonly GuildConfig Empty = new(0, 0, 0,
         new HashSet<ulong>(), new HashSet<ulong>(), new HashSet<ulong>(), 0, 0, 0, 0, 0, 0, 0, 0,
-        new Dictionary<string, bool>());
+        new Dictionary<string, bool>(), Array.Empty<LevelRoleTier>());
 }
 
 // Per-guild settings an admin can change at runtime, and the cache that makes them
@@ -112,6 +113,10 @@ public sealed class GuildConfigService
             var features = await db.GuildFeatureSettings
                 .Where(f => f.GuildId == guildId)
                 .ToDictionaryAsync(f => f.Feature, f => f.Enabled);
+            var levelRoles = await db.GuildLevelRoles
+                .Where(r => r.GuildId == guildId)
+                .Select(r => new LevelRoleTier(r.Level, r.RoleId))
+                .ToListAsync();
 
             loaded = new GuildConfig(
                 settings?.ModeratorRoleId ?? 0,
@@ -126,7 +131,8 @@ public sealed class GuildConfigService
                 settings?.LevelUpChannelId ?? 0,
                 settings?.ConfessChannelId ?? 0,
                 settings?.FreeGamesChannelId ?? 0,
-                features);
+                features,
+                LevelRoles.Sorted(levelRoles));
         }
         catch (Exception ex)
         {
@@ -255,6 +261,27 @@ public sealed class GuildConfigService
             if (roleId != 0)
                 s.QuizCrownedWeek = Math.Max(s.QuizCrownedWeek, QuizCrown.RewardedWeekStart(DateTimeOffset.UtcNow));
         });
+
+    /// <summary>Gives tier <paramref name="level"/> its role, adding the tier or replacing its role.</summary>
+    public async Task SetLevelRoleAsync(ulong guildId, int level, ulong roleId)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var row = await db.GuildLevelRoles.FirstOrDefaultAsync(r => r.GuildId == guildId && r.Level == level);
+        if (row is null)
+            db.GuildLevelRoles.Add(new GuildLevelRole { GuildId = guildId, Level = level, RoleId = roleId });
+        else
+            row.RoleId = roleId;
+        await db.SaveChangesAsync();
+
+        Invalidate(guildId);
+    }
+
+    /// <summary>Removes tier <paramref name="level"/>. Returns false if there was none.</summary>
+    public Task<bool> RemoveLevelRoleAsync(ulong guildId, int level) =>
+        RemoveRowAsync(guildId, db => db.GuildLevelRoles,
+            r => r.GuildId == guildId && r.Level == level);
 
     /// <summary>Records the week whose crown was just announced (QuizCrownService).</summary>
     public Task SetQuizCrownedWeekAsync(ulong guildId, int weekStart) =>

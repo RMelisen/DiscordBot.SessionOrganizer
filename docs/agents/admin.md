@@ -69,6 +69,7 @@ guide.**
 A flat `/config show` (a static Components V2 card, `ConfigCards.Build`) plus one subgroup per
 setting: `excluded-channels add|remove`, `idle-channels add|remove`, `shame-voters add|remove`,
 `moderator-role set|clear`, `plynling-role create|set|clear`, `quiz-role create|set|clear`,
+`level-roles create|set|list|clear` (see `xp.md`, *Level roles*),
 `game-channel set|clear`,
 `main-channel set|clear`, `quiz-channel set|clear`, `bots-channel set|clear`, `levelup-channel set|clear`,
 `confess-channel set|clear`, `freegames-channel set|clear`, `feature enable|disable`, and the flat
@@ -77,7 +78,9 @@ Discord's maximum nesting. (`/shame` is flat only because it had to stay invokab
 needs that.) Every handler goes through `ConfigModule.BeginAsync` (`IsStaff`, then an ephemeral
 defer); no `[DefaultMemberPermissions]`, same reason as `/admin`. `ConfigModule` is a partial over
 `Commands/Admin/ConfigModule/` (the class and shared helpers, `.Lists`, `.Roles`, `.Channels`,
-`.Setup`, `.Features`); `/config` has 16 of Discord's 25 top-level children.
+`.Setup`, `.Features`, `.LevelRoles`); `/config` has 17 of Discord's 25 top-level children.
+**`/config show`'s worst case is within ~30 characters of the 4000 cap** (checks section 72): a new
+section has to be a short line, with its detail in a command of its own (`level-roles list`).
 
 ### `/config setup`, the health check, the hello card
 
@@ -133,7 +136,10 @@ defer); no `[DefaultMemberPermissions]`, same reason as `/admin`. `ConfigModule`
   permissions, and its reply says how many will gain and lose it. `create` makes a mentionable,
   permission-less role and refuses while a configured role still exists (no orphan from a second
   click). `clear` only stops managing it: it touches no member and deletes nothing. After creation
-  she never edits the role — name, colour and position are staff's.
+  she never edits the role — name, colour and position are staff's. The level tiers (`xp.md`) use the
+  same create / set; **no role is mirrored by two rules**: a tier refuses the Plynling, quiz and
+  moderator roles and another tier's, and `plynling-role` / `quiz-role set` (and the setup's role
+  pick) refuse a tier's role (`ConfigModule.LevelTierOwning`).
 
 **Main and idle channels are per server.** `MorningGreetingService.MainChannelIdAsync` /
 `MainChannelOf(config, guildId)` is the one resolver (morning, ambient, weekend poll, welcome's

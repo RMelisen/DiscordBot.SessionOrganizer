@@ -7,7 +7,8 @@ namespace ProjectSYNCS.Commands;
 
 // /config show — one Components V2 card, a section per setting. Static and Context-free, so
 // its size is checkable without a gateway: 1 container + 1 title + 16 × (separator + text)
-// = 34 of the 40 components. The checks build it and measure the text too (4000 per message).
+// = 34 of the 40 components. The checks build it and measure the text too (4000 per message): the
+// worst case is within a few dozen characters of it, so a new section has to be short or move text out.
 //
 // Every list shows its hardcoded part and its configured part apart: only one of them can
 // be edited, and merging them would invite someone to remove a hardcoded entry and be
@@ -23,9 +24,11 @@ public static class ConfigCards
     /// <param name="quizRoleProblem">Same, for the Grosse tête role.</param>
     /// <param name="health">ServerHealth's lines for this server.</param>
     /// <param name="unset">What is not set here yet (ServerHealth.Unset).</param>
+    /// <param name="levelRoleProblems">Why she can't manage a level tier's role, by level; the tiers she can are absent.</param>
     public static MessageComponent Build(GuildConfig config, bool isHomeGuild, bool defaultGameChannelHere,
         bool defaultBotsChannelHere, string? plynlingRoleProblem, string? quizRoleProblem,
-        IReadOnlyList<HealthLine> health, IReadOnlyList<string> unset)
+        IReadOnlyList<HealthLine> health, IReadOnlyList<string> unset,
+        IReadOnlyDictionary<int, string>? levelRoleProblems = null)
     {
         var container = new ContainerBuilder()
             .WithAccentColor(Color.Purple)
@@ -49,6 +52,8 @@ public static class ConfigCards
             config.QuizRoleId == 0
                 ? "> *non configuré : pas de couronne*"
                 : $"> <@&{config.QuizRoleId}>" + (quizRoleProblem is null ? "" : $"\n> ⚠️ {quizRoleProblem}"));
+
+        Section(container, LevelRolesText(config.LevelRoles, levelRoleProblems));
 
         // The hardcoded parts exist on the home server only: elsewhere a « Par défaut » line
         // would list home people and home channels that mean nothing here.
@@ -125,6 +130,40 @@ public static class ConfigCards
         bool noMain = config.MainChannelId == 0 && !isHomeGuild;
         if (noMain && on.Any(f => f.NeedsMainChannel))
             sb.Append("\n> ⚠️ Sans salon principal : ").Append(Names(on.Where(f => f.NeedsMainChannel))).Append(" ne font rien.");
+        return sb.ToString();
+    }
+
+    // Counts only: the card's worst case sits near its 4000 characters, so the levels, roles and
+    // problems themselves are in /config level-roles list (LevelRolesList).
+    private static string LevelRolesText(IReadOnlyList<LevelRoleTier> tiers, IReadOnlyDictionary<int, string>? problems)
+    {
+        const string head = "**Rôles de niveau** — `/config level-roles list`\n> ";
+        if (tiers.Count == 0) return head + "*aucun palier*";
+        string count = tiers.Count == 1 ? "1 palier" : $"{tiers.Count} paliers";
+        int broken = problems?.Count ?? 0;
+        return broken == 0 ? head + count
+            : head + count + (broken == 1 ? " · ⚠️ 1 ne marche pas" : $" · ⚠️ {broken} ne marchent pas");
+    }
+
+    /// <summary>
+    /// /config level-roles list: one line per tier, then each problem once with the tiers it hits (a
+    /// missing « Gérer les rôles » hits them all). A plain message, held under 2000 by the checks.
+    /// </summary>
+    public static string LevelRolesList(IReadOnlyList<LevelRoleTier> tiers, IReadOnlyDictionary<int, string> problems)
+    {
+        if (tiers.Count == 0)
+            return "Aucun palier pour l'instant. `/config level-roles create` ou `set` en ajoute un (ᵕ • ᴗ •)";
+
+        // No band on each line: 30 tiers at their worst would pass 2000. The order says it.
+        var sb = new StringBuilder("**Rôles de niveau** — un seul à la fois : chaque palier remplace le précédent");
+        foreach (var tier in tiers)
+            sb.Append($"\n> Niveau {tier.Level} → <@&{tier.RoleId}>");
+        foreach (var group in problems.OrderBy(p => p.Key).GroupBy(p => p.Value))
+        {
+            var levels = group.Select(p => p.Key).ToList();
+            sb.Append(levels.Count == 1 ? $"\n⚠️ Niveau {levels[0]} : " : $"\n⚠️ Niveaux {string.Join(", ", levels)} : ")
+              .Append(group.Key);
+        }
         return sb.ToString();
     }
 

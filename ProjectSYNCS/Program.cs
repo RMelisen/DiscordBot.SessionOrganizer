@@ -126,6 +126,7 @@ var host = Host.CreateDefaultBuilder(args)
         // owners say who should hold each role.
         services.AddSingleton<RoleMirror>();
         services.AddSingleton<PlynlingRoleService>();
+        services.AddSingleton<LevelRoleService>();
 
         // Personality / chat behaviour collaborators (singletons: they hold
         // in-memory state like the breakdown cooldown).
@@ -229,6 +230,8 @@ var host = Host.CreateDefaultBuilder(args)
         // Same shape: the host runs its hourly loop, /debug sweep runs a pass on demand.
         services.AddSingleton<PlynlingSweepService>();
         services.AddHostedService(sp => sp.GetRequiredService<PlynlingSweepService>());
+        // The level roles' hourly catch-up (the level-up hook does the rest).
+        services.AddHostedService<LevelRoleSweepService>();
         services.AddHostedService<ApplicationEmojiService>();
         services.AddHostedService<PlynlingMascotService>();
         services.AddHostedService<GuildHelloService>();

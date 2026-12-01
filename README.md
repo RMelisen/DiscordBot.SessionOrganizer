@@ -345,6 +345,8 @@ Vocal leaderboard stays honest about time actually spent.
 - Crossing a level gets an unprompted card in her own voice: your avatar, the levels
   you went from and to, and a line she picks herself. Earned in voice, it's announced
   in that voice channel's own text chat rather than in the server's main one.
+- **Level roles**: staff can tie a role to a level (`/config level-roles`). Reaching it gives
+  you the role along with the card, and the next tier's role replaces it.
 
 Both surfaces are built with Discord's *Components V2* rather than embeds, so nothing
 is rendered or uploaded — Discord loads the faces itself.
@@ -734,6 +736,9 @@ is gone).
     without touching anyone;
   - `quiz-role create|set|clear` — the « Grosse tête de la semaine » role, handed every Monday to
     last week's best quiz answerer; no role, no crown;
+  - `level-roles create|set|list|clear` — a role per level tier (up to 30), one at a time: a member
+    holds the highest tier they've reached, and loses it on reaching the next. Swapped at each
+    level-up, and re-checked hourly;
   - `main-channel set|clear` and `idle-channels add|remove` — her morning hello and night life, and
     the channels that must all be quiet before she talks into the silence (the home server has
     defaults; elsewhere the main channel must be set for those features).

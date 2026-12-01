@@ -55,6 +55,7 @@ public class AppDbContext : DbContext
     public DbSet<GuildIdleChannel> GuildIdleChannels => Set<GuildIdleChannel>();
     public DbSet<GuildShameVoter> GuildShameVoters => Set<GuildShameVoter>();
     public DbSet<GuildFeatureSetting> GuildFeatureSettings => Set<GuildFeatureSetting>();
+    public DbSet<GuildLevelRole> GuildLevelRoles => Set<GuildLevelRole>();
     public DbSet<MemberWarning> MemberWarnings => Set<MemberWarning>();
     public DbSet<MemberDailyStat> MemberDailyStats => Set<MemberDailyStat>();
     public DbSet<Giveaway> Giveaways => Set<Giveaway>();
@@ -354,6 +355,15 @@ public class AppDbContext : DbContext
         {
             e.Property(x => x.GuildId).HasConversion<long>();
             e.HasIndex(x => new { x.GuildId, x.Feature }).IsUnique();
+        });
+
+        modelBuilder.Entity<GuildLevelRole>(e =>
+        {
+            e.Property(x => x.GuildId).HasConversion<long>();
+            e.Property(x => x.RoleId).HasConversion<long>();
+            // One role per tier, and one tier per role: two tiers mirroring one role would fight.
+            e.HasIndex(x => new { x.GuildId, x.Level }).IsUnique();
+            e.HasIndex(x => new { x.GuildId, x.RoleId }).IsUnique();
         });
 
         modelBuilder.Entity<AnonymousConfession>(e =>

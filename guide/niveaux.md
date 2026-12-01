@@ -90,6 +90,10 @@ La carte, la voilà. Ton avatar à droite, ma petite phrase au milieu.
 
 L'XP gagnée n'est jamais reprise : retirer une réaction ne t'enlève rien.
 
+### Les rôles de niveau
+
+Le staff peut attacher un **rôle** à certains niveaux (par exemple le 5, le 10 et le 20). Dès que tu atteins l'un d'eux, je te donne son rôle, en même temps que la carte. Tu n'en as **qu'un à la fois** : en arrivant au niveau 10, tu échanges le rôle du 5 contre celui du 10. Si tu quittes le serveur et que tu reviens, je te le rends dans l'heure.
+
 ## `/level`
 
 Ta carte de niveau, visible par tout le salon.

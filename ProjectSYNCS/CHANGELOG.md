@@ -3,6 +3,12 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.31.0 — 2026-12-01
+
+- Level roles: staff can tie a role to a level with `/config level-roles create|set|list|clear` (up to 30 tiers). Members hold the role of the highest tier they've reached: SYNCS swaps it for the next tier's at the level-up, and checks everyone again every hour. Clearing a tier, or giving it another role, takes the old role off everyone who has it.
+- `/admin xp` adjustments move the level roles too, removals included.
+- `/config show` counts the level tiers and flags the ones she can't manage.
+
 ## 8.30.1 — 2026-12-01
 
 - SYNCS reads the new chat cues more finely: « tu triches », « les dés sont pipés » and « rends-moi mes cailloux » are complaints too, while « je te rembourse demain » and « du vol plané » no longer are.

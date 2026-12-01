@@ -255,6 +255,23 @@ public class XpService
         return new XpRank(ahead + 1, row.TotalXp, LevelCurve.LevelForXp(row.TotalXp));
     }
 
+    /// <summary>Everyone in this guild who has reached <paramref name="level"/> (the level roles).</summary>
+    /// <summary>
+    /// Everyone in this guild whose level is at least <paramref name="from"/> and below
+    /// <paramref name="until"/> (no end when null): one level tier's band.
+    /// </summary>
+    public async Task<HashSet<ulong>> GetMembersInLevelBandAsync(ulong guildId, int from, int? until)
+    {
+        // Level 0 is everyone, row or not; a tier never sits there (its option starts at 1).
+        long low = Math.Max(1, LevelCurve.ThresholdForLevel(from));
+        long high = until is { } u ? LevelCurve.ThresholdForLevel(u) : long.MaxValue;
+        var ids = await _db_context.MemberXps.AsNoTracking()
+            .Where(x => x.GuildId == guildId && x.TotalXp >= low && x.TotalXp < high)
+            .Select(x => x.UserId)
+            .ToListAsync();
+        return ids.ToHashSet();
+    }
+
     // The levels of a handful of people (/teams' balanced mode). Anyone without a row is level 0.
     public async Task<Dictionary<ulong, int>> GetLevelsAsync(ulong guildId, IReadOnlyCollection<ulong> userIds)
     {

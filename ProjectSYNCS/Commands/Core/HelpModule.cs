@@ -151,7 +151,8 @@ public class HelpModule : SyncsModuleBase
                 "**`/admin warn`** · **`/admin warnings`** · **`/admin unwarn`** — Avertissements, reçus en DM.\n" +
                 "**`/admin mute|unmute`** — Exclusion temporaire.\n" +
                 "**`/config setup`** · **`/config feature`** — Me mettre en place : salons, rôles, ce que je fais de moi-même. " +
-                "**`/config show`** — Les réglages, et ce qui me manque ici.\n" +
+                "**`/config show`** — Les réglages, et ce qui me manque ici. " +
+                "**`/config level-roles`** — Des rôles donnés selon le niveau.\n" +
                 "**`/health`** — Mon bilan de santé : température, mémoire, connexion, pannes.\n" +
                 "**`/help`** — Affiche ce message.")
             .WithFooter($"Project S.Y.N.C.S. v{AppInfo.Version}")

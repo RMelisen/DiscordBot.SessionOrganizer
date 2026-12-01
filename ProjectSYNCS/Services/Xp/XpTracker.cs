@@ -25,6 +25,7 @@ internal sealed class XpTracker
     private readonly PlynlingAnnouncer _announcer;
     private readonly ILogger<XpTracker> _logger;
     private readonly ActivityCounter _activity;
+    private readonly LevelRoleService _levelRoles;
 
     // Tuning knobs, not load-bearing — easy to retune without touching the logic
     // that uses them.
@@ -89,8 +90,10 @@ internal sealed class XpTracker
         GuildConfigService config,
         HerMessages herMessages,
         PlynlingAnnouncer announcer,
-        ILogger<XpTracker> logger, ActivityCounter activity)
+        ILogger<XpTracker> logger, ActivityCounter activity,
+        LevelRoleService levelRoles)
     {
+        _levelRoles = levelRoles;
         _activity = activity;
         _announcer = announcer;
         _client = client;
@@ -260,7 +263,12 @@ internal sealed class XpTracker
             await GrantPassivePebblesAsync(scope, guildId, userId);
 
             if (newLevel > oldLevel)
+            {
                 await AnnounceAsync(guildId, channel, userId, oldLevel, newLevel, knownUser);
+                // After the card: the role is the lesser news. Never throws.
+                if (_client.GetGuild(guildId) is { } guild)
+                    await _levelRoles.SyncMemberAsync(guild, userId, newLevel);
+            }
         }
         catch (Exception ex)
         {

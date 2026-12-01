@@ -76,6 +76,48 @@ public static class MultiServerChecks
         Health();
         Cards();
         Features();
+        LevelTiers();
+    }
+
+    // ---- Level roles (LevelRoles): one tier at a time, the bands, the conflicts, the cap ----------------
+
+    private static void LevelTiers()
+    {
+        var five = new LevelRoleTier(5, 1);
+        var ten = new LevelRoleTier(10, 2);
+        var tiers = LevelRoles.Sorted(new[] { ten, five });
+        Expect(tiers[0].Level == 5 && tiers[1].Level == 10, "level roles: sorted by level");
+
+        Expect(LevelRoles.Held(tiers, 4) is null, "level roles: below every tier, no role");
+        Expect(LevelRoles.Held(tiers, 5) == five && LevelRoles.Held(tiers, 9) == five, "level roles: the 5 role from 5 to 9");
+        Expect(LevelRoles.Held(tiers, 10) == ten && LevelRoles.Held(tiers, 400) == ten, "level roles: the top tier has no end");
+        Expect(!LevelRoles.ShouldHold(tiers, five, 10) && LevelRoles.ShouldHold(tiers, ten, 10),
+            "level roles: reaching the next tier swaps the role (they don't stack)");
+        Expect(LevelRoles.Band(tiers, five) == (5, 10) && LevelRoles.Band(tiers, ten) == (10, null),
+            "level roles: a band runs to the next tier, excluded");
+        Expect(LevelRoles.Below(tiers, 10) == five && LevelRoles.Below(tiers, 5) is null && LevelRoles.Below(tiers, 7) == five,
+            "level roles: the tier below a level");
+
+        // The band's XP edges are the curve's thresholds: the last XP of level 9 is still the 5 role.
+        long nine = LevelCurve.ThresholdForLevel(10) - 1;
+        Expect(LevelRoles.ShouldHold(tiers, five, LevelCurve.LevelForXp(nine))
+               && LevelRoles.ShouldHold(tiers, ten, LevelCurve.LevelForXp(nine + 1)),
+            "level roles: the band edge falls on the level threshold");
+
+        Expect(LevelRoles.Conflict(tiers, 20, 2, 0, 0, 0) is not null, "level roles: a role owned by another tier is refused");
+        Expect(LevelRoles.Conflict(tiers, 10, 2, 0, 0, 0) is null, "level roles: re-setting a tier to its own role is fine");
+        Expect(LevelRoles.Conflict(tiers, 20, 9, 9, 0, 0) is not null, "level roles: the Plynling role is refused");
+        Expect(LevelRoles.Conflict(tiers, 20, 9, 0, 9, 0) is not null, "level roles: the quiz role is refused");
+        Expect(LevelRoles.Conflict(tiers, 20, 9, 0, 0, 9) is not null, "level roles: the moderator role is refused");
+        Expect(LevelRoles.Conflict(tiers, 20, 9, 0, 0, 0) is null, "level roles: a free role at a new level is fine");
+
+        var full = Enumerable.Range(1, LevelRoles.MaxTiers).Select(i => new LevelRoleTier(i, (ulong)i)).ToList();
+        Expect(LevelRoles.CapRefusal(full, 400) is not null, "level roles: no tier past the cap");
+        Expect(LevelRoles.CapRefusal(full, 3) is null, "level roles: replacing a tier's role fits at the cap");
+
+        var config = GuildConfig.Empty with { LevelRoles = tiers };
+        Expect(ConfigModule.LevelTierOwning(config, 2) is not null && ConfigModule.LevelTierOwning(config, 9) is null,
+            "level roles: the Plynling and quiz roles refuse a tier's role, and only that");
     }
 
     // ---- Feature switches (ServerFeatures) and the morning state file -----------------------------------
@@ -175,15 +217,27 @@ public static class MultiServerChecks
 
     private static void Cards()
     {
-        // The worst /config show: every slot broken, both roles broken, everything unset, six of each list.
+        // The worst /config show: every slot broken, both roles broken, everything unset, six of each list,
+        // every level tier set and broken.
         var broken = ServerHealth.Judge(
             Enum.GetValues<HealthSlot>().Select(s => new SlotFacts(s, 100_000_000_000_000_000UL + (ulong)s, true, ChannelNeed.View)).ToList(),
             new GuildFacts(false, true,
                 "Ce rôle est au-dessus du mien, ou au même niveau : monte mon rôle plus haut dans la liste (Paramètres du serveur → Rôles).",
                 true, RoleMirrorRules.NoManageRoles));
         var everything = Enum.GetValues<HealthSlot>().Select(s => ServerHealth.LabelOf(s).ToLowerInvariant()).Append("rôle modérateur").ToList();
+        // Every tier, each of its own problem kind, with the longest ids.
+        var problems = new[]
+        {
+            RoleMirrorRules.Refusal(RoleFacts.Missing, new BotFacts(true, 99), false, "level-roles")!,
+            RoleMirrorRules.Refusal(new RoleFacts(true, false, true, 1, 0), new BotFacts(true, 99), false, "level-roles")!,
+            RoleMirrorRules.NoManageRoles,
+            RoleMirrorRules.Refusal(new RoleFacts(true, false, false, 99, 0), new BotFacts(true, 1), false, "level-roles")!,
+        };
+        var tierProblems = Enumerable.Range(0, LevelRoles.MaxTiers)
+            .ToDictionary(i => LevelRoles.MaxLevel - i, i => problems[i % problems.Length]);
         var config = GuildConfig.Empty with
         {
+            LevelRoles = LevelRoles.Sorted(tierProblems.Keys.Select(l => new LevelRoleTier(l, 400_000_000_000_000_000UL + (ulong)l))),
             ShameVoters = Enumerable.Range(1, 6).Select(i => 100_000_000_000_000_000UL + (ulong)i).ToHashSet(),
             ExcludedChannels = Enumerable.Range(1, 6).Select(i => 200_000_000_000_000_000UL + (ulong)i).ToHashSet(),
             IdleChannels = Enumerable.Range(1, 6).Select(i => 300_000_000_000_000_000UL + (ulong)i).ToHashSet(),
@@ -191,13 +245,17 @@ public static class MultiServerChecks
         foreach (var home in new[] { true, false })
         {
             var where = home ? "home" : "elsewhere";
-            var card = ConfigCards.Build(config, home, home, home, "x", "y", broken, everything);
+            var card = ConfigCards.Build(config, home, home, home, "x", "y", broken, everything, tierProblems);
             int count = card.Components.Sum(Count);
             int text = card.Components.Sum(TextLength);
             Expect(count <= 40, $"/config show ({where}): {count} of 40 components");
             Expect(text <= 4000, $"/config show ({where}): {text} of 4000 characters");
             Console.WriteLine($"/config show at worst ({where}): {count} components, {text} characters");
         }
+
+        var list = ConfigCards.LevelRolesList(config.LevelRoles, tierProblems);
+        Expect(list.Length <= 2000, $"/config level-roles list at worst: {list.Length} of 2000 characters");
+        Console.WriteLine($"/config level-roles list at worst: {list.Length} characters");
 
         var view = new SetupView(new Dictionary<HealthSlot, ulong> { [HealthSlot.Game] = 1, [HealthSlot.Quiz] = 2 },
             3, 0, 0, broken, everything,

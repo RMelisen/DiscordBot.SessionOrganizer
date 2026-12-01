@@ -51,7 +51,7 @@ Idempotent through the flag, one unit per Plynling in its own `try`. See `plynli
 
 ## Background loops
 
-Seventeen `BackgroundService` loops, each with **its own interval on purpose** — never share one:
+Eighteen `BackgroundService` loops, each with **its own interval on purpose** — never share one:
 
 - `ReminderService` (5 min, load-bearing — see scheduling).
 - `PersonalReminderService` (1 min, `/remindme` — see scheduling).
@@ -63,6 +63,7 @@ Seventeen `BackgroundService` loops, each with **its own interval on purpose** �
 - `LotteryDrawService` (1 min, the weekly `/arcade lottery` draw — see arcade).
 - `QuizMasterService` (1 min, see quiz).
 - `PlynlingSweepService` (hourly).
+- `LevelRoleSweepService` (hourly, first pass 10 min after start — the level roles; see xp).
 - `PiHealthService` (2 min — the Pi's temperature, how the last run ended, gateway outages; see
   `personality/ambient.md`, *Her body*).
 - `WeekendPollService` (15 min, her Wednesday poll; see scheduling).

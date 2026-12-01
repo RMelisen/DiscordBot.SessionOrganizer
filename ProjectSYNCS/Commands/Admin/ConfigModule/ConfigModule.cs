@@ -75,13 +75,22 @@ public partial class ConfigModule : SyncsModuleBase
             : RoleMirror.Problem(Context.Guild, Context.Guild.GetRole(config.QuizRoleId), adopting: false, RoleKind.QuizCrown);
 
         var (health, unset) = ServerHealthProbe.Check(Context.Guild, config);
-
         await FollowupAsync(
             components: ConfigCards.Build(config, Context.Guild.Id == HomeGuild.Id, defaultGameHere, defaultBotsHere,
-                roleProblem, quizRoleProblem, health, unset),
+                roleProblem, quizRoleProblem, health, unset, LevelRoleProblems(Context.Guild, config)),
             flags: MessageFlags.ComponentsV2,
             ephemeral: true,
             allowedMentions: AllowedMentions.None);
+    }
+
+    /// <summary>Why she can't manage each level tier's role, by level (the tiers she can are absent).</summary>
+    internal static Dictionary<int, string> LevelRoleProblems(SocketGuild guild, GuildConfig config)
+    {
+        var problems = new Dictionary<int, string>();
+        foreach (var tier in config.LevelRoles)
+            if (RoleMirror.Problem(guild, guild.GetRole(tier.RoleId), adopting: false, RoleKind.LevelTier(tier.Level)) is { } problem)
+                problems[tier.Level] = problem;
+        return problems;
     }
 
     // ---- The mirrored roles (Plynling, Grosse tête) ----
@@ -165,10 +174,16 @@ public partial class ConfigModule : SyncsModuleBase
         mirror.StartMirror(FirstPassDelay, () => mirror.MirrorGuildAsync(guild, setup.Kind, roleId, setup.LoadHolders));
     }
 
+    /// <param name="conflict">Why this role is someone else's already (another mirror owns it), or null.</param>
     internal static async Task SetManagedRoleAsync(SocketInteractionContext context, RoleMirror mirror,
-        ManagedRole setup, IRole role, string doneLead)
+        ManagedRole setup, IRole role, string doneLead, string? conflict = null)
     {
         var guild = context.Guild;
+        if (conflict is not null)
+        {
+            await SayAsync(context, conflict);
+            return;
+        }
         if (RoleMirror.Problem(guild, guild.GetRole(role.Id), adopting: true, setup.Kind) is { } problem)
         {
             await SayAsync(context, problem);
@@ -181,6 +196,15 @@ public partial class ConfigModule : SyncsModuleBase
         var roleId = role.Id;
         mirror.StartMirror(TimeSpan.Zero, () => mirror.MirrorGuildAsync(guild, setup.Kind, roleId, setup.LoadHolders));
     }
+
+    /// <summary>
+    /// Why the Plynling or quiz role can't be <paramref name="roleId"/>: a level tier mirrors it
+    /// already (the level tiers check the other way round in LevelRoles.Conflict).
+    /// </summary>
+    public static string? LevelTierOwning(GuildConfig config, ulong roleId) =>
+        config.LevelRoles.FirstOrDefault(t => t.RoleId == roleId) is { RoleId: not 0 } tier
+            ? $"C'est déjà le rôle du niveau {tier.Level} : je ne peux pas le donner selon deux règles à la fois."
+            : null;
 
     // Every handler starts here: refuse anyone who isn't staff, then defer — the writes
     // below can outrun Discord's 3 seconds on the Pi. Static so the nested group modules,

@@ -83,7 +83,8 @@ public partial class ConfigModule
             [Summary("role", "Le rôle à donner aux maîtres de Plynlings")] IRole role)
         {
             if (!await BeginAsync(Context)) return;
-            await SetManagedRoleAsync(Context, _mirror, Setup, role, "est maintenant le rôle Plynling.");
+            await SetManagedRoleAsync(Context, _mirror, Setup, role, "est maintenant le rôle Plynling.",
+                LevelTierOwning(await _config.GetAsync(Context.Guild.Id), role.Id));
         }
 
         [SlashCommand("clear", "Ne plus gérer de rôle Plynling")]
@@ -137,7 +138,8 @@ public partial class ConfigModule
             [Summary("role", "Le rôle à donner à la grosse tête de la semaine")] IRole role)
         {
             if (!await BeginAsync(Context)) return;
-            await SetManagedRoleAsync(Context, _mirror, Setup, role, "est maintenant le rôle de la grosse tête.");
+            await SetManagedRoleAsync(Context, _mirror, Setup, role, "est maintenant le rôle de la grosse tête.",
+                LevelTierOwning(await _config.GetAsync(Context.Guild.Id), role.Id));
         }
 
         [SlashCommand("clear", "Ne plus gérer de rôle de la grosse tête")]

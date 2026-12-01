@@ -13,6 +13,10 @@ public sealed record RoleKind(string Key, string Command, string GrantedReason, 
 {
     public static readonly RoleKind Plynling = new("plynling", "plynling-role", "Plynling vivant", "Plus de Plynling");
     public static readonly RoleKind QuizCrown = new("quiz", "quiz-role", "Grosse tête de la semaine", "Couronne passée");
+
+    /// <summary>One level tier (/config level-roles): its own key, so a broken tier logs apart from the others.</summary>
+    public static RoleKind LevelTier(int level) =>
+        new($"level-{level}", "level-roles", $"Niveau {level} atteint", $"Sous le niveau {level}");
 }
 
 // Keeps a role on exactly the people its owner says should hold it, and off everyone else (strict
@@ -107,6 +111,47 @@ public sealed class RoleMirror
         catch (Exception ex)
         {
             _logger.LogError(ex, "The {Kind} role pass failed for guild {GuildId}.", kind.Key, guild.Id);
+        }
+        finally
+        {
+            _passGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Takes <paramref name="roleId"/> off everyone who holds it, for a rule staff just dropped
+    /// (a level tier cleared or given another role). Uncapped, unlike a pass: the cap guards against
+    /// a wrongly computed holder list, and here there is none, only the role's own holders. Takes the
+    /// pass lock, so the guild pass queued after it sees the result. Never throws.
+    /// </summary>
+    public async Task ReleaseAsync(SocketGuild guild, RoleKind kind, ulong roleId, string reason)
+    {
+        await _passGate.WaitAsync();
+        try
+        {
+            var role = guild.GetRole(roleId);
+            if (Problem(guild, role, adopting: false, kind) is not null) return;   // the reply said so
+            int removed = 0;
+            foreach (var member in role!.Members.ToList())
+            {
+                try
+                {
+                    await member.RemoveRoleAsync(roleId, new RequestOptions { AuditLogReason = reason });
+                    removed++;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to release the {Kind} role from {UserId} in guild {GuildId}.",
+                        kind.Key, member.Id, guild.Id);
+                }
+            }
+            if (removed > 0)
+                _logger.LogInformation("Released the dropped {Kind} role {RoleId} in guild {GuildId}: −{Removed}.",
+                    kind.Key, roleId, guild.Id, removed);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Releasing the {Kind} role failed for guild {GuildId}.", kind.Key, guild.Id);
         }
         finally
         {

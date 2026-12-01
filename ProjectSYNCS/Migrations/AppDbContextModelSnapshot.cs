@@ -702,6 +702,32 @@ namespace ProjectSYNCS.Migrations
                     b.ToTable("GuildIdleChannels");
                 });
 
+            modelBuilder.Entity("ProjectSYNCS.Models.GuildLevelRole", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("GuildId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("RoleId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GuildId", "Level")
+                        .IsUnique();
+
+                    b.HasIndex("GuildId", "RoleId")
+                        .IsUnique();
+
+                    b.ToTable("GuildLevelRoles");
+                });
+
             modelBuilder.Entity("ProjectSYNCS.Models.GuildSettings", b =>
                 {
                     b.Property<int>("Id")

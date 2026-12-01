@@ -36,7 +36,7 @@ Toutes les réponses de `/admin` sont **visibles par toi uniquement**.
 | `/admin pebble add` | ajoute des cailloux à `member` (`amount` : 1 à 1 000 000) |
 | `/admin pebble remove` | retire des cailloux à `member`, jamais en dessous de 0 |
 
-Ces ajustements sont **silencieux** : la personne n'est pas prévenue, et un passage de niveau par `/admin xp add` ne déclenche **pas** de carte (la carte fête ce qu'on a gagné soi-même). On ne peut pas ajuster un bot.
+Ces ajustements sont **silencieux** : la personne n'est pas prévenue, et un passage de niveau par `/admin xp add` ne déclenche **pas** de carte (la carte fête ce qu'on a gagné soi-même). On ne peut pas ajuster un bot. Les [rôles de niveau](#les-roles-de-niveau) suivent quand même : `/admin xp remove` qui fait redescendre quelqu'un sous un palier lui retire ce rôle.
 
 ### Gérer le Plynling de quelqu'un
 
@@ -150,6 +150,19 @@ Deux rôles que je donne et retire **toute seule**, selon qui y a droit :
 | `/config plynling-role clear` · `/config quiz-role clear` | j'arrête de le gérer, sans toucher à personne ni rien supprimer |
 
 Pour `set`, je refuse `@everyone`, les rôles gérés par une intégration, ceux placés au-dessus du mien, et tout rôle qui donne des permissions. Ma réponse dit combien de membres vont le gagner ou le perdre. Une fois le rôle créé, son nom, sa couleur et sa place sont à vous : je n'y touche plus.
+
+### Les rôles de niveau
+
+Un rôle par **palier**, et **un seul à la fois** : je donne à chacun le rôle du palier le plus haut qu'il a atteint, et je le retire aux autres. Avec des paliers au 5, au 10 et au 20, le rôle du 5 va du niveau 5 au niveau 9 ; au 10, il est remplacé par celui du 10. Jusqu'à 30 paliers, du niveau 1 au niveau 500.
+
+| Commande | Ce qu'elle fait |
+|---|---|
+| `/config level-roles create` | crée le rôle du palier `level` (option `name`, sinon « Niveau N ») et me le confie |
+| `/config level-roles set` | me confie un rôle existant (`role`) pour le palier `level` ; si le palier en avait déjà un, je retire l'ancien à tous ceux qui l'ont |
+| `/config level-roles list` | les paliers, leurs rôles, et ce qui m'empêche d'en gérer un |
+| `/config level-roles clear` | retire le palier `level` et son rôle à tous ceux qui l'ont ; ils retrouvent le rôle du palier d'en dessous. Le rôle reste dans Discord : supprimez-le si vous n'en voulez plus |
+
+Mêmes refus que pour les rôles du dessus, plus deux : un rôle sert à un seul palier, et ni le rôle Plynling, ni celui de la grosse tête, ni le rôle modérateur ne peuvent servir de palier. Après chaque changement, je repasse tout de suite sur tout le monde : un nouveau palier au 10 prend le rôle du 5 à ceux qui ont déjà le niveau 10. Ensuite, j'échange les rôles à chaque passage de niveau et je repasse sur tout le monde une fois par heure. Si quelqu'un reçoit le rôle à la main sans être dans son palier, je le lui retire.
 
 ## `/report`
 

@@ -350,10 +350,12 @@ public class AdminModule : SyncsModuleBase
             "Cette commande est réservée aux administrateurs et aux modérateurs. Bien tenté (˶ᵔ ᵕ ᵔ˶)";
 
         private readonly XpService _xp;
+        private readonly LevelRoleService _levelRoles;
 
-        public XpModule(XpService xp)
+        public XpModule(XpService xp, LevelRoleService levelRoles)
         {
             _xp = xp;
+            _levelRoles = levelRoles;
         }
 
         [SlashCommand("add", "Ajouter de l'XP à quelqu'un")]
@@ -390,6 +392,9 @@ public class AdminModule : SyncsModuleBase
             }
 
             var (oldLevel, newLevel, total) = await _xp.AdjustXpAsync(Context.Guild.Id, target.Id, delta);
+            // The level roles follow the level either way, removal included (never throws).
+            if (newLevel != oldLevel)
+                await _levelRoles.SyncMemberAsync(Context.Guild, target.Id, newLevel);
 
             // No level-up card, even when this crosses a threshold: the card celebrates
             // something earned, and firing it for a manual grant would misrepresent it.

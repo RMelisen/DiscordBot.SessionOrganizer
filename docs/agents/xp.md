@@ -124,6 +124,35 @@ once, so `GrantAsync` forwards both). At level **7 or 67** the description is th
 quiet), and `ResponsePicker` is never consulted for it. If the member doesn't resolve, skip the
 card, keep the XP. **Admin adjustments never fire it** (see `admin.md`).
 
+### Level roles
+
+`/config level-roles create|set|list|clear` (`ConfigModule.LevelRoles.cs`): a role per level tier,
+`GuildLevelRole` (guild + level unique, guild + role unique), at most `LevelRoles.MaxTiers` (30),
+levels 1 to `MaxLevel` (500). Loaded into `GuildConfig.LevelRoles`, sorted by level.
+
+- **One tier at a time, strict mirror** (the owner's call): a member holds only the highest tier
+  reached (`LevelRoles.Held`), so each tier is a band from its level up to the next tier's, excluded
+  (`LevelRoles.Band`); reaching the next swaps the role. Each tier is its own `RoleMirror` pass with its
+  own `RoleKind.LevelTier(level)` key, so the 25-removal cap and the logged-once problem are per tier.
+  A role given by hand outside its band is taken back.
+- **A tier added or removed moves its neighbour's band**, so every `create`, `set` and `clear` starts a
+  whole-guild pass (after the tier's own first pass). **A role a tier stops using is taken off everyone**
+  (`clear`, or `set` replacing it; `RoleMirror.ReleaseAsync`, uncapped, then the guild pass in the same
+  background task), unlike the Plynling and quiz roles: kept, it would sit beside the tier below and
+  break one-at-a-time. The role itself stays in Discord.
+- **Two paths, like the Plynling role** (`LevelRoleService`, singleton): `SyncMemberAsync` after
+  `XpTracker.GrantAsync` crosses a level (after the card: the role is the lesser news) and after any
+  `/admin xp` that changes the level, removal included (the card stays silent, the role does not);
+  `SyncGuildAsync` hourly from `LevelRoleSweepService`, and after each `/config level-roles` change.
+  Holders are read from `MemberXp` in SQL (`XpService.GetMembersInLevelBandAsync`, between the two
+  `ThresholdForLevel`s), with the tiers read at call time so a preview sees the new neighbours: a level
+  is never stored, so moving the curve moves the roles at the next pass.
+- **`set` on a tier that had a role leaves the old one on its holders** (like `clear`): she stops
+  managing it and says so.
+- `/config show` prints only the count and how many are broken (its text is at the cap); `list`
+  (`ConfigCards.LevelRolesList`, ≤ 2000, measured: 30 broken tiers come to ~1800, so no band text per
+  line) names the roles and each problem once.
+
 ### Member badges (« Succès »)
 
 - **The catalog is `Helpers/Xp/MemberBadges`** (pure; keys stable and append-only, they are stored

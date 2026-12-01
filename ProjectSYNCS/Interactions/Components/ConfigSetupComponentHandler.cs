@@ -126,7 +126,8 @@ public class ConfigSetupComponentHandler : InteractionModuleBase<SocketInteracti
             if (picked == 0)
                 await setup.Store(0);   // like `clear`: stop managing it, touch nobody
             else if (guild.GetRole(picked) is { } role)
-                await ConfigModule.SetManagedRoleAsync(Context, _mirror, setup, role, $"est maintenant le rôle {setup.Label}.");
+                await ConfigModule.SetManagedRoleAsync(Context, _mirror, setup, role, $"est maintenant le rôle {setup.Label}.",
+                    ConfigModule.LevelTierOwning(await _config.GetAsync(guild.Id), role.Id));
         }
         else return;
 
