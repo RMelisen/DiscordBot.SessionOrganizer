@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.32.1 — 2026-12-03
+
+- 22 more lines for the `/daily` reminder DM.
+
 ## 8.32.0 — 2026-12-03
 
 - `/daily` reminder: a second button on `/balance` switches on a morning DM, sent right after her morning hello (around 10:30 on a server without one), once a day and only while today's `/daily` is unclaimed. It shows the streak at stake, and its « Réclamer » button claims from the DM, posted in the Plynling channel like « Travailler ».
