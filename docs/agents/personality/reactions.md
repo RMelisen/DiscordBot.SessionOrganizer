@@ -23,7 +23,7 @@ that apply to all of it) first.
 - **A `/bribe` chouchou gets `ChouchouReactions`** on anything that isn't mean
   (`ReactionService.ChooseReactionPool(content, authorId, chouchou)`: Papa first, then mean, then the
   chouchou), under the usual `ReactChance` and channel cooldown. Who is chouchou comes from
-  `ChouchouBook`'s memory, never a database read per message (see `economy.md`).
+  `ChouchouBook`'s memory, never a database read per message (see `economy/cailloux.md`).
 
 ## Sticker follow-ups
 

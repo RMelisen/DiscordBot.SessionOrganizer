@@ -1,4 +1,4 @@
-"""The auras a Plynling wears: an animated effect around it (cosmetics, docs/agents/economy.md).
+"""The auras a Plynling wears: an animated effect around it (cosmetics, docs/agents/economy/cosmetics.md).
 
 Ten effects (one per season among them: Pétales, Lucioles, Feuilles mortes, Flocons), each a
 function of the frame over the shared 16-frame idle loop (motion.py), so frame 15 flows back into

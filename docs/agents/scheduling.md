@@ -317,7 +317,7 @@ pick is a partial Fisher-Yates over a copy, **not** `OrderBy(_ => Random)`.
 
 **A giveaway can pay cailloux**: `Giveaway.PebblePrize` (0 for a member's giveaway, whose prize is
 only its text) is credited to each winner inside `TryDrawAsync`'s save, logged `earn.giveaway`. The
-jar creates such giveaways (organised by the bot; see `economy.md`). `TryDrawAsync` runs through
+jar creates such giveaways (organised by the bot; see `economy/cailloux.md`). `TryDrawAsync` runs through
 `EconomySave`, since a winner's wallet may be written at the same moment; a retry draws again, and
 only the saved run counts.
 

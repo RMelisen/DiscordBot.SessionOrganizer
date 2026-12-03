@@ -23,7 +23,7 @@ shortcut is mentioned once in each help.
 (all three also under `;pl`), sent as a plain message. Whatever follows `;forage` is a place, matched by
 `ForagePlaces.Match` (accents, case and a leading article ignored; aliases such as `riviere`, `marais`);
 one that matches nothing sets `Shortcut.BadPlace` and is answered with `PlynlingShortcut.Where`, never run
-(no forage, no wait started). See `economy.md`, *Forage places*. Grammar in `Helpers/Plynling/PlynlingShortcut` (pure: only an
+(no forage, no wait started). See `economy/inventory.md`, *Forage places*. Grammar in `Helpers/Plynling/PlynlingShortcut` (pure: only an
 exact first word counts, so `;-;` or `;plop` stay chatter); `PlynlingShortcutService` runs them,
 first in `BotService`'s message fan-out, and **a handled message goes no further** — no XP, no
 passive cailloux, no chatter, like the slash command it stands for.
@@ -186,7 +186,7 @@ view user:`. `PlynlingCareService` is what the buttons call.
   non-owner pays double (`PlynlingLife.FeedPrice`) from their own wallet in the same save. Each
   option's label shows the **owner's** stock of that food instead of the price when they have any
   (`PlynlingService.GetPantryAsync`, passed to `BuildCard` by every call site — the card is one
-  message everyone sees). The pantry is served first (`economy.md`).
+  message everyone sees). The pantry is served first (`economy/inventory.md`).
 - **Feeding pays and feeds in one save**: `FeedAsync` loads the wallet through
   `PebbleService.GetOrCreateWalletAsync(its own context, …)`, not through a second context.
 - **« Caresser »** is hidden while asleep (and the pet refused). It is **never greyed out for a

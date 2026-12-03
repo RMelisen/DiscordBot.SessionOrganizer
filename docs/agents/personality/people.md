@@ -40,7 +40,7 @@ else is still a rescue roast). **This does not extend to `ReactionService`**, wh
 `OwnerReactions` for him unconditionally: ambiently it can't tell "t'es nulle" from "ce boss est
 nul", and ambient devotion misfiring is harmless where ambient sadness is not.
 
-**A fourth tier, bought: the `/bribe` chouchou** (`ChouchouBook`, 24 h, see `economy.md`). Below Tata
+**A fourth tier, bought: the `/bribe` chouchou** (`ChouchouBook`, 24 h, see `economy/cailloux.md`). Below Tata
 and not family: her warmth is paid for and she says so (`ChouchouGreetings` on a mention,
 `ChouchouReplies` on a reply, both openly transactional, never papa, tata or famille words). On both
 paths an `else if (chouchou)` sits right **after** Tata's branch, with **no dice**: they paid, so
