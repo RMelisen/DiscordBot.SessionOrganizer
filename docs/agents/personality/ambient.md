@@ -54,6 +54,9 @@ her commentary or the fact's uselessness, never an invented fact.
 - A slot that comes before the gateway has delivered the channel waits for it, never past the
   window's end. In the dev guild the channel never resolves and the day is skipped with a log.
 - One attempt per day: a failed send is not retried that morning.
+- **`GreetedToday(guildId)`** says the day is claimed (said, brought forward, or skipped by silence
+  mode or a missing channel). The `/daily` DM reminder waits on it (see economy), so a change to
+  when the day is claimed moves those DMs too.
 
 **Someone else's greeting can bring the hello forward.** `BotService` feeds every message to
 `MorningGreetingService.HandleMessageAsync`, after `ReactionService` and before `ChatterService`. A

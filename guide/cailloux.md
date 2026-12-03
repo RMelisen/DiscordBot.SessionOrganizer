@@ -36,7 +36,13 @@ Sauter un jour remet ta série à 1. Sauf si c'est ma faute : un jour où j'ai �
 
 ### `/balance`
 
-Tes cailloux, **visibles par toi uniquement**. Le bouton 🔔 t'envoie un message privé dès que ton prochain `/work` est prêt (un message par boulot) ; reclique pour l'arrêter. Dans ce message, le bouton **Travailler** fait ton service sans repasser par le serveur : je l'annonce quand même dans le salon des Plynlings, et je te mets un lien pour y aller. Si tu as un Plynling en vie, le bouton **Travailler et fouiller** fait la même chose, puis envoie ton Plynling fouiller les environs (comme `/plynling forage`, sans choisir l'endroit) : deux corvées, un seul clic.
+Tes cailloux, **visibles par toi uniquement**, et deux rappels en message privé, chacun avec son bouton (reclique pour l'arrêter).
+
+**Rappel /work** : je t'écris dès que ton prochain `/work` est prêt (un message par boulot). Dans ce message, le bouton **Travailler** fait ton service sans repasser par le serveur : je l'annonce quand même dans le salon des Plynlings, et je te mets un lien pour y aller. Si tu as un Plynling en vie, le bouton **Travailler et fouiller** fait la même chose, puis envoie ton Plynling fouiller les environs (comme `/plynling forage`, sans choisir l'endroit) : deux corvées, un seul clic.
+
+**Rappel /daily** : chaque matin, si tu n'as pas encore pris ton `/daily`, je t'écris juste après mon bonjour du matin (ou vers 10 h 30 sur un serveur où je ne dis pas bonjour). Un message par jour au plus, et rien si tu as déjà réclamé. Le bouton **Réclamer** prend ta récompense sans repasser par le serveur ; comme pour **Travailler**, je l'annonce dans le salon des Plynlings et je te mets le lien.
+
+Il faut que tes messages privés soient ouverts aux membres du serveur, sinon mes rappels se perdent.
 
 ### `/pay`
 

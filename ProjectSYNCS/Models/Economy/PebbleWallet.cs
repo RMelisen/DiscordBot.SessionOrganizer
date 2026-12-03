@@ -43,6 +43,12 @@ public class PebbleWallet
     public int DailyStreak { get; set; }
     public int DailyBest { get; set; }
 
+    // The /daily DM reminder, switched from /balance. DailyRemindedDay is the Paris yyyymmdd of the
+    // last DM (or of the day it was switched on once that morning's DM had already gone), 0 if never:
+    // one DM a day at most (DailyStreak.ReminderDue).
+    public bool DailyReminder { get; set; }
+    public int DailyRemindedDay { get; set; }
+
     // /pay's daily cap (PebbleEconomy.PayRoom), kept like PassiveDay/PassiveToday: PaidToday counts
     // only while PayDay is today's Paris yyyymmdd. On the wallet so the cap check and the transfer
     // save together under Balance's concurrency token.

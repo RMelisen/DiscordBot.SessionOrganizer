@@ -3,6 +3,12 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.32.0 — 2026-12-03
+
+- `/daily` reminder: a second button on `/balance` switches on a morning DM, sent right after her morning hello (around 10:30 on a server without one), once a day and only while today's `/daily` is unclaimed. It shows the streak at stake, and its « Réclamer » button claims from the DM, posted in the Plynling channel like « Travailler ».
+- `/balance`'s reminder buttons now name their command (« Rappel /work », « Rappel /daily »).
+- A claimed `/daily` hints at the reminder while it's off, like `/work`.
+
 ## 8.31.0 — 2026-12-01
 
 - Level roles: staff can tie a role to a level with `/config level-roles create|set|list|clear` (up to 30 tiers). Members hold the role of the highest tier they've reached: SYNCS swaps it for the next tier's at the level-up, and checks everyone again every hour. Clearing a tier, or giving it another role, takes the old role off everyone who has it.

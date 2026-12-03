@@ -123,6 +123,27 @@ records the time it *started*, and an older stamp landing after it would hide th
 member asked). The paid `/work` footer hints at `/balance` while the reminder is off. The checks pin
 the rule (section 40).
 
+## The `/daily` DM reminder
+
+`/balance`'s second button (`bal:daily:on` / `bal:daily:off`, same handler), so the card carries two
+buttons whose labels name their command. Stored on the wallet: `DailyReminder` and
+`DailyRemindedDay` (Paris yyyymmdd of the last DM). **`DailyStreak.ReminderDue` is the one rule**:
+today unclaimed, no DM today, and the server's morning hello has passed
+(`MorningGreetingService.GreetedToday`, which also counts a hello skipped by silence mode or a
+missing channel, since the day is claimed) **or** it is `ReminderFallback` (10:30 Paris, after the
+hello's window) on a server without one. So the DM follows the hello by one loop pass at most.
+**Switching on stamps today only when today's DM would already be due** (`ReminderStampOnEnable`):
+the member is on `/balance` right then, so a DM would be noise; switching on before the hello still
+gets this morning's. `DailyReminderService` (own 2-minute loop) filters the flag in SQL and the days
+in memory, skips anyone no longer on the server, then claims each wallet
+(`ClaimDailyReminderAsync`, re-checks, stamps, through `EconomySave`) before the DM: a crash costs
+the DM, never a second one. The DM is a `DailyReadyLines` line, then « Série en cours : N jours »
+when a claim today would carry the streak on (`StreakAtStake`, excused days not read), and
+« Réclamer » (`daily:dm:<guildId>`): the same claim as `/daily`, posted in the Plynling channel like
+« Travailler », the DM becoming the result with a link; a refusal is private. A closed DM is
+dropped; silence mode doesn't mute it. The claimed `/daily` reply ends on a `/balance` hint while
+the reminder is off. The checks pin the rule (section 44).
+
 **The DM's « Travailler » button** (`work:dm:<guildId>`, `EconomyComponentHandler`; a DM has no
 guild, so the id carries it) runs the same `PebbleService.WorkAsync` + `EconomyModule.WorkReply` as
 `/work` and `;work`, after checking the clicker is still a member. A paid shift is **also posted in
@@ -169,7 +190,8 @@ unchanged.
   lines on top (`DailyLines`: said on any day, so none assumes a streak or a reset; Papa, Tata and a
   chouchou get their twins through `BotResponses.DailyPool`), then two lines,
   « trouvé : » before the item because items carry no grammatical gender. A refusal is private.
-  It's a command answer, so silence mode doesn't apply. No reminder, on purpose.
+  It's a command answer, so silence mode doesn't apply. Its morning DM reminder is opt-in, from
+  `/balance` (above).
 
 ## `/admin dashboard` — `EconomyDailyStat`
 

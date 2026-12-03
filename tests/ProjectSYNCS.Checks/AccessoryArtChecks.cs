@@ -351,8 +351,6 @@ public static class AccessoryArtChecks
         var migrator = db.GetService<IMigrator>();
         migrator.Migrate("AddAccessoryStyle");
         var at = new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
-        db.PebbleWallets.Add(new PebbleWallet { GuildId = 1, UserId = 7, Balance = 100 });
-        db.PebbleWallets.Add(new PebbleWallet { GuildId = 1, UserId = 8, Balance = 50 });
         db.InventoryItems.Add(new InventoryItem { GuildId = 1, UserId = 7, Key = "cos.accessory.sac_a_dos", Quantity = 2, DiscoveredAt = at });
         db.InventoryItems.Add(new InventoryItem { GuildId = 1, UserId = 7, Key = "cos.accessory.casque_audio", Quantity = 1, DiscoveredAt = at });
         db.InventoryItems.Add(new InventoryItem { GuildId = 1, UserId = 8, Key = "cos.accessory.lunettes", Quantity = 1, DiscoveredAt = at });
@@ -360,7 +358,10 @@ public static class AccessoryArtChecks
         db.InventoryItems.Add(new InventoryItem { GuildId = 1, UserId = 9, Key = "cos.accessory.casque_audio", Quantity = 1, DiscoveredAt = at });
         db.SaveChanges();
         db.ChangeTracker.Clear();
-        // The Plynlings go in by SQL: the EF model has every later column (AuraKey…), this schema doesn't.
+        // The wallets and Plynlings go in by SQL: the EF model has every later column (AuraKey,
+        // DailyReminder…), this schema doesn't.
+        InsertAtOldSchema(conn, "PebbleWallets", new() { ["GuildId"] = 1, ["UserId"] = 7, ["Balance"] = 100 });
+        InsertAtOldSchema(conn, "PebbleWallets", new() { ["GuildId"] = 1, ["UserId"] = 8, ["Balance"] = 50 });
         InsertAtOldSchema(conn, "Plynlings", new() { ["GuildId"] = 1, ["OwnerId"] = 7, ["Name"] = "Pépin", ["AccessoryKey"] = "cos.accessory.casque_audio", ["AccessoryStyle"] = "x" });
         InsertAtOldSchema(conn, "Plynlings", new() { ["GuildId"] = 1, ["OwnerId"] = 8, ["Name"] = "Mousse", ["AccessoryKey"] = "cos.accessory.lunettes" });
 
@@ -391,13 +392,14 @@ public static class AccessoryArtChecks
         var migrator = db.GetService<IMigrator>();
         migrator.Migrate("AddGuildFeatureSettings");
         var at = new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
-        db.PebbleWallets.Add(new PebbleWallet { GuildId = 1, UserId = 7, Balance = 100 });
-        db.PebbleWallets.Add(new PebbleWallet { GuildId = 1, UserId = 8, Balance = 50 });
         db.InventoryItems.Add(new InventoryItem { GuildId = 1, UserId = 7, Key = wand, Quantity = 2, DiscoveredAt = at });
         db.InventoryItems.Add(new InventoryItem { GuildId = 1, UserId = 8, Key = "cos.accessory.lunettes", Quantity = 1, DiscoveredAt = at });
         db.InventoryItems.Add(new InventoryItem { GuildId = 1, UserId = 9, Key = wand, Quantity = 1, DiscoveredAt = at });   // no wallet
         db.SaveChanges();
         db.ChangeTracker.Clear();
+        // The wallets go in by SQL: the EF model has later columns (DailyReminder…), this schema doesn't.
+        InsertAtOldSchema(conn, "PebbleWallets", new() { ["GuildId"] = 1, ["UserId"] = 7, ["Balance"] = 100 });
+        InsertAtOldSchema(conn, "PebbleWallets", new() { ["GuildId"] = 1, ["UserId"] = 8, ["Balance"] = 50 });
 
         void Wearing(long owner, string name, (string? Key, string? Style) a, (string? Key, string? Style) b, (string? Key, string? Style) c,
             bool dead = false)

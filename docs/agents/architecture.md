@@ -56,6 +56,7 @@ Eighteen `BackgroundService` loops, each with **its own interval on purpose** �
 - `ReminderService` (5 min, load-bearing — see scheduling).
 - `PersonalReminderService` (1 min, `/remindme` — see scheduling).
 - `WorkReminderService` (2 min, the `/work` DM reminder — see economy).
+- `DailyReminderService` (2 min, the `/daily` morning DM reminder, after the hello — see economy).
 - `PresenceService` (5 min, cosmetic — see below).
 - `VoiceXpService` (1 min — also feeds the voice spectator, the session roll call and her voice
   seat).

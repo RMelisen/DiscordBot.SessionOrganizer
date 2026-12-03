@@ -172,7 +172,8 @@ public class HelpModule : SyncsModuleBase
                 "**`/work`** — Un petit boulot pour moi, toutes les 4 h. Raccourci : `;work` en texte.\n" +
                 "**`/daily`** — Ta récompense du jour : elle grandit chaque jour d'affilée (jusqu'à 100 cailloux, " +
                 "parfois un objet) et repart de zéro si tu en sautes un. Raccourci : `;daily`.\n" +
-                "**`/balance`** — Tes cailloux, visibles par toi seul ; son bouton 🔔 te prévient en MP quand `/work` est prêt.\n" +
+                "**`/balance`** — Tes cailloux, visibles par toi seul ; ses boutons 🔔 te préviennent en MP quand `/work` est prêt, " +
+                "et chaque matin si ton `/daily` t'attend.\n" +
                 "**`/pay`** — Donne des cailloux à quelqu'un (jusqu'à 2 000 par jour). Une taxe de 10 % s'ajoute, à ta charge : " +
                 "elle disparaît, personne ne la touche.")
             .AddField("Commandes — Ce que les cailloux m'achètent",

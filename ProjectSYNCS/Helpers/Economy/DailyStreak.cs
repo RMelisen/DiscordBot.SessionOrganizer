@@ -99,6 +99,39 @@ public static class DailyStreak
     public static DateTimeOffset NextClaimAt(DateTimeOffset now) =>
         AppTime.AtWallClock(AppTime.FromDayKey(AppTime.DayKey(now)).AddDays(1));
 
+    // The /daily DM reminder (DailyReminderService) goes out once the server's morning hello has been
+    // said (MorningGreetingService.GreetedToday), or at this Paris time on a server without one: past
+    // the hello's 8:00–10:00 window, so a server with a hello always has it first.
+    public static readonly TimeSpan ReminderFallback = new(10, 30, 0);
+
+    /// <summary>
+    /// Whether the /daily DM is due: today not claimed yet, no DM sent today, and the hello said (or
+    /// <see cref="ReminderFallback"/> passed). <paramref name="greetedToday"/> is only true from 7:00
+    /// (the earliest a hello can come), so the fallback is the one gate that reads the clock.
+    /// </summary>
+    public static bool ReminderDue(int dailyDay, int remindedDay, bool greetedToday, DateTimeOffset now)
+    {
+        var today = AppTime.DayKey(now);
+        return dailyDay < today && remindedDay < today
+            && (greetedToday || AppTime.ToZoned(now).TimeOfDay >= ReminderFallback);
+    }
+
+    /// <summary>
+    /// What DailyRemindedDay becomes when the reminder is switched on: today, when today's DM would
+    /// already be due (the member is on /balance, a DM right now would be noise), else unchanged, so
+    /// switching on before the hello still gets this morning's.
+    /// </summary>
+    public static int ReminderStampOnEnable(int dailyDay, int remindedDay, bool greetedToday, DateTimeOffset now) =>
+        ReminderDue(dailyDay, remindedDay, greetedToday, now) ? AppTime.DayKey(now) : remindedDay;
+
+    /// <summary>
+    /// The streak a claim today would carry on, or 0 when it would start over: the DM shows it so
+    /// there is something at stake. Excused days are not read here (they need the database), so a
+    /// streak saved by her downtime shows as 0 and simply gets no line.
+    /// </summary>
+    public static int StreakAtStake(int dailyDay, int streak, DateTimeOffset now) =>
+        streak > 0 && NextStreak(dailyDay, streak, AppTime.DayKey(now)) is { } next && next > 1 ? streak : 0;
+
     // "1 jour", "12 jours": 0 and 1 singular in French, like PebbleEconomy.Cailloux.
     public static string Days(int n) => $"{n} {(Math.Abs(n) <= 1 ? "jour" : "jours")}";
 }

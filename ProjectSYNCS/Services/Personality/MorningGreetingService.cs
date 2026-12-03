@@ -20,7 +20,7 @@ namespace ProjectSYNCS.Services;
 // claim the day through TryClaimDay / TryClaimEarly under one lock, so whichever comes first is
 // the only hello of the morning there. Registered as a singleton and as the hosted service, so
 // BotService and the host share this one instance.
-internal sealed class MorningGreetingService : BackgroundService
+public sealed class MorningGreetingService : BackgroundService
 {
     // Where she says hello on the home server unless it configured another main channel
     // (/config main-channel). A server-specific id, listed in architecture.md's "Hardcoded ids".
@@ -206,6 +206,16 @@ internal sealed class MorningGreetingService : BackgroundService
 
         _logger.LogInformation("Morning greeting brought forward by {UserId} in guild {GuildId}.", message.Author.Id, guildId);
         await PostHelloAsync(guildId, message.Channel);
+    }
+
+    // Whether today's hello moment has passed on this server: said on its slot or brought forward,
+    // or the day claimed and the hello skipped (silence mode, channel missing). Read by the /daily
+    // reminder (DailyReminderService), which follows the hello. Never true before 7:00, the earliest
+    // a hello can come.
+    public bool GreetedToday(ulong guildId)
+    {
+        lock (_gate)
+            return _mornings.TryGetValue(guildId, out var morning) && morning.LastDay == AppTime.TodayKey;
     }
 
     // Under _gate.

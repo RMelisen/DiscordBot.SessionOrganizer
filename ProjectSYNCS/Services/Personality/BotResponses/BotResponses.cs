@@ -175,6 +175,7 @@ namespace ProjectSYNCS.Services;
 //     WorkLines ................ /work
 //     WorkGraceLines ........... on top of a /work paid a few minutes early (the once-a-day grace)
 //     WorkReadyLines ........... the DM when /work is ready again (WorkReminderService)
+//     DailyReadyLines .......... the morning DM when /daily is still unclaimed (DailyReminderService)
 //     DailyLines ............... on top of a /daily claim; Owner…, Tata…, Chouchou… twins
 //                                (DailyPool picks by who claims)
 //     QuizIntroLines ........... on the card of her pop quiz (QuizMasterService)

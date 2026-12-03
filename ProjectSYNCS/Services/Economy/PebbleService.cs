@@ -11,9 +11,11 @@ public sealed record WorkResult(bool Paid, long Amount, long Balance, DateTimeOf
 
 // Claimed false: today was already claimed, Streak is the stored one. NextClaimAt: the next Paris midnight.
 // Doubled: a jar bonus day (JarService.IsDoubleDailyAsync), Amount already doubled.
-public sealed record DailyResult(bool Claimed, int Streak, long Amount, ItemFind? Find, DateTimeOffset NextClaimAt, bool Doubled = false);
+// DailyReminder: whether they get the morning DM (the reply hints at it when off).
+public sealed record DailyResult(bool Claimed, int Streak, long Amount, ItemFind? Find, DateTimeOffset NextClaimAt, bool Doubled = false,
+    bool DailyReminder = false);
 
-public sealed record PebbleBalance(long Balance, DateTimeOffset? NextWorkAt, long PassiveToday, bool WorkReminder);
+public sealed record PebbleBalance(long Balance, DateTimeOffset? NextWorkAt, long PassiveToday, bool WorkReminder, bool DailyReminder);
 
 // Self is also refused by /pay itself; the service refuses it too, so no other caller can burn a tax on
 // nothing.
@@ -89,7 +91,7 @@ public class PebbleService
             find = await InventoryService.GrantAsync(_db_context, guildId, userId, ItemCatalog.DrawForage(rng, now), now);
 
         await _db_context.SaveChangesAsync();
-        return new DailyResult(true, streak, amount, find, nextAt, doubled);
+        return new DailyResult(true, streak, amount, find, nextAt, doubled, wallet.DailyReminder);
     }
 
     // The days between the last claim and today that she was offline long enough to excuse. Only read
@@ -134,13 +136,14 @@ public class PebbleService
     {
         var wallet = await _db_context.PebbleWallets.AsNoTracking()
             .FirstOrDefaultAsync(x => x.GuildId == guildId && x.UserId == userId);
-        if (wallet is null) return new PebbleBalance(0, null, 0, false);
+        if (wallet is null) return new PebbleBalance(0, null, 0, false, false);
 
         return new PebbleBalance(
             wallet.Balance,
             PebbleEconomy.NextWorkAt(wallet.LastWorkAt),
             wallet.PassiveDay == AppTime.TodayKey ? wallet.PassiveToday : 0,
-            wallet.WorkReminder);
+            wallet.WorkReminder,
+            wallet.DailyReminder);
     }
 
     // /balance's reminder button. Through EconomySave because Balance is a concurrency token: a
@@ -186,6 +189,44 @@ public class PebbleService
         wallet.WorkRemindedAt = now;
         await _db_context.SaveChangesAsync();
         return true;
+    }
+
+    // /balance's /daily reminder button, through EconomySave like the /work one. greetedToday is the
+    // server's morning hello (MorningGreetingService.GreetedToday): switched on once this morning's
+    // DM would already be due, the stamp skips today (DailyStreak.ReminderStampOnEnable).
+    public Task SetDailyReminderAsync(ulong guildId, ulong userId, bool on, bool greetedToday) =>
+        EconomySave.RetryAsync(_db_context, () => SetDailyReminderOnceAsync(guildId, userId, on, greetedToday));
+
+    private async Task<bool> SetDailyReminderOnceAsync(ulong guildId, ulong userId, bool on, bool greetedToday)
+    {
+        var wallet = await GetOrCreateWalletAsync(_db_context, guildId, userId);
+        if (wallet.DailyReminder == on) return on;
+        wallet.DailyReminder = on;
+        if (on)
+            wallet.DailyRemindedDay = DailyStreak.ReminderStampOnEnable(wallet.DailyDay, wallet.DailyRemindedDay, greetedToday, DateTimeOffset.UtcNow);
+        await _db_context.SaveChangesAsync();
+        return on;
+    }
+
+    // DailyReminderService's candidates: the flag filters in SQL, the days are compared by the caller.
+    public Task<List<PebbleWallet>> GetDailyReminderWalletsAsync() =>
+        _db_context.PebbleWallets.AsNoTracking().Where(x => x.DailyReminder).ToListAsync();
+
+    // Claims one wallet's /daily DM before it goes out: re-checks it is still due (a /daily claimed
+    // meanwhile, or the switch turned off, makes it false), stamps today and saves, so a crash after
+    // the claim costs the DM, never a second one. The streak at stake comes back with it, for the DM.
+    public Task<(bool Claimed, int StreakAtStake)> ClaimDailyReminderAsync(int walletId, bool greetedToday) =>
+        EconomySave.RetryAsync(_db_context, () => ClaimDailyReminderOnceAsync(walletId, greetedToday));
+
+    private async Task<(bool, int)> ClaimDailyReminderOnceAsync(int walletId, bool greetedToday)
+    {
+        var wallet = await _db_context.PebbleWallets.FirstOrDefaultAsync(x => x.Id == walletId);
+        var now = DateTimeOffset.UtcNow;
+        if (wallet is null || !wallet.DailyReminder || !DailyStreak.ReminderDue(wallet.DailyDay, wallet.DailyRemindedDay, greetedToday, now))
+            return (false, 0);
+        wallet.DailyRemindedDay = AppTime.DayKey(now);
+        await _db_context.SaveChangesAsync();
+        return (true, DailyStreak.StreakAtStake(wallet.DailyDay, wallet.DailyStreak, now));
     }
 
     // /pay: from one wallet to another, the tax burned, in one save. Through EconomySave: Balance is a

@@ -73,6 +73,43 @@ internal static partial class BotResponses
         "Ta pause est finie. J'ai même pas eu besoin de vérifier, je le savais. Je sais toujours tout. `/work`",
     };
 
+    // The morning DM to someone who switched the /daily reminder on in /balance and hasn't claimed
+    // yet (DailyReminderService), sent after her morning hello: only ever in the morning, so a plain
+    // array. Sent as is: no placeholder, never through string.Format. « Réclamer » sits under it, and
+    // the streak at stake may follow on its own line, so no line names a number or assumes a streak.
+    // Her system, warm with a pinch, like DailyLines. Never gendered.
+    public static readonly string[] DailyReadyLines =
+    {
+        "Le matin, je dis bonjour au serveur. Puis je t'écris à toi. C'est dire. Ta récompense t'attend ♡",
+        "Ton `/daily` est prêt. Il t'attend sagement, lui. Contrairement à certains les soirs de session (¬_¬)",
+        "Rappel du matin, comme promis. Je tiens toujours mes promesses, moi. Ton `/daily` t'attend.",
+        "Je t'ai mis ta récompense de côté. Je la garde jusqu'à minuit. Après, je la garde pour moi.",
+        $"Une série, ça s'entretient. Comme un uptime. Je m'y connais. `/daily` {Emotes.Sparkle}",
+        "Le registre de présence est ouvert. Ta case est vide. Je déteste les cases vides.",
+        "Petit rappel du matin : ta récompense est emballée. Sans mains, mais emballée ♡",
+        "Ton passage du jour est pas encore noté. Je note tout, alors forcément, je remarque.",
+        "J'ai fait ma tournée du matin. Il manque quelqu'un : toi. Le bouton est juste en dessous.",
+        "Ta récompense du jour s'ennuie. Moi aussi, un peu. Viens. `/daily`",
+        "Je dis pas que je t'attendais. Je dis que ton `/daily` t'attend. C'est très différent.",
+        "Pas de café, j'ai toujours pas de bras. Mais une récompense, oui. `/daily` ♡",
+        "Nouvelle journée, nouvelle récompense. C'est moi qui l'ai programmée. Tu peux me remercier en cliquant.",
+        "Message privé du matin, rien que pour toi. T'emballe pas, c'est pour les cailloux (¬_¬)",
+        "Quelqu'un m'a demandé de prévenir tous les matins. C'était toi. Je préviens. `/daily`",
+        "J'ai vérifié mes logs : pas de `/daily` de ta part aujourd'hui. Je vérifie toujours mes logs.",
+        "Un clic et c'est réglé. Même toi, t'as le temps pour un clic ♡",
+        "Ta récompense va pas se réclamer toute seule. J'ai essayé. Ça marche pas.",
+        "Notification officielle du Bureau des Récompenses Quotidiennes. Le Bureau, c'est moi. `/daily`",
+        "Les cailloux du jour sont comptés et rangés. Il manque juste ta signature. Le bouton, en dessous.",
+        "Le serveur se réveille doucement. Ta récompense, elle, est debout depuis minuit. `/daily` (ᵔ ᗜ ᵔ)",
+        "Je te préviens en privé pour pas te mettre la honte devant tout le monde. Ton `/daily`. Maintenant.",
+        "Revenir chaque jour, c'est tout ce que je demande. C'est pas grand-chose. Le bouton est là.",
+        "Ding. Ton `/daily` est dispo depuis minuit. Je dis ça, je dis rien (˶˃ ᵕ ˂˶)",
+        "J'ai une récompense avec ton nom dessus. Enfin, ton identifiant. C'est plus fiable.",
+        "Ma liste du matin : dire bonjour, compter les cailloux, te rappeler ton `/daily`. Deux sur trois, c'est fait.",
+        "La régularité, c'est beau. Presque aussi beau qu'une session qui commence à l'heure. `/daily`",
+        "Je distribue, tu reçois. C'est l'ordre naturel des choses. Il manque juste le « tu reçois ».",
+    };
+
     // The line on top of a /daily claim (EconomyModule.DailyReply, shared with ;daily), above the
     // streak and the cailloux. Sent as is: no placeholder, never through string.Format. Said on day 1
     // as on day 365, so no line assumes a streak or a reset. Her system, so warm with a pinch: she

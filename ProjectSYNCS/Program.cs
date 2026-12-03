@@ -207,6 +207,8 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddHostedService<PersonalReminderService>();
         // The /work DM reminder (/balance's button): its own 2-minute loop.
         services.AddHostedService<WorkReminderService>();
+        // The /daily DM reminder (/balance's second button), after the morning hello: its own 2-minute loop.
+        services.AddHostedService<DailyReminderService>();
         services.AddHostedService<PresenceService>();
         // One instance for both roles: the host runs its loop, BotService feeds it
         // messages so a greeting can bring the hello forward.

@@ -84,8 +84,11 @@ public class EconomyModule : SyncsModuleBase
 
         var text = $"{picker.Pick(BotResponses.DailyPool(userId, chouchou))}\nSérie : {DailyStreak.Days(result.Streak)}\n+{PebbleEconomy.Cailloux(result.Amount)}";
         if (result.Doubled) text += "\n🫙 Journée double, grâce au bocal !";
-        if (result.Find is not { } find) return (text, false);
-        return (PlynlingText.FindLines($"{text}  ·  trouvé : {PlynlingText.ItemLabel(find.Item)}", find, userId), false);
+        if (result.Find is { } find)
+            text = PlynlingText.FindLines($"{text}  ·  trouvé : {PlynlingText.ItemLabel(find.Item)}", find, userId);
+        // Like /work's footer: the hint goes once the morning DM is on.
+        if (!result.DailyReminder) text += "\n-# 🔔 rappel en MP chaque matin : `/balance`";
+        return (text, false);
     }
 
     // Private: balances are nobody else's business, and nothing in v1 needs a rich list.
@@ -101,32 +104,53 @@ public class EconomyModule : SyncsModuleBase
 
     public const string RemindOnId = "bal:remind:on";
     public const string RemindOffId = "bal:remind:off";
+    public const string DailyRemindOnId = "bal:daily:on";
+    public const string DailyRemindOffId = "bal:daily:off";
 
-    // /balance's card, shared with the reminder button's redraw. The button names the action, not
-    // the state; the state line says where it stands.
+    // /balance's card, shared with the reminder buttons' redraw. A button names the action, not the
+    // state; the state lines say where each stands. Two reminders, so each label names its command.
     public static (string Text, MessageComponent Components) BalanceCard(PebbleBalance balance, DateTimeOffset now, string? notice)
     {
         var work = balance.NextWorkAt is { } next && next > now
             ? $"<t:{next.ToUnixTimeSeconds()}:R>"
             : "disponible maintenant";
-        var reminder = balance.WorkReminder ? "🔔 activé" : "🔕 désactivé";
+        static string State(bool on) => on ? "🔔 activé" : "🔕 désactivé";
 
         var text =
             $"🪨 **{PebbleEconomy.Cailloux(balance.Balance)}**\n" +
             $"Prochain `/work` : {work}\n" +
-            $"Rappel en MP quand ton service est prêt : {reminder}\n" +
+            $"Rappel en MP quand ton service est prêt : {State(balance.WorkReminder)}\n" +
+            $"Rappel en MP le matin pour ton `/daily` : {State(balance.DailyReminder)}\n" +
             $"Cailloux passifs aujourd'hui : {balance.PassiveToday} / {PebbleEconomy.PassiveDailyCap}";
         if (notice is not null) text += $"\n\n{notice}";
 
-        var button = balance.WorkReminder
-            ? new ButtonBuilder("Ne plus me prévenir", RemindOffId, ButtonStyle.Secondary, emote: new Emoji("🔕"))
-            : new ButtonBuilder("Me prévenir en MP", RemindOnId, ButtonStyle.Primary, emote: new Emoji("🔔"));
-        return (text, new ComponentBuilder().WithButton(button).Build());
+        var workButton = balance.WorkReminder
+            ? new ButtonBuilder("Couper le rappel /work", RemindOffId, ButtonStyle.Secondary, emote: new Emoji("🔕"))
+            : new ButtonBuilder("Rappel /work", RemindOnId, ButtonStyle.Primary, emote: new Emoji("🔔"));
+        var dailyButton = balance.DailyReminder
+            ? new ButtonBuilder("Couper le rappel /daily", DailyRemindOffId, ButtonStyle.Secondary, emote: new Emoji("🔕"))
+            : new ButtonBuilder("Rappel /daily", DailyRemindOnId, ButtonStyle.Primary, emote: new Emoji("🔔"));
+        return (text, new ComponentBuilder().WithButton(workButton).WithButton(dailyButton).Build());
     }
 
     public const string RemindOnNotice =
         "🔔 C'est noté. Je t'écris en MP à la fin de chaque repos.\n-# Il faut que tes MP soient ouverts aux membres du serveur.";
-    public const string RemindOffNotice = "🔕 Plus de rappel en MP.";
+    public const string RemindOffNotice = "🔕 Plus de rappel en MP pour le `/work`.";
+    public const string DailyRemindOnNotice =
+        "🔔 C'est noté. Chaque matin, si ton `/daily` t'attend encore, je t'écris en MP.\n-# Il faut que tes MP soient ouverts aux membres du serveur.";
+    public const string DailyRemindOffNotice = "🔕 Plus de rappel en MP pour le `/daily`.";
+
+    // The /daily reminder DM's « Réclamer », for the server the reminder is about (a DM has no guild,
+    // so the id carries it). EconomyComponentHandler answers it like « Travailler ».
+    public const string DailyFromDmPrefix = "daily:dm:";
+
+    // The DM's text: her line, then the streak a claim today carries on (none when it would start
+    // over, DailyStreak.StreakAtStake). The line is sent as is, no placeholder.
+    public static string DailyReadyText(string line, int streakAtStake) =>
+        streakAtStake > 0 ? $"{line}\n-# Série en cours : {DailyStreak.Days(streakAtStake)}" : line;
+
+    public static MessageComponent DailyReadyComponents(ulong guildId) =>
+        new ComponentBuilder().WithButton("Réclamer", $"{DailyFromDmPrefix}{guildId}", ButtonStyle.Primary).Build();
 
     // The reminder DM's buttons: the shift itself, or the shift then a forage (/plynling forage, no
     // place), for the server the reminder is about (a DM has no guild, so the id carries it).
@@ -145,6 +169,7 @@ public class EconomyModule : SyncsModuleBase
     }
 
     public const string WorkFromDmGone = "Tu n'es plus sur ce serveur. Pas de serveur, pas de boulot.";
+    public const string DailyFromDmGone = "Tu n'es plus sur ce serveur. Pas de serveur, pas de récompense.";
 
     // Public when it goes through, so the gift is seen; both people as pills, never pinged. The amount
     // and the tax are capped at the option too, so Discord refuses them before anything runs. Deferred,

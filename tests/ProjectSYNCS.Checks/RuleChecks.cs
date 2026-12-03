@@ -449,17 +449,50 @@ public static class RuleChecks
             if (DailyStreak.NextStreak(20261111, 7, 20261111, dExcused) is not null) Fail("daily: excuses pay twice in a day");
             if (DailyStreak.NextStreak(0, 0, 20261111, dExcused) != 1) Fail("daily: excuses before the first claim");
 
+            // The /daily DM reminder: once a day, after the hello or from the fallback, never once claimed.
+            DateTimeOffset RParis(int h, int mi) => AppTime.AtWallClock(new DateTime(2026, 11, 16, h, mi, 0));
+            var rNine = RParis(9, 0);
+            if (!DailyStreak.ReminderDue(20261115, 0, true, rNine)) Fail("daily reminder: not due after the hello");
+            if (DailyStreak.ReminderDue(20261115, 0, false, rNine)) Fail("daily reminder: due before the hello and the fallback");
+            if (!DailyStreak.ReminderDue(20261115, 0, false, RParis(10, 30))) Fail("daily reminder: not due at the fallback");
+            if (DailyStreak.ReminderDue(20261115, 0, false, RParis(10, 29))) Fail("daily reminder: due a minute before the fallback");
+            if (DailyStreak.ReminderDue(20261116, 0, true, rNine)) Fail("daily reminder: due once claimed");
+            if (DailyStreak.ReminderDue(20261115, 20261116, true, rNine)) Fail("daily reminder: due twice in a day");
+            if (!DailyStreak.ReminderDue(0, 20261115, true, rNine)) Fail("daily reminder: yesterday's DM blocks today's, or never claimed blocks it");
+            // Summer time: the fallback is Paris wall clock, not UTC.
+            var rSummer = AppTime.AtWallClock(new DateTime(2026, 7, 1, 10, 30, 0));
+            if (!DailyStreak.ReminderDue(20260630, 0, false, rSummer) || DailyStreak.ReminderDue(20260630, 0, false, rSummer.AddMinutes(-1)))
+                Fail("daily reminder: the fallback drifts with DST");
+            // Switched on: today's DM still comes when switched on before it was due, never right away after.
+            if (DailyStreak.ReminderStampOnEnable(20261115, 0, false, RParis(8, 0)) != 0) Fail("daily reminder: switched on before the hello, today's DM lost");
+            var rLate = DailyStreak.ReminderStampOnEnable(20261115, 0, true, rNine);
+            if (DailyStreak.ReminderDue(20261115, rLate, true, rNine.AddMinutes(5))) Fail("daily reminder: switched on after the hello, DMs right away");
+            if (!DailyStreak.ReminderDue(20261115, rLate, true, rNine.AddDays(1))) Fail("daily reminder: switched on after the hello, tomorrow's DM lost");
+            // The streak shown in the DM: only one a claim today would carry on.
+            if (DailyStreak.StreakAtStake(20261115, 12, rNine) != 12) Fail("daily reminder: yesterday's streak not shown");
+            if (DailyStreak.StreakAtStake(20261113, 12, rNine) != 0) Fail("daily reminder: a broken streak shown");
+            if (DailyStreak.StreakAtStake(0, 0, rNine) != 0) Fail("daily reminder: a streak shown before any claim");
+            if (ProjectSYNCS.Commands.EconomyModule.DailyReadyText("x", 12) != "x\n-# Série en cours : 12 jours" || ProjectSYNCS.Commands.EconomyModule.DailyReadyText("x", 0) != "x")
+                Fail("daily reminder: the DM's streak line");
+            var rLines = (string[])Field("DailyReadyLines");
+            if (rLines.Length < 20 || rLines.Any(l => l.Contains('{') || l.Contains('}') || l.Length > 300) || rLines.Distinct().Count() != rLines.Length)
+                Fail("daily reminder: DailyReadyLines too short, a placeholder or a repeat");
+            if (ProjectSYNCS.Commands.EconomyModule.DailyReadyComponents(1).Components.Count != 1) Fail("daily reminder: the DM's button row");
+
             // The reply, shared by /daily and ;daily: one of her lines on top, then the streak and the
             // cailloux, a find appended, completed sets after it. A refusal carries no line.
             var dAt = new DateTimeOffset(2026, 11, 16, 12, 0, 0, TimeSpan.Zero);
             var dPicker = new ResponsePicker();
             for (var i = 0; i < 60; i++)
             {
-                var (dText, dRefused) = ProjectSYNCS.Commands.EconomyModule.DailyReply(new DailyResult(true, 12, 62, null, dAt), 1, false, dPicker);
+                var (dText, dRefused) = ProjectSYNCS.Commands.EconomyModule.DailyReply(new DailyResult(true, 12, 62, null, dAt, DailyReminder: true), 1, false, dPicker);
                 var dLines = dText.Split('\n');
                 if (dRefused || dLines.Length != 3 || dLines[0].Trim().Length == 0 || dLines[1] != "Série : 12 jours" || dLines[2] != "+62 cailloux")
                     Fail($"daily reply: {dText}");
             }
+            // With the morning DM off, the reply ends on the hint, like /work's footer.
+            var (dHinted, _) = ProjectSYNCS.Commands.EconomyModule.DailyReply(new DailyResult(true, 12, 62, null, dAt), 1, false, dPicker);
+            if (!dHinted.EndsWith("\n+62 cailloux\n-# 🔔 rappel en MP chaque matin : `/balance`")) Fail($"daily reply: the reminder hint: {dHinted}");
             var dItem = ItemCatalog.All.First(i => i.Kind == ItemKind.Collectible);
             var dAllSets = new ItemFind(dItem, ItemCatalog.Sets.ToList());
             var (dFound, _) = ProjectSYNCS.Commands.EconomyModule.DailyReply(new DailyResult(true, 365, 100, dAllSets, dAt), ulong.MaxValue, false, dPicker);

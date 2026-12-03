@@ -43,7 +43,7 @@ sources in [`guide/`](guide/), linked from `/help`.
 | `/quiz leaderboard` | Who wins her pop quiz | everyone |
 | `/plynling adopt · view · list · journal · relations · play · visit · passion · forage · train · wardrobe · freeze · thaw · abandon · graveyard · help` | Adopt and look after a Plynling (feed and pet it from its card). `/pl` is a shortcut for every one of them | everyone |
 | `/inventory view · collection · shop · cosmetics · give · trade · sell` | Your items: pantry, collection, cosmetics, swaps | everyone |
-| `/work · /balance · /pay` | Earn cailloux; see your balance (and switch on a DM for when `/work` is ready); give cailloux to someone (10 % tax) | everyone |
+| `/work · /balance · /pay` | Earn cailloux; see your balance (and switch on a DM for when `/work` is ready, or a morning DM for `/daily`); give cailloux to someone (10 % tax) | everyone |
 | `/daily` | A daily reward that grows with each day in a row (up to 100 cailloux, sometimes an item); a missed day starts over | everyone |
 | `/bribe favourite · shame` | Pay her off: 24 h as her favourite, or one `/shame` hit erased (100 cailloux, doubling with each bribe in the same week) | everyone |
 | `/shoutout bid · status` | Bid for a dedication in tomorrow's morning hello (bids close at 20:00; an outbid bid is refunded) | everyone |
@@ -647,7 +647,10 @@ looks after her, and dresses her each morning in one of her outfits, a different
   that tells you when your next `/work` is ready. The DM's « Travailler » button does the shift
   right there; it is also posted in the Plynling channel, and the DM links to that post. Its
   « Travailler et fouiller » button (when you have a living Plynling) does the same shift and a
-  `/plynling forage` (no place) in one click.
+  `/plynling forage` (no place) in one click. Its second button switches on a morning DM for
+  `/daily`: sent right after her morning hello (around 10:30 on a server without one), once a day,
+  and only while today's `/daily` is unclaimed; its « Réclamer » button claims it from there, posted
+  in the Plynling channel the same way.
 - **Giving and spending:** `/pay member amount` gives someone 10 to 2 000 cailloux a day; a 10 %
   tax is added on top, paid by the giver, and simply disappears. Cailloux given to the jar (and nothing
   else) count toward the « Mécène » badge and `/leaderboard`'s **Mécènes** view.

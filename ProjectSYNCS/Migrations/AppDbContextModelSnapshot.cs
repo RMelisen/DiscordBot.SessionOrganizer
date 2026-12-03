@@ -1222,6 +1222,12 @@ namespace ProjectSYNCS.Migrations
                     b.Property<int>("DailyDay")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("DailyRemindedDay")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("DailyReminder")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("DailyStreak")
                         .HasColumnType("INTEGER");
 
