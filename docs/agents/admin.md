@@ -23,7 +23,7 @@ same check.
 - **`/admin stats`** is `AdminStatsService`, reads only: Plynlings are loaded `AsNoTracking` and
   settled in memory, so an unnoticed death counts as a grave without the stats ever writing it.
   Rendered by the static `AdminCards.BuildStats`.
-- **`/admin dashboard`** — see `economy.md`.
+- **`/admin dashboard`** — see `economy/cailloux.md`.
 - **`/admin mute|unmute`** are a Discord timeout, ephemeral. `AdminModule.MuteRefusal` checks, in
   order, what Discord would otherwise answer with a bare 403 — bot lacks `ModerateMembers`, target
   is the guild owner, bot's top role not above the target's — and names it, so a failed mute says

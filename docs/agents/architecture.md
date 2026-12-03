@@ -36,7 +36,7 @@ Migrations are schema-only except eight deliberate data migrations riding apply-
 `ResetMemberXp` and `ResetXpTotals` (XP wipes), `AddPlynlingPassions` (backfill),
 `PrepareProdLaunch` (one-guild launch prep), `SwapLaunchPairGenders` (those three are detailed in
 `plynling.md`), `RetireBackpackAndHeadphones`, `RetirePumpkinGraveFrame` and `RetireMagicWand` (cosmetics refunded and
-taken off, `economy.md`). Before writing another:
+taken off, `economy/cosmetics.md`). Before writing another:
 
 - A wipe **resets the reward and keeps the record** (`UPDATE … SET TotalXp = 0`), never deleting
   rows that also carry facts like `ReactionsUsed`.
@@ -55,8 +55,8 @@ Eighteen `BackgroundService` loops, each with **its own interval on purpose** �
 
 - `ReminderService` (5 min, load-bearing — see scheduling).
 - `PersonalReminderService` (1 min, `/remindme` — see scheduling).
-- `WorkReminderService` (2 min, the `/work` DM reminder — see economy).
-- `DailyReminderService` (2 min, the `/daily` morning DM reminder, after the hello — see economy).
+- `WorkReminderService` (2 min, the `/work` DM reminder — see `economy/cailloux.md`).
+- `DailyReminderService` (2 min, the `/daily` morning DM reminder, after the hello — see `economy/cailloux.md`).
 - `PresenceService` (5 min, cosmetic — see below).
 - `VoiceXpService` (1 min — also feeds the voice spectator, the session roll call and her voice
   seat).
@@ -90,7 +90,7 @@ Services with another shape:
 - **`AmbientService`** (10 min, cosmetic, its own interval like the loops above): the 3 a.m. line
   and the scolding for answering it, idle fillers and the wake-up line after a restart — see
   `personality/ambient.md`, *Ambient life*.
-- **`ApplicationEmojiService`** runs once, on the first Ready (uploads item icons — see economy).
+- **`ApplicationEmojiService`** runs once, on the first Ready (uploads item icons — see `economy/inventory.md`).
   **`PlynlingMascotService`** runs on every Ready (see plynling).
 
 ## Presence

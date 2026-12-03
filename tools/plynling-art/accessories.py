@@ -1,4 +1,4 @@
-"""The accessories a Plynling wears, drawn on its own picture (cosmetics, docs/agents/economy.md).
+"""The accessories a Plynling wears, drawn on its own picture (cosmetics, docs/agents/economy/cosmetics.md).
 
 Each accessory is one small drawing and a family that says where it sits: on the cap, over the
 eyes, at the neck, on the hands, or held in the left hand (or the right: the side is a style). Some come in styles the player picks

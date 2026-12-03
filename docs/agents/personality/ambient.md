@@ -55,7 +55,7 @@ her commentary or the fact's uselessness, never an invented fact.
   window's end. In the dev guild the channel never resolves and the day is skipped with a log.
 - One attempt per day: a failed send is not retried that morning.
 - **`GreetedToday(guildId)`** says the day is claimed (said, brought forward, or skipped by silence
-  mode or a missing channel). The `/daily` DM reminder waits on it (see economy), so a change to
+  mode or a missing channel). The `/daily` DM reminder waits on it (see `economy/cailloux.md`), so a change to
   when the day is claimed moves those DMs too.
 
 **Someone else's greeting can bring the hello forward.** `BotService` feeds every message to
@@ -240,7 +240,7 @@ reads — the first thing to run after a deploy if the status never mentions the
   wrong time until NTP syncs. Unclean on a machine that stayed up is a **crash** (killed, OOM,
   a native fault). Both are recorded as `UptimeEvent`s. A clean stop is recorded too, as a
   `CleanStop` (last heartbeat → start), **never** an `UptimeEvent`: it is no incident, and its one
-  reader is `/daily`, which excuses a day she was away 3 h or more (see `economy.md`).
+  reader is `/daily`, which excuses a day she was away 3 h or more (see `economy/cailloux.md`).
   `PiHealth.Classify` is pure; the state is read once, before the file is overwritten, on first
   use — `AmbientService` may ask before `StartAsync` runs.
 - **Outages**: the first `Disconnected` starts the clock, the next `Connected` stops it; ten

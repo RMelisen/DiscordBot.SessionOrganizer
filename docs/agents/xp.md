@@ -48,7 +48,7 @@ ones (see `admin.md`).
 `GrantVerdictBonusAsync` also keeps its own 30 s `VerdictCooldown` (attribution rations *which*
 verdicts count, not *how often*). Good = 25 XP, Bad = 15 (judging her at all is engagement).
 
-**Every XP grant also pays passive cailloux** from `XpTracker.GrantAsync` (see `economy.md`), in
+**Every XP grant also pays passive cailloux** from `XpTracker.GrantAsync` (see `economy/cailloux.md`), in
 its own `try` so a failure can't swallow the level-up card. The link is one-way: Plynling actions
 grant no XP.
 
@@ -71,10 +71,10 @@ Plynlings). **Plynlings ranks Plynlings, not people** — the hidden score, `Ply
 memorial once dead (the dead stay: a hall of fame), its name, a 🕯️ if dead, its owner and its points; the
 footer is the viewer's best-placed Plynling. See `plynling.md`, *Score*. In the other five only
 the ordering and each row's second line change. XP, reactions, voice and **Mécènes** (`CaillouxSpent`,
-cailloux given to the jar, see `economy.md` *Patronage*) read `MemberXp`/`MemberDailyStat`;
+cailloux given to the jar, see `economy/cailloux.md` *Patronage*) read `MemberXp`/`MemberDailyStat`;
 **Collections** reads `InventoryService.GetCollectorRankingAsync` (sets completed: the
 `CollectionCompletion.Count` totals all-time, `CollectionDailyStat` buckets in a window — see
-`economy.md`), shaped into the same `MemberTally` (`Completions`) by `LevelModule.RankingAsync`, so
+`economy/inventory.md`), shaped into the same `MemberTally` (`Completions`) by `LevelModule.RankingAsync`, so
 the page, rows and footer stay one path. Each view adds one button to row 0, and one component to the count. Custom-id: **`level:{verb}:{view}:{period}:{page}`**,
 view before period on purpose, so the period row is built by `StatsPeriodUi` with `level:win:{view}`
 as its prefix. Verbs: `level:view:` (metric row), `level:win:` (period row), `level:page:`
@@ -162,9 +162,9 @@ levels 1 to `MaxLevel` (500). Loaded into `GuildConfig.LevelRoles`, sorted by le
 - **Paliers are derived at display time and never stored**, so thresholds can move without a
   migration. The exceptions are the two counters `arcade` and `nanny`, stored as `MemberBadge.Count`.
   The moments `lightning` and `punctual` are derived too and shown without a date. `daily`
-  (« Assiduité ») reads `PebbleWallet.DailyBest`, the best `/daily` streak (see `economy.md`).
+  (« Assiduité ») reads `PebbleWallet.DailyBest`, the best `/daily` streak (see `economy/cailloux.md`).
   `mecene` (« Mécène », 500 / 5 000 / 15 000 / 50 000 / 100 000) reads `MemberXp.CaillouxSpent`, the
-  cailloux given to the jar (see `economy.md`, *Patronage*).
+  cailloux given to the jar (see `economy/cailloux.md`, *Patronage*).
 - **Every write goes through the singleton `BadgeAwarder`**, after the flow's own save,
   fire-and-forget. It ignores guild 0 (DMs), unknown keys and her own id, and releases its in-memory
   claim when a write fails. `MemberBadgeService.AwardAsync/IncrementAsync` rethrow anything that is
