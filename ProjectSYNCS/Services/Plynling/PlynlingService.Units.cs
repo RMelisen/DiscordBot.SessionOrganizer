@@ -7,8 +7,9 @@ namespace ProjectSYNCS.Services;
 // What the hourly sweep owes one Plynling's owner once its unit is saved (PlynlingService.SweepOneAsync).
 public enum SweepNotice { None, Death, Sick, Warning }
 
-// Told: the event instances its sweep resolved, for the sweep to tell.
-public sealed record SweepItem(Plynling Plynling, SweepNotice Notice, IReadOnlyList<int> Told);
+// Told: the event instances its sweep resolved, for the sweep to tell. MascotBadges: Ping-Qilin's badge keys
+// nobody saw earned (her own care, time), for one line in the bots channel; empty for everyone else.
+public sealed record SweepItem(Plynling Plynling, SweepNotice Notice, IReadOnlyList<int> Told, IReadOnlyList<string> MascotBadges);
 
 // Units of work and the sweep's: how PlynlingService saves under concurrency (see *Concurrency* in
 // docs/agents/plynling.md), and the one unit the hourly sweep runs per Plynling.
@@ -129,8 +130,22 @@ public partial class PlynlingService
                 notice = SweepNotice.Warning;
                 await PlynlingCounters.AddAsync(_db_context, p, PlynlingCounters.Warning, 1);   // a close call (/plynling stats)
             }
+            var mascotBadges = await TakeUnseenMascotBadgesAsync(p);
             await _db_context.SaveChangesAsync();
-            return new SweepItem(p, notice, told.Distinct().ToList());
+            return new SweepItem(p, notice, told.Distinct().ToList(), mascotBadges);
         });
+    }
+
+    // Ping-Qilin's badges no reply showed (PlynlingBadge.Unseen, set by AwardAsync when not `shown`), cleared in
+    // the sweep's unit so they are saved before the post (a failed post is logged once, like the other notices).
+    // A flag per badge, not a timestamp: a meal landing mid-pass can neither repeat one nor hide another.
+    private async Task<IReadOnlyList<string>> TakeUnseenMascotBadgesAsync(Plynling p)
+    {
+        if (!PlynlingMascot.Is(p)) return Array.Empty<string>();
+        await _db_context.PlynlingBadges.Where(b => b.PlynlingId == p.Id && b.Unseen).LoadAsync();
+        var unseen = _db_context.PlynlingBadges.Local.Where(b => b.PlynlingId == p.Id && b.Unseen)
+            .OrderBy(b => b.EarnedAt).ToList();
+        foreach (var b in unseen) b.Unseen = false;
+        return unseen.Select(b => b.Key).Distinct().ToList();
     }
 }

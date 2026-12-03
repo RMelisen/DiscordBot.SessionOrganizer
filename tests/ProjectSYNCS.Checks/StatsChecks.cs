@@ -13,8 +13,8 @@ using ProjectSYNCS.Services;
 public static class StatsChecks
 {
     private static Action<string> _fail = _ => { };
-    private static readonly DateTimeOffset Now = new(2026, 11, 27, 12, 0, 0, TimeSpan.Zero);
-    private const ulong G = 1, Owner = 2, Other = 3, Bot = 999;
+    internal static readonly DateTimeOffset Now = new(2026, 11, 27, 12, 0, 0, TimeSpan.Zero);
+    internal const ulong G = 1, Owner = 2, Other = 3, Bot = 999;
 
     private static void Expect(bool ok, string what)
     {
@@ -43,7 +43,7 @@ public static class StatsChecks
 
     // ---- The harness: one in-memory database per run -------------------------------------------------------------
 
-    private sealed class Db : IDisposable
+    internal sealed class Db : IDisposable
     {
         private readonly Microsoft.Data.Sqlite.SqliteConnection _conn;
         public readonly DbContextOptions<AppDbContext> Opts;
@@ -511,7 +511,7 @@ public static class StatsChecks
         r.Value is >= 0x1F000 and <= 0x1FAFF or >= 0x2600 and <= 0x27BF or >= 0x2B00 and <= 0x2BFF or 0xFE0F or 0x200D
             or >= 0x2190 and <= 0x21FF or >= 0x2300 and <= 0x23FF or 0x00A9 or 0x00AE or 0x203C or 0x2049 or 0x2122 or 0x2139;
 
-    private static IEnumerable<string> Texts(IEnumerable<Discord.IMessageComponent> components)
+    internal static IEnumerable<string> Texts(IEnumerable<Discord.IMessageComponent> components)
     {
         foreach (var c in components)
         {
@@ -531,7 +531,7 @@ public static class StatsChecks
 
     // ---- Task 7: the cards at their fullest --------------------------------------------------------------------
 
-    private static int Count(Discord.IMessageComponent c) => 1 + c switch
+    internal static int Count(Discord.IMessageComponent c) => 1 + c switch
     {
         Discord.ContainerComponent x => x.Components.Sum(Count),
         Discord.SectionComponent x => x.Components.Sum(Count) + (x.Accessory is null ? 0 : Count(x.Accessory)),

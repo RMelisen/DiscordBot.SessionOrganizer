@@ -166,8 +166,8 @@ public partial class PlynlingService
             : null;
         var visitorFind = await FindFor(visitor);
         var hostFind = await FindFor(host);
-        var visitorBadges = await AwardAsync(visitor, now, evt);
-        var hostBadges = await AwardAsync(host, now, evt);
+        var visitorBadges = await AwardAsync(visitor, now, evt, shown: true);   // the ending lists both sides'
+        var hostBadges = await AwardAsync(host, now, evt, shown: true);
         await EconomyLog.AddAsync(_db_context, visitor.GuildId, EconomyLog.ActVisit, 1, now);
         var visitPoints = PlynlingScore.Visit + (good ? PlynlingScore.VisitGoodScene : 0);
         await PlynlingScore.AddAsync(_db_context, visitor, visitPoints, now);

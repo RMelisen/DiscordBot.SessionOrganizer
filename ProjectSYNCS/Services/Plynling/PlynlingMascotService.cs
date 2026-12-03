@@ -66,6 +66,8 @@ internal sealed class PlynlingMascotService : IHostedService
                 var plynlings = scope.ServiceProvider.GetRequiredService<PlynlingService>();
                 if (await plynlings.EnsureMascotAsync(guildId, DateTimeOffset.UtcNow) is not null)
                     _logger.LogInformation("Created {Name} in guild {GuildId}.", PlynlingMascot.Name, guildId);
+                // Her past care counted once (CareRebuilt): here, because her owner id is bound only on Ready.
+                await plynlings.RebuildMascotCareAsync(guildId, DateTimeOffset.UtcNow);
             }
             catch (Exception ex)
             {

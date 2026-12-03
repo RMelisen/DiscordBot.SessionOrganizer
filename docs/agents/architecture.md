@@ -86,7 +86,8 @@ Services with another shape:
   among the servers with the hello on (8:00–10:00 Paris, `Helpers/Personality/MorningGreeting`),
   never more than 5 minutes — see personality.
   **`QuokkaRaidService`** is the same shape: it sleeps until each of the day's Quokka visits
-  (0–4, 12:00–23:00 Paris, `QuokkaRaid.SlotsFor`) — see arcade.
+  (0–4, 12:00–23:00 Paris, `QuokkaRaid.SlotsFor`) — see arcade. So is **`MascotVisitService`**
+  (Ping-Qilin's outings, 0–2, 10:00–20:00 Paris, `MascotOuting.MomentsFor`) — see `plynling/visits.md`.
 - **`AmbientService`** (10 min, cosmetic, its own interval like the loops above): the 3 a.m. line
   and the scolding for answering it, idle fillers and the wake-up line after a restart — see
   `personality/ambient.md`, *Ambient life*.

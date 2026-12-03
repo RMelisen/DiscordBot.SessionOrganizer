@@ -207,6 +207,17 @@ public class Plynling
     // default) and are rebuilt once at startup (PlynlingScoreRebuildService); a new one starts at zero, true.
     public bool ScoreRebuilt { get; set; } = true;
 
+    // Her own care (the mascot only; PlynlingLife.Tend): when SYNCS last topped each need up, shown on the
+    // card (meal and pet) and dated by the rebuild. Null before her first top-up.
+    public DateTimeOffset? LastTendMealAt { get; set; }
+    public DateTimeOffset? LastTendPetAt { get; set; }
+    public DateTimeOffset? LastTendBathAt { get; set; }
+
+    // Whether SYNCS's past care is counted (the mascot only; PlynlingService.RebuildMascotCareAsync). Rows
+    // that predate it read false (the column's default) and the mascot's is rebuilt once on Ready; a new row
+    // starts true. Other rows' value is never read.
+    public bool CareRebuilt { get; set; } = true;
+
     // Moments a Settle produced (fell sick, recovered) that the journal still has to record.
     // Settle is pure, so whoever saves the row writes them (PlynlingService.FlushMomentsAsync).
     // Never stored.
@@ -222,4 +233,9 @@ public class Plynling
     // (PlynlingCounters, /plynling stats). Never stored.
     [System.ComponentModel.DataAnnotations.Schema.NotMapped]
     public List<(string Key, long Amount)> PendingCounters { get; } = new();
+
+    // Carer increments a Settle found (SYNCS's own meals and pets, PlynlingLife.Tend), for the same writer
+    // (PlynlingCounters.AddCarerAsync). Never stored.
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public List<(ulong UserId, long Meals, long Pets)> PendingCarers { get; } = new();
 }

@@ -128,6 +128,11 @@ public sealed class PlynlingSweepService : BackgroundService
                         break;
                 }
 
+                // Ping-Qilin's badges nobody saw earned, stamped in the unit above. Silence mode drops them,
+                // like a death's announcement: never posted later.
+                if (!silent && item.MascotBadges.Count > 0)
+                    await _announcer.AnnounceMascotBadgesAsync(plynling, item.MascotBadges);
+
                 // Told after the save; a failed post is logged by the announcer, never retried.
                 // Silence mode drops the stories, as a failed post would.
                 if (!silent) await _announcer.TellAsync(plynlings, item.Told, plynling.GuildId, now);

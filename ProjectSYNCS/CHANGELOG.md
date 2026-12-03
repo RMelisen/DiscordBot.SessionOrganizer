@@ -3,6 +3,12 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.33.0 — 2026-12-03
+
+- SYNCS's care of Ping-Qilin now counts: her meals, cuddles and baths show on Ping-Qilin's stats and earn her « Gourmande » and « Pot de colle », and her card shows when SYNCS last fed and petted her. The care she gave before this version is estimated once, badges included.
+- When Ping-Qilin earns a badge nobody saw her earn, SYNCS says so in the bots channel, once.
+- Up to twice a day, between 10:00 and 20:00, SYNCS takes Ping-Qilin to visit a random Plynling: its owner is pinged in the bots channel and answers like any visit.
+
 ## 8.32.1 — 2026-12-03
 
 - 22 more lines for the `/daily` reminder DM.

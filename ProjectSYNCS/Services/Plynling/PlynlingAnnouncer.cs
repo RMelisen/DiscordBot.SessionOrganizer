@@ -159,6 +159,37 @@ public sealed class PlynlingAnnouncer
                     .AddComponent(new TextDisplayBuilder(line))))
             .Build();
 
+    /// <summary>
+    /// Ping-Qilin earned badges nobody saw (the sweep's <see cref="SweepItem.MascotBadges"/>): one line in the
+    /// bots channel, pings off. The caller checks silence. Swallowed and logged, like every post here.
+    /// </summary>
+    public async Task AnnounceMascotBadgesAsync(Plynling plynling, IReadOnlyList<string> keys)
+    {
+        try
+        {
+            if (keys.Count == 0) return;
+            if (await BotsChannel.ResolveAsync(_client, _config, this, plynling.GuildId) is not { } channel)
+            {
+                _logger.LogInformation("Ping-Qilin's badges in guild {GuildId} not announced: no bots channel there.", plynling.GuildId);
+                return;
+            }
+            var line = string.Format(_picker.Pick(BotResponses.MascotBadgeLines), MascotBadgeList(keys));
+            await BotChat.PostWithTypingAsync(channel, line, _logger, "Ping-Qilin's badge", AllowedMentions.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to announce Ping-Qilin's badges in guild {GuildId}.", plynling.GuildId);
+        }
+    }
+
+    /// <summary>Her badges as one phrase: « icon Nom », joined with « , » and a last « et ». Unknown keys are skipped.</summary>
+    public static string MascotBadgeList(IEnumerable<string> keys)
+    {
+        var names = keys.Select(PlynlingBadges.ByKey).OfType<BadgeInfo>()
+            .Select(b => $"{b.Icon} **{b.Name(PlynlingMascot.Gender)}**").ToList();
+        return names.Count <= 1 ? string.Concat(names) : string.Join(", ", names[..^1]) + " et " + names[^1];
+    }
+
     private async Task PostAsync(ulong guildId, string line, string imageUrl, string what)
     {
         try

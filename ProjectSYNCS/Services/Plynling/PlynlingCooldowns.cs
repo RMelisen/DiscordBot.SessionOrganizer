@@ -38,6 +38,20 @@ public sealed class PlynlingCooldowns
 
     private static (ulong, ulong, int) Pair(ulong a, ulong b, int day) => (Math.Min(a, b), Math.Max(a, b), day);
 
+    // Her outings (MascotVisitService): one knock per host and day, answered or not — a visit is only claimed
+    // when it plays, so an unanswered knock would leave the host free for her second outing (two pings, one
+    // visitor). In memory: a restart may knock again, which a restart's skipped moments mostly offset.
+    private readonly ConcurrentDictionary<(ulong Guild, ulong Host, int Day), byte> _outings = new();
+
+    public bool TryClaimOuting(ulong guildId, ulong hostOwnerId, int day)
+    {
+        foreach (var key in _outings.Keys)
+            if (key.Day < day) _outings.TryRemove(key, out _);
+        return _outings.TryAdd((guildId, hostOwnerId, day), 0);
+    }
+
+    public bool OutingClaimed(ulong guildId, ulong hostOwnerId, int day) => _outings.ContainsKey((guildId, hostOwnerId, day));
+
     // After /plynling abandon, no adoption for PlynlingLife.AbandonCooldown. In memory like
     // the pet gate: a restart clears it, which costs nothing at 30 minutes.
     private readonly ConcurrentDictionary<(ulong Guild, ulong User), DateTimeOffset> _abandoned = new();

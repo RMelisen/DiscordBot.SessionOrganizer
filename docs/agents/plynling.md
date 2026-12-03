@@ -361,6 +361,27 @@ every Ready and on `JoinedGuild`.
   changed or added: re-run section 73; an accessory needs its style written resolved.
 - **Her badges pay nothing** (a reward would open a wallet for the bot and put cailloux from nowhere
   into `/admin dashboard`); her visits find no items, for the same reason.
+- **SYNCS's care counts** (8.33.0, so she looks involved with her Plynling): every top-up `Tend` makes is
+  an owner's meal, pet or bath — `Meals` / `Pets`, `meal.food.mushroom` (`PlynlingLife.TendFood`, nothing
+  paid), `pet.owner`, `bath.free`, SYNCS as a carer, and `LastTendMealAt` / `LastTendPetAt` /
+  `LastTendBathAt`. `Tend` stays pure: the counts ride `PendingCounters` and `PendingCarers`, flushed by
+  `FlushMomentsAsync`. **Never `EconomyLog`** (`act.*` would show care from no member on `/admin dashboard`).
+  So she climbs « Gourmande » and « Pot de colle ». No journal line per top-up (the reason `Visited` went):
+  care reaches the journal only through badges. Her card's status text ends with
+  `PlynlingCardUi.MascotCareLine` (last meal and pet; no component).
+- **Unseen badges get one line in the bots channel**: `AwardAsync` marks her badges `PlynlingBadge.Unseen`
+  unless the caller's reply shows them (`shown: true`: meal, pet, both sides of a visit — a new path that
+  shows her badges passes it). The sweep's unit (`TakeUnseenMascotBadgesAsync`) clears the flags and saves
+  before the post (`PlynlingAnnouncer.AnnounceMascotBadgesAsync`, `MascotBadgeLines`; dropped under silence,
+  like a death). **A flag per badge, never a timestamp**: a stamp moved by a meal landing mid-pass repeated
+  one badge and hid another (found in review). Rows from before 8.33.0 read false.
+- **Her care before 8.33.0 was rebuilt once** (`RebuildMascotCareAsync`, from `PlynlingMascotService` on
+  Ready — not with the score rebuild, which runs before her id is bound): `MascotCareHistory.Estimate` —
+  her lived age over 28.8 h / 10.8 h / 36 h per meal / pet / bath, less members' meals and pets — then the
+  badges it unlocks, each re-dated on badge and journal to when the count crossed it (`NthAt`, spread over
+  her life), awarded as shown so none is posted. Guarded by `CareRebuilt` (column default false, so
+  every row predating it reads false; only her row is ever read).
+- **She goes visiting** (`MascotVisitService`): see `plynling/visits.md`, *Her outings*.
 - **She speaks for her own Plynling**: `MascotPetLines` / `MascotFeedLines` replace the usual pools
   (no typed variant), `/plynling view` opens with `MascotViewLines`, « Laver » answers with
   `PlynlingText.MascotBath`. These are plain `string[]`, **not** `GenderedLines` (an M half would be

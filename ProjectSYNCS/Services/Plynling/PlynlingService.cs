@@ -217,7 +217,7 @@ public partial class PlynlingService
         if (plynling.Meals == 1) await AddMomentAsync(plynling, JournalKind.FirstMeal, null, now);
         if (plynling.OwnerId != actorId && ++plynling.FedByOthers == 1)
             await AddMomentAsync(plynling, JournalKind.FedByFriend, actorId.ToString(), now);
-        var badges = await AwardAsync(plynling, now, wasStarving ? BadgeEvent.SavedFromStarving : BadgeEvent.None);
+        var badges = await AwardAsync(plynling, now, wasStarving ? BadgeEvent.SavedFromStarving : BadgeEvent.None, shown: true);
         await _db_context.SaveChangesAsync();          // the money, the meal and any badge land together
         if (!isOwner) _badges.Increment(plynling.GuildId, actorId, MemberBadges.Keys.Nanny);   // after the save
         var left = fromPantry ? await InventoryService.CountAsync(_db_context, plynling.GuildId, actorId, foodKey) : 0;
@@ -243,7 +243,7 @@ public partial class PlynlingService
         await PlynlingScore.AddAsync(_db_context, plynling, PlynlingScore.Pet, now);
         await PlynlingCounters.AddAsync(_db_context, plynling, plynling.OwnerId == actorId ? PlynlingCounters.PetOwner : PlynlingCounters.PetOthers, 1);
         await PlynlingCounters.AddCarerAsync(_db_context, plynling, actorId, meals: 0, pets: 1);
-        var badges = await AwardAsync(plynling, now);
+        var badges = await AwardAsync(plynling, now, shown: true);
         await _db_context.SaveChangesAsync();
         return (CareOutcome.Done, plynling, badges);
     }

@@ -68,6 +68,10 @@ Ping-Qilin, c'est ma Plynling à moi. Tu peux lui rendre visite en me choisissan
 !!! syncs menace ""
     Sois sage chez elle. Je regarde. Je regarde toujours (˶ᵔ ᵕ ᵔ˶)
 
+### Quand Ping-Qilin vient chez toi
+
+Jusqu'à deux fois par jour, entre 10 h et 20 h, j'emmène Ping-Qilin rendre visite à un Plynling tiré au sort. J'ai déjà choisi ce qu'elle fait : tu reçois une mention dans le salon des bots, et tu as **2 heures** pour choisir la réaction de ton Plynling, comme pour n'importe quelle visite. Sans réponse, elle rentre à la maison, et on n'en parle plus.
+
 ## 💌 Avouer ses sentiments { #aveu }
 
 Parfois, sur la première étape, un bouton **vert** apparaît à côté des autres : **« 💌 Lui avouer ses sentiments »**. Il ne se montre que si :

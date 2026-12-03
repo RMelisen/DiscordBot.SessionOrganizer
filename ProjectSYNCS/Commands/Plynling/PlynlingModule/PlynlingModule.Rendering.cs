@@ -45,10 +45,14 @@ public abstract partial class PlynlingModule : SyncsModuleBase
 
     // The status, then the RPG's level and Énergie on the same text (never a component of its own: the
     // card is counted against Components V2's 40).
+    // The bars and mood, the RPG line, then — Ping-Qilin's only — when SYNCS last cared for her.
     private static string StatusText(Plynling plynling, DateTimeOffset now, IReadOnlyList<TraitInfo>? traits) =>
-        PlynlingRpg.CardLine(plynling, traits ?? Array.Empty<TraitInfo>(), now) is { } rpg
-            ? PlynlingCardUi.Status(plynling, now) + "\n" + rpg
-            : PlynlingCardUi.Status(plynling, now);
+        string.Join("\n", new[]
+        {
+            PlynlingCardUi.Status(plynling, now),
+            PlynlingRpg.CardLine(plynling, traits ?? Array.Empty<TraitInfo>(), now),
+            PlynlingCardUi.MascotCareLine(plynling),
+        }.OfType<string>());
 
     public const int ListPageSize = 10;
 

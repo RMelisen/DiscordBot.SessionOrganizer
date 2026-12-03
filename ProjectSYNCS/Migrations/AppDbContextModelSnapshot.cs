@@ -1407,6 +1407,9 @@ namespace ProjectSYNCS.Migrations
                     b.Property<string>("AuraKey")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("CareRebuilt")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("DeathAnnounced")
                         .HasColumnType("INTEGER");
 
@@ -1501,6 +1504,15 @@ namespace ProjectSYNCS.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTimeOffset?>("LastSelfThawAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("LastTendBathAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("LastTendMealAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset?>("LastTendPetAt")
                         .HasColumnType("TEXT");
 
                     b.Property<DateTimeOffset>("LiveSince")
@@ -1629,6 +1641,9 @@ namespace ProjectSYNCS.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("PlynlingId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Unseen")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");

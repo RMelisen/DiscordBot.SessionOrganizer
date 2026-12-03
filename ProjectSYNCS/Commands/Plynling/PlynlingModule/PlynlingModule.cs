@@ -196,36 +196,51 @@ public abstract partial class PlynlingModule : SyncsModuleBase
     public static async Task<VisitOpening> OpenVisitAsync(PlynlingService plynlings, PlynlingCooldowns cooldowns,
         ResponsePicker picker, ulong guildId, ulong visitorId, IUser host, DateTimeOffset now)
     {
-        if (host.Id == visitorId) return new VisitOpening(PlynlingText.VisitSelf);
+        var prep = await PrepareVisitAsync(plynlings, cooldowns, picker, guildId, visitorId, host.Id, host.IsBot, now);
+        if (prep.Refusal is not null || prep.Scene is null || prep.Mine is null || prep.Theirs is null || prep.Terms is null)
+            return new VisitOpening(prep.Refusal ?? PlynlingText.NoPlynling);
+        // « 💌 » when the pair may confess today. At her home too: her visitor still picks (she reacts herself,
+        // on the visitor's click), but nobody is invited, so nobody is pinged.
+        var card = PlynlingVisitCards.BuildChoice(prep.Scene, prep.Mine, prep.Theirs, host.Id, now + PlynlingLife.VisitInviteLife,
+            prep.Terms.ConfessionOpen, now);
+        return new VisitOpening(null, card, Pings: !PlynlingMascot.Is(prep.Theirs));
+    }
+
+    /// <summary>
+    /// Every check a visit runs before anything is sent, and the scene it draws — shared by
+    /// <see cref="OpenVisitAsync"/> and her own outings (MascotVisitService, which skips the visitor's
+    /// choice: she picks hers at once), so the rules cannot drift.
+    /// </summary>
+    public static async Task<VisitPrep> PrepareVisitAsync(PlynlingService plynlings, PlynlingCooldowns cooldowns,
+        ResponsePicker picker, ulong guildId, ulong visitorId, ulong hostId, bool hostIsBot, DateTimeOffset now)
+    {
+        if (hostId == visitorId) return new VisitPrep(PlynlingText.VisitSelf);
 
         var mine = await plynlings.GetCurrentAsync(guildId, visitorId, now);
         // Bots have no Plynling — except her, whose Ping-Qilin can be visited.
-        var theirs = host.IsBot && host.Id != PlynlingMascot.OwnerId ? null : await plynlings.GetCurrentAsync(guildId, host.Id, now);
+        var theirs = hostIsBot && hostId != PlynlingMascot.OwnerId ? null : await plynlings.GetCurrentAsync(guildId, hostId, now);
         // The pair's relation, read once (this answers without a defer): met today, as stored, the bond
         // before the visit, and « 💌 ». « Today » also counts the in-memory claim of a visit a moment ago.
         var terms = mine is not null && theirs is not null ? await plynlings.VisitTermsAsync(mine, theirs, now) : null;
         var visitedToday = terms is not null
-            && (cooldowns.VisitedToday(visitorId, host.Id, AppTime.DayKey(now)) || terms.VisitedToday);
+            && (cooldowns.VisitedToday(visitorId, hostId, AppTime.DayKey(now)) || terms.VisitedToday);
         string? refusal =
             mine is null ? PlynlingText.NoPlynling
             : mine.DiedAt is not null ? PlynlingText.Dead(mine.Gender)
-            : theirs is null || theirs.DiedAt is not null ? PlynlingText.NoneFor(host.Id)
+            : theirs is null || theirs.DiedAt is not null ? PlynlingText.NoneFor(hostId)
             : mine.FrozenAt is not null || theirs.FrozenAt is not null ? PlynlingText.VisitFrozen
             : PlynlingLife.IsAsleep(now) ? PlynlingText.Asleep(mine.Gender)
             : PlynlingLife.IsSick(mine) ? PlynlingText.VisitSick(PlynlingCardUi.SafeName(mine.Name))
             : PlynlingLife.IsSick(theirs) ? PlynlingText.VisitSick(PlynlingCardUi.SafeName(theirs.Name))
-            : visitedToday ? PlynlingText.VisitedToday(host.Id)
+            : visitedToday ? PlynlingText.VisitedToday(hostId)
             : null;
         if (refusal is not null || mine is null || theirs is null || terms is null)
-            return new VisitOpening(refusal ?? PlynlingText.NoPlynling);
+            return new VisitPrep(refusal ?? PlynlingText.NoPlynling);
 
-        // The scene, drawn on the bond before the visit, the Paris hour and both stages, and « 💌 » when
-        // the pair may confess today. At her home too: her visitor still picks (she reacts herself, on
-        // the visitor's click), but nobody is invited, so nobody is pinged.
+        // The scene, drawn on the bond before the visit, the Paris hour and both stages.
         var scene = PlynlingVisitRunner.DrawScene(terms.Bond, now,
             PlynlingLife.Stage(mine, now), PlynlingLife.Stage(theirs, now), picker);
-        var card = PlynlingVisitCards.BuildChoice(scene, mine, theirs, host.Id, now + PlynlingLife.VisitInviteLife, terms.ConfessionOpen, now);
-        return new VisitOpening(null, card, Pings: !PlynlingMascot.Is(theirs));
+        return new VisitPrep(null, scene, mine, theirs, terms);
     }
 
     // Its stats, badges and moments — the living one, or else the latest grave, like view.
@@ -599,3 +614,8 @@ public abstract partial class PlynlingModule : SyncsModuleBase
 /// owner (never at her home; <c>;pl visit</c> never pings anyway).
 /// </summary>
 public sealed record VisitOpening(string? Refusal, MessageComponent? Card = null, bool Pings = true);
+
+/// <summary>What <see cref="PlynlingModule.PrepareVisitAsync"/> decided: a refusal, or the two Plynlings, their
+/// terms and the drawn scene.</summary>
+public sealed record VisitPrep(string? Refusal, VisitScene? Scene = null, Plynling? Mine = null, Plynling? Theirs = null,
+    VisitTerms? Terms = null);

@@ -461,7 +461,10 @@ Each one is a boy or a girl, and the bot's French follows suit: *un* or *une Ply
 The bot has one of her own: **Ping-Qilin**, a girl Amanite whose passion is naps. Anyone can see
 her with `/plynling view user:@SYNCS`, pet and feed her from her card, and take their own Plynling
 to visit with `/plynling visit user:@SYNCS` — she answers the door herself, and picks her Plynling's reaction. She never dies: SYNCS
-looks after her, and dresses her each morning in one of her outfits, a different one every day.
+looks after her — her meals and cuddles count on Ping-Qilin's card, stats and badges, and a badge she earns
+that way gets one line in the bots channel — and dresses her each morning in one of her outfits, a different
+one every day. Up to twice a day, between 10:00 and 20:00, SYNCS also takes Ping-Qilin to visit a random
+Plynling: its owner is pinged in the bots channel and answers like any visit.
 
 - **Hunger** empties in 3 days and **happiness** in 36 hours. At 0% hunger it **dies** — really.
   Both are looked after from its card (`/plynling view [user]`): **Nourrir** (Champignon,
