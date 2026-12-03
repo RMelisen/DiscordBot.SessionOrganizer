@@ -344,9 +344,13 @@ public static class PlynlingLife
     // still worth giving — and the mornings are marked played without rolling, so it has no
     // sickness to journal and nothing to replay if the mascot were ever unbound. She is dressed in
     // the morning's outfit (MascotWardrobe). A freeze is staff's and is left alone.
+    // Each top-up is her care, counted like an owner's (meals, pets, baths, SYNCS as a carer, the times on
+    // her card) — through the pending lists, so Tend stays pure and the saving read writes them. Never
+    // EconomyLog: no activity from nowhere on /admin dashboard. The meal is an ordinary one; nothing is paid.
     public const double TendFloor = 0.5;
-    private const double TendMeal = 0.9;
-    private const double TendCheer = 0.8;
+    internal const double TendMeal = 0.9;
+    internal const double TendCheer = 0.8;
+    public const PlynlingFood TendFood = PlynlingFood.Mushroom;
 
     public static bool Tend(Plynling p, DateTimeOffset now)
     {
@@ -376,9 +380,27 @@ public static class PlynlingLife
         if (!hungry && !sad && !dirty) return changed;
 
         Rebase(p, now);
-        if (hungry) p.Hunger = TendMeal;
-        if (sad) p.Happiness = TendCheer;
-        if (dirty) p.Hygiene = 1.0;
+        if (hungry)
+        {
+            p.Hunger = TendMeal;
+            p.Meals++;
+            p.PendingCounters.Add((PlynlingCounters.Food(TendFood), 1));
+            p.LastTendMealAt = now;
+        }
+        if (sad)
+        {
+            p.Happiness = TendCheer;
+            p.Pets++;
+            p.PendingCounters.Add((PlynlingCounters.PetOwner, 1));
+            p.LastTendPetAt = now;
+        }
+        if (dirty)
+        {
+            p.Hygiene = 1.0;
+            p.PendingCounters.Add((PlynlingCounters.BathFree, 1));
+            p.LastTendBathAt = now;
+        }
+        if (hungry || sad) p.PendingCarers.Add((p.OwnerId, hungry ? 1 : 0, sad ? 1 : 0));
         p.WarningSent = false;
         return true;
     }

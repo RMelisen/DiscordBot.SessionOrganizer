@@ -236,6 +236,8 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddHostedService<LevelRoleSweepService>();
         services.AddHostedService<ApplicationEmojiService>();
         services.AddHostedService<PlynlingMascotService>();
+        services.AddSingleton<MascotVisitService>();
+        services.AddHostedService(sp => sp.GetRequiredService<MascotVisitService>());
         services.AddHostedService<GuildHelloService>();
         services.AddHostedService<SeasonalAvatarService>();
         // Quokka's visits. One instance for both roles: the host runs its slots, BotService feeds it

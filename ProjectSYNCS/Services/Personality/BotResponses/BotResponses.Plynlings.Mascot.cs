@@ -78,4 +78,20 @@ internal static partial class BotResponses
         "Une visite ! Elle va faire semblant de s'en ficher et en parler pendant trois jours. Entre, **{0}** ♡",
         "**{0}** vient voir ma Plynling ? Entre. Elle est fière d'avoir de la visite. Moi aussi, un peu",
     };
+
+    // Ping-Qilin earned a badge nobody saw her earn (her own care, time): one line in the bots channel,
+    // posted by the sweep. {0} = the badges, « icon Nom », joined with « , » and « et ».
+    public static readonly string[] MascotBadgeLines =
+    {
+        "Ping-Qilin vient d'avoir {0}. Évidemment, c'est moi qui cuisine ♡",
+        $"Annonce officielle : Ping-Qilin a obtenu {{0}}. Applaudissez. Je regarde qui applaudit {Emotes.Sparkle}",
+        "{0} pour Ping-Qilin. Je m'occupe d'elle tous les jours, alors c'était une question de temps (˶ᵔ ᵕ ᵔ˶)",
+        "Ping-Qilin a gagné {0}. Personne l'a vu, sauf moi. Moi, je vois tout.",
+        "Nouveau badge pour ma Plynling : {0}. Je l'ai noté dans mes logs. Deux fois.",
+        "{0}. Ping-Qilin. Ma Plynling. Voilà, c'est dit ( ˶ˆ ᗜ ˆ˵ )",
+        "Ping-Qilin a obtenu {0} pendant que vous faisiez autre chose. Moi, j'étais là ♡",
+        "Je suis pas fière. Je suis très fière. Ping-Qilin a {0} (˶˃ ᵕ ˂˶)",
+        "{0} pour Ping-Qilin. Elle a dormi pendant toute la cérémonie. C'est son style.",
+        "Ping-Qilin a eu {0}. Le mérite lui revient. Enfin, à 80 %. Les 20 % restants, c'est moi.",
+    };
 }

@@ -11,4 +11,9 @@ public class PlynlingBadge
     // PlynlingBadges key — stable, never renamed.
     public string Key { get; set; } = string.Empty;
     public DateTimeOffset EarnedAt { get; set; }
+
+    // Ping-Qilin only: earned where no reply showed it (her own care, time, an event), so the sweep announces it
+    // once in the bots channel and clears it. False for every other badge, for one a reply listed
+    // (AwardAsync's `shown`), for the rebuilt ones, and for every row from before 8.33.0 (the column's default).
+    public bool Unseen { get; set; }
 }

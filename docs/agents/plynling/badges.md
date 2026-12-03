@@ -17,6 +17,9 @@ section 68 pins them); a new tier pays 10/20/30/40/50 by rank. `PlynlingBadge` r
   drills, a placed point, a flushed recovery) and the hourly sweep (`ProgressAsync`), which catches the rest
   (« Coquet » from the wardrobe) within the hour. On ship day the sweep awarded every tier existing
   Plynlings already qualified for, with its cailloux.
+- **`AwardAsync`'s `shown`**: true where the caller's reply lists the new badges (meal, pet, a visit's both
+  sides). On Ping-Qilin a badge not shown is stored `Unseen`, for the sweep's bots-channel line
+  (`plynling.md`, *The mascot*), so it never repeats a badge someone saw. Default false: the sweep, events, drills, recoveries.
 - **`Hosted`** (visits received, for « Hôte ») counts from 8.25.0; nothing earlier said which side a visit
   was on. `Visits` still counts both sides.
 - **The journal** shows each reached palier at its highest tier with `value/next` (facts passed by the

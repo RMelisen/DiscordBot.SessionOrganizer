@@ -165,5 +165,8 @@ await StatsChecks.Run(Fail);
 // 75. Plynling badge art: icon keys, emoji names, fallbacks, shipped files, journal length: PlynlingBadgeArtChecks.cs.
 PlynlingBadgeArtChecks.Run(Fail);
 
+// 76. Ping-Qilin: SYNCS's care counted, her card line, unseen badges, the rebuild, her outings: MascotCareChecks.cs.
+await MascotCareChecks.Run(Fail);
+
 Console.WriteLine(Failures == 0 ? "ALL CHECKS PASSED" : $"{Failures} FAILURE(S)");
 return Failures == 0 ? 0 : 1;

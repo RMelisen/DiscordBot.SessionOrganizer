@@ -43,12 +43,14 @@ public static class CardSend
     public static Task ModifyCardAsync(this IMessageChannel channel, ulong messageId, MessageComponent card) =>
         WithFilesAsync(card, files => channel.ModifyMessageAsync(messageId, m => Fill(m, card, files)));
 
-    public static Task SendCardAsync(this IMessageChannel channel, MessageComponent card, MessageReference? reply = null) =>
+    // Pings off unless the caller names who may be pinged (her outing's knock: the host's owner only).
+    public static Task SendCardAsync(this IMessageChannel channel, MessageComponent card, MessageReference? reply = null,
+        AllowedMentions? allowedMentions = null) =>
         WithFilesAsync(card, files => files.Count > 0
-            ? channel.SendFilesAsync(files, components: card, allowedMentions: AllowedMentions.None, messageReference: reply,
-                flags: MessageFlags.ComponentsV2)
-            : channel.SendMessageAsync(components: card, allowedMentions: AllowedMentions.None, messageReference: reply,
-                flags: MessageFlags.ComponentsV2));
+            ? channel.SendFilesAsync(files, components: card, allowedMentions: allowedMentions ?? AllowedMentions.None,
+                messageReference: reply, flags: MessageFlags.ComponentsV2)
+            : channel.SendMessageAsync(components: card, allowedMentions: allowedMentions ?? AllowedMentions.None,
+                messageReference: reply, flags: MessageFlags.ComponentsV2));
 
     // Re-asserted on every edit: an update without the flag is rejected on a V2 message.
     private static void Fill(MessageProperties m, MessageComponent card, IReadOnlyList<FileAttachment> files)

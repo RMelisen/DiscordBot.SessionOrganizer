@@ -69,6 +69,21 @@ public static class PlynlingCardUi
         return $"**{(passions.Count > 1 ? "Passions" : "Passion")}** : " + string.Join(" · ", passions.Select(x => x.Display()));
     }
 
+    // Ping-Qilin's card: when SYNCS last fed and petted her (PlynlingLife.Tend), on a line of the status text —
+    // no extra component. Null for anyone else, for a grave, and before her first top-up. Baths are not shown.
+    public static string? MascotCareLine(Plynling p)
+    {
+        if (!PlynlingMascot.Is(p) || p.DiedAt is not null) return null;
+        static string Ago(DateTimeOffset at) => $"<t:{at.ToUnixTimeSeconds()}:R>";
+        return (p.LastTendMealAt, p.LastTendPetAt) switch
+        {
+            ({ } meal, { } pet) => $"🤍 Repas de SYNCS {Ago(meal)} · Câlin {Ago(pet)}",
+            ({ } meal, null) => $"🤍 Repas de SYNCS {Ago(meal)}",
+            (null, { } pet) => $"🤍 Câlin de SYNCS {Ago(pet)}",
+            _ => null,
+        };
+    }
+
     public static string Status(Plynling p, DateTimeOffset now)
     {
         if (p.DiedAt is { } died)

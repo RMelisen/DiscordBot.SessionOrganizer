@@ -332,7 +332,7 @@ namespace ProjectSYNCS.Services;
 //     Staff actions — PlynlingStaffFreezeDms · PlynlingStaffThawDms · PlynlingStaffRenameDms
 //                     · PlynlingStaffPassionResetDms
 //     Ping-Qilin, her own (plain arrays: she is always a girl, so no M/F halves)
-//       MascotPetLines · MascotFeedLines · MascotViewLines · MascotWelcomeLines
+//       MascotPetLines · MascotFeedLines · MascotViewLines · MascotWelcomeLines · MascotBadgeLines
 //
 //   [this file] Per-person data and lookups (not pools)
 //     PersonalComebacks ........ per-user roast lines

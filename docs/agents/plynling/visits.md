@@ -84,6 +84,22 @@ visits only (`PlynlingLife.Mood` never returns it). Both sprites go through `Ply
 (`_visit` files, a larger transparent canvas — `VISIT_CANVAS` in `tools/plynling-art/export.py`, 80 % —
 because a gallery of two spans the width), and stay clean.
 
+## Her outings — `MascotVisitService`, `Helpers/Plynling/Visits/MascotOuting`
+
+SYNCS takes Ping-Qilin to visit someone 0–2 times a day (about one on average), between 10:00 and 20:00
+Paris, in hours at least two apart: `MascotOuting.MomentsFor(day)`, from the date alone like Quokka's slots,
+so a restart finds the same moments and the loop takes only those after now — never one twice, never a
+third. It skips a moment under `/debug silence`, while she is frozen, or with no bots channel. **The host is
+uniform random** (the owner's choice) among living Plynlings that `CanHost` (not hers, frozen, sick or
+asleep) whose owner is a non-bot member and that she has not met today; each candidate goes through
+`PlynlingModule.PrepareVisitAsync` — **the same checks and scene draw as a member's visit** — and the first
+that passes is visited. **One knock per host and day**, answered or not (`PlynlingCooldowns.TryClaimOuting`,
+in memory): a visit is claimed only when it plays, so an unanswered knock would leave the host free for her
+second outing — two pings for one visitor. Her option is `VisitOdds.MascotOption` (her axes, file-order ties); she skips the
+choice step, so **she never offers « 💌 »**. The knock goes to the bots channel through `SendCardAsync`,
+pinging the host's owner only. From there it is any visit (`pvr:`, two hours, the usual results; her side
+finds nothing and scores nothing). No line of hers is added: the knock is the whole post.
+
 **Scenes are files**: `ProjectSYNCS/Stories/Visits/<key>.visit`, 36 scenes plus `confess` (20 at launch,
 8 for lovers and enemies in 8.2.8, 8 for the weak spots and everyday visits in 8.2.9), the format and the load rules in `plynling-storylines.md` (*Visit
 files*). Each scene names its bonds (a first meeting is acquaintances), its hours (Paris; `20-1` runs across

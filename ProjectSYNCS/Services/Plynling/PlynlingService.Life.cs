@@ -385,7 +385,10 @@ public partial class PlynlingService
 
     // Awards every badge this Plynling now qualifies for and has not earned — each written once
     // (the unique index backs it), journaled, and paid to the owner. Returns what it awarded.
-    private async Task<IReadOnlyList<BadgeInfo>> AwardAsync(Plynling p, DateTimeOffset now, BadgeEvent evt = BadgeEvent.None)
+    // `shown`: the caller's reply lists the new badges (a meal, a pet, a visit's ending). On Ping-Qilin a badge
+    // not shown is marked Unseen, for the sweep's one line in the bots channel; a shown one never is.
+    private async Task<IReadOnlyList<BadgeInfo>> AwardAsync(Plynling p, DateTimeOffset now, BadgeEvent evt = BadgeEvent.None,
+        bool shown = false)
     {
         var earned = (await _db_context.PlynlingBadges.Where(b => b.PlynlingId == p.Id).Select(b => b.Key).ToListAsync())
             .Concat(_db_context.PlynlingBadges.Local.Where(b => b.PlynlingId == p.Id).Select(b => b.Key))
@@ -395,7 +398,10 @@ public partial class PlynlingService
 
         foreach (var badge in fresh)
         {
-            _db_context.PlynlingBadges.Add(new PlynlingBadge { PlynlingId = p.Id, Key = badge.Key, EarnedAt = now });
+            _db_context.PlynlingBadges.Add(new PlynlingBadge
+            {
+                PlynlingId = p.Id, Key = badge.Key, EarnedAt = now, Unseen = !shown && PlynlingMascot.Is(p),
+            });
             await AddMomentAsync(p, JournalKind.Badge, badge.Key, now);
         }
         var reward = fresh.Sum(b => b.Reward);
@@ -465,6 +471,10 @@ public partial class PlynlingService
         foreach (var (key, amount) in p.PendingCounters)
             await PlynlingCounters.AddAsync(_db_context, p, key, amount);
         p.PendingCounters.Clear();
+        // SYNCS's own meals and pets (Tend), as a carer.
+        foreach (var (userId, meals, pets) in p.PendingCarers)
+            await PlynlingCounters.AddCarerAsync(_db_context, p, userId, meals, pets);
+        p.PendingCarers.Clear();
     }
 
     // The {T} of a trait reveal: the traits of a kind this pass just added, as "key,key". Null without.

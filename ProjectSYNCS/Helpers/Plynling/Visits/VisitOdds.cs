@@ -38,12 +38,18 @@ public static class VisitOdds
     public static double AcceptChance(int compatibility, double shift) =>
         Math.Clamp(0.5 + 0.35 * compatibility / PlynlingBonds.MaxCompatibility + shift, 0.05, 0.95);
 
+    /// <summary>Her own Plynling visits on her own (MascotVisitService): the visitor option whose lean best matches
+    /// her axes; a tie goes to file order. Never « 💌 »: she goes straight to the knock.</summary>
+    public static VisitChoice MascotOption(VisitScene scene, IReadOnlyDictionary<AiAxis, int> herAxes) => Best(scene.Options, herAxes);
+
     /// <summary>Her own Plynling reacts on her own: the reaction whose lean best matches her axes; a tie goes to file order.</summary>
-    public static VisitChoice MascotReaction(VisitScene scene, IReadOnlyDictionary<AiAxis, int> herAxes)
+    public static VisitChoice MascotReaction(VisitScene scene, IReadOnlyDictionary<AiAxis, int> herAxes) => Best(scene.Reactions, herAxes);
+
+    private static VisitChoice Best(IReadOnlyList<VisitChoice> choices, IReadOnlyDictionary<AiAxis, int> herAxes)
     {
-        var best = scene.Reactions[0];
+        var best = choices[0];
         var bestMatch = Match(best.Lean, herAxes);
-        foreach (var r in scene.Reactions.Skip(1))
+        foreach (var r in choices.Skip(1))
         {
             var m = Match(r.Lean, herAxes);
             if (m > bestMatch) (best, bestMatch) = (r, m);
