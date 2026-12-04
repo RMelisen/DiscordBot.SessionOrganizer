@@ -13,13 +13,12 @@ namespace ProjectSYNCS.Services;
 /// between 10:00 and 20:00 Paris, at moments computed from the date (<see cref="MascotOuting.MomentsFor"/>).
 /// No interval, like QuokkaRaidService: it sleeps until the next moment after now, so a restart skips the
 /// moments already past and never repeats one. The host is a random living Plynling that can receive a visit;
-/// she picks her option from her traits (never « 💌 ») and posts the knock in the bots channel, pinging the
+/// she picks her option from her traits (never « 💌 ») and posts the knock in the game channel (like deaths), pinging the
 /// host's owner only. From there it is any visit: the existing pvr: handler plays it.
 /// </summary>
 public sealed class MascotVisitService : BackgroundService
 {
     private readonly DiscordSocketClient _client;
-    private readonly GuildConfigService _config;
     private readonly PlynlingAnnouncer _announcer;
     private readonly PlynlingCooldowns _cooldowns;
     private readonly ResponsePicker _picker;
@@ -27,12 +26,11 @@ public sealed class MascotVisitService : BackgroundService
     private readonly IServiceProvider _services;
     private readonly ILogger<MascotVisitService> _logger;
 
-    public MascotVisitService(DiscordSocketClient client, GuildConfigService config, PlynlingAnnouncer announcer,
+    public MascotVisitService(DiscordSocketClient client, PlynlingAnnouncer announcer,
         PlynlingCooldowns cooldowns, ResponsePicker picker, SilenceService silence, IServiceProvider services,
         ILogger<MascotVisitService> logger)
     {
         _client = client;
-        _config = config;
         _announcer = announcer;
         _cooldowns = cooldowns;
         _picker = picker;
@@ -76,7 +74,7 @@ public sealed class MascotVisitService : BackgroundService
         }
     }
 
-    /// <summary>One outing on this server, now. False when she stayed home (frozen, nobody to visit, no channel).</summary>
+    /// <summary>One outing on this server, now. False when she stayed home (frozen, nobody to visit, no game channel).</summary>
     public async Task<bool> GoVisitingAsync(SocketGuild guild, DateTimeOffset now)
     {
         var botId = PlynlingMascot.OwnerId;
@@ -100,9 +98,10 @@ public sealed class MascotVisitService : BackgroundService
                 hostIsBot: false, now);
             if (prep.Refusal is not null || prep.Scene is null || prep.Mine is null || prep.Theirs is null) continue;
 
-            if (await BotsChannel.ResolveAsync(_client, _config, _announcer, guild.Id) is not { } channel)
+            // The game channel, like deaths and village stories: a visit is part of the game, not bot noise.
+            if (await _announcer.ResolveGameChannelAsync(guild.Id) is not { } channel)
             {
-                _logger.LogInformation("Ping-Qilin stays home in guild {GuildId}: no bots channel there.", guild.Id);
+                _logger.LogInformation("Ping-Qilin stays home in guild {GuildId}: no game channel there.", guild.Id);
                 return false;
             }
             if (!_cooldowns.TryClaimOuting(guild.Id, candidate.OwnerId, day)) continue;   // knocked earlier today

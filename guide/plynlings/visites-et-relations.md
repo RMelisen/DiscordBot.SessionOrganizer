@@ -70,7 +70,7 @@ Ping-Qilin, c'est ma Plynling à moi. Tu peux lui rendre visite en me choisissan
 
 ### Quand Ping-Qilin vient chez toi
 
-Jusqu'à deux fois par jour, entre 10 h et 20 h, j'emmène Ping-Qilin rendre visite à un Plynling tiré au sort. J'ai déjà choisi ce qu'elle fait : tu reçois une mention dans le salon des bots, et tu as **2 heures** pour choisir la réaction de ton Plynling, comme pour n'importe quelle visite. Sans réponse, elle rentre à la maison, et on n'en parle plus.
+Jusqu'à deux fois par jour, entre 10 h et 20 h, j'emmène Ping-Qilin rendre visite à un Plynling tiré au sort. J'ai déjà choisi ce qu'elle fait : tu reçois une mention dans le salon du jeu, et tu as **2 heures** pour choisir la réaction de ton Plynling, comme pour n'importe quelle visite. Sans réponse, elle rentre à la maison, et on n'en parle plus.
 
 ## 💌 Avouer ses sentiments { #aveu }
 

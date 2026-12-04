@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.33.1 — 2026-12-04
+
+- SYNCS now takes Ping-Qilin visiting in the game channel, where deaths and village stories go, instead of the bots channel.
+
 ## 8.33.0 — 2026-12-03
 
 - SYNCS's care of Ping-Qilin now counts: her meals, cuddles and baths show on Ping-Qilin's stats and earn her « Gourmande » and « Pot de colle », and her card shows when SYNCS last fed and petted her. The care she gave before this version is estimated once, badges included.
