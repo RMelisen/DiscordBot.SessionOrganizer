@@ -15,7 +15,7 @@ public enum CollectionFilter { All, Found, Missing }
 // for a message's embeds (measured ≈ 7 100).
 // The wardrobe is itself two pages (thèmes, titres, auras / accessoires, cadres): with everything
 // owned one page had to drop the names. Code-only, it travels in inv:page:{page}.
-public enum InventoryPage { Items, Wardrobe, Wardrobe2 }
+public enum InventoryPage { Items, Wardrobe, Wardrobe2, Produce }
 
 // /inventory — what a person holds: the pantry, the collectibles and the book, and the ways
 // items change hands. Its own group rather than part of /plynling because items belong to the
@@ -364,6 +364,7 @@ public class InventoryModule : SyncsModuleBase
             {
                 InventoryPage.Items => "Ton inventaire",
                 InventoryPage.Wardrobe => "Ton inventaire — garde-robe (1/2)",
+                InventoryPage.Produce => "Ton inventaire — récoltes",
                 _ => "Ton inventaire — garde-robe (2/2)",
             })
             .WithColor(Color.Purple)
@@ -371,7 +372,8 @@ public class InventoryModule : SyncsModuleBase
 
         if (page == InventoryPage.Items)
         {
-            var pantry = string.Join("\n", PlynlingCatalog.Foods.Select(f =>
+            // The garden's foods are listed on the harvest page, not here.
+            var pantry = string.Join("\n", PlynlingCatalog.Foods.Where(f => !f.PantryOnly).Select(f =>
             {
                 var item = ItemCatalog.ByKey(ItemCatalog.FoodKey(f.Food))!;
                 return $"{item.Emoji} {item.Name} : **{Count(item.Key)}**";
@@ -396,6 +398,25 @@ public class InventoryModule : SyncsModuleBase
             var discovered = ItemCatalog.Collectibles.Count(i => byKey.ContainsKey(i.Key));
             embed.AddField("Collection",
                 $"{discovered}/{ItemCatalog.Collectibles.Count()} objets découverts · {setsCompleted}/{ItemCatalog.Sets.Count} collections complètes");
+        }
+        else if (page == InventoryPage.Produce)
+        {
+            // What the garden brought in, in catalogue order; a sale is `/inventory sell`.
+            // One field per kind of plot (at most five lines each), so 24 lines never reach 1024.
+            var any = false;
+            foreach (var type in GardenCatalog.Types)
+            {
+                var lines = GardenCatalog.Products.Where(p => p.Types[0] == type.Key && Count(p.Key) > 0)
+                    .Select(p => ItemCatalog.ByKey(p.Key)!)
+                    .Select(i => $"{i.Emoji} {i.Name} ×{Count(i.Key)} · {ItemCatalog.UnitSellPrice(i)} 🪨 pièce")
+                    .ToList();
+                if (lines.Count == 0) continue;
+                any = true;
+                embed.AddField($"{type.Emoji} {type.Name}", string.Join("\n", lines));
+            }
+            embed.WithDescription(any
+                ? "Ce que ton potager a donné. Pour vendre : `/inventory sell`."
+                : "Aucune récolte en main pour l'instant. Le potager : `/garden view`.");
         }
         else
         {
@@ -436,6 +457,8 @@ public class InventoryModule : SyncsModuleBase
                 disabled: page == InventoryPage.Wardrobe)
             .WithButton("🎀 Accessoires, cadres", $"inv:page:{InventoryPage.Wardrobe2}", page == InventoryPage.Wardrobe2 ? ButtonStyle.Primary : ButtonStyle.Secondary,
                 disabled: page == InventoryPage.Wardrobe2)
+            .WithButton("🧺 Récoltes", $"inv:page:{InventoryPage.Produce}", page == InventoryPage.Produce ? ButtonStyle.Primary : ButtonStyle.Secondary,
+                disabled: page == InventoryPage.Produce)
             .Build();
         return (embed.Build(), components);
     }

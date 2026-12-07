@@ -70,6 +70,11 @@ public static class PlynlingText
     public static string TooPoor(long price, long balance) =>
         $"Il te faut {PebbleEconomy.Cailloux(price)}, tu n'en as que {balance}. `/work` pour en gagner.";
 
+    // A garden food, with none (or too few) in the feeder's pantry: it is never bought. `needed` is
+    // 1 for one's own Plynling, 2 for someone else's.
+    public static string NoStock(string food, int needed) =>
+        $"Pas assez de {food.ToLowerInvariant()} au garde-manger : il t'en faut {needed}. Ça ne s'achète pas, ça se récolte au potager.";
+
     public static string Dead(PlynlingGender g) => $"{g.Agree("Ce", "Cette")} Plynling n'est plus de ce monde… 🪦";
 
     public static string Frozen(PlynlingGender g) => g.Agree(
@@ -118,7 +123,7 @@ public static class PlynlingText
     // each side holds, the recipient first — they are the one deciding.
     public static string TradeHolding(ItemInfo item, ulong toId, int toHas, ulong fromId, int fromHas)
     {
-        var rarity = item.Kind is ItemKind.Food or ItemKind.Care ? "" : $" ({ItemCatalog.RarityLabel(item.Rarity)})";
+        var rarity = item.Kind is ItemKind.Food or ItemKind.Care or ItemKind.Produce ? "" : $" ({ItemCatalog.RarityLabel(item.Rarity)})";
         return $"> {item.Emoji} {ItemCatalog.ClearName(item)}{rarity} — <@{toId}> en a **{toHas}**, <@{fromId}> **{fromHas}**";
     }
 
@@ -202,7 +207,7 @@ public static class PlynlingText
 
     // The item finds. Names are sanitised by the caller. A find is followed by any set it completed.
     public static string ItemLabel(ItemInfo item) =>
-        item.Kind is ItemKind.Food or ItemKind.Care ? $"{item.Emoji} **{item.Name}**" : $"{item.Emoji} **{item.Name}** ({ItemCatalog.RarityLabel(item.Rarity)})";
+        item.Kind is ItemKind.Food or ItemKind.Care or ItemKind.Produce ? $"{item.Emoji} **{item.Name}**" : $"{item.Emoji} **{item.Name}** ({ItemCatalog.RarityLabel(item.Rarity)})";
 
     public static string GiftItem(string name, ItemInfo item) =>
         $"**{name}** a trouvé quelque chose pour toi : {ItemLabel(item)} !";

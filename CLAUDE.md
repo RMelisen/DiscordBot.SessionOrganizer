@@ -24,6 +24,7 @@ spans subsystems; write the rule and its reason, not the story — git keeps the
 | Writing any line SYNCS says in her own voice | `docs/syncs-voice.md` |
 | Any picture of SYNCS (avatar, emotes, poses, moods) | `docs/syncs-appearance.md` |
 | Cailloux, inventory, items, icons, cosmetics, `/admin dashboard` | `docs/agents/economy.md` |
+| The garden, `/garden`, `GardenService`, produce (`prod.*`), the `voisin` badge | `docs/agents/garden.md` |
 | `/arcade` games, `ArcadeTables`, `ArcadeRunner`, `ArcadeService` | `docs/agents/arcade.md` |
 | Her Minecraft body, `MinecraftBodyService`, `MinecraftBody/`, `/minecraft` | `docs/agents/minecraft.md` |
 | Her Minecraft orders (`McCommand`, gathering, errands, crafting, the camp), free time | `docs/agents/minecraft-orders.md` |

@@ -185,7 +185,7 @@ public class HelpModule : SyncsModuleBase
                 "**`/jar give`** — Verse des cailloux dans le bocal du serveur. Chaque objectif atteint débloque une récompense pour tous : " +
                 "`/daily` double, festin pour les Plynlings, giveaway. `/jar status` montre où il en est.")
             .AddField("Commandes — Inventaire",
-                "**`/inventory view`** — Tes objets, ton garde-manger, ta collection et ta garde-robe.\n" +
+                "**`/inventory view`** — Tes objets, ton garde-manger, ta collection, ta garde-robe et tes récoltes.\n" +
                 "**`/inventory collection`** — Ton carnet. Une collection complète se **dépose** (un exemplaire " +
                 "de chaque objet) contre sa récompense et un badge : Bronze, Argent, Or, Platine, Diamant.\n" +
                 "**`/inventory shop`** — Nourriture, savon et médicaments pour ton garde-manger (−10 % dès 5), et des " +
@@ -195,6 +195,9 @@ public class HelpModule : SyncsModuleBase
                 "**`/inventory give`** — Offre un objet à quelqu'un.\n" +
                 "**`/inventory trade`** — Propose un échange d'objets (l'offre dure 1 h).\n" +
                 "**`/inventory sell`** — Revends des objets contre des cailloux.")
+            .AddField("Commandes — Potager",
+                "**`/garden view`** — Ton potager, ou celui de quelqu'un (`user`) : tu sèmes, tu récoltes, et chez les autres " +
+                "tu donnes un coup de main. Les récoltes se vendent avec `/inventory sell` ou nourrissent les Plynlings.")
             .WithFooter($"Project S.Y.N.C.S. v{AppInfo.Version}")
             .Build();
 

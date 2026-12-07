@@ -41,7 +41,7 @@ public static class ItemEmojis
     {
         ("col.", "c_"), ("set.", "s_"), ("cos.theme.", "th_"), ("cos.title.", "ti_"),
         ("cos.accessory.", "ac_"), ("cos.grave.", "gr_"), ("cos.aura.", "au_"), ("trait.", "tr2_"), ("badge.", "b_"),
-        ("plbadge.", "pb_"), ("ui.", "ui_"),
+        ("plbadge.", "pb_"), ("ui.", "ui_"), ("prod.", "pr_"),
     };
 
     // Redrawing one picture gives it a revision instead: « _v2 » after its name, so the new picture

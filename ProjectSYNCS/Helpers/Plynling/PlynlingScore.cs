@@ -43,14 +43,7 @@ public static class PlynlingScore
     public const double GoodMorningHappiness = 0.50;
 
     /// <summary>A meal, by food: the finer the food, the more it is worth.</summary>
-    public static int Meal(PlynlingFood food) => food switch
-    {
-        PlynlingFood.Mushroom => 1,
-        PlynlingFood.Shiitake => 2,
-        PlynlingFood.Morel => 3,
-        PlynlingFood.Truffle => 5,
-        _ => 1,
-    };
+    public static int Meal(PlynlingFood food) => PlynlingCatalog.Info(food).Score;
 
     /// <summary>The average meal, for history that never stored which food it was.</summary>
     public const int MealAverage = 2;

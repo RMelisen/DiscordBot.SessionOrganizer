@@ -3,6 +3,15 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.34.0 — 2026-12-07
+
+- New `/garden view`: everyone has a garden of plots that grow crops over 8 hours to 5 days, picked when sowing. Nothing withers, and a ready harvest waits as long as it must.
+- Six plot types (Potager, Champ, Verger, Élevage, Rucher, Pêcherie) and 24 crops, opened by garden level up to 20 from harvests and helping. Plots are bought with cailloux, each dearer than the last, and can be enlarged for bigger harvests.
+- Neighbours can give a hand on someone else's garden: one help per garden per day, cutting 10 % of a crop's remaining time, up to three per crop.
+- New « Bon voisin » member badge for helps given.
+- Harvests land on a new « Récoltes » page of `/inventory view`, sell at their own price with `/inventory sell`, and trade like any item.
+- Carotte, Pomme, Miel and Œufs, grown in the garden, now feed Plynlings. They are served from the pantry only.
+
 ## 8.33.1 — 2026-12-04
 
 - SYNCS now takes Ping-Qilin visiting in the game channel, where deaths and village stories go, instead of the bots channel.

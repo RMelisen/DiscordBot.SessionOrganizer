@@ -168,5 +168,11 @@ PlynlingBadgeArtChecks.Run(Fail);
 // 76. Ping-Qilin: SYNCS's care counted, her card line, unseen badges, the rebuild, her outings: MascotCareChecks.cs.
 await MascotCareChecks.Run(Fail);
 
+// 77. Le potager: the catalogue and the rules: GardenChecks.cs.
+GardenChecks.Run(Fail);
+
+// 78. Le potager's economy, simulated over a year: GardenSimulation.cs (`-- garden-sim` prints its table).
+GardenSimulation.Run(Fail, args);
+
 Console.WriteLine(Failures == 0 ? "ALL CHECKS PASSED" : $"{Failures} FAILURE(S)");
 return Failures == 0 ? 0 : 1;

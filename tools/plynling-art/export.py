@@ -50,7 +50,7 @@ STATES = ["happy", "content", "sad", "hungry", "starving", "frozen", "sleeping",
 # below 33 %. Not frozen (the ice hides it), not angry and not the visit pictures (visits stay
 # clean). Must match PlynlingArt.DirtyMoods in the bot.
 DIRTY_STATES = ["happy", "content", "sad", "hungry", "starving", "sleeping", "sick"]
-FOODS = ["mushroom", "shiitake", "morel", "truffle"]
+FOODS = ["mushroom", "shiitake", "morel", "truffle", "carrot", "apple", "honey", "eggs"]
 # Species whose bébé has its own art. Must match PlynlingArt.StagedSpecies in the bot
 # (artcheck compares them). The adult keeps its stage-less filename, and ado and ancien wear
 # it too; the baby inserts "_baby".
@@ -217,8 +217,15 @@ if __name__ == "__main__":
         sp = sys.argv[2]
         os.makedirs(OUT, exist_ok=True)
         print(f"{export_bare(sp)} bare files written to {OUT}; now run `python export.py layers`")
+    elif sys.argv[1:] == ["foods"]:
+        # The foods alone, at the current version. Nothing deleted: a food added later (the garden's
+        # four) is a new filename, so it needs no version bump.
+        os.makedirs(OUT, exist_ok=True)
+        for food in FOODS:
+            save(Image.open(os.path.join(HERE, "source", f"food_{food}.png")).convert("RGBA"), f"food_{food}")
+        print(f"{len(FOODS)} food files written to {OUT}")
     elif sys.argv[1:] == []:
         main()
     else:
         # Never fall through to main(): it deletes the whole folder first.
-        sys.exit(f"unknown mode {sys.argv[1:]}: use no argument, `layers` or `redraw <{'|'.join(REDRAWN)}>`")
+        sys.exit(f"unknown mode {sys.argv[1:]}: use no argument, `layers`, `foods` or `redraw <{'|'.join(REDRAWN)}>`")

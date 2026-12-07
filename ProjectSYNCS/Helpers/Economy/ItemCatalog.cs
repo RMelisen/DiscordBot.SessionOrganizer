@@ -1,6 +1,7 @@
 namespace ProjectSYNCS.Helpers;
 
-public enum ItemKind { Food, Collectible, Cosmetic, Care }
+// Append-only like the rest: Produce is the garden's harvest (GardenCatalog), sold at its own price.
+public enum ItemKind { Food, Collectible, Cosmetic, Care, Produce }
 
 // Never stored (items are stored by key), so the order is free and sorts lists. Collectibles use
 // four tiers; Epic and Mythic are cosmetics only (Mythic: the Chefs-d'œuvre, never sold).
@@ -76,6 +77,8 @@ public static class ItemCatalog
 
     public static IEnumerable<ItemInfo> Collectibles => All.Where(i => i.Kind == ItemKind.Collectible);
 
+    public static IEnumerable<ItemInfo> Produce => All.Where(i => i.Kind == ItemKind.Produce);
+
     public static ItemInfo? ByKey(string key) => ByKeyMap.GetValueOrDefault(key);
 
     // The four foods wear their collectible twin's picture: one sprite, one uploaded emoji, two
@@ -100,7 +103,9 @@ public static class ItemCatalog
 
     private static readonly HashSet<string> SharedNames = All.GroupBy(i => i.Name).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
 
-    public static string FoodKey(PlynlingFood food) => $"food.{food.ToString().ToLowerInvariant()}";
+    // A garden food's key is its produce item's; the mushrooms' is « food.<name> ».
+    public static string FoodKey(PlynlingFood food) =>
+        PlynlingCatalog.Info(food).ItemKey ?? $"food.{food.ToString().ToLowerInvariant()}";
 
     public static IEnumerable<ItemInfo> InSet(string setKey) => All.Where(i => i.Set == setKey);
 
@@ -115,6 +120,10 @@ public static class ItemCatalog
         ItemRarity.Rare => 15,
         _ => 50,    // légendaire; épique and mythique are cosmetics, which never sell
     };
+
+    // What one unit sells for: a product its own price, everything else by rarity.
+    public static long UnitSellPrice(ItemInfo item) =>
+        item.Kind == ItemKind.Produce && GardenCatalog.Product(item.Key) is { } product ? product.Price : SellPrice(item.Rarity);
 
     public static string RarityLabel(ItemRarity rarity) => rarity switch
     {
@@ -152,7 +161,7 @@ public static class ItemCatalog
 
     // What /inventory shop sells, in its order: the four foods at their menu price, then the care items.
     public static readonly IReadOnlyList<(ItemInfo Item, long Price)> Shop =
-        PlynlingCatalog.Foods.Select(f => (ByKey(FoodKey(f.Food))!, f.Price))
+        PlynlingCatalog.Foods.Where(f => !f.PantryOnly).Select(f => (ByKey(FoodKey(f.Food))!, f.Price))
             .Append((ByKey(SoapKey)!, SoapPrice))
             .Append((ByKey(MedicineKey)!, MedicinePrice))
             .ToList();
@@ -240,6 +249,7 @@ public static class ItemCatalog
     private static List<ItemInfo> BuildAll()
     {
         var items = PlynlingCatalog.Foods
+            .Where(f => !f.PantryOnly)      // a garden food is its produce item, added below
             .Select(f => new ItemInfo(FoodKey(f.Food), ItemKind.Food, "🍄", f.Name, null, ItemRarity.Common, Season.None, f.Food))
             .ToList();
         items.Add(new ItemInfo(MedicineKey, ItemKind.Care, "💊", "Médicament", null, ItemRarity.Common, Season.None, null));
@@ -327,6 +337,9 @@ public static class ItemCatalog
         Add("champignons", "truffe_noire", "🍄", "Truffe noire", ItemRarity.Legendary, Season.Winter);
         Add("champignons", "oronge", "🍄", "Oronge", ItemRarity.Legendary);
         Add("champignons", "matsutake", "🍄", "Matsutaké", ItemRarity.Legendary);
+        // The garden's harvest: one item per product, no set, never in the shop.
+        foreach (var p in GardenCatalog.Products)
+            items.Add(new ItemInfo(p.Key, ItemKind.Produce, p.Emoji, p.Name, null, ItemRarity.Common, Season.None, null));
         // Cosmetics are items too, so gifts, trades and the inventory see them; their slot data
         // lives in CosmeticCatalog. No set: they are not part of the collection book.
         foreach (var c in CosmeticCatalog.All)

@@ -12,7 +12,7 @@ public static class BadgeChecks
     {
         // 34. Member badges: the catalog, tiers at their edges, derived moments, icon keys.
         var mb = MemberBadges.All;
-        if (mb.Count(b => b.Kind == MemberBadgeKind.Palier) != 14 || mb.Count(b => b.Kind == MemberBadgeKind.Moment) != 6
+        if (mb.Count(b => b.Kind == MemberBadgeKind.Palier) != 15 || mb.Count(b => b.Kind == MemberBadgeKind.Moment) != 6
             || mb.Count(b => b.Kind == MemberBadgeKind.Secret) != 13) Fail("member badges: catalog counts");
         if (mb.Select(b => b.Key).Distinct().Count() != mb.Count) Fail("member badges: duplicate key");
         foreach (var b in mb)
@@ -47,7 +47,7 @@ public static class BadgeChecks
         if (MbOf(MbFacts(stored: mbStored), "arcade").Tier != CollectionTier.Bronze || !MbOf(MbFacts(stored: mbStored), "hush").Earned) Fail("stored badges");
         if (mbAll.Count != mb.Count || mbAll.Count(s => s.Earned) != 2) Fail("unknown stored key");
         if (MemberBadges.IsAwardable(0, "hush") || MemberBadges.IsAwardable(1, "nope") || MemberBadges.IsAwardable(1, "voice")
-            || !MemberBadges.IsAwardable(1, "nanny") || !MemberBadges.IsAwardable(1, "crowned")) Fail("IsAwardable");
+            || !MemberBadges.IsAwardable(1, "nanny") || !MemberBadges.IsAwardable(1, "voisin") || !MemberBadges.IsAwardable(1, "crowned")) Fail("IsAwardable");
 
         // The card line and the « Succès » view, at their widest.
         var mbEmpty = MemberBadges.Evaluate(MbFacts(), mbNow);

@@ -72,6 +72,7 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddTransient<PebbleService>();
         services.AddTransient<PlynlingService>();
         services.AddTransient<InventoryService>();
+        services.AddTransient<GardenService>();
         services.AddTransient<BribeService>();
         services.AddTransient<ShoutoutService>();
         services.AddTransient<JarService>();

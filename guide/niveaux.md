@@ -128,6 +128,7 @@ Si tu as gagné quelque chose, une ligne d'icônes apparaît au bas de ta carte.
 | ![Famille Plynling, palier Or](assets/icons/badge.breeder_gold.png){ .syncs-art width="44" } | 🐾 Famille Plynling | les badges gagnés par tes [Plynlings](plynlings/index.md) | 5 · 15 · 30 · 60 · 100 |
 | ![Pilier d'arcade, palier Or](assets/icons/badge.arcade_gold.png){ .syncs-art width="44" } | 🕹️ Pilier d'arcade | tes victoires à l'[arcade](arcade.md) | 5 · 25 · 75 · 200 · 500 |
 | ![Nounou, palier Or](assets/icons/badge.nanny_gold.png){ .syncs-art width="44" } | 🤲 Nounou | les repas offerts aux Plynlings des autres | 5 · 25 · 75 · 200 · 500 |
+| ![Bon voisin, palier Or](assets/icons/badge.voisin_gold.png){ .syncs-art width="44" } | 🌻 Bon voisin | les coups de main donnés dans le [potager](potager.md) des autres | 5 · 25 · 75 · 200 · 500 |
 | ![Assiduité, palier Or](assets/icons/badge.daily_gold.png){ .syncs-art width="44" } | 🔥 Assiduité | ta meilleure série de `/daily` | 7 · 30 · 100 · 200 · 365 jours |
 | | 🪙 Mécène | les cailloux versés au bocal | 500 · 5 000 · 15 000 · 50 000 · 100 000 |
 | ![Ancienneté, palier Or](assets/icons/badge.seniority_gold.png){ .syncs-art width="44" } | 🎂 Ancienneté | ton temps sur le serveur | 90 · 180 · 365 · 730 · 1 095 jours |

@@ -108,12 +108,13 @@ Les cailloux servent aussi à nourrir et soigner ton Plynling (voir [prendre soi
 
 ## L'inventaire
 
-Tes objets t'appartiennent, pas à ton Plynling : ils restent même s'il meurt ou si tu l'abandonnes. Il y en a quatre sortes :
+Tes objets t'appartiennent, pas à ton Plynling : ils restent même s'il meurt ou si tu l'abandonnes. Il y en a cinq sortes :
 
 - la **nourriture** (pour nourrir les Plynlings) ;
 - les **soins** : savon et médicaments ;
 - les **objets de collection**, à trouver ;
-- les **cosmétiques**, pour habiller ton Plynling.
+- les **cosmétiques**, pour habiller ton Plynling ;
+- les **récoltes** de ton [potager](potager.md), sur leur propre page.
 
 Les objets de collection se trouvent en fouillant avec ton Plynling (`/plynling forage`, voir [prendre soin de lui](plynlings/soins.md)), avec `/daily`, dans les sachets de la boutique, et parfois pendant les visites, les jeux et les aventures de ton Plynling.
 
@@ -170,7 +171,7 @@ La proposition est publique et mentionne la personne, avec ce que chacun possèd
 
 ### `/inventory sell`
 
-Revends des objets contre des cailloux, au prix de leur rareté (voir le tableau plus haut). La nourriture et les soins se revendent comme des objets communs.
+Revends des objets contre des cailloux, au prix de leur rareté (voir le tableau plus haut). La nourriture et les soins se revendent comme des objets communs. Les **récoltes** du [potager](potager.md) ont chacune leur propre prix, à l'unité.
 
 - **`item`** : quel objet ;
 - **`quantity`** : combien, de 1 à 99 (1 par défaut).

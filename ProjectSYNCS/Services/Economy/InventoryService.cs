@@ -264,10 +264,10 @@ public class InventoryService
         // Cosmetics are given and traded, never sold: a buy-back price would invite loops.
         if (item.Kind == ItemKind.Cosmetic) return (GiveOutcome.NotSellable, 0, 0);
         if (!await TakeAsync(_db_context, guildId, userId, key, quantity)) return (GiveOutcome.NotEnough, 0, 0);
-        var earned = ItemCatalog.SellPrice(item.Rarity) * quantity;
+        var earned = ItemCatalog.UnitSellPrice(item) * quantity;
         var wallet = await PebbleService.GetOrCreateWalletAsync(_db_context, guildId, userId);
         wallet.Balance += earned;
-        await EconomyLog.AddAsync(_db_context, guildId, EconomyLog.EarnSale, earned, DateTimeOffset.UtcNow);
+        await EconomyLog.AddAsync(_db_context, guildId, item.Kind == ItemKind.Produce ? EconomyLog.EarnProduce : EconomyLog.EarnSale, earned, DateTimeOffset.UtcNow);
         await _db_context.SaveChangesAsync();
         return (GiveOutcome.Given, earned, wallet.Balance);
     }

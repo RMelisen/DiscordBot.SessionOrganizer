@@ -45,6 +45,11 @@ enough. So `TooPoor` is only reachable with an empty pantry.
 (`findRng`), separate from the scene's scripted draws. The gift's item share uses the *upper* half of
 its roll (`>= GiftCaillouxShare`) because the existing cailloux checks roll low.
 
+**Produce sells at its own price.** `ItemKind.Produce` items (the garden's `prod.*`, see `garden.md`) go
+through `/inventory sell` like any item but pay `ItemCatalog.UnitSellPrice` (the product's price, not the
+rarity table) and log `earn.produce`; they trade and give like any item. A new item kind that sells
+at its own price goes through `UnitSellPrice`, never a second branch in `SellOnceAsync`.
+
 **Trade offers are in memory** (`TradeOffers` singleton): a restart drops them and their buttons say
 so. One open offer per proposer (a new one replaces the old). `Take` removes atomically, so two
 clicks on « Accepter » can't both swap; the swap re-checks both sides inside one save. If the
@@ -126,7 +131,7 @@ they work in any server), and **the bot uploads them itself**.
 - **`ApplicationEmojiService`**, on the first Ready, lists the application's emojis, uploads any
   missing sprite (from both folders via `ItemEmojis.Sources`), and records the markup in the static
   `ItemEmojis` map. Names: mushrooms `shroom_<slug>`, the rest `ItemEmojis.EmojiName`'s short
-  prefixes (`c_`, `s_`, `th_`, `ti_`, `ac_`, `gr_`, `au_`, `tr2_`, `b_`, `pb_` for Plynling badges, and `ui_` for interface marks,
+  prefixes (`c_`, `s_`, `th_`, `ti_`, `ac_`, `gr_`, `au_`, `tr2_`, `b_`, `pb_` for Plynling badges, `pr_` for the garden's produce (`prod.<slug>`, see `garden.md`), and `ui_` for interface marks,
   `Helpers/Core/UiIcons`) — Discord caps names at 32 chars. Each
   application (dev, prod) gets its own copy with no manual step.
 - **An existing emoji is reused by name, never replaced** — to change a picture, delete the emoji in
@@ -138,7 +143,7 @@ they work in any server), and **the bot uploads them itself**.
   application emoji named with one of the bot's prefixes (today's, `shroom_`, or retired) that no
   shipped sprite claims — earlier revisions, old family prefixes, retired items. A name outside
   those prefixes is never touched, so **don't upload a hand-made application emoji whose name
-  starts with one** (`c_`, `s_`, `th_`, `ti_`, `ac_`, `gr_`, `au_`, `tr_`, `tr2_`, `b_`, `pb_`, `ui_`, `shroom_`).
+  starts with one** (`c_`, `s_`, `th_`, `ti_`, `ac_`, `gr_`, `au_`, `tr_`, `tr2_`, `b_`, `pb_`, `pr_`, `ui_`, `shroom_`).
   Nothing is deleted when a sprite folder is missing or yields no sprite, so a broken publish can't
   wipe the list. Messages already posted with a deleted emoji show its `:name:` instead.
 - **Emoji properties are computed**: `ItemInfo.Emoji`, `CollectionSet.Emoji`, `CosmeticInfo.Emoji`,
@@ -154,8 +159,8 @@ they work in any server), and **the bot uploads them itself**.
 - **Shiitake is the one name a food and a collectible share** (collectible key still
   `col.lentin_chene`). Wherever they could meet — autocomplete, gifts, trades, sales — print
   `ItemCatalog.ClearName`, which suffixes « (nourriture) » / « (collection) » to shared names only.
-- **A custom emoji costs ~35 characters where Unicode costs 2.** That's why `/inventory view` is three
-  pages (`InventoryPage`, `inv:page:{page}`: items, then the garde-robe in two) — on one page, a full
+- **A custom emoji costs ~35 characters where Unicode costs 2.** That's why `/inventory view` is four
+  pages (`InventoryPage`, `inv:page:{page}`: items, the garde-robe in two, then « Récoltes », the garden's produce, one field per plot type) — on one page, a full
   inventory reached ≈ 7 100 of the 6 000 cap. **Measure anything new that lists many items with every icon uploaded.**
 
 ## `/inventory collection` — a book

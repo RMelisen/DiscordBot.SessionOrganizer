@@ -44,7 +44,12 @@ Le menu **Nourrir…** de sa carte. **Tout le monde** peut nourrir **n'importe q
 | ![Une truffe](../assets/plynlings/food_truffle_v5.png){ .syncs-art width="48" } | Truffe | 80 cailloux | +100 % de faim, +30 % de bonheur |
 
 - Nourrir **celui d'un autre coûte le double**.
-- Si tu as ce plat dans ton **garde-manger**, il est servi de là au lieu de tes cailloux : 1 plat pour le tien, 2 pour celui d'un autre. Le menu affiche le stock de son propriétaire quand il en a. Le garde-manger se remplit à la boutique (`/inventory shop`) ou en fouillant : voir [Cailloux et objets](../cailloux.md).
+- Quatre autres plats viennent du [potager](../potager.md) : **carotte**, **pomme**, **miel** et **œufs**. Ils n'ont **pas de prix** et ne s'achètent pas : ils ne se servent que depuis le garde-manger de la personne qui nourrit (1 pour le sien, 2 pour celui d'un autre). Sans stock, le menu affiche « garde-manger seulement » et je refuse, sans jamais toucher à tes cailloux.
+    - **Carotte** : +30 % de faim, +5 % de bonheur.
+    - **Pomme** : +15 % de faim, +20 % de bonheur.
+    - **Miel** : +5 % de faim, +35 % de bonheur.
+    - **Œufs** : +50 % de faim, +5 % de bonheur.
+- Si tu as ce plat dans ton **garde-manger**, il est servi de là au lieu de tes cailloux : 1 plat pour le tien, 2 pour celui d'un autre. Le menu affiche le stock de son propriétaire quand il en a. Le garde-manger se remplit à la boutique (`/inventory shop`), en fouillant ou au potager (`/garden view`) : voir [Cailloux et objets](../cailloux.md).
 - S'il n'a plus faim et que le plat ne lui apporterait rien, je refuse : pas de gaspillage.
 - On peut le nourrir **même la nuit**, pendant qu'il dort.
 

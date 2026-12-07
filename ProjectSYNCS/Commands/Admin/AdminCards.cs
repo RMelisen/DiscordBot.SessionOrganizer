@@ -45,6 +45,7 @@ public static class AdminCards
         (EconomyLog.EarnSale, "ventes"), (EconomyLog.EarnAdmin, "staff"), (EconomyLog.EarnEvent, "événements"), (EconomyLog.EarnQuiz, "quiz"),
         (EconomyLog.EarnArcade, "arcade"), (EconomyLog.EarnDaily, "/daily"),
         (EconomyLog.EarnLottery, "loterie"), (EconomyLog.EarnGiveaway, "giveaways"),
+        (EconomyLog.EarnProduce, "ventes au marché"),
     };
 
     private static readonly (string Metric, string Label)[] SpendLabels =
@@ -54,6 +55,7 @@ public static class AdminCards
         (EconomyLog.SpendMedicine, "médicaments"), (EconomyLog.SpendArcade, "arcade"), (EconomyLog.SpendTax, "taxe"), (EconomyLog.SpendPack, "sachets"),
         (EconomyLog.SpendBribe, "pots-de-vin"), (EconomyLog.SpendShoutout, "dédicaces"),
         (EconomyLog.SpendJar, "bocal"), (EconomyLog.SpendLottery, "loterie"),
+        (EconomyLog.SpendGarden, "potager"),
     };
 
     private static readonly (string Metric, string Label)[] ActivityLabels =
@@ -61,13 +63,14 @@ public static class AdminCards
         (EconomyLog.ActMeal, "Repas"), (EconomyLog.ActPet, "Caresses"), (EconomyLog.ActGame, "Parties"),
         (EconomyLog.ActVisit, "Visites"), (EconomyLog.ActForage, "Balades"), (EconomyLog.ActTrade, "Échanges"),
         (EconomyLog.ActGive, "Objets offerts"), (EconomyLog.ActBath, "Bains"), (EconomyLog.ActMedicine, "Soins"),
-        (EconomyLog.ActTrain, "Entraînements"),
+        (EconomyLog.ActTrain, "Entraînements"), (EconomyLog.ActHarvest, "Récoltes"), (EconomyLog.ActGardenHelp, "Coups de main"),
     };
 
     private static readonly (string Metric, string Label)[] FindingLabels =
     {
         (EconomyLog.ItemFound, "Objets trouvés"), (EconomyLog.ItemSet, "Collections complétées"),
         (EconomyLog.CosBought, "Cosmétiques achetés"), (EconomyLog.CosCrafted, "Cosmétiques fabriqués"),
+        (EconomyLog.ItemHarvested, "Produits récoltés"),
     };
 
     // Sparklines and trends are drawn by Helpers/Core/TextChart, shared with /report.

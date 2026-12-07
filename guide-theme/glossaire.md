@@ -9,6 +9,8 @@
 *[L'Indigne]: Titre du mur de la honte : un point chaque fois qu'on abandonne son Plynling.
 *[Mécène]: Les cailloux versés au bocal du serveur avec /jar give.
 *[Mécènes]: Le classement de celles et ceux qui ont versé le plus de cailloux au bocal.
+*[parcelle]: Un carré de ton potager. Chacune a un type, une taille, et une culture à la fois.
+*[coup de main]: Donner un coup de main, c'est faire gagner 10 % du temps restant à une culture du potager d'un voisin, une fois par jour.
 *[Humeval]: Le village où vivent les Plynlings.
 *[Ping-Qilin]: Ma Plynling à moi. La plus mignonne du serveur.
 *[Quokka]: Il passe parfois dans le salon des bots. Il n'a rien à y faire.

@@ -108,6 +108,8 @@ public class PlynlingCareService
         {
             return new CareReply(null, result.Outcome == CareOutcome.TooPoor
                 ? PlynlingText.TooPoor(result.Price, result.Balance)
+                : result.Outcome == CareOutcome.NoStock
+                    ? PlynlingText.NoStock(PlynlingCatalog.Info(food).Name, result.Plynling?.OwnerId == actorId ? 1 : 2)
                 : Refusal(result.Outcome, result.Plynling?.Gender ?? PlynlingGender.Male));
         }
 

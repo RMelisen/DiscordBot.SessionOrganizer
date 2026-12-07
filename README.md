@@ -10,7 +10,7 @@ sources in [`guide/`](guide/), linked from `/help`.
 
 - [Commands](#commands)
 - [Sessions](#sessions) · [Polls & votes](#polls--votes) · [Giveaways](#giveaways) · [Game nights & tools](#game-nights--tools)
-- [Levels & XP](#levels--xp) · [Leaderboards & stats](#leaderboards--stats) · [Wall of shame](#wall-of-shame) · [Pop quiz](#pop-quiz) · [Plynlings](#plynlings) · [Arcade](#arcade)
+- [Levels & XP](#levels--xp) · [Leaderboards & stats](#leaderboards--stats) · [Wall of shame](#wall-of-shame) · [Pop quiz](#pop-quiz) · [Plynlings](#plynlings) · [The garden](#the-garden) · [Arcade](#arcade)
 - [Staff & owner](#staff--owner) · [Personality](#personality)
 - [Tech stack](#tech-stack) · [Project layout](#project-layout) · [Configuration](#configuration) · [Running locally](#running-locally) · [Deployment](#deployment)
 
@@ -42,7 +42,8 @@ sources in [`guide/`](guide/), linked from `/help`.
 | `/shame` | The wall of shame | everyone |
 | `/quiz leaderboard` | Who wins her pop quiz | everyone |
 | `/plynling adopt · view · list · journal · relations · play · visit · passion · forage · train · wardrobe · freeze · thaw · abandon · graveyard · help` | Adopt and look after a Plynling (feed and pet it from its card). `/pl` is a shortcut for every one of them | everyone |
-| `/inventory view · collection · shop · cosmetics · give · trade · sell` | Your items: pantry, collection, cosmetics, swaps | everyone |
+| `/inventory view · collection · shop · cosmetics · give · trade · sell` | Your items: pantry, collection, cosmetics, harvests, swaps | everyone |
+| `/garden view [user]` | Your garden (or someone's): sow, harvest, buy and enlarge plots, give a neighbour a hand | everyone |
 | `/work · /balance · /pay` | Earn cailloux; see your balance (and switch on a DM for when `/work` is ready, or a morning DM for `/daily`); give cailloux to someone (10 % tax) | everyone |
 | `/daily` | A daily reward that grows with each day in a row (up to 100 cailloux, sometimes an item); a missed day starts over | everyone |
 | `/bribe favourite · shame` | Pay her off: 24 h as her favourite, or one `/shame` hit erased (100 cailloux, doubling with each bribe in the same week) | everyone |
@@ -621,7 +622,8 @@ Plynling: its owner is pinged in the game channel and answers like any visit.
   shop) is confirmed in a private message under the card.
 - **Swapping:** `/inventory give` hands items to someone, `/inventory trade` posts an offer the
   other person can accept for an hour (both sides are checked again at the moment of the
-  swap), and `/inventory sell` turns items into cailloux (2, 5, 15 or 50 by rarity).
+  swap), and `/inventory sell` turns items into cailloux (2, 5, 15 or 50 by rarity; harvests sell at
+  their own price).
 - **Cosmetics:** 138 things a Plynling can wear — a **thème** that recolours its card and adds a
   banner, a **titre** under its name (in its gender), up to three **accessoires** (« porte 🧣 une
   écharpe, … et … », from different categories, a clash replaces the other; two held items at most,
@@ -671,6 +673,25 @@ Plynling: its owner is pinged in the game channel and answers like any visit.
   Double `/daily` starts the next day. Each unlock is announced in the bots channel.
 
 `/plynling help` explains it all in Discord.
+
+### The garden
+
+`/garden view [user]` opens a personal garden (public, so a posted one invites help). Everyone starts
+with a free **Potager** plot; a plot grows one crop at a time, from 8 hours to 5 days, picked when
+sowing. Nothing ticks and nothing withers: a ready harvest waits as long as it must, and the
+quantity is fixed at sowing.
+
+- **Plots and levels:** six plot types (Potager, Champ, Verger, Élevage, Rucher, Pêcherie) opened by
+  garden level (1 to 20, from harvest and helping XP). The Champ also grows the Potager's crops. Plots
+  are bought with cailloux, each dearer than the last, and enlarged in steps for bigger harvests.
+- **Neighbours:** on someone else's garden, one help per garden per Paris day on a growing crop cuts
+  10 % of its remaining time; a crop takes at most three. Helpers earn garden XP and the **Bon voisin**
+  badge (5/25/75/200/500).
+- **Produce** (24 crops: vegetables, grain, fruit, eggs and meat, honey, fish) lands in the inventory's
+  « Récoltes » page, sells at its own price and trades like any item. Carotte, Pomme, Miel and Œufs
+  also feed Plynlings, from the pantry only.
+- The garden gives no member XP and no Plynling score, and its income stays a fraction of `/work` and
+  `/daily`.
 
 ### Arcade
 
@@ -968,7 +989,7 @@ ProjectSYNCS/
 │                          #
 │                          # Commands, Services, Models and Helpers are split by
 │                          # subsystem: Core/, Personality/, Plynling/, Xp/, Voice/,
-│                          # Feedback/, Shame/, Scheduling/, Quiz/, Economy/, Arcade/,
+│                          # Feedback/, Shame/, Scheduling/, Quiz/, Economy/, Garden/, Arcade/,
 │                          # Admin/, Pi/, Minecraft/, Community/
 ├─ Data/AppDbContext.cs    # EF Core context
 ├─ Migrations/             # EF Core migrations (applied automatically on startup)

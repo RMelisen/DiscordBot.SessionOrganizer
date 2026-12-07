@@ -187,6 +187,10 @@ view user:`. `PlynlingCareService` is what the buttons call.
   option's label shows the **owner's** stock of that food instead of the price when they have any
   (`PlynlingService.GetPantryAsync`, passed to `BuildCard` by every call site — the card is one
   message everyone sees). The pantry is served first (`economy/inventory.md`).
+  **Four foods are garden produce** (`FoodInfo.ItemKey`: Carotte, Pomme, Miel, Œufs → `prod.*`, no
+  `food.*` twin, not in the shop, `Price` 0): **pantry only**, never paid — short of stock
+  (1 for the owner, 2 for another) `FeedAsync` answers `NoStock` before `TooPoor`. Their option
+  reads « garde-manger seulement » with none. Meal score is `FoodInfo.Score` (1–5).
 - **Feeding pays and feeds in one save**: `FeedAsync` loads the wallet through
   `PebbleService.GetOrCreateWalletAsync(its own context, …)`, not through a second context.
 - **« Caresser »** is hidden while asleep (and the pet refused). It is **never greyed out for a

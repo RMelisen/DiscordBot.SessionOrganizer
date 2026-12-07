@@ -158,14 +158,17 @@ public static class PlynlingCardUi
 
     // A « Nourrir » option's label: the owner's stock of it when there is any — one is all a
     // meal takes from their own pantry — else the owner's price.
+    // A garden food is never priced: with none in stock it says where it comes from.
     public static string FoodOptionLabel(FoodInfo food, int inStock) => inStock > 0
         ? $"{food.Name} — {inStock} en stock"
+        : food.PantryOnly ? $"{food.Name} — garde-manger seulement"
         : $"{food.Name} — {PebbleEconomy.Cailloux(food.Price)}";
 
     // A « Nourrir » option's second line: what it does, and what it costs someone who is not
     // the owner (the label already shows the owner's price). Discord caps it at 100.
-    public static string FoodOptionDescription(FoodInfo food) =>
-        $"{FoodEffect(food)} · {PebbleEconomy.Cailloux(PlynlingLife.FeedPrice(food, isOwner: false))} pour un autre";
+    public static string FoodOptionDescription(FoodInfo food) => food.PantryOnly
+        ? $"{FoodEffect(food)} · 2 du garde-manger pour un autre"
+        : $"{FoodEffect(food)} · {PebbleEconomy.Cailloux(PlynlingLife.FeedPrice(food, isOwner: false))} pour un autre";
 
     public static string GraveyardTitle(ulong owner, GraveSortLabel sort) =>
         (owner == 0 ? "## 🪦 Cimetière des Plynlings" : $"## 🪦 Les tombes de <@{owner}>") +

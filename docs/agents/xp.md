@@ -160,7 +160,7 @@ levels 1 to `MaxLevel` (500). Loaded into `GuildConfig.LevelRoles`, sorted by le
   once) and secrets (earned once, hidden until found). Storage is one table, `MemberBadge`, per
   guild and member.
 - **Paliers are derived at display time and never stored**, so thresholds can move without a
-  migration. The exceptions are the two counters `arcade` and `nanny`, stored as `MemberBadge.Count`.
+  migration. The exceptions are the three counters `arcade`, `nanny` and `voisin` (a help given in someone's garden), stored as `MemberBadge.Count`.
   The moments `lightning` and `punctual` are derived too and shown without a date. `daily`
   (« Assiduité ») reads `PebbleWallet.DailyBest`, the best `/daily` streak (see `economy/cailloux.md`).
   `mecene` (« Mécène », 500 / 5 000 / 15 000 / 50 000 / 100 000) reads `MemberXp.CaillouxSpent`, the

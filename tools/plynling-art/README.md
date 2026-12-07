@@ -93,7 +93,7 @@ Placeholder pixel art for the Plynlings, drawn by code so a tweak is an edit, no
   Approved by the owner on the preview sheets (`python auras.py <outdir>`: faces, accessories, and an
   animated WebP per aura) — redraw through them.
 - `memorials.py` — the five memorial tiers (cairn → statue), each carrying the species' accent colour.
-- `source/` — the four food sprites (16×16, hand-drawn), exported as-is.
+- `source/` — the eight food sprites (16×16, hand-drawn; the garden's carotte, pomme, miel and œufs came later, at v7, new filenames, no bump), exported as-is. `python export.py foods` writes them alone, deleting nothing.
 - `export.py` — renders all 319 files into `assets/plynlings/` (256×256, and 320×320 for the 56 `_visit` ones): the 224 living sprites as
   looping, lossless animated WebP (so the soft shadow and the Mycena's halo keep their partial
   transparency), the memorials and foods as PNG. Pillow merges identical consecutive frames into

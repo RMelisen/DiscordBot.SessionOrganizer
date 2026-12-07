@@ -34,6 +34,10 @@ public class AppDbContext : DbContext
             if (entry.State == EntityState.Modified) entry.Entity.Version++;
         foreach (var entry in ChangeTracker.Entries<PlynlingCarer>())
             if (entry.State == EntityState.Modified) entry.Entity.Version++;
+        foreach (var entry in ChangeTracker.Entries<GardenProfile>())
+            if (entry.State == EntityState.Modified) entry.Entity.Version++;
+        foreach (var entry in ChangeTracker.Entries<GardenPlot>())
+            if (entry.State == EntityState.Modified) entry.Entity.Version++;
     }
 
     public DbSet<SessionEvent> SessionEvents => Set<SessionEvent>();
@@ -81,6 +85,9 @@ public class AppDbContext : DbContext
     public DbSet<PlynlingCarer> PlynlingCarers => Set<PlynlingCarer>();
     public DbSet<PlynlingOwnerScore> PlynlingOwnerScores => Set<PlynlingOwnerScore>();
     public DbSet<VisitStoryRecord> VisitStoryRecords => Set<VisitStoryRecord>();
+    public DbSet<GardenProfile> GardenProfiles => Set<GardenProfile>();
+    public DbSet<GardenPlot> GardenPlots => Set<GardenPlot>();
+    public DbSet<GardenHelp> GardenHelps => Set<GardenHelp>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<CollectionCompletion> CollectionCompletions => Set<CollectionCompletion>();
     public DbSet<CollectionDailyStat> CollectionDailyStats => Set<CollectionDailyStat>();
@@ -501,6 +508,33 @@ public class AppDbContext : DbContext
         {
             e.HasKey(x => x.Id);
             e.HasIndex(x => x.Day);
+        });
+
+        // Le potager: a profile and its plots per person (Version tokens, BumpVersions), and the helps
+        // neighbours gave, one per owner, helper and Paris day.
+        modelBuilder.Entity<GardenProfile>(e =>
+        {
+            e.Property(x => x.GuildId).HasConversion<long>();
+            e.Property(x => x.UserId).HasConversion<long>();
+            e.HasIndex(x => new { x.GuildId, x.UserId }).IsUnique();
+            e.Property(x => x.Version).IsConcurrencyToken();
+        });
+
+        modelBuilder.Entity<GardenPlot>(e =>
+        {
+            e.Property(x => x.GuildId).HasConversion<long>();
+            e.Property(x => x.UserId).HasConversion<long>();
+            e.HasIndex(x => new { x.GuildId, x.UserId, x.Slot }).IsUnique();
+            e.Property(x => x.Version).IsConcurrencyToken();
+        });
+
+        modelBuilder.Entity<GardenHelp>(e =>
+        {
+            e.Property(x => x.GuildId).HasConversion<long>();
+            e.Property(x => x.OwnerId).HasConversion<long>();
+            e.Property(x => x.HelperId).HasConversion<long>();
+            e.HasIndex(x => new { x.GuildId, x.OwnerId, x.HelperId, x.Day }).IsUnique();
+            e.HasIndex(x => x.PlotId);
         });
 
         modelBuilder.Entity<InventoryItem>(e =>

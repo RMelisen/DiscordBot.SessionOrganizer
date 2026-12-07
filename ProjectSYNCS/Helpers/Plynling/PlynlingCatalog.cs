@@ -21,6 +21,12 @@ public enum PlynlingFood
     [ChoiceDisplay("Shiitake")] Shiitake,
     [ChoiceDisplay("Morille")] Morel,
     [ChoiceDisplay("Truffe")] Truffle,
+    // The garden's produce (GardenCatalog): served from the pantry only, never bought. Append-only —
+    // the names are stored in the `meal.food.<name>` counters.
+    [ChoiceDisplay("Carotte")] Carrot,
+    [ChoiceDisplay("Pomme")] Apple,
+    [ChoiceDisplay("Miel")] Honey,
+    [ChoiceDisplay("Œufs")] Eggs,
 }
 
 // What /plynling adopt offers. Not stored: a Plynling's family is its species' family, so
@@ -38,7 +44,13 @@ public sealed record SpeciesInfo(PlynlingSpecies Species, PlynlingFamily Family,
 
 // WithArticle exists because the foods differ in gender ("un champignon", "une morille"):
 // lines say "Tu donnes {1} à Rex" rather than guessing an article.
-public sealed record FoodInfo(PlynlingFood Food, string Name, string WithArticle, long Price, double Hunger, double Happiness);
+// ItemKey: a garden product that is this food (« prod.carotte »); then it is served from the pantry only —
+// it has no « food.* » twin, is not in the shop, and its Price is 0 (never charged). Score: what a meal of it adds to the Plynling's score (PlynlingScore.Meal).
+public sealed record FoodInfo(PlynlingFood Food, string Name, string WithArticle, long Price, double Hunger, double Happiness,
+    string? ItemKey = null, int Score = 1)
+{
+    public bool PantryOnly => ItemKey is not null;
+}
 
 // Everything that is data rather than behaviour: species, foods, memorials.
 public static class PlynlingCatalog
@@ -64,10 +76,15 @@ public static class PlynlingCatalog
     // In price order, which is also the order the select menu shows them in.
     public static readonly IReadOnlyList<FoodInfo> Foods = new[]
     {
-        new FoodInfo(PlynlingFood.Mushroom, "Champignon", "un champignon", 15, 0.25, 0.00),
-        new FoodInfo(PlynlingFood.Shiitake, "Shiitake",   "un shiitake",   30, 0.60, 0.00),
-        new FoodInfo(PlynlingFood.Morel,    "Morille",    "une morille",   40, 0.00, 0.40),
-        new FoodInfo(PlynlingFood.Truffle,  "Truffe",     "une truffe",    80, 1.00, 0.30),
+        new FoodInfo(PlynlingFood.Mushroom, "Champignon", "un champignon", 15, 0.25, 0.00, Score: 1),
+        new FoodInfo(PlynlingFood.Shiitake, "Shiitake",   "un shiitake",   30, 0.60, 0.00, Score: 2),
+        new FoodInfo(PlynlingFood.Morel,    "Morille",    "une morille",   40, 0.00, 0.40, Score: 3),
+        new FoodInfo(PlynlingFood.Truffle,  "Truffe",     "une truffe",    80, 1.00, 0.30, Score: 5),
+        // The garden's: Price 0 (never charged, never shown — they come from the pantry only).
+        new FoodInfo(PlynlingFood.Carrot,   "Carotte",    "une carotte",    0, 0.30, 0.05, "prod.carotte", Score: 1),
+        new FoodInfo(PlynlingFood.Apple,    "Pomme",      "une pomme",      0, 0.15, 0.20, "prod.pomme",   Score: 1),
+        new FoodInfo(PlynlingFood.Honey,    "Miel",       "du miel",        0, 0.05, 0.35, "prod.miel",    Score: 2),
+        new FoodInfo(PlynlingFood.Eggs,     "Œufs",       "des œufs",       0, 0.50, 0.05, "prod.oeufs",   Score: 2),
     };
 
     public static SpeciesInfo Info(PlynlingSpecies species) => Species.First(s => s.Species == species);

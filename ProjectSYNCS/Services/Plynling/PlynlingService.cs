@@ -10,7 +10,7 @@ public enum AdoptOutcome { Adopted, AlreadyHasOne }
 
 public enum CureOutcome { Cured, NoPlynling, Dead, NotSick }
 
-public enum CareOutcome { Done, NoPlynling, Dead, Frozen, Wasted, TooPoor, Asleep, Sulking, TooSoon, NotOwner, NotSick, AlreadyTreated }
+public enum CareOutcome { Done, NoPlynling, Dead, Frozen, Wasted, TooPoor, Asleep, Sulking, TooSoon, NotOwner, NotSick, AlreadyTreated, NoStock }
 
 // The happy gift: cailloux, or an item instead — never both. Nothing when both are empty.
 public sealed record GiftResult(long Cailloux, ItemFind? Find)
@@ -190,6 +190,7 @@ public partial class PlynlingService
             : plynling.FrozenAt is not null ? CareOutcome.Frozen
             : PlynlingLife.IsSulking(plynling, now) ? CareOutcome.Sulking
             : PlynlingLife.WouldWaste(plynling, info, now) ? CareOutcome.Wasted
+            : info.PantryOnly && !fromPantry ? CareOutcome.NoStock      // never bought: cailloux cannot stand in
             : !fromPantry && wallet.Balance < price ? CareOutcome.TooPoor
             : null;
         if (refusal is { } r) return new FeedResult(r, plynling, price, wallet.Balance);

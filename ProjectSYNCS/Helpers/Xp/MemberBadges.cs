@@ -47,6 +47,7 @@ public static class MemberBadges
         public const string Breeder = "breeder";
         public const string Arcade = "arcade";
         public const string Nanny = "nanny";
+        public const string Voisin = "voisin";
         public const string Seniority = "seniority";
         public const string Daily = "daily";
         public const string Patron = "mecene";
@@ -101,6 +102,7 @@ public static class MemberBadges
         Palier(Keys.Breeder, "🐾", "Famille Plynling", "Leurs exploits rejaillissent sur toi.", new long[] { 5, 15, 30, 60, 100 }),
         Palier(Keys.Arcade, "🕹️", "Pilier d'arcade", "La partie ne va pas se gagner toute seule.", new long[] { 5, 25, 75, 200, 500 }),
         Palier(Keys.Nanny, "🤲", "Nounou", "Un repas offert n'est jamais perdu.", new long[] { 5, 25, 75, 200, 500 }),
+        Palier(Keys.Voisin, "🌻", "Bon voisin", "Un coup de main au potager des autres.", new long[] { 5, 25, 75, 200, 500 }),
         Palier(Keys.Daily, "🔥", "Assiduité", "Un jour après l'autre, sans en sauter un.", new long[] { 7, 30, 100, 200, 365 }, BadgeUnit.Days),
         Palier(Keys.Patron, "🪙", "Mécène", "Ce qu'on verse au bocal ne revient pas. On s'en souvient quand même.", new long[] { 500, 5000, 15000, 50000, 100000 }),
         Palier(Keys.Seniority, "🎂", "Ancienneté", "Le temps fait son œuvre.", new long[] { 90, 180, 365, 730, 1095 }, BadgeUnit.Days),
@@ -178,7 +180,7 @@ public static class MemberBadges
         Keys.Giveaways => f.GiveawaysWon,
         Keys.GoodBot => f.GoodBot,
         Keys.Breeder => f.PlynlingBadges,
-        Keys.Arcade or Keys.Nanny => stored?.Count ?? 0,
+        Keys.Arcade or Keys.Nanny or Keys.Voisin => stored?.Count ?? 0,
         Keys.Daily => f.DailyBest,
         Keys.Patron => f.CaillouxSpent,
         Keys.Seniority => f.JoinedAt is { } joined ? Math.Max(0, (long)(now - joined).TotalDays) : 0,
@@ -214,5 +216,5 @@ public static class MemberBadges
     /// </summary>
     public static bool IsAwardable(ulong guildId, string key) =>
         guildId != 0 && ByKey(key) is { } info
-        && (info.Kind != MemberBadgeKind.Palier || key is Keys.Arcade or Keys.Nanny);
+        && (info.Kind != MemberBadgeKind.Palier || key is Keys.Arcade or Keys.Nanny or Keys.Voisin);
 }

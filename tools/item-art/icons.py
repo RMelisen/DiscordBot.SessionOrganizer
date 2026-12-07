@@ -3275,6 +3275,16 @@ MEMBER_BADGE_SUBJECTS = {
         "..wwwwwwss..",
         "..wGwwwsss..",
         "..sssssGGG.."),
+    # Bon voisin: a watering can, its spout to the right, two drops falling.
+    "voisin": (
+        "..++++......",
+        ".+....+.....",
+        ".+.wwss...ww",
+        ".+wsssGG.wsG",
+        "..wsssGGgsG.",
+        "..ssGGGgg..B",
+        "..sGGGggg...",
+        "..gggggg..B."),
     # Assiduité: a flame, a smaller tongue licking up on its right — the streak that mustn't go out.
     "daily": (
         "....E......",
@@ -3578,7 +3588,7 @@ MEMBER_PALIERS = (("voice", "Pilier du vocal", "🎙️"), ("companion", "Compag
                   ("attended", "Toujours là", "🎮"), ("organised", "Chef d'orchestre", "📅"),
                   ("giveaways", "Main chanceuse", "🎁"), ("goodbot", "Chouchou", "💖"),
                   ("breeder", "Famille Plynling", "🐾"), ("arcade", "Pilier d'arcade", "🕹️"),
-                  ("nanny", "Nounou", "🤲"), ("daily", "Assiduité", "🔥"), ("seniority", "Ancienneté", "🎂"),
+                  ("nanny", "Nounou", "🤲"), ("voisin", "Bon voisin", "🌻"), ("daily", "Assiduité", "🔥"), ("seniority", "Ancienneté", "🎂"),
                   ("mecene", "Mécène", "🪙"))
 
 for badge_key, name, emoji in MEMBER_PALIERS:
@@ -4434,3 +4444,300 @@ icon("accessoires", "cos.accessory.couronne_fleurs", "une couronne de fleurs", "
      "lL........tt",
      ".Lt......tt.",
      "..LtLtLtLt.."))
+
+
+# ---- Le potager -----------------------------------------------------------------------------------
+# The garden's produce (prod.<slug>, GardenCatalog; emoji pr_<slug>). Fills of at most 12×12 through
+# centred(), like the Soleil-Levant ones.
+
+def _wheat_fill():
+    return (
+        ".....yA.....",
+        "....yAay....",
+        ".yy.yAay.yy.",
+        ".yAyyAayyAy.",
+        "..yAyAayAy..",
+        ".yy.yAay.yy.",
+        ".yAyyAayyAy.",
+        "..yAyAayAy..",
+        ".....Ja.....",
+        ".....jJ.....",
+        ".....Jj.....",
+        ".....jJ.....",
+    )
+
+
+icon("potager", "prod.carotte", "Carotte", "🥕", *centred(
+     "........lL..",
+     ".......lLlL.",
+     "......lLlL..",
+     ".....AaLl...",
+     "....AAaao...",
+     "...AAaaao...",
+     "..AAaaaoR...",
+     "..AaaaoR....",
+     ".AaaaoR.....",
+     ".AaaoR......",
+     "..aoR.......",
+     "..oR........"))
+
+icon("potager", "prod.salade", "Salade", "🥬", *centred(
+     "....lllll...",
+     "..lllYllLll.",
+     ".lllYllllLl.",
+     ".lYlllLllLLl",
+     "lllLllYllLLl",
+     "llLllllLlLLt",
+     "lllllLllLLLt",
+     ".lLlllLLLLt.",
+     ".LLLLLLLLtt.",
+     "..LLLLLLtt..",
+     "...tLLLtt..."))
+
+icon("potager", "prod.poireau", "Poireau", "🧅", *centred(
+     "..lL....lL..",
+     ".lLl...lLl..",
+     ".lLLl.lLLl..",
+     "..lLLlLLl...",
+     "...LLLLL....",
+     "....LLL.....",
+     "....www.....",
+     "....wsw.....",
+     "....wsw.....",
+     "....wsw.....",
+     "...jwsw.....",
+     "...jjj......"))
+
+icon("potager", "prod.tomate", "Tomate", "🍅", *centred(
+     ".....LL.....",
+     "..LL.LlL.LL.",
+     "...LLLLLLL..",
+     "..EEEEEEEEE.",
+     ".EfEEEEEEEEc",
+     ".EfEEEEEEEcc",
+     ".EEEEEEEEEcc",
+     ".EEEEEEEEccr",
+     ".EEEEEEEEccr",
+     "..EEEEEEccr.",
+     "...ccccccr.."))
+
+icon("potager", "prod.potiron", "Potiron", "🎃", *centred(
+     ".....uU.....",
+     ".....jU.....",
+     "..aaaAaaaa..",
+     ".aAAaAaAaaaa",
+     "aAAfaAaAaaao",
+     "aAfaaAaAaaao",
+     "aAfaaAaAaaao",
+     "aAaaaAaAaaoo",
+     ".aaaaAaAaaoo",
+     "..aaaoaoaoo."))
+
+icon("potager", "prod.ble", "Blé", "🌾", *centred(*_wheat_fill()))
+
+icon("potager", "prod.orge", "Orge", "🍺", *centred(
+     *(r.translate(str.maketrans("yAa", "JjU")) for r in _wheat_fill())))
+
+icon("potager", "prod.lin", "Lin", "🌸", *centred(
+     "....BBB.....",
+     "...BhBhB....",
+     "..BBhhhBB...",
+     "..BhhyhhB...",
+     "..BBhhhBB...",
+     "...BBhBB....",
+     ".....L......",
+     "..L..L..L...",
+     "...L.L.L....",
+     "....LLL.....",
+     ".....L......",
+     ".....L......"))
+
+icon("potager", "prod.sarrasin", "Sarrasin", "🥞", *centred(
+     "....yAAy....",
+     "..jjjjjjjj..",
+     ".jJJJJJJJJj.",
+     ".UjjjjjjjjU.",
+     "..uuuuuuuu..",
+     ".jJJJJJJJJj.",
+     ".UjjjjjjjjU.",
+     "..uuuuuuuu..",
+     ".jJJJJJJJJj.",
+     ".UjjjjjjjjU.",
+     "..UUUUUUUU.."))
+
+icon("potager", "prod.riz", "Riz", "🍚", *centred(
+     "...wwwww....",
+     "..wwswwwsw..",
+     ".wwwwswwwww.",
+     "wwswwwwswwsw",
+     "BBBBBBBBBBBB",
+     "bBBBBBBBBBBb",
+     "bhBBBBBBBBbb",
+     ".bBBBBBBBBb.",
+     "..bbBBBBbb..",
+     "....bbbb...."))
+
+icon("potager", "prod.pomme", "Pomme", "🍎", *centred(
+     ".....U.LL...",
+     ".....U.LlL..",
+     "..EEEUEEEE..",
+     ".EEfEEEEEEEc",
+     ".EfEEEEEEEEc",
+     "EEfEEEEEEEEc",
+     "EEEEEEEEEEcc",
+     "EEEEEEEEEEcc",
+     ".EEEEEEEEccr",
+     ".EEEEEEEccr.",
+     "..EEEEEccr..",
+     "...cEEccr..."))
+
+icon("potager", "prod.poire", "Poire", "🍐", *centred(
+     "......UL....",
+     ".....YYlL...",
+     ".....YYYl...",
+     "....YYYYYl..",
+     "....YYYYYl..",
+     "...YYYYYYll.",
+     "..YYYYYYYYl.",
+     ".YYyYYYYYYll",
+     ".YyYYYYYYYll",
+     ".YYYYYYYYlll",
+     "..YYYYYYlll.",
+     "...llllll..."))
+
+icon("potager", "prod.prune", "Prune", "🍑", *centred(
+     ".....UU.....",
+     "..MMMMUMMM..",
+     ".MMnMMMMMMMV",
+     "MMnMMMMMMMVV",
+     "MMnMMMMMMMVV",
+     "MMMMMMMMMMVV",
+     "MMMMMMMMMVVq",
+     ".MMMMMMMMVVq",
+     ".MMMMMMMVVq.",
+     "..MMMMVVVq..",
+     "...VVVVqq..."))
+
+icon("potager", "prod.noix", "Noix", "🌰", *centred(
+     "...jjjjjj...",
+     "..jJJJjJjj..",
+     ".jJJJuJJJjjU",
+     "jJJJjuJjJJjU",
+     "jJJJjuJJJJjU",
+     "jJjJJuJJjJjU",
+     "jjJJJuJJJjUU",
+     ".jjJJuJJjjUU",
+     "..jjjuUjjUU.",
+     "...UUuUUUU.."))
+
+icon("potager", "prod.oeufs", "Œufs", "🥚", *centred(
+     "....wwww....",
+     "...wwwwws...",
+     "..wwwwwwss..",
+     "..wwwwwwss..",
+     ".wwwwwwwwss.",
+     ".wwwwwwwwss.",
+     ".wwwwwwwwss.",
+     ".wwwwwwwsss.",
+     "..wwwwwssg..",
+     "..ssssssgg..",
+     "...gggggg..."))
+
+icon("potager", "prod.lait", "Lait", "🥛", *centred(
+     "....BBBB....",
+     "....ssss....",
+     "...swwwws...",
+     "..swwwwwws..",
+     "..swBBBBws..",
+     "..swBBBBws..",
+     "..swwwwwws..",
+     "..swwwwwws..",
+     "..ssssssgg.."))
+
+icon("potager", "prod.poulet", "Poulet", "🍗", *centred(
+     "...aaaaa....",
+     "..aAAAAaa...",
+     ".aAffAAAaa..",
+     ".aAfAAAAaao.",
+     ".aAAAAAAaao.",
+     "..aAAAAaaoo.",
+     "...aaaaooo..",
+     ".....Jo.....",
+     ".....ws.....",
+     "....wsws...."))
+
+icon("potager", "prod.porc", "Porc", "🥓", *centred(
+     "..EEEEEEEEE.",
+     ".EEIIEEEIIEE",
+     "EEIwwIEEIwIE",
+     "EEEIIEEEEIEc",
+     ".EEEEEEEEEcc",
+     "..cEEEEEEcc."))
+
+icon("potager", "prod.miel", "Miel", "🍯", *centred(
+     "...jjjjjj...",
+     "..jjjjjjjj..",
+     "..sAAAAAAs..",
+     ".sAyyAAAAAas",
+     ".sAAAwwwwAas",
+     ".sAAAAAAAaas",
+     ".saAAAAAaaas",
+     "..saaaaaass.",
+     "...aaaaaa..."))
+
+icon("potager", "prod.cire", "Cire", "🕯️", *centred(
+     ".....A......",
+     "....AyA.....",
+     "....AyA.....",
+     ".....U......",
+     "...wwwwws...",
+     "...wwwwws...",
+     "...wwwwws...",
+     "...wwwwws...",
+     "...wwwwss...",
+     "..jjjjjjjj..",
+     "...UUUUUU..."))
+
+icon("potager", "prod.poisson", "Poisson", "🐟", *centred(
+     "....bBBB....",
+     "..BBBBBBBb.b",
+     ".BwdBBBBBbbb",
+     "BBBBBhBBBb.b",
+     "hhBBBBBBBb..",
+     ".hhhBBBbb...",
+     "...hhhhh...."))
+
+icon("potager", "prod.ecrevisses", "Écrevisses", "🦞", *centred(
+     "EE........EE",
+     "EcE.EEEE.EcE",
+     ".EEEEEEEEEE.",
+     "..EEdEEdEE..",
+     "...EEEEEE...",
+     "..EcEEEEcE..",
+     "...EEEEEE...",
+     "..EcEEEEcE..",
+     "...cEEEEc...",
+     "....EEEE....",
+     "...EE..EE..."))
+
+icon("potager", "prod.crevettes", "Crevettes", "🦐", *centred(
+     "....IIII....",
+     "..IIIiiII...",
+     ".IIwdIiiII..",
+     ".IIIIIiiII..",
+     "..IIIIiiI...",
+     "...IIiiII...",
+     "..IIiiIfI...",
+     ".IIiiIffI...",
+     ".IiiIfff....",
+     "..III.ff...."))
+
+icon("potager", "prod.huitres", "Huîtres", "🦪", *centred(
+     "....gGGg....",
+     "..gGGsGGGg..",
+     ".gGsGGsGGGg.",
+     "gGsGGsGGGsGg",
+     "gGGsGGsGGGgg",
+     ".gGGGGGGGggg",
+     "..ggwwwwgg..",
+     "...gggggg..."))

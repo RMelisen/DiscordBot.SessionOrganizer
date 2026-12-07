@@ -29,6 +29,8 @@ public static class EconomyLog
     public const string EarnLottery = "earn.lottery";   // the weekly lottery's payout to its winner (LotteryService.DrawAsync)
     public const string EarnGiveaway = "earn.giveaway"; // a giveaway paying cailloux, the jar's (GiveawayService.TryDrawAsync)
 
+    public const string EarnProduce = "earn.produce";   // the garden's harvest sold with /inventory sell (InventoryService.SellOnceAsync)
+
     // Cailloux spent, by sink.
     public const string SpendShop = "spend.shop";
     public const string SpendMeal = "spend.meal";
@@ -45,6 +47,8 @@ public static class EconomyLog
     public const string SpendJar = "spend.jar";           // cailloux poured into the jar (JarService.GiveAsync)
     public const string SpendLottery = "spend.lottery";   // lottery tickets, debited at purchase (LotteryService.BuyAsync)
 
+    public const string SpendGarden = "spend.garden";     // plots, enlargements and the like at /garden
+
     // What people did.
     public const string ActMeal = "act.meal";
     public const string ActPet = "act.pet";
@@ -57,16 +61,20 @@ public static class EconomyLog
     public const string ActMedicine = "act.medicine";
     public const string ActTrain = "act.train";      // /plynling train (the RPG's drill)
 
+    public const string ActHarvest = "act.harvest";          // a harvest at /garden
+    public const string ActGardenHelp = "act.garden_help";   // a hand given to someone else's garden
+
     // What they found and bought.
     public const string ItemFound = "item.found";
+    public const string ItemHarvested = "item.harvested";    // units of produce harvested
     public const string ItemSet = "item.set";
     public const string CosBought = "cos.bought";
     public const string CosCrafted = "cos.crafted";
 
-    public static readonly IReadOnlyList<string> Earnings = new[] { EarnWork, EarnPassive, EarnGame, EarnGift, EarnBadge, EarnCollection, EarnSale, EarnAdmin, EarnEvent, EarnQuiz, EarnArcade, EarnDaily, EarnLottery, EarnGiveaway };
-    public static readonly IReadOnlyList<string> Spendings = new[] { SpendShop, SpendMeal, SpendMealOther, SpendCosmetic, SpendCraft, SpendAdmin, SpendMedicine, SpendArcade, SpendTax, SpendPack, SpendBribe, SpendShoutout, SpendJar, SpendLottery };
-    public static readonly IReadOnlyList<string> Activities = new[] { ActMeal, ActPet, ActGame, ActVisit, ActForage, ActTrade, ActGive, ActBath, ActMedicine, ActTrain };
-    public static readonly IReadOnlyList<string> Findings = new[] { ItemFound, ItemSet, CosBought, CosCrafted };
+    public static readonly IReadOnlyList<string> Earnings = new[] { EarnWork, EarnPassive, EarnGame, EarnGift, EarnBadge, EarnCollection, EarnSale, EarnAdmin, EarnEvent, EarnQuiz, EarnArcade, EarnDaily, EarnLottery, EarnGiveaway, EarnProduce };
+    public static readonly IReadOnlyList<string> Spendings = new[] { SpendShop, SpendMeal, SpendMealOther, SpendCosmetic, SpendCraft, SpendAdmin, SpendMedicine, SpendArcade, SpendTax, SpendPack, SpendBribe, SpendShoutout, SpendJar, SpendLottery, SpendGarden };
+    public static readonly IReadOnlyList<string> Activities = new[] { ActMeal, ActPet, ActGame, ActVisit, ActForage, ActTrade, ActGive, ActBath, ActMedicine, ActTrain, ActHarvest, ActGardenHelp };
+    public static readonly IReadOnlyList<string> Findings = new[] { ItemFound, ItemSet, CosBought, CosCrafted, ItemHarvested };
 
     /// <summary>Adds <paramref name="amount"/> to today's counter. Not saved: the caller's save carries it.</summary>
     public static async Task AddAsync(AppDbContext db, ulong guildId, string metric, long amount, DateTimeOffset now)
