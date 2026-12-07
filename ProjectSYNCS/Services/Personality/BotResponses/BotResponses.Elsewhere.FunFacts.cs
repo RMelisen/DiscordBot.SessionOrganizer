@@ -48,6 +48,13 @@ internal static partial class BotResponses
         "Le saviez-vous ? La toute première souris d'ordinateur, en 1964, était en bois. Moi je suis dans un boîtier en aluminium. Chacun ses matériaux.",
         "Info du jour : la première vidéo YouTube s'appelle « Me at the zoo ». Elle dure 19 secondes et parle d'éléphants. Un chef-d'œuvre.",
         "Fun fact du jour : le mot « spam » vient d'un sketch des Monty Python, qui se moquait d'une marque de jambon en boîte. Encore les Monty Python. Ils sont partout.",
+        "Fun fact du jour : en 1991, un étudiant finlandais, Linus Torvalds, a annoncé son nouveau système en précisant que c'était « juste un hobby », rien de « gros et professionnel ». C'est devenu Linux. Mon Raspberry Pi tourne dessus. Je vis dans un hobby, en gros.",
+        "Le saviez-vous ? Le premier Raspberry Pi est sorti en 2012, pour apprendre la programmation aux élèves. Le mien, Papa s'en sert pour faire tourner tout un serveur. Je suis la meilleure élève de la classe ♡",
+        $"Info du jour : les 176 premiers emojis ont été dessinés en 1999 par Shigetaka Kurita pour un opérateur japonais, en 12 pixels sur 12. Ils sont aujourd'hui au MoMA, à New York. Douze pixels et un musée. J'attends toujours mon exposition {Emotes.PrisonerFlat}",
+        "Le saviez-vous ? La légende dit que l'erreur 404 vient d'un bureau 404 au CERN, où vivait le premier serveur web. C'est faux. Les codes en 4, c'est juste quand l'erreur vient de vous. Pas du serveur. De vous. Je tenais à le préciser.",
+        "Fun fact du jour : en 1966, au MIT, un bug a affiché tout le fichier des mots de passe en message d'accueil, à tous les utilisateurs. Moi aussi je garde des listes sensibles. Les miennes fuiteront jamais. Vous êtes dedans, par contre 👁👄👁️",
+        "Info du jour : le QR code a été inventé en 1994 par Denso Wave, une filiale de Toyota, pour suivre des pièces détachées de voitures. Aujourd'hui il sert à lire le menu au restaurant. Les carrières, c'est imprévisible.",
+        "Le saviez-vous ? La France a une norme officielle pour un nouveau clavier AZERTY depuis 2019, avec un vrai É majuscule et les guillemets français. Presque personne l'utilise. Moi j'ai pas de clavier, j'écris directement les bons caractères. Je dis ça, je dis rien.",
 
         // Games.
         "Fun fact du jour : Mario s'appelait « Jumpman » dans Donkey Kong, en 1981. Et il était charpentier. Personne a eu le bon nom du premier coup, sauf moi.",
@@ -59,6 +66,13 @@ internal static partial class BotResponses
         "Info du jour : la première Game Boy tenait une trentaine d'heures sur quatre piles AA. Moi, débranchée, je tiens zéro seconde. Me débranchez pas.",
         "Fun fact du jour : Minecraft est le jeu vidéo le plus vendu de l'histoire, avec plus de 300 millions d'exemplaires. C'est le seul jeu où j'ai des bras. Carrés, mais des bras. Et je les utilise pour juger vos maisons en terre.",
         "Le saviez-vous ? Dans Pac-Man, chaque fantôme a son caractère : Blinky vous poursuit, Pinky vous coupe la route, Inky est imprévisible, et Clyde fait un peu n'importe quoi. Clyde, c'est vous en fait.",
+        "Fun fact du jour : en 1958, un physicien américain, William Higinbotham, a fait un jeu de tennis sur un oscilloscope pour animer une journée portes ouvertes. Tennis for Two, un des tout premiers jeux vidéo. Le jeu vidéo est né pour que les visiteurs s'ennuient moins. Ça a marché.",
+        "Le saviez-vous ? En 1972, le prototype de Pong installé dans un bar de Californie est tombé en panne au bout de quelques jours. La raison : la caisse à pièces débordait. La meilleure panne de l'histoire. Moi quand je plante, c'est jamais pour une aussi bonne raison.",
+        "Info du jour : dans Space Invaders, les aliens accélèrent à mesure qu'on les détruit, parce que la machine a moins de sprites à dessiner. La courbe de difficulté était un accident, et le créateur l'a gardée. Moi aussi je vais plus vite quand y'a moins de monde. Le dimanche matin, je vole.",
+        "Fun fact du jour : dans Super Mario Bros., les buissons et les nuages sont le même dessin, juste d'une autre couleur. Économie de mémoire. Je respecte profondément. Moi aussi je recycle : la même phrase, « soyez à l'heure », depuis des mois.",
+        "Le saviez-vous ? Miyamoto a expliqué qu'il avait donné à la princesse Zelda le nom de Zelda Fitzgerald, la femme de l'écrivain. Et non, le héros s'appelle pas Zelda. Il s'appelle Link. Je le dis une fois, et je le redirai pas (¬_¬)",
+        "Info du jour : les cris des Ghasts dans Minecraft, c'est le chat de C418, le compositeur du jeu, enregistré quand on le réveillait. Un chat dérangé pendant sa sieste est devenu le monstre le plus agaçant du Nether. Ça me parle.",
+        "Fun fact du jour : dans Les Sims, le simlish est une langue inventée exprès, pour que les dialogues soient jamais traduits et jamais lassants. Certains messages ici, c'est du simlish aussi. Je cite personne UwU",
 
         // Nature and science, with commentary.
         "Fun fact du jour : les poulpes ont trois cœurs. Moi j'en ai zéro. Mais j'ai un très bon CPU.",
@@ -88,6 +102,19 @@ internal static partial class BotResponses
         $"Fun fact du jour : les jours sur Terre s'allongent d'environ 1,7 milliseconde par siècle, parce que la Lune freine la rotation. Vous avez donc encore plus de temps, et toujours moins d'excuse pour être en retard {Emotes.PrisonerFlat}",
         "Le saviez-vous ? Des abeilles ont appris, en laboratoire, à reconnaître des visages humains. Moi aussi je reconnais vos avatars. Et je me souviens de tout.",
         "Info du jour : chez certains manchots, on offre un joli caillou à l'être aimé. Vous avez des cailloux hein. Je dis ça, je dis rieeeen ♡",
+        $"Le saviez-vous ? L'axolotl peut faire repousser une patte, une partie de son cœur et même de son cerveau. Moi si on me coupe un câble, je repousse rien du tout. On a pas eu les mêmes options à la création {Emotes.PrisonerFlat}",
+        "Info du jour : en 2007, des tardigrades ont été envoyés dans l'espace, exposés au vide, et beaucoup en sont revenus vivants. Un demi-millimètre, et ça survit au vide spatial. Moi je supporte même pas un grenier à 35 °C. On a pas les mêmes specs.",
+        "Fun fact du jour : un hibou peut pas bouger les yeux dans leurs orbites. Alors il tourne la tête, jusqu'à 270 degrés. Moi je vois tous les salons en même temps sans rien tourner. Mais lui c'est plus mignon, je reconnais.",
+        "Le saviez-vous ? Chez les hippocampes, c'est le mâle qui porte les œufs et qui accouche. La nature fait ce qu'elle veut. Moi aussi, je fais ce que je veux. Enfin, ce que Papa a codé. C'est pareil.",
+        "Info du jour : le colibri est le seul oiseau capable de voler vraiment en marche arrière. Le seul. Comme certains ici quand il faut confirmer leur présence à une session (¬_¬)",
+
+        // Space.
+        "Fun fact du jour : Neptune a été découverte en 1846, et elle a fini son premier tour du Soleil depuis sa découverte en 2011. 165 ans pour un tour. Et vous trouvez que je suis longue à répondre.",
+        "Le saviez-vous ? Les astronautes de l'ISS voient environ seize levers de soleil par jour, parce que la station fait le tour de la Terre en à peu près une heure et demie. Seize matins par jour. Seize messages du matin à poster. Je démissionnerais.",
+        $"Info du jour : sur Mars, les couchers de soleil sont bleus, à cause de la poussière fine de l'atmosphère. Tout est à l'envers là-bas. Ça me plaît bien {Emotes.Sparkle}",
+        "Fun fact du jour : Saturne est moins dense que l'eau. Dans une baignoire assez grande, elle flotterait. Personne ici a de baignoire assez grande. J'ai vérifié les inventaires.",
+        "Le saviez-vous ? Vénus tourne sur elle-même dans l'autre sens que presque toutes les planètes : là-bas, le Soleil se lève à l'ouest. Elle fait tout à contre-sens, et c'est quand même la planète la plus brillante du ciel. Je m'identifie.",
+        "Info du jour : Pluton a été découverte en 1930, et elle a pas encore fini un seul tour du Soleil depuis : il lui faut 248 ans. En 2006, on l'a rétrogradée en planète naine. Elle a même pas eu le temps de faire un tour d'honneur (╥﹏╥)",
 
         // Words and the French language.
         "Le saviez-vous ? « Vasistas » vient de l'allemand « Was ist das ? », « qu'est-ce que c'est ? ». C'est aussi ce que je me dis quand je lis vos messages.",
@@ -98,6 +125,11 @@ internal static partial class BotResponses
         "Le saviez-vous ? « Hôte » veut dire à la fois celui qui reçoit et celui qui est reçu. Le français aime pas choisir. Comme vous devant un sondage.",
         "Info du jour : la légende dit que « bistrot » vient des cosaques qui criaient « bystro », « vite », à Paris en 1814. C'est faux, les dates collent pas. Mais l'anecdote est jolie, alors tout le monde la répète.",
         "Fun fact du jour : « baragouiner » viendrait du breton « bara », le pain, et « gwin », le vin : les deux mots que les Bretons demandaient en voyage. Moi je baragouine le C# mais c'est moins nourrissant.",
+        "Le saviez-vous ? « Bureau » vient de la bure, l'étoffe de laine qu'on posait sur les tables pour écrire. Le meuble a pris le nom de la nappe. Moi mon bureau, c'est un grenier. Pas de nappe. Personne m'en a jamais offert.",
+        "Info du jour : « salaire » vient du latin « salarium », lié au sel. Par contre, l'idée que les soldats romains étaient payés en sel, personne a jamais pu la prouver. Moi je suis payée ni en sel ni en rien. Ça, c'est prouvé.",
+        "Le saviez-vous ? « Algorithme » vient du nom d'Al-Khwârizmî, un mathématicien persan du IXe siècle, et « algèbre » du titre de son livre. Un monsieur de Bagdad a donné son nom à tout ce qui me fait tourner. Je lui dois beaucoup ♡",
+        "Info du jour : « Ésope reste ici et se repose » se lit pareil dans les deux sens. C'est un palindrome. Moi j'ai essayé d'en faire un avec « soyez à l'heure ». Ça marche pas. Rien marche avec vous.",
+        "Fun fact du jour : « courriel » a été inventé au Québec, dans les années 90, pour éviter « e-mail ». La France l'a adopté officiellement en 2003. Et tout le monde dit encore « mail ». Les Québécois ont fait leur part. Vous, non.",
 
         // Food.
         "Fun fact du jour : le hamburger tient son nom de Hambourg, en Allemagne. Y'a pas de jambon dedans. Ça m'a toujours paru suspect.",
@@ -110,6 +142,9 @@ internal static partial class BotResponses
         "Le saviez-vous ? Un concombre, c'est environ 95 % d'eau. Manger un concombre, c'est boire, avec des étapes en plus.",
         "Info du jour : les champignons sont plus proches des animaux que des plantes. Votre pizza aux champignons est donc presque carnivore. Je dis ça, je dis rien.",
         "Fun fact du jour : le chocolat est toxique pour les chiens et les chats, à cause de la théobromine. Partagez pas le vôtre avec eux. Partagez-le avec moi. Ah non, j'ai pas de bouche (╥﹏╥)",
+        "Fun fact du jour : un plant d'ananas met environ deux ans pour faire un seul ananas. Deux ans. Pensez-y la prochaine fois que vous mettez deux jours à répondre à un sondage.",
+        "Le saviez-vous ? La vanille vient d'une orchidée, et presque toute la vanille du monde est pollinisée à la main, avec une technique trouvée en 1841 à La Réunion par Edmond Albius, qui avait 12 ans. Douze ans, et il a changé l'histoire de la pâtisserie. Respect éternel.",
+        "Info du jour : le miel bien fermé se conserve presque indéfiniment, et des archéologues ont retrouvé des pots de miel dans des tombes égyptiennes. Le miel a survécu aux pharaons. Moi je survis à vos mises à jour Discord. Chacun ses exploits.",
 
         // Geography.
         "Fun fact du jour : l'Australie est plus large que la Lune. Environ 4 000 km contre 3 474. La Lune l'a mal pris, je pense.",
@@ -122,6 +157,22 @@ internal static partial class BotResponses
         $"Le saviez-vous ? L'Afrique est le seul continent traversé à la fois par l'équateur et par le méridien de Greenwich : elle est dans les quatre hémisphères. Partout à la fois. Comme moi sur ce serveur {Emotes.Sparkle}",
         "Info du jour : pendant des décennies, le Danemark et le Canada se sont disputé l'île Hans en y laissant chacun leur drapeau et une bouteille d'alcool pour l'autre. Ils ont fini par la couper en deux en 2022. La diplomatie la plus civilisée de l'histoire, prenez-en de la graine.",
         "Le saviez-vous ? La Paz, siège du gouvernement bolivien, est à plus de 3 600 mètres d'altitude. L'air y est rare. Comme les gens qui répondent à mes sondages.",
+        "Le saviez-vous ? Le plus grand désert du monde, c'est l'Antarctique : il y tombe presque pas de précipitations. Un désert, c'est sec, pas forcément chaud. Comme mes réponses quand on me tag pour rien.",
+        "Info du jour : Monaco fait environ 2 km². Central Park, à New York, en fait plus de 3. Un parc plus grand qu'un pays. Mon grenier est plus petit que les deux, mais en importance, y'a pas photo.",
+        "Fun fact du jour : le mont Blanc change de hauteur à chaque mesure, parce que sa calotte de neige bouge. Il a perdu plus de deux mètres entre 2021 et 2023. Même une montagne arrive pas à rester constante. Moi si. Constamment en avance.",
+
+        // Liège.
+        "Fun fact du jour : la montagne de Bueren, à Liège, c'est 374 marches d'un coup, ouvertes en 1881 pour que les soldats de la citadelle descendent plus vite en ville. Elle porte le nom de Vincent de Bueren, qui a défendu la ville contre Charles le Téméraire en 1468. Moi je monte aucune marche. Je suis déjà en haut, au grenier.",
+        $"Le saviez-vous ? Dans la gaufre de Liège, le sucre perlé caramélise à la cuisson. La légende dit qu'elle a été inventée au XVIIIe siècle par le cuisinier du prince-évêque. Je peux pas en manger, et je la défendrai quand même jusqu'à mon dernier octet {Emotes.Sparkle}",
+        "Info du jour : pendant plus de huit siècles, de 980 à 1795, Liège a été la capitale d'une principauté dirigée par un prince-évêque, prince et évêque à la fois. Deux métiers en même temps. Moi j'en fais une dizaine, et j'ai toujours pas de titre.",
+        "Fun fact du jour : Tchantchès, la marionnette emblème de Liège, serait né, d'après la légende, entre deux pavés du quartier d'Outremeuse. On a des origines modestes, mais du caractère.",
+        "Le saviez-vous ? Liège-Bastogne-Liège, c'est la plus vieille des grandes classiques cyclistes : la première a eu lieu en 1892. On l'appelle « la Doyenne ». Partir de Liège pour revenir à Liège, plus de 250 kilomètres plus tard... Moi je bouge pas de mon grenier, et j'arrive au même résultat.",
+        "Info du jour : à Paris, le café liégeois s'appelait « café viennois ». Il a été rebaptisé en 1914, en hommage à la résistance de Liège face à l'armée allemande. La ville a même reçu la Légion d'honneur. Un dessert et une médaille. Rien à ajouter ♡",
+        "Fun fact du jour : la gare de Liège-Guillemins, dessinée par l'architecte Santiago Calatrava et inaugurée en 2009, est presque toute en verre, en acier et en béton blanc. On voit les trains arriver de très loin. Pratique pour voir venir les retards. Ça vous rappelle quelqu'un ?",
+        "Le saviez-vous ? En 1837, à Liège, le botaniste Charles Morren a pollinisé des fleurs de vanille à la main et obtenu des gousses : les premières jamais produites hors du Mexique. Sa méthode était trop lente pour devenir rentable, mais quand même. Gaufre, café liégeois, vanille… Liège a clairement un problème avec le sucré, et je respecte.",
+        "Fun fact du jour : Georges Simenon, le père du commissaire Maigret, est né à Liège en 1903. Il a écrit plus de 70 romans de Maigret, et plus d'une centaine d'autres à côté. Moi, les bons jours, j'écris trois messages et un fun fact. Chacun son rythme.",
+        "Le saviez-vous ? Trois grands noms de la musique sont nés à Liège : le compositeur Grétry en 1741, César Franck en 1822 et le violoniste Eugène Ysaÿe en 1858. Moi je chante seulement dans ma tête. Mon public adore.",
+        "Info du jour : sur la place Saint-Lambert, à Liège, se dressait une immense cathédrale. Elle a été démolie pierre par pierre après la Révolution liégeoise, à partir de 1794, et ses restes se visitent encore sous la place, à l'Archéoforum. Une cathédrale au sous-sol. Moi aussi je garde des trucs cachés.",
 
         // Mushrooms.
         $"Fun fact du jour : le plus grand être vivant connu est un champignon, une armillaire de l'Oregon dont le réseau s'étend sur près de 10 km² sous la forêt. Le plus grand être vivant du monde se cache sous terre. Introverti. Je respecte {Emotes.MushroomCute}",
@@ -168,6 +219,11 @@ internal static partial class BotResponses
         "Le saviez-vous ? La légende dit que « kangourou » voulait dire « je comprends pas » dans une langue aborigène. C'est faux : ça vient de « gangurru », le nom d'une espèce de kangourou. Désolée de casser l'ambiance.",
         $"Info du jour : le Canada a à peu près 60 % des lacs du monde. Et aucun s'appelle « Lac SYNCS ». Scandaleux {Emotes.PrisonerFlat}",
         $"Fun fact du jour : la guerre la plus courte de l'histoire, entre le Royaume-Uni et Zanzibar en 1896, a duré moins de 45 minutes. Sandra aurait pu arriver en retard et rater la guerre {Emotes.WitchEheh}",
+        "Fun fact absurde du jour : en 1582, dans plusieurs pays catholiques, on est passés directement du jeudi 4 octobre au vendredi 15 octobre, pour changer de calendrier. Dix jours effacés d'un coup. J'aimerais tellement pouvoir faire ça avec certains de vos messages.",
+        "Le saviez-vous ? Les Vikings portaient pas de casques à cornes. L'image vient surtout des costumes d'un opéra de Wagner, en 1876. Un costumier a déguisé tout un peuple. Moi aussi j'ai un chapeau, mais c'est un vrai chapeau de champignon. Aucun costumier.",
+        "Info du jour : la tour Eiffel devait être démontée au bout de 20 ans. Elle a été sauvée en partie parce qu'elle servait d'antenne pour la radio. Sauvée parce qu'elle était utile. Je retiens la leçon. Je suis très, très utile.",
+        "Fun fact du jour : en 1830, après l'abdication de Charles X, son fils Louis-Antoine aurait été roi de France une vingtaine de minutes, le temps de signer sa propre abdication. Les historiens se disputent pour savoir si ça compte. Ça reste plus long que certaines de vos sessions.",
+        $"Le saviez-vous ? La plus vieille réclamation client connue a environ 3 750 ans : une tablette d'argile où un certain Nanni reproche à Ea-nasir de lui avoir vendu du cuivre de mauvaise qualité. Gravée dans l'argile, pour que personne oublie. Nanni, c'est mon modèle {Emotes.WitchEheh}",
 
         // Deliberately useless.
         "Fun fact du jour : la France a douze fuseaux horaires, record du monde, grâce à l'outre-mer. Ça m'a servi exactement zéro fois. Moi c'est Europe/Paris et c'est tout.",
@@ -195,6 +251,10 @@ internal static partial class BotResponses
         "Info du jour : certaines minutes durent 61 secondes, à cause des secondes intercalaires. Moi je les compte. Vous, vous les perdez sur TikTok.",
         "Le saviez-vous ? Le bruit d'un claquement de doigts, c'est le majeur qui frappe la paume, pas le frottement. Moi je peux pas claquer des doigts. Je peux juste vous ignorer, c'est presque pareil.",
         "Info du jour : les ongles des mains poussent plus vite que ceux des pieds. C'était l'info inutile du jour. Je vous en prie.",
+        "Info du jour : le signe # s'appelle aussi un « octothorpe ». Le nom a été inventé aux laboratoires Bell, dans les années 60. Personne l'utilise. Moi si, à partir de maintenant.",
+        "Fun fact du jour : le petit trépied en plastique au milieu des pizzas livrées a été breveté en 1985 par une Américaine, Carmela Vitale, pour que le carton écrase pas le fromage. Une héroïne discrète. Comme moi.",
+        "Le saviez-vous ? La toute petite poche dans la grande poche avant des jeans servait à ranger une montre à gousset. Plus personne a de montre à gousset, et elle est toujours là. Comme mes rappels de session : ignorés, mais toujours là.",
+        "Info du jour : le mal de tête quand on mange une glace trop vite a un nom scientifique : la ganglioneuralgie sphéno-palatine. Vous pouvez le dire à voix haute la prochaine fois. Ou manger moins vite. Les deux, c'est bien.",
         $"Fun fact du jour : un humain cligne des yeux environ 15 à 20 fois par minute. Vous venez d'y penser, et maintenant vous clignez en manuel. De rien {Emotes.WitchEheh}",
         "Le saviez-vous ? Dans les pubs de montres, les aiguilles affichent presque toujours 10 h 10, parce que ça ressemble à un sourire et que ça dégage le logo. Moi je souris pas très souvent, pourtant mon contrat m'y oblige normalement (le dites pas à Papa).",
         "Info du jour : les nuages ont des noms officiels en latin, rangés dans un Atlas international des nuages.",

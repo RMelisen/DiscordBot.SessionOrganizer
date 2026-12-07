@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.34.1 — 2026-12-07
+
+- 65 new morning fun facts, including a few about space and fifteen about Liège.
+
 ## 8.34.0 — 2026-12-07
 
 - New `/garden view`: everyone has a garden of plots that grow crops over 8 hours to 5 days, picked when sowing. Nothing withers, and a ready harvest waits as long as it must.
