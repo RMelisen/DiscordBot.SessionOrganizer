@@ -156,7 +156,7 @@ namespace ProjectSYNCS.Services;
 //     LotteryWinLines .......... a player won, {0} = their mention (pinged), {1} = what they take
 //     LotteryGloatLines ........ her own free ticket won, {0} = the burned pot
 //
-//   [Rivals] Other bots
+//   [Rivals, Rivals.Announcements] Other bots
 //     JealousLines · JealousLinesOwner ... praise went to a rival
 //     RivalMutters ............. a rival posted
 //     RivalLevelUpLines ........ a level-up on the rival's XP system
