@@ -3,9 +3,13 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.34.2 — 2026-12-07
+
+- Fifteen more morning fun facts about Liège's history and records.
+
 ## 8.34.1 — 2026-12-07
 
-- 65 new morning fun facts, including a few about space and fifteen about Liège.
+- 61 new morning fun facts, including a few about space and eleven about Liège.
 
 ## 8.34.0 — 2026-12-07
 
