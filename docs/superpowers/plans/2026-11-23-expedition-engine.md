@@ -25,9 +25,10 @@ Art: `tools/creature-art/creatures.py`, approved 2026-11-23.
 - **The owner commits by hand.** No task commits; each ends with the checks green and the change left in the tree.
 - **Every task's verification is** `dotnet build ProjectSYNCS -warnaserror` (0 warnings) and
   `dotnet run --project tests/ProjectSYNCS.Checks` printing `ALL CHECKS PASSED`. New checks go in
-  `tests/ProjectSYNCS.Checks/ExpeditionChecks.cs`, under **the next free section number** in `Program.cs` (66 after
-  the merge of 2026-11-23: upstream's 60–64, then the RPG foundation's 65), called after `RpgChecks`
-  (`await ExpeditionChecks.Run(Fail);`), in the `Expect(bool, string)` style of `RpgChecks.cs`.
+  `tests/ProjectSYNCS.Checks/ExpeditionChecks.cs`, under **the next free section number** in `Program.cs` (**77** on
+  2026-12-07: the last is 76, `MascotCareChecks`), appended at the end of `Program.cs` after `MascotCareChecks`
+  (`await ExpeditionChecks.Run(Fail);`), in the `Expect(bool, string)` style of `RpgChecks.cs`. The simulation takes the
+  section after it (78).
 - **French for every user-facing string; English for code, comments, logs, parser and validator errors.**
 - **Append-only:** `NotebookStep`, `ExpeditionStatus`, `ExpeditionPhase`, `JournalKind`, modifier keys, metric keys
   (`earn.expedition`, `act.expedition`), place / creature / scene / option / thread / epithet keys.
@@ -42,17 +43,34 @@ Art: `tools/creature-art/creatures.py`, approved 2026-11-23.
   `.HasConversion<long>()`.
 - **Rolls** use `StableRoll`, never `Random`, except where an existing API takes a `Random` (none here).
 - **Version:** a minor (new subcommands and a migration): **the next minor above what `config.yaml` shows** when the
-  work starts (after the merge of 2026-11-23 the RPG foundation, still uncommitted, is 8.7.0 on top of origin's 8.6.0). If `git diff ProjectSYNCS/config.yaml` already shows a bump in the same batch, extend its
-  CHANGELOG entry instead.
+  work starts (**8.34.0** on 2026-12-07, above 8.33.1). If `git diff ProjectSYNCS/config.yaml` already shows a bump in
+  the same batch, extend its CHANGELOG entry instead.
+- **Cards with a Plynling's picture go through `Helpers/Core/CardSend`** (`RespondCardAsync`, `FollowupCardAsync`,
+  `ModifyCardAsync`, `UpdateCardAsync`, `channel.ModifyCardAsync`), never a raw `ModifyOriginalResponseAsync`: a dressed
+  Plynling is an `attachment://` picture (`PlynlingArt.SpriteOf`) that only `CardSend` attaches.
 - **Numbers pinned by the spec:** Combe Énergie 30, duration 1 h, 3 scenes, wounds out of 2 (the 2nd brings the
   rescue), abandon after **15 minutes** without a click, XP **30 base, up to 40**, no activity above **1.33 XP per
   Énergie**, cailloux **5–15** a trip, find rarity **25 / 40 / 28 / 7**, money **under three average `/work` shifts a
   day** (`3 × (PebbleEconomy.WorkMin + WorkMax) / 2` = 97.5).
 
-**Before starting:** this plan was written against a27bfa5 plus the uncommitted RPG foundation. On 2026-11-23 origin's
-cosmetics, crafting and forage places (8.3.0–8.6.0) were merged under the foundation (now 8.7.0); re-check every file
-and line this plan names against the tree, especially `/plynling forage` and `PlynlingService.Life.cs`, which forage
-places changed.
+**Re-checked against the tree on 2026-12-07** (7593578e, 8.33.1). Nothing of the plan is built; every task is still
+open. What moved since it was written (8.7.0), and is now folded into the tasks below:
+
+- **Pictures:** cosmetics are drawn at runtime (8.9–8.16). A Plynling on a card is `PlynlingArt.SpriteOf(p, now)`,
+  sent through `CardSend` (Global Constraints). Tasks 8 and 9.
+- **Play** is four button games (8.10.0): `/plynling play` claims and starts a game, `PlynlingComponentHandler` plays
+  it. Task 8.
+- **Visits** have choices (visitor's option `pvc:`, host's reaction `pvr:`), and every opening goes through
+  `PlynlingModule.PrepareVisitAsync`: `/plynling visit`, the `;visit` shortcut (8.30.0) and Ping-Qilin's own outings
+  (`MascotVisitService`, 8.33.0). Task 8.
+- **Forage** has three callers (the command, the `;` shortcut, the `/work` reminder DM's button, 8.29.0), all through
+  `PlynlingService.ForageAsync` and `PlynlingModule.ForageReply`. Task 8.
+- **`/plynling stats`** (8.26–8.27): per-Plynling counters (`PlynlingCounters`) and the score (`PlynlingScore`) are
+  written beside every action's `EconomyLog` call. A drill writes both. Tasks 6, 7 and 12.
+- **The economy note** is an index plus `docs/agents/economy/` topics; the Plynling note has `docs/agents/plynling/`
+  topics (`stats.md`, `visits.md`, `badges.md`). **The members' guide** (`guide/`, 8.13.2) must name every new
+  command (checks section 69). Task 12.
+- **Numbers:** checks section 77, version 8.34.0 (Global Constraints). `/plynling` has 17 subcommands, `/inventory` 7.
 
 ## Review Focus
 
@@ -88,10 +106,11 @@ places changed.
 | `Interactions/Components/ExpeditionHandler.cs`, `Interactions/Components/NotebookHandler.cs` | Buttons and select |
 | `ProjectSYNCS/Stories/Expeditions/combe.place` | The Combe, from the sheet |
 | `tests/ProjectSYNCS.Checks/Expeditions/test_place.place` | Fixture holding every word of the format |
-| `tests/ProjectSYNCS.Checks/ExpeditionChecks.cs`, `ExpeditionSimulation.cs` | Section 61 and the simulation |
+| `tests/ProjectSYNCS.Checks/ExpeditionChecks.cs`, `ExpeditionSimulation.cs` | Section 77 and the simulation (78) |
 | `tools/creature-art/export.py` | Writes `assets/creatures/*.png` |
 | `docs/plynling-expedition-combe-notebook-sheet.md` | The new French text, for the owner's review |
 | `docs/agents/plynling-expeditions.md` | The subsystem note |
+| `guide/plynlings/expeditions.md` | The members' page (in `mkdocs.yml`'s nav) |
 
 ---
 
@@ -113,7 +132,10 @@ for the approval, the other tasks don't.
   - **The silhouette's line** under « ❔ ??? » (one short sentence).
   - **Two modifiers**, each with masculine and feminine names, an emoji and a one-line description in the
     `PlynlingModifiers` voice: `scratched` « Égratigné / Égratignée » and `battered` « Tout cabossé / Toute cabossée ».
-  - **Review questions** at the end, defaults stated, as in the writing sheet.
+  - **Review questions** at the end, defaults stated, as in the writing sheet. One must be among them: the engine
+    design says « Égratigné » takes **−1 from the stat that failed**, but a modifier is one fixed catalog entry, so
+    that needs five keys (`scratched_force` …). **Default: one key, −1 to every body stat for 6 h** (this plan's
+    Task 6), unless the owner wants the five.
 - [ ] **Step 2: Hand it to the owner** and record the answer at the top of the file before Task 10 copies it.
 
 ---
@@ -122,7 +144,7 @@ for the approval, the other tasks don't.
 
 **Files:**
 - Modify: `ProjectSYNCS/Helpers/Plynling/PlynlingRpg.cs`, `ProjectSYNCS/Helpers/Plynling/PlynlingEventEngine.cs`
-- Test: `tests/ProjectSYNCS.Checks/ExpeditionChecks.cs` (create, with `Run` and section 61 in `Program.cs`)
+- Test: `tests/ProjectSYNCS.Checks/ExpeditionChecks.cs` (create, with `Run` and section 77 in `Program.cs`)
 
 **Interfaces:**
 - Produces: `PlynlingRpg.SpendEnergy(Plynling p, int max, double amount, DateTimeOffset now) : void` (rebases:
@@ -153,11 +175,13 @@ for the approval, the other tasks don't.
 **Files:**
 - Create: `ProjectSYNCS/Helpers/Plynling/Expeditions/PlaceModel.cs`, `PlaceParser.cs`
 - Create: `tests/ProjectSYNCS.Checks/Expeditions/test_place.place`
-- Modify: `ProjectSYNCS/Helpers/Plynling/Stories/StoryLibrary.cs` (skip `.place` like `.visit`)
+- Modify: `ProjectSYNCS/Helpers/Plynling/Stories/StoryLibrary.cs` (skip `.place` beside the `.visit` skip: it walks
+  `Stories/` recursively and reports any other file as « not a .story file »)
 - Test: `ExpeditionChecks.cs`
 
-**The grammar** *(the builder's call, pinned here)*. Lines are read with `StoryParser.Read` (BOM, CRLF, `//` notes),
-tags with `StoryTags.Split` / `StoryTags.Words`.
+**The grammar** *(the builder's call, pinned here)*. Lines are read with `StoryParser.Read` (`internal`, returns
+`List<Src>`; BOM, CRLF, `//` notes), tags with `StoryTags.Split` / `StoryTags.Words`, story effects with
+`StoryVocabulary.Effect(words, pos, errors)`. `VisitParser` is the closest model to copy.
 
 ```
 # place: combe
@@ -274,9 +298,11 @@ public sealed record Place(string Key, string Name, string Emoji, string Line, i
 **Files:**
 - Create: `Helpers/Plynling/Expeditions/PlaceValidator.cs`, `PlaceLibrary.cs`, `PlaceCatalog.cs`,
   `Helpers/Plynling/PlynlingEpithets.cs`
-- Modify: `ProjectSYNCS/Program.cs` (touch `PlaceCatalog.Places` in the `try` beside `VisitCatalog`),
-  `Helpers/Plynling/PlynlingPersonality.cs`, `Helpers/Plynling/PlynlingEventStory.cs` (epithet reads → `PlynlingEpithets`),
-  `tests/ProjectSYNCS.Checks/Program.cs` (`PlaceCatalog.Folder` = the repo's `ProjectSYNCS/Stories/Expeditions`)
+- Modify: `ProjectSYNCS/Program.cs` (touch `PlaceCatalog.Places` in the `try` after `_ = VisitCatalog.Confession;`,
+  near line 264), `Helpers/Plynling/PlynlingPersonality.cs` (line 112), `Helpers/Plynling/PlynlingEventStory.cs` (lines
+  111 and 204), `Helpers/Plynling/PlynlingEventStakes.cs` (line 131) (every `StoryCatalog.Epithets` read outside
+  `Stories/` → `PlynlingEpithets`), `tests/ProjectSYNCS.Checks/Program.cs` (`PlaceCatalog.Folder` = the repo's
+  `ProjectSYNCS/Stories/Expeditions`, beside `VisitCatalog.Folder` at line 19)
 
 **Interfaces:**
 - Produces: `PlaceValidator.Validate(IReadOnlyList<Place> places, IReadOnlySet<string> storyEpithets) :
@@ -387,8 +413,12 @@ encounter whose creature's three steps are all held. `StableRoll.Weighted(pool, 
 Salts: `DrawSalt = 610`, `RollSalt = 611`, `FindSalt = 612`, `CaillouxSalt = 613` (unused by any other caller: grep).
 
 **The find:** a rarity from `Rarity` (or `RareRarity`), then a Champignons item (`ItemCatalog.MushroomSet`) of that
-rarity among `ItemCatalog.Findable(item, now)`; none findable of that rarity → common. Add
-`ItemCatalog.DrawMushroom(ItemRarity rarity, double unit, DateTimeOffset now) : ItemInfo` beside `DrawFrom` and use it.
+rarity among `ItemCatalog.Findable(item, now)`; none findable of that rarity → common. The four numbers are the four
+collectible tiers, in order **Common, Uncommon, Rare, Legendary** (`ItemRarity` has six; Epic and Mythic are
+cosmetics only). Add `ItemCatalog.DrawMushroom(ItemRarity rarity, double unit, DateTimeOffset now) : ItemInfo` beside
+`DrawAmong`, which today is « the one rarity roll » shared by every draw. A place's own rarity is a second roll, so
+reword `DrawAmong`'s comment: it stays the one roll for forage, play, visits, gifts and packs, and places set theirs in
+their file. `DrawAmong` and `DrawFrom` take a `Random`; `DrawMushroom` takes the hashed `unit` instead.
 
 - [ ] **Step 1: Write the failing checks** (fixture place)
 
@@ -421,10 +451,12 @@ rarity among `ItemCatalog.Findable(item, now)`; none findable of that rarity →
 
 **Files:**
 - Create: `Models/Plynling/ExpeditionRun.cs`, `Models/Plynling/NotebookEntry.cs`, a migration
-- Modify: `Data/AppDbContext.cs`, `Helpers/Plynling/PlynlingJournalUi.cs` (append `ExpeditionMoment`),
-  `Helpers/Plynling/PlynlingModifiers.cs` (append `scratched`, `battered`), `Helpers/Economy/EconomyLog.cs`
-  (`EarnExpedition = "earn.expedition"`, `ActExpedition = "act.expedition"`, added to `Activities`),
-  `Commands/Admin/AdminCards.cs` (label « Expéditions »)
+- Modify: `Data/AppDbContext.cs`, `Helpers/Plynling/PlynlingJournalUi.cs` (append `ExpeditionMoment` after
+  `EventStory`), `Helpers/Plynling/PlynlingModifiers.cs` (append `scratched`, `battered` after `practice_speed`, the
+  last of `All`), `Helpers/Economy/EconomyLog.cs` (`EarnExpedition = "earn.expedition"` appended to `Earnings`,
+  `ActExpedition = "act.expedition"` appended to `Activities`), `Commands/Admin/AdminCards.cs` (label « Expéditions »
+  beside `(EconomyLog.ActTrain, "Entraînements")`, line 64), `Helpers/Plynling/PlynlingCounters.cs` and
+  `Helpers/Plynling/PlynlingScore.cs` (below)
 
 **Interfaces:**
 - Produces:
@@ -462,7 +494,14 @@ public class NotebookEntry
   `Happiness: 1.3`. Names and descriptions from Task 1's sheet (placeholders « Égratigné » / « Tout cabossé » until the
   approval, replaced in Task 10).
 - `JournalKind.ExpeditionMoment`: detail `"<place>.<scene>"`; its line is `🌿 ` + the scene's `moment:` expanded with
-  the Plynling's gender, or « 🌿 Une expédition. » when the place or scene is gone.
+  the Plynling's gender, or « 🌿 Une expédition. » when the place or scene is gone. It scores nothing
+  (`PlynlingScore.ForMoment` gives 0 to kinds it doesn't list).
+- **Stats and score** *(my call, following the drill since 8.27.0; the owner can veto it at Task 1's review)*:
+  `PlynlingCounters` appends `Expedition = "expedition"` (trips started), `ExpeditionRescued = "expedition.rescued"`,
+  `FindExpedition = "find.expedition"` and `EarnExpedition = "earn.expedition"` (cailloux brought home), all added to
+  `All`. `PlynlingScore` gets `Expedition = 4` per trip that ends (a drill is 2 for 15 Énergie, a trip costs 30), plus
+  `LevelUp` per level gained, as `TrainAsync` does. `PlynlingStatsUi` shows « Expéditions » beside « Entraînements ».
+  No new `RankedStat` (that enum is append-only and its ranks are their own design).
 
 - [ ] **Step 1: Write the failing checks**
 
@@ -472,7 +511,8 @@ public class NotebookEntry
 // notebook_unique: the same (guild, user, creature, step) twice → DbUpdateException
 // modifiers_negative: scratched and battered are Negative, lower every body stat by 1, appended after practice_speed
 // journal_moment_line: Line(ExpeditionMoment, "test.<scene>", …) starts with "🌿 "
-// metric_keys: EconomyLog.Activities contains act.expedition; AdminCards labels it
+// metric_keys: EconomyLog.Activities contains act.expedition, Earnings contains earn.expedition; AdminCards labels it
+// counter_keys: PlynlingCounters.All holds the four expedition keys once each, after the existing ones
 ```
 
 - [ ] **Step 2: Run.** Expected: build error.
@@ -520,8 +560,8 @@ Task<ExpeditionView?> GetViewAsync(int runId, DateTimeOffset now);
   place's, unknown place, not enough Énergie, `PlynlingLife.HungerAt(p, now + Duration + HungerMargin) <= 0`. Then it
   spends the Énergie (`SpendEnergy`), adds the run (`ReturnsAt = now + Duration`, `LastActionAt = now`), picks the
   arrival (`StableRoll.Pick`), draws scene 0 (knowledge at the start; `LastTrip` = the person's previous run of this
-  place's `Drawn`), logs `act.expedition`, saves once. The run's id exists only after the first save: save the row,
-  then draw with its id and save again, in the same unit.
+  place's `Drawn`), logs `act.expedition` and the `expedition` counter, saves once. The run's id exists only after the
+  first save: save the row, then draw with its id and save again, in the same unit.
 - **Pick:** the run must be Open, the clicker its owner (`NotOwner`), `screen == Run.Screen` and `Phase == Scene`, the
   option visible now (`Stale` otherwise). Rolls with `Succeeds(run.Id, run.Screen, Chance)`. The run's counters come
   from `ExpeditionRules.Apply` (the tally is read from and written back to the row); the Plynling's side is applied in
@@ -529,15 +569,20 @@ Task<ExpeditionView?> GetViewAsync(int runId, DateTimeOffset now);
   `Find`/`FindRare` → `FoundItemKey` if none yet; `LoseFind` → `FoundItemKey = null`, `LostFind = true`; `Dirt` →
   `PlynlingLife.Dirty(p, now, DirtAmount)`; `Moment` → `AddMomentAsync(p, ExpeditionMoment, "<place>.<scene>")`;
   story `Cailloux` → `run.Cailloux +=`; `Stress` → `PlynlingLife.AddStress` (scaled by traits) or `Relieve`;
-  `Unlock`/`Epithet` → `GiveMark` with no instance (`InstanceId = null`; add an overload of `GiveMarkAsync` without the
-  instance); `Modifier` → `AddModifier`; `Wound`, wins, finds, cailloux and steps are the tally's. `Screen++`, `LastOutcome` set,
+  `Unlock`/`Epithet` → `GiveMark` with no instance (`InstanceId = null`; add an overload of the private
+  `GiveMarkAsync(Plynling, PlynlingEventInstance, GiveMark, now)` in `PlynlingService.Stories.cs` without the
+  instance); `Modifier` → `PlynlingLife.AddModifier`; `Wound`, wins, finds, cailloux and steps are the tally's.
+  `AddMomentAsync` is the private one in `PlynlingService.Life.cs` (it also trims the journal). `Screen++`, `LastOutcome` set,
   `LastActionAt = now`. Then by `NextMove`: `Sequel` → `Current = Next`; `Rescue` → **rescue**; `Finish` → **finish**;
   `AfterWound` → `Phase = AfterWound`, `Current = ""`; `NextScene` → draw the next scene.
 - **Come home** (AfterWound only): ends `HomeEarly`. **Continue** (AfterWound only): `Phase = Scene`, draw the next.
 - **Ending** (`Finished`, `HomeEarly`, `Rescued`, `Abandoned`): XP `Xp(place, Wins)` through `AddXp` (the mascot never
   reaches here); cailloux `BaseCailloux + Cailloux` to the wallet with `earn.expedition`; the find granted through
-  `InventoryService.GrantAsync` unless `Rescued` or lost; modifier `battered` + stress 15 when rescued, `scratched`
-  when it ends with exactly one wound; `EndedAt`, `Status`, `XpGained`, `LevelBefore/After`, `CaillouxPaid`. One save.
+  the static `InventoryService.GrantAsync(db, guildId, userId, item, now)` (returns an `ItemFind`; a completed set pays
+  as usual) unless `Rescued` or lost; modifier `battered` + stress 15 when rescued, `scratched` when it ends with
+  exactly one wound; the counters (`earn.expedition`, `find.expedition` with a find, `expedition.rescued` when rescued)
+  and the score (`Expedition` + `LevelUp` × levels gained); `EndedAt`, `Status`, `XpGained`, `LevelBefore/After`,
+  `CaillouxPaid`. One save. `Void` writes no counter and no score.
   The `Rescued` summary shows the rescue text (`StableRoll.Pick` of `Rescues`).
 - **Close if idle:** an Open run whose Plynling died → `Void` (nothing given, its message says so); frozen → ends
   `Abandoned`; `now − LastActionAt >= IdleLimit` → `Abandoned`; otherwise null. A click on a run whose Plynling is
@@ -553,7 +598,8 @@ Task<ExpeditionView?> GetViewAsync(int runId, DateTimeOffset now);
 // start_spends_and_draws: Done; EnergyAt(now) == max − place.Energy; Drawn has 1 key; ReturnsAt == now + Duration
 // start_twice_is_away: a second start → Away with Until == ReturnsAt
 // pick_plays_to_the_end: picking each scene's first visible option until Ended → Status Finished; XpGained in
-//   [place.Xp, place.XpMax]; wallet up by CaillouxPaid; earn.expedition logged
+//   [place.Xp, place.XpMax]; wallet up by CaillouxPaid; earn.expedition logged; the expedition counter is 1 and the
+//   score rose by PlynlingScore.Expedition (+ LevelUp on a level-up)
 // stale_click_applies_nothing: PickAsync with an old screen → Stale; Screen, Wins, wallet unchanged
 // not_owner: another user → NotOwner, nothing applied
 // wound_then_home: an option forced to [wound] (fixture scene with a free wounding option) → Phase AfterWound;
@@ -581,12 +627,26 @@ Task<ExpeditionView?> GetViewAsync(int runId, DateTimeOffset now);
   `Interactions/Components/ExpeditionHandler.cs`
 - Modify: `Commands/Plynling/PlynlingModule/PlynlingModule.cs` (the `expedition` subcommand; both `/plynling` and `/pl`
   get it through the base class), `PlynlingModule.Rendering.cs` (`BuildCardAsync` loads `AwayUntilAsync`; `BuildCard`
-  takes `DateTimeOffset? awayUntil = null`: the status gets « 🌿 En expédition · retour <t:…:R> » and the care buttons
-  are left out), the away refusals: `Services/Plynling/PlynlingService.cs` (feed, pet, bath, medicine: append
-  `CareOutcome.Away`), `PlynlingService.Life.cs` (forage), `PlynlingService.Rpg.cs` (`TrainOutcome.Away`), play
-  (`PlynlingModule.cs` near line 153), visits both ways (`PlynlingModule.cs` near line 211,
-  `PlynlingComponentHandler.cs` near line 316), self-freeze (append `FreezeOutcome.Away`); `PlynlingCareService.Refusal`
-  and `PlynlingText` for the away line, which names the return time
+  takes `DateTimeOffset? awayUntil = null`: `StatusText` gets « 🌿 En expédition · retour <t:…:R> » and the care
+  buttons are left out). Every Plynling card is built through `BuildCardAsync` (the care service, the `;` view, the
+  event handler), so that one load covers them all.
+- The away refusals, one per way in:
+  - **Care:** `Services/Plynling/PlynlingService.cs` (`PetAsync`, `BathAsync`, `MedicateAsync`, feed: append
+    `CareOutcome.Away`), worded in `PlynlingCareService.Refusal` (line 154). Pets and meals by other members go
+    through the same units, so they are refused too.
+  - **Forage:** `ForageOnceAsync` in `PlynlingService.Life.cs` (`ForageResult` carries a `CareOutcome`), worded in
+    `PlynlingModule.ForageReply`, which serves all three callers (the command, the `;` shortcut, the `/work` DM's
+    button in `EconomyComponentHandler`).
+  - **Train:** `PlynlingService.Rpg.cs` (append `TrainOutcome.Away`), worded in `PlynlingTrainCards.Reply`.
+  - **Play:** `/plynling play`'s refusal chain (`PlynlingModule.cs` near line 153), **before** `_cooldowns.Play.TryClaim`
+    so no hour is spent. *(my call)* A game already open when the trip starts plays to its end, like a run through
+    the night: only starting is refused.
+  - **Visits, both ways:** `PrepareVisitAsync` (`PlynlingModule.cs` near line 231, beside `VisitFrozen`), which covers
+    `/plynling visit`, `;visit` and Ping-Qilin's outings (an away host is skipped like a frozen one). Also the host's
+    reaction in `PlynlingComponentHandler` (`pvr:`, the `VisitFrozen` check near line 333), for a trip started between
+    the knock and the answer.
+  - **Self-freeze:** `PlynlingLife.cs` line 5 (append `FreezeOutcome.Away`), worded near `PlynlingModule.cs` line 398.
+  - `PlynlingText` holds the away line, which names the return time.
 
 **Interfaces:**
 - Produces:
@@ -604,7 +664,8 @@ public static class ExpeditionCards
   Custom-ids: `exp:opt:{runId}:{screen}:{optionKey}` (the option row), `exp:home:{runId}:{screen}` and
   `exp:on:{runId}:{screen}` (the Rentrer/Continuer row). The handler defers (`DeferAsync`), checks the clicker against
   the run's owner (« Ce n'est pas ton expédition. », private, nothing applied), calls the service, then
-  `ModifyOriginalResponseAsync` with `Run` or `Summary`; `Stale` answers « Déjà joué. » privately.
+  `Context.Interaction.ModifyCardAsync(card)` (`CardSend`) with `Run` or `Summary`; `Stale` answers « Déjà joué. »
+  privately.
 
 **The stakes line** (`ExpeditionStakes.Line`, parts joined by « · »): a trait option opens with the trait's emoji and
 name; a roll reads `🎲 <Stat> <n> % : <gains> · sinon <losses>`; gains and losses in written order: `📔 une étape du
@@ -612,8 +673,9 @@ carnet`, `🍄 une trouvaille` (find or find rare), `🪙 n`, `😌 −n stress`
 (unlock), `⚔️ la suite` (`[->]`), `🩹 une blessure`, `🍂 la trouvaille perdue`, `💧 de la boue`, `😣 +n stress`. An
 unrolled option shows its gains alone (empty when nothing).
 
-**The run card** (the spec's sketch): heading `🌿 <place> — <name> · scène i/N`, the Plynling's sprite as the
-section's thumbnail, the counts line `🩹 Blessures : w/2 · 🍄 0|1 · 🪙 n`, the last outcome (quoted, expanded), a
+**The run card** (the spec's sketch): heading `🌿 <place> — <name> · scène i/N`, the Plynling's picture
+(`PlynlingArt.SpriteOf(p, now)`: dressed it is an `attachment://` file, so every send and edit goes through `CardSend`)
+as the section's thumbnail, the counts line `🩹 Blessures : w/2 · 🍄 0|1 · 🪙 n`, the last outcome (quoted, expanded), a
 separator, then on screen step 0 the arrival above the scene's prose, the scene's title in bold, its prose, each
 visible option as « **Label** » + its stakes line, then one blurple button per option. In `AfterWound`: « Rentrer »
 (green) and « Continuer » (red) instead. **The summary**: the return text (or the rescue text), then « 🎒 Ce qu'il en
@@ -622,10 +684,11 @@ level-up's public line the spec asks for, with no second post), `🪙 n`, each s
 the modifier when one applied, and « de retour <t:ReturnsAt:R> »; `Void` reads « L'expédition s'arrête là. ».
 
 **The command:** `[SlashCommand("expedition", "Envoyer ton Plynling en expédition : quelques scènes, des créatures, peut-être une trouvaille")]`
-with `[Choice("La Combe aux Mousses", "combe")] string place`. It defers **publicly**, starts, and either refuses
-(`RefuseAsync`: the private refusal) or answers the run card, then `AttachMessageAsync(run.Id,
-(await GetOriginalResponseAsync()).Id)`. When `PlaceCatalog.ByKey(place)` is null it answers `UnknownPlace`. Count the
-subcommands before adding: `/plynling` must stay ≤ 25.
+with `[Choice("La Combe aux Mousses", "combe")] string place`, and `[NoPremiumPrank]` (it answers through
+`Context.Interaction`). It defers **publicly**, starts, and either refuses (`RefuseAsync`: the private refusal) or
+answers the run card with `Context.Interaction.ModifyCardAsync(card)`, then `AttachMessageAsync(run.Id, (await
+GetOriginalResponseAsync()).Id)`. When `PlaceCatalog.ByKey(place)` is null it answers `UnknownPlace`. `/plynling` has 17
+subcommands on 2026-12-07, so this makes 18 of 25 (recount before adding).
 
 - [ ] **Step 1: Write the failing checks**
 
@@ -637,7 +700,9 @@ subcommands before adding: `/plynling` must stay ≤ 25.
 //   (with a Plynling whose chance is 55)
 // buttons_colours: option buttons Primary; Rentrer Success; Continuer Danger
 // away_card: BuildCard(..., awayUntil: t) has the « En expédition » status and no plyn:pet / plyn:feed / plyn:bath ids
-// away_refusals: feed, pet, bath, forage, train, play, visit and self-freeze each answer the away line during a trip
+// away_refusals: feed, pet (owner and another member), bath, medicine, forage (through ForageReply), train, play
+//   (and the play hour is not claimed), visit as visitor and as host, Ping-Qilin's outing skipping an away host, and
+//   self-freeze each answer the away line during a trip
 ```
 
 - [ ] **Step 2: Run.** Expected: build error.
@@ -651,13 +716,15 @@ subcommands before adding: `/plynling` must stay ≤ 25.
 **Files:**
 - Create: `Services/Plynling/ExpeditionSweepService.cs`
 - Modify: `Program.cs` (`services.AddSingleton<ExpeditionSweepService>()` and
-  `AddHostedService(sp => sp.GetRequiredService<ExpeditionSweepService>())`)
+  `AddHostedService(sp => sp.GetRequiredService<ExpeditionSweepService>())`, beside `PlynlingSweepService` near
+  line 234)
 
 **Interfaces:**
 - Produces: `ExpeditionSweepService : BackgroundService` with `CheckInterval = 1 min`, `FirstDelay = 1 min`, and
   `public Task SweepOnceAsync(DateTimeOffset now)`: per open run id, its own scope and `try`, `CloseIfIdleAsync`, then
-  rewrite the run's message (`ChannelId`, `MessageId`) with `ExpeditionCards.Summary` and
-  `MessageFlags.ComponentsV2`; a missing channel or message is logged and skipped (Discord side effects never break the
+  rewrite the run's message (`ChannelId`, `MessageId`) with `channel.ModifyCardAsync(messageId,
+  ExpeditionCards.Summary(…))` (`CardSend`: it attaches the picture and re-asserts the V2 flag); a missing channel or
+  message is logged and skipped (Discord side effects never break the
   flow). It does not check `SilenceService` (closing a run answers a command). Singleton: takes `IServiceProvider` and
   opens `CreateAsyncScope()` per run.
 
@@ -683,8 +750,8 @@ Needs Task 1's approval.
 
 **Interfaces:**
 - Produces: `ExpeditionArt.Version = 1`, `ExpeditionArt.Creature(string place, string key) : string` and
-  `ExpeditionArt.Unknown(string place) : string`, URLs under `PlynlingArt.BaseUrl`'s repository at
-  `assets/creatures/<place>_<key>_v<Version>.png`. `export.py` writes each `creatures.CREATURES` picture at ×8
+  `ExpeditionArt.Unknown(string place) : string`, URLs under `PlynlingArt.BaseUrl`'s repository (that constant ends in
+  `assets/plynlings/`: build the root once, don't edit it) at `assets/creatures/<place>_<key>_v<Version>.png`. `export.py` writes each `creatures.CREATURES` picture at ×8
   (256×256, nearest-neighbour, PNG), the silhouette as `<place>_unknown`.
 
 - [ ] **Step 1: Write `combe.place`**: the header (Energy 30, duration 1h, scenes 3, level 1, encounters 2, threads 1,
@@ -716,8 +783,9 @@ Needs Task 1's approval.
   - **XP per Énergie** for each policy in **[0.67, 1.33]**;
   - **the RPG pace re-pinned:** best play, every day's Énergie on trips, reaches level 100 **no earlier than day 360**
     (`PlynlingRpg.Level` over 365 days of `trips/day × mean XP`);
-  - **cailloux a day** (base + options + each find valued `SellPrice(rarity) + SetReward / SetSize` of Champignons) **<
-    97.5** for best play;
+  - **cailloux a day** (base + options + each find valued `ItemCatalog.SellPrice(rarity)` + the Champignons set's
+    `Reward` (1000, in `ItemCatalog.Sets`) / `ItemCatalog.InSet(MushroomSet).Count()`; a turn-in pays the full
+    `Reward` each time, `InventoryService` line 104) **< 97.5** for best play;
   - and prints: mean XP and cailloux a trip, the find rate and rarity split, wounds a trip, **how often Asha comes**
     (rescues per 100 trips), steps per trip, and trips to a full notebook.
 - [ ] **Step 6: Run.** Expected: `ALL CHECKS PASSED`. If cailloux fail, **lower the find rate, never the rarity**
@@ -743,7 +811,7 @@ Needs Task 1's approval.
   with the Plynling's name and `<t:…:d>`; a back button `nb:back:{userId}:{place}`).
 - `[SlashCommand("notebook", "Le carnet des créatures : ce que tes Plynlings ont croisé en expédition (le tien par défaut)")]`
   with an optional `IUser user`, open to anyone like `collection`. One page per place; with one place, no pager.
-  `/inventory` stays ≤ 25 subcommands.
+  `/inventory` has 7 subcommands on 2026-12-07, so this makes 8.
 
 - [ ] **Step 1: Write the failing checks**
 
@@ -764,18 +832,31 @@ Needs Task 1's approval.
 
 **Files:**
 - Create: `docs/agents/plynling-expeditions.md`
+- Create: `guide/plynlings/expeditions.md`
 - Modify: `CLAUDE.md` (a table row: « Plynling expeditions: places, `.place` files, runs, the notebook, the sweep »),
-  `docs/agents/plynling-rpg.md` (expeditions as an XP source, the re-pinned pace), `docs/agents/economy.md`
-  (`earn.expedition`, `act.expedition`), `docs/agents/plynling-storylines.md` (a « Place files » section pointing to
-  the new note, like « Visit files »), `PlynlingModule.Help.cs` (an « Expéditions » field; `/plynling help` stays
-  under 6000), `HelpModule` (`/help`), `README.md`, `ProjectSYNCS/CHANGELOG.md`, `ProjectSYNCS/config.yaml` (see
+  `docs/agents/plynling-rpg.md` (expeditions as an XP source, the re-pinned pace; and its opening, which still says
+  expeditions ship « with the battle engine, moves and creature fights »: the engine design moved fights to their own
+  release after, and the Combe's two fights are stat tests), `docs/agents/economy/cailloux.md` (`earn.expedition`,
+  `act.expedition`, where the other metric keys are listed), `docs/agents/plynling/stats.md` (the four counters, the
+  score line), `docs/agents/plynling-storylines.md` (a « Place files » section pointing to the new note, like its
+  « Visit files » section), `PlynlingModule.Help.cs` (an « Expéditions » field; `/plynling help` stays under 6000),
+  `HelpModule` (`/help`), `README.md`, the guide (below), `ProjectSYNCS/CHANGELOG.md`, `ProjectSYNCS/config.yaml` (see
   Global Constraints for the version), the engine design (« Implemented in … »)
+- **The guide** (members' how-to, in her voice, `docs/syncs-voice.md`): a new page `guide/plynlings/expeditions.md`
+  (face card, then plain steps: start, the stakes line, Rentrer/Continuer, the rescue, away, the notebook), added to
+  `mkdocs.yml`'s nav under Plynlings; `guide/plynlings/entrainement.md`'s aside « Les combats et les expéditions ne
+  sont pas encore ouverts » becomes « les combats » alone, with a link to the new page; `/inventory notebook` on the
+  inventory page. New jargon (« carnet », « Aperçu / Approché / Apprivoisé » if used as terms) gets a hover definition
+  in `guide-theme/glossaire.md`. Checks section 69 fails until `/plynling expedition` and `/inventory notebook` each
+  appear on some page. Never rename an existing page (`HelpModule.GuideButton` links to them).
 
 - [ ] **Step 1:** Write `plynling-expeditions.md`: the format (Task 3's grammar), the validator's rules, the draw, the
   run's phases and statuses, the stale guard, away, the sweep, the notebook, the art and its version, the simulation's
   numbers, the keys that are forever.
-- [ ] **Step 2:** The help field, `/help`, README, CHANGELOG bullets (one per user-visible change: `/plynling
-  expedition`, `/inventory notebook`, away while on a trip).
-- [ ] **Step 3: Run** the help-size check and everything. Expected: `ALL CHECKS PASSED`; `/plynling help` < 6000.
+- [ ] **Step 2:** The help field, `/help`, README, the guide page and its nav entry, CHANGELOG bullets (one per
+  user-visible change: `/plynling expedition`, `/inventory notebook`, away while on a trip, « Expéditions » on
+  `/plynling stats`).
+- [ ] **Step 3: Run** the help-size check and everything. Expected: `ALL CHECKS PASSED` (section 69 included);
+  `/plynling help` < 6000. Build the guide with `mkdocs build --strict` if MkDocs is installed; CI builds it otherwise.
 - [ ] **Step 4: Dev guild** (the owner, or me if asked): start a Combe trip with an ado, play to the end, wound twice
   once (Asha), leave one alone 15 minutes, check the card while away, `/inventory notebook`, `/pl expedition`.
