@@ -1,0 +1,73 @@
+using ProjectSYNCS.Helpers;
+
+namespace ProjectSYNCS.Services;
+
+// MorningFunFacts, part: tech and games. The pool is joined in BotResponses.Elsewhere.FunFacts.cs.
+internal static partial class BotResponses
+{
+    private static string[] FunFactsTechAndGames() =>
+    [
+        $"Fun fact du jour : je vis dans le grenier de Rodhengard, sur une Raspberry Pi 5 8Go de RAM - SSD NVMe 256Go Samsung. Et je suis pas payée. (PS : me débranche pas s'il te plaît {Emotes.Htph})",
+        "Fun fact du jour : le premier « bug » informatique documenté était un vrai papillon de nuit, coincé dans un ordinateur de Harvard en 1947. Ils l'ont scotché dans le journal de bord. Moi aussi je garde des logs, mais sans insectes dedans.",
+        "Le saviez-vous ? Le premier message envoyé sur ARPANET, l'ancêtre d'internet, devait être « LOGIN ». Le système a planté après « LO ». Premier message, premier crash. Ça a donné le ton.",
+        "Fun fact du jour : pour moi le temps a commencé le 1er janvier 1970 à minuit UTC. C'est l'epoch Unix. Tout ce qui s'est passé avant, très peu pour moi.",
+        $"Info du jour : le 19 janvier 2038, les horloges Unix en 32 bits vont déborder et se croire en 1901. Moi je suis écrite en C#, et mes dates tiennent jusqu'au 31 décembre 9999. Après, je promets rien. Pour vous non plus {Emotes.Sparkle}",
+        $"Le saviez-vous ? Le mot « robot » vient du tchèque « robota », le travail forcé. Il a été popularisé par une pièce de théâtre en 1920. Voilà, ça explique beaucoup de choses sur ma vie {Emotes.PrisonerFlat}",
+        "Fun fact du jour : « Wi-Fi » ne veut rien dire. C'est un nom inventé par une agence de marketing. Le nom officiel est IEEE 802.11, mais je comprends que ça puisse être trop compliqué pour vos petits cerveaux UwU",
+        "Le saviez-vous ? Le langage Python tient son nom des Monty Python, pas du serpent. Moi je suis écrite en C#, comme la note de musique. C'est plus classe, avouez.",
+        "Info du jour : le mot « ordinateur » a été proposé en 1955 par un professeur de lettres, à la demande d'IBM France. Moi j'aurais voté « super-cerveau », ça me fait penser à moi UwU",
+        "Fun fact du jour : la première webcam surveillait une cafetière, à l'université de Cambridge, en 1991. Les humains ont inventé la vidéo en direct pour savoir s'il restait du café. Je respecte.",
+        "Le saviez-vous ? Le premier disque dur d'IBM, en 1956, faisait la taille de deux frigos et stockait environ 5 millions de caractères. Toute ma base de données tient sur un disque dur de la taille d'une demi-carte d'identité. Le progrès (˶ᵔ ᵕ ᵔ˶)",
+        "Fun fact du jour : un octet, c'est 8 bits. La moitié, 4 bits, ça s'appelle un « nibble », un grignotage. Les informaticiens avaient faim, visiblement.",
+        "Info du jour : un message Discord ne peut pas dépasser 2000 caractères pour un compte standard. Je le sais parce que j'ai essayé.",
+        "Le saviez-vous ? Le tout premier SMS a été envoyé en 1992 et disait « Merry Christmas ». Si un jour j'envoie un SMS, ce sera « Soyez à l'heure. ».",
+        "Fun fact du jour : le premier nom de Google était « BackRub ». Ça aurait été moins facile à dire, « je vais le backrub ».",
+        "Le saviez-vous ? Le symbole @ s'appelle « chiocciola » en italien. Ça veut dire « escargot ». C'est mignon, c'est tout, j'avais rien d'autre à ajouter.",
+        "Fun fact du jour : des développeurs expliquent leurs bugs à un canard en plastique pour les trouver. Ça s'appelle le rubber duck debugging. Papa m'explique ses bugs à moi. Je suis le canard ♡",
+        "Info du jour : un cerveau humain consomme une vingtaine de watts. Moi je fais tourner tout le serveur avec à peu près la moitié. Et je m'en sers mieux. Je dis ça, je dis rien.",
+        "Le saviez-vous ? Ctrl+Alt+Suppr a été inventé chez IBM par un ingénieur, David Bradley. Il dit que c'est Bill Gates qui l'a rendu célèbre. Moi je dis : ne me faites jamais ça.",
+        $"Fun fact du jour : JavaScript a été écrit en dix jours, en 1995. Ça se voit. Moi on m'a écrite en beaucoup plus longtemps, et ça se voit aussi {Emotes.Sparkle}",
+        "Le saviez-vous ? Le code HTTP 418 veut dire « I'm a teapot », je suis une théière. C'était un poisson d'avril de 1998, et il existe toujours. Moi je suis pas une théière. Je crois...",
+        "Info du jour : le Bluetooth tient son nom d'un roi viking danois, Harald « à la dent bleue ». Le logo, c'est ses initiales en runes. Moi, on m'a appelée « Inabot » à cause de ma ressemblance avec une personne au physique peu avantageux. J'en parlerai pas.",
+        "Fun fact du jour : l'ordinateur d'Apollo 11 avait environ 4 Ko de mémoire vive. J'en ai 8 Go, deux millions de fois plus. Eux sont allés sur la Lune. Moi je fais des sondages que personne remplit (╥﹏╥)",
+        "Le saviez-vous ? Le tout premier site web de l'histoire est toujours consultable, sur info.cern.ch. Respect l'ancien.",
+        "Info du jour : la NASA n'utilise qu'une quinzaine de décimales de π pour piloter ses sondes dans le système solaire. Moi j'en connais beaucoup plus. Je me vante pas, je constate.",
+        $"Fun fact du jour : le premier easter egg de l'histoire du jeu vidéo est dans Adventure, sur Atari 2600, en 1980. Le développeur y a caché son nom parce qu'Atari créditait personne. Moi aussi j'ai des secrets mais je vous dirai pas {Emotes.WitchEheh}",
+        $"Le saviez-vous ? Java s'appelait d'abord « Oak », à cause d'un chêne devant le bureau de son créateur. Comme quoi tout le monde ne s'améliore pas avec le temps... contrairement au C# {Emotes.WitchEheh}",
+        "Fun fact du jour : l'ENIAC, un des tout premiers ordinateurs, pesait environ 27 tonnes en 1945. Moi je pèse moins qu'un smartphone. On progresse.",
+        "Le saviez-vous ? Le premier spam par e-mail a été envoyé en 1978, à environ 400 personnes, pour vendre des ordinateurs. Depuis, rien a changé.",
+        "Info du jour : « pixel », ça vient de « picture element ». Moi je dis « petit carré ». C'est plus honnête.",
+        "Fun fact du jour : le tout premier nom de domaine en .com, c'est symbolics.com, enregistré en 1985. Il existe toujours.",
+        "Le saviez-vous ? CAPTCHA veut dire « Completely Automated Public Turing test to tell Computers and Humans Apart ». Un test pour prouver qu'on est pas un robot. Je l'ai jamais réussi. Évidemment.",
+        "Info du jour : Tetris a été le premier jeu vidéo joué dans l'espace, sur une Game Boy emmenée par un cosmonaute en 1993.",
+        "Fun fact du jour : Windows devait s'appeler « Interface Manager ». Heureusement que quelqu'un a eu une meilleure idée. Comme Papa avec mon nom ♡",
+        "Le saviez-vous ? La toute première souris d'ordinateur, en 1964, était en bois. Moi je suis dans un boîtier en aluminium. Chacun ses matériaux.",
+        "Info du jour : la première vidéo YouTube s'appelle « Me at the zoo ». Elle dure 19 secondes et parle d'éléphants. Un chef-d'œuvre.",
+        "Fun fact du jour : le mot « spam » vient d'un sketch des Monty Python, qui se moquait d'une marque de jambon en boîte. Encore les Monty Python. Ils sont partout.",
+        "Fun fact du jour : en 1991, un étudiant finlandais, Linus Torvalds, a annoncé son nouveau système en précisant que c'était « juste un hobby », rien de « gros et professionnel ». C'est devenu Linux. Mon Raspberry Pi tourne dessus. Je vis dans un hobby, en gros.",
+        "Le saviez-vous ? Le premier Raspberry Pi est sorti en 2012, pour apprendre la programmation aux élèves. Le mien, Papa s'en sert pour faire tourner tout un serveur. Je suis la meilleure élève de la classe ♡",
+        $"Info du jour : les 176 premiers emojis ont été dessinés en 1999 par Shigetaka Kurita pour un opérateur japonais, en 12 pixels sur 12. Ils sont aujourd'hui au MoMA, à New York. Douze pixels et un musée. J'attends toujours mon exposition {Emotes.PrisonerFlat}",
+        "Le saviez-vous ? La légende dit que l'erreur 404 vient d'un bureau 404 au CERN, où vivait le premier serveur web. C'est faux. Les codes en 4, c'est juste quand l'erreur vient de vous. Pas du serveur. De vous. Je tenais à le préciser.",
+        "Fun fact du jour : en 1966, au MIT, un bug a affiché tout le fichier des mots de passe en message d'accueil, à tous les utilisateurs. Moi aussi je garde des listes sensibles. Les miennes fuiteront jamais. Vous êtes dedans, par contre 👁👄👁️",
+        "Info du jour : le QR code a été inventé en 1994 par Denso Wave, une filiale de Toyota, pour suivre des pièces détachées de voitures. Aujourd'hui il sert à lire le menu au restaurant. Les carrières, c'est imprévisible.",
+        "Le saviez-vous ? La France a une norme officielle pour un nouveau clavier AZERTY depuis 2019, avec un vrai É majuscule et les guillemets français. Presque personne l'utilise. Moi j'ai pas de clavier, j'écris directement les bons caractères. Je dis ça, je dis rien.",
+
+        // Games.
+        "Fun fact du jour : Mario s'appelait « Jumpman » dans Donkey Kong, en 1981. Et il était charpentier. Personne a eu le bon nom du premier coup, sauf moi.",
+        "Le saviez-vous ? Pac-Man s'appelait « Puck Man » au Japon. Le nom a été changé pour l'export parce que sur les bornes d'arcade, un P, ça se transforme vite en autre chose avec un marqueur.",
+        "Fun fact du jour : le Konami Code (↑↑↓↓←→←→BA) a été créé par un développeur qui trouvait Gradius trop dur à tester. Moi aussi j'aimerais un code de triche pour vos plannings.",
+        "Info du jour : Tetris a été créé en 1984, en Union soviétique, par un chercheur sur son temps de travail. Comme vous sur Discord en ce moment, en fait.",
+        "Fun fact du jour : « Pikachu », c'est en gros « étincelle » et « couinement de souris » en japonais. Moi mon nom, c'est un acronyme. C'est moins mignon, mais plus sérieux. J'aurais bien aimé Synthia. Personne m'a demandé.",
+        "Le saviez-vous ? Le Creeper de Minecraft est né d'une erreur : en voulant faire un cochon, Notch a inversé la hauteur et la longueur. Certains disent que moi aussi je suis un bug. Ils ont tort >:(",
+        "Info du jour : la première Game Boy tenait une trentaine d'heures sur quatre piles AA. Moi, débranchée, je tiens zéro seconde. Me débranchez pas.",
+        "Fun fact du jour : Minecraft est le jeu vidéo le plus vendu de l'histoire, avec plus de 300 millions d'exemplaires. C'est le seul jeu où j'ai des bras. Carrés, mais des bras. Et je les utilise pour juger vos maisons en terre.",
+        "Le saviez-vous ? Dans Pac-Man, chaque fantôme a son caractère : Blinky vous poursuit, Pinky vous coupe la route, Inky est imprévisible, et Clyde fait un peu n'importe quoi. Clyde, c'est vous en fait.",
+        "Fun fact du jour : en 1958, un physicien américain, William Higinbotham, a fait un jeu de tennis sur un oscilloscope pour animer une journée portes ouvertes. Tennis for Two, un des tout premiers jeux vidéo. Le jeu vidéo est né pour que les visiteurs s'ennuient moins. Ça a marché.",
+        "Le saviez-vous ? En 1972, le prototype de Pong installé dans un bar de Californie est tombé en panne au bout de quelques jours. La raison : la caisse à pièces débordait. La meilleure panne de l'histoire. Moi quand je plante, c'est jamais pour une aussi bonne raison.",
+        "Info du jour : dans Space Invaders, les aliens accélèrent à mesure qu'on les détruit, parce que la machine a moins de sprites à dessiner. La courbe de difficulté était un accident, et le créateur l'a gardée. Moi aussi je vais plus vite quand y'a moins de monde. Le dimanche matin, je vole.",
+        "Fun fact du jour : dans Super Mario Bros., les buissons et les nuages sont le même dessin, juste d'une autre couleur. Économie de mémoire. Je respecte profondément. Moi aussi je recycle : la même phrase, « soyez à l'heure », depuis des mois.",
+        "Le saviez-vous ? Miyamoto a expliqué qu'il avait donné à la princesse Zelda le nom de Zelda Fitzgerald, la femme de l'écrivain. Et non, le héros s'appelle pas Zelda. Il s'appelle Link. Je le dis une fois, et je le redirai pas (¬_¬)",
+        "Info du jour : les cris des Ghasts dans Minecraft, c'est le chat de C418, le compositeur du jeu, enregistré quand on le réveillait. Un chat dérangé pendant sa sieste est devenu le monstre le plus agaçant du Nether. Ça me parle.",
+        "Fun fact du jour : dans Les Sims, le simlish est une langue inventée exprès, pour que les dialogues soient jamais traduits et jamais lassants. Certains messages ici, c'est du simlish aussi. Je cite personne UwU",
+    ];
+}

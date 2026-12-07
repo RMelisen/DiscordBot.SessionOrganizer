@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.34.3 — 2026-12-07
+
+- 44 new morning fun facts in eight new categories: the human body, music, cinema, sport, maths, inventions, art and Belgium.
+
 ## 8.34.2 — 2026-12-07
 
 - Fifteen more morning fun facts about Liège's history and records.

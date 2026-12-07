@@ -247,10 +247,10 @@ namespace ProjectSYNCS.Services;
 //     · BoardExpiredLines · BoardDeclinedLines ... /arcade puissance4 · morpion
 //     QuokkaRaidLines · QuokkaHitLines · QuokkaFledLines · QuokkaTooLateLines ... Quokka's visits (QuokkaRaidService)
 //
-//   [Elsewhere, Elsewhere.FunFacts] Elsewhere
+//   [Elsewhere, Elsewhere.FunFacts(.Tech · .World · .Culture · .Oddities)] Elsewhere
 //     PresenceFillers .......... the rotating status line
 //     MorningGreetings ......... the daily hello (MorningGreetingService)
-//     MorningFunFacts .......... added under it
+//     MorningFunFacts .......... added under it (joined from one method per FunFacts theme file)
 //     BirthdayGreeting ......... replaces both on 16 June (her age)
 //     BreakdownIntroRoast · BreakdownIntroNice · BreakdownIntroCake
 //                              ... the line it cuts off mid-word
