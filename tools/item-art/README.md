@@ -42,14 +42,65 @@ the pack's colours) to match it.
   `M`/`n`, `q`/`v`… within ΔE 7, so the line between them vanishes at 22 px); **specks** (not
   glints, `#` holes, diagonal strokes or dot patterns); **crumbs** of 1–2 pixels; **jaggies** on
   all four edges of the silhouette (flat shoulders aside); **thick** 2×2 outline on the
-  silhouette (inner doubled lines are separators); and **dark** edges, a stretch of `k`, `T` or
+  silhouette (inner doubled lines are separators); **dark** edges, a stretch of `k`, `T` or
   `u` just inside the outline, which Discord's dark theme (#313338, ΔE 8.8 from the outline)
-  swallows. Exit code 0 unless `--fail`. The shape checks live in `tools/pixel-checks/`, shared
+  swallows; **pillow** shading, a part wrapped in one darker colour on every side instead of lit
+  from the top left; and **bands**, two 1-pixel strips stacked along the outline, a contour map
+  instead of light and shadow (frames' bevels are left out; the agate's rings are on purpose).
+  Exit code 0 unless `--fail`. The shape checks live in `tools/pixel-checks/`, shared
   with `plynling-art/lint.py`.
 - `overrides/<key>.png` — a hand-edited grid at the key's size that replaces its grid (same checks).
+- `sheet.py <groups|keys>` — the review sheet as PNG in `out/review/`, the one Claude can look at
+  (it reads pictures, not the HTML sheets): each icon at 8 px per art pixel with a grid, then as
+  Discord shows it inline — 1x and 2x on the dark theme, 1x on the light one, simulated and
+  magnified — then its committed version (HEAD) when it changed. A strip on top shows the page at
+  1x after a mushroom, to judge the set as a set. `--drafts` shows `drafts.py` instead.
+- `blind.py <groups|keys>` — the blind-read test: the icons shuffled and numbered at 2x and 1x on
+  the dark theme, no names (`out/blind/<name>.png`); `--key <name>` prints the answers.
+  `--drafts <group>` tests every draft among the group's icons that have none. `lint.py --drafts
+  [keys]` lints the drafts.
+- `shapes.py` — drafting from shapes: `Fill(w, h)` takes ellipses, boxes, polygons and hand-drawn
+  silhouettes (`blob`), each with a colour ramp (`RAMPS`, light to dark along a hue), shaded by its
+  form (sphere, dome, cylinder, flat) from the top-left light, each colour taking its share of the
+  shape (`SHARES`). A later part gets a `#` rim where it meets an earlier one; `line`, `put` and
+  `overlay` are for the hand finish. `python shapes.py` prints a demo.
+- `drafts.py` — variants waiting for a pick, `draft(key, label, *rows)`, never exported;
+  `python drafts.py <key> <label>` prints one as rows to paste into `icons.py`.
+- `measure.py [groups|keys] [--each] [--pack]` — how icons are drawn, in numbers (colours, box,
+  coverage, outline share, lit share, lightness and contrast, where the light sits, rim against
+  inside), the mushroom pack first, then each group: a style target to compare against.
+- `VERDICTS.md` — what was judged and why: the owner's picks, the blind reader's misses, and the
+  lesson of each. Read it before drafting.
 
-Style: light from the top left, 4–7 colours, the object filling about 14×14, rarity in glints
+## The review loop
+
+How an icon gets drawn or redrawn. No icon is judged from its text grid alone:
+
+1. Read `VERDICTS.md` and the style rules below.
+2. Draft two or three variants in `drafts.py`, from `shapes.py` for the big forms (the silhouette
+   and its light), finished by hand.
+3. `python sheet.py --drafts` and **look at the PNG**, the 1x dark column first. Fix, look again.
+4. Blind read: `python blind.py <group>`, then give the picture to a fresh subagent with only what
+   a member would know ("insects found on a walk") and the rule not to open any other
+   file. It names each number and says how sure it is. Score it with `--key`: an icon named wrong
+   or only guessed goes back to step 2.
+5. The owner picks among the variants on the drafts sheet. The chosen rows go into `icons.py`
+   (`python drafts.py <key> <label>`), its drafts leave `drafts.py`, and the verdict — which won,
+   why the others lost — goes into `VERDICTS.md`.
+6. `python lint.py <keys>`, `python export.py <group>`, `python check.py`, and a revision in
+   `ItemEmojis.Revisions` for an icon that was already uploaded.
+
+## Style
+
+Light from the top left, 4–7 colours, the object filling about 14×14, rarity in glints
 (`y`, `w`) rather than borders.
+
+**The pack's numbers** (`measure.py`, 2026-12: medians of its 30 icons, against the garden
+produce's 24, since dropped). It fills **14×14** and covers **52 %** of the frame (produce: 13×13 and 43 %, so
+ours look small and thin beside a mushroom). Its lightest colour covers **about 20 %** of the fill,
+a lit side and not just a glint (produce: 8 %). Its lightness spans **62 L\*** (produce: 50, less
+contrast, muddier at 22 px). Its rims are **no darker** than inside: it shades by part (a cap
+against its stem, gills under a cap), not by darkening round the outline.
 
 - **The outline stays one dark colour.** The mushroom pack outlines in `#` alone (all but one of
   its edge pixels), so coloured outlines would set these icons apart from it.

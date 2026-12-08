@@ -60,11 +60,9 @@ public static class GardenCardChecks
 
     private static void Run()
     {
-        // Every product icon a 35-character custom markup, as in prod.
-        foreach (var p in GardenCatalog.Products) ItemEmojis.Set(p.Key, ItemEmojis.Markup("pr_" + new string('x', 10), 123456789012345678UL));
+        // Products show their catalogue emoji (no drawn icons), so the card is measured as sent.
         try
         {
-            Expect(ItemEmojis.For("prod.carotte")!.Length == 35, "the worst-case emoji is 35 characters");
             var worstCount = 0;
             var largest = new[]
             {

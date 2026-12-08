@@ -9,8 +9,8 @@ namespace ProjectSYNCS.Helpers;
 // owner's refused list. Pools are sent through ResponsePicker; `{0}`… are documented above each.
 public static class GardenText
 {
-    /// <summary>A product's picture: its uploaded icon when there is one, else the catalogue's emoji.</summary>
-    public static string ProductEmoji(Product p) => ItemEmojis.For(p.Key) ?? p.Emoji;
+    /// <summary>A product's picture: the catalogue's emoji. Produce has no drawn icon (dropped for now).</summary>
+    public static string ProductEmoji(Product p) => p.Emoji;
 
     /// <summary>« 🥕 carotte »: the picture and the name.</summary>
     public static string ProductLabel(Product p) => $"{ProductEmoji(p)} {p.Name}";

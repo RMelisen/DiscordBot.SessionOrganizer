@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.34.5 — 2026-12-07
+
+- Garden produce shows its plain emoji instead of drawn icons for now; the old produce emojis are removed.
+
 ## 8.34.4 — 2026-12-07
 
 - 200 new lines for SYNCS's jealousy of other bots: when they get praised, when they post, when they announce a level, and when one joins the server.

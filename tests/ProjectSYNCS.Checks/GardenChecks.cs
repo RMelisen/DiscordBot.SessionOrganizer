@@ -343,13 +343,14 @@ public static class GardenChecks
         var clear = ItemCatalog.Produce.Select(ItemCatalog.ClearName).ToHashSet();
         Expect(ItemCatalog.All.Where(i => i.Kind != ItemKind.Produce).All(i => !clear.Contains(ItemCatalog.ClearName(i))), "no produce shares a printed name with another item");
         Expect(clear.Count == GardenCatalog.Products.Count, "produce names are distinct");
-        Expect(GardenCatalog.Products.All(p => ItemEmojis.EmojiName(p.Key) is { Length: > 0 and <= 32 } n && n.StartsWith("pr_")), "emoji names fit");
-        Expect(GardenCatalog.Products.All(p => ItemCatalog.IsIconKey(p.Key)), "every product may carry an icon");
-
-        // Every product has its drawn icon, and the sources the bot reads name it.
+        // No drawn icons for now: a product shows its catalogue emoji, and its old pr_ emoji is stale.
+        Expect(GardenCatalog.Products.All(p => ItemEmojis.EmojiName(p.Key) is null), "products have no emoji name");
+        Expect(GardenCatalog.Products.All(p => GardenText.ProductEmoji(p) == p.Emoji && p.Emoji.Length > 0), "products show their catalogue emoji");
+        var noSprites = new[] { new IconSource("x.png", "col.galet", "c_galet") };
+        Expect(ItemEmojis.StaleNames(new[] { "pr_carotte", "pr_orge_v2" }, noSprites).Count == 2, "the old produce emojis are stale");
         var iconDir = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "ProjectSYNCS", "Assets", "Icons");
         if (Directory.Exists(iconDir))
-            Expect(GardenCatalog.Products.All(p => File.Exists(Path.Combine(iconDir, p.Key + ".png"))), "every product has an icon file");
+            Expect(GardenCatalog.Products.All(p => !File.Exists(Path.Combine(iconDir, p.Key + ".png"))), "no product icon file is shipped");
 
         SellAsync().GetAwaiter().GetResult();
         ProducePage();

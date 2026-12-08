@@ -67,18 +67,25 @@ def render(key):
     override = os.path.join(OVERRIDES, key + ".png")
     if os.path.exists(override):
         im = Image.open(override).convert("RGBA")
-    else:
-        grid, size = ICONS[key].grid, size_of(key)
-        if len(grid) != size or any(len(row) != size for row in grid):
-            raise SystemExit(f"{key}: the grid must be {size} rows of {size} characters")
-        im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        for y, row in enumerate(grid):
-            for x, ch in enumerate(row):
-                if ch == TRANSPARENT:
-                    continue
-                if ch not in PALETTE:
-                    raise SystemExit(f"{key}: '{ch}' at ({x},{y}) is not a palette character")
-                im.putpixel((x, y), rgb(PALETTE[ch]) + (255,))
+        check_image(key, im)
+        return im
+    return grid_image(key, ICONS[key].grid)
+
+
+def grid_image(key, grid):
+    """A grid of palette characters as the key's icon, checked (drafts.py's variants come through
+    here too)."""
+    size = size_of(key)
+    if len(grid) != size or any(len(row) != size for row in grid):
+        raise SystemExit(f"{key}: the grid must be {size} rows of {size} characters")
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    for y, row in enumerate(grid):
+        for x, ch in enumerate(row):
+            if ch == TRANSPARENT:
+                continue
+            if ch not in PALETTE:
+                raise SystemExit(f"{key}: '{ch}' at ({x},{y}) is not a palette character")
+            im.putpixel((x, y), rgb(PALETTE[ch]) + (255,))
     check_image(key, im)
     return im
 

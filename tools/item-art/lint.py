@@ -34,6 +34,15 @@ What it looks for (the outline "#" and transparency aside):
            of Discord's dark background (#313338): the outline is about that dark already
            (dE 8.8), so on the dark theme the shape loses that edge ("k", "T", "u").
            Not checked on a subject, which sits on its frame.
+- pillow   a part (fill cells joined without crossing the outline, 20+ cells, 3+ colours) wrapped
+           in one darker colour: its rim darker than inside, top left as much as bottom right
+           (both over --pillow, 7 L*, within 6 of each other), led on both sides by the same
+           colour, which is not the part's main one: shading that follows the outline instead of
+           the light from the top left. The mushroom pack's rims are no darker than inside
+           (measure.py). Rings on purpose (an agate) are a finding to leave.
+- bands    a 1-cell strip of one colour along the outline (70%+ of it) with another 1-cell strip
+           beside it for 5+ cells: shades stacked parallel to the edge, a contour map, instead
+           of shapes of light and shadow. A single rim light or rim shadow is fine.
 """
 import argparse
 import fnmatch
@@ -46,7 +55,7 @@ from icons import rosette_frame, shield_frame, tile_frame
 from palette import OUTLINE, PALETTE, TRANSPARENT
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pixel-checks"))
-from pixelchecks import delta_e, floating, jaggies, pieces  # noqa: E402  (shared with plynling-art/lint.py)
+from pixelchecks import delta_e, floating, jaggies, lab, pieces  # noqa: E402  (shared with plynling-art/lint.py)
 
 GLINT_CHARS = "wy"
 DISCORD_DARK = (0x31, 0x33, 0x38)
@@ -58,7 +67,11 @@ SIDE4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 RGB = {ch: export.rgb(h) for ch, h in PALETTE.items()}
 CHAR = {rgb: ch for ch, rgb in RGB.items()}
 SHAPE = {"specks", "crumbs", "jaggies", "thick"}
-COLOUR = {"colours", "twins", "dark"}
+COLOUR = {"colours", "twins", "dark", "pillow", "bands"}
+PILLOW_PART = 20        # a part smaller than this is too small to call its shading
+PILLOW_EVEN = 6.0       # top-left and bottom-right rims within this L* of each other: no light direction
+BAND_RUN = 5            # two strips side by side for this many cells: a band
+BAND_EDGE = 0.7         # share of the outer strip that runs along the outline
 
 
 # ---- what to lint ----------------------------------------------------------------------------
@@ -145,7 +158,8 @@ def frame_targets():
         if name[0] not in seen:
             seen.add(name[0])
             yield Target(f"frame {name[0]} (shape)", grid, opaque(grid), glints=glints, checks=SHAPE)
-        yield Target(f"frame {name[0]} {name[1]}", grid, opaque(grid), glints=glints, checks=COLOUR)
+        yield Target(f"frame {name[0]} {name[1]}", grid, opaque(grid), glints=glints,
+                     checks=COLOUR - {"pillow", "bands"})          # a frame's bevel is banded on purpose
 
 
 def merge_alike(targets):
@@ -269,7 +283,92 @@ def dark_edge(t, limit):
     return by_reading(p for piece in pieces(lost) if len(piece) >= DARK_RUN for p in piece)
 
 
-KINDS = ("colours", "twins", "specks", "crumbs", "jaggies", "thick", "dark")
+def fill_parts(t):
+    """The fill split where the outline runs through it: 4-connected cells that are not outline,
+    air, or a thin "+" line."""
+    fill = {p for p in t.cells if t.at(*p) not in (OUTLINE, TRANSPARENT)}
+    out, seen = [], set()
+    for start in sorted(fill):
+        if start in seen:
+            continue
+        part, todo = set(), [start]
+        seen.add(start)
+        while todo:
+            x, y = todo.pop()
+            part.add((x, y))
+            for dx, dy in SIDE4:
+                n = (x + dx, y + dy)
+                if n in fill and n not in seen:
+                    seen.add(n)
+                    todo.append(n)
+        out.append(part)
+    return out
+
+
+LIGHTNESS = {ch: lab(rgb)[0] for ch, rgb in RGB.items()}
+
+
+def pillow(t, limit):
+    """Parts darker along the whole rim than inside: (top-left drop, bottom-right drop, rim cells)."""
+    found = []
+    for part in fill_parts(t):
+        if len(part) < PILLOW_PART or len({t.at(*p) for p in part}) < 3:
+            continue
+        L = {p: LIGHTNESS[t.at(*p)] for p in part}
+        inner = [L[p] for p in part if all((p[0] + dx, p[1] + dy) in part for dx, dy in SIDE4)]
+        if len(inner) < 6:
+            continue
+        tl = [p for p in part if any((p[0] + dx, p[1] + dy) not in part for dx, dy in ((-1, 0), (0, -1)))]
+        br = [p for p in part if any((p[0] + dx, p[1] + dy) not in part for dx, dy in ((1, 0), (0, 1)))]
+        mid = sum(inner) / len(inner)
+        dtl = mid - sum(L[p] for p in tl) / len(tl)
+        dbr = mid - sum(L[p] for p in br) / len(br)
+        if not (dtl > limit and dbr > limit and abs(dtl - dbr) < PILLOW_EVEN):
+            continue
+        # pillow is one dark colour wrapped round a lighter body: the same colour leads both rims,
+        # and it is not the part's own main colour (a striped or spotted body is not pillowed)
+        def lead(cells):
+            counts = {}
+            for p in cells:
+                counts[t.at(*p)] = counts.get(t.at(*p), 0) + 1
+            return max(counts, key=counts.get)
+        main = lead(part)
+        if lead(tl) == lead(br) != main:
+            found.append((dtl, dbr, by_reading(tl)))
+    return found
+
+
+def bands(t):
+    """1-cell strips along the edge with another 1-cell strip beside them: (edge strip's colour,
+    the other's, the edge strip's cells beside it)."""
+    glints = set(GLINT_CHARS)
+    colour_of = {p: t.at(*p) for p in t.cells if t.at(*p) not in (OUTLINE, TRANSPARENT)}
+    strips = []
+    for c in set(colour_of.values()) - glints:
+        cells = {p for p, k in colour_of.items() if k == c}
+        for piece in pieces(cells):
+            piece = {p for p in piece}
+            if len(piece) < BAND_RUN:
+                continue
+            if any({(x + 1, y), (x, y + 1), (x + 1, y + 1)} <= piece for x, y in piece):
+                continue                                                # 2 cells thick somewhere
+            strips.append((c, piece))
+    edge = {p for p in colour_of
+            if any(t.at(p[0] + dx, p[1] + dy) == OUTLINE or t.outside(p[0] + dx, p[1] + dy) for dx, dy in SIDE4)}
+    found = []
+    for ca, a in strips:
+        if len(a & edge) < BAND_EDGE * len(a):
+            continue                                                    # not along the outline
+        for cb, b in strips:
+            if b is a or cb == ca:
+                continue
+            beside = {p for p in a if any((p[0] + dx, p[1] + dy) in b for dx, dy in SIDE4)}
+            if len(beside) >= BAND_RUN and len(b & edge) * 2 < len(b):
+                found.append((ca, cb, by_reading(beside)))
+    return found
+
+
+KINDS = ("colours", "twins", "specks", "crumbs", "jaggies", "thick", "dark", "pillow", "bands")
 
 
 def lint(t, a):
@@ -282,6 +381,10 @@ def lint(t, a):
         r["twins"] = twins(t, counts, a.twin)
     if "dark" in run:
         r["dark"] = dark_edge(t, a.dark)
+    if "pillow" in run:
+        r["pillow"] = pillow(t, a.pillow)
+    if "bands" in run:
+        r["bands"] = bands(t)
     if "specks" in run:
         r["specks"] = specks(t)
     if "crumbs" in run:
@@ -367,6 +470,11 @@ def detail(t, r, a):
         print(f"  thick    2x2 outline from {pts(r['thick'])}")
     if r["dark"]:
         print(f"  dark     {lettered(t, r['dark'])}: lost against the dark theme")
+    for dtl, dbr, cells in r["pillow"]:
+        print(f"  pillow   rim darker than inside on every side (top-left {dtl:.0f}, bottom-right {dbr:.0f} L*): "
+              f"{pts(cells, 6)}")
+    for ca, cb, cells in r["bands"]:
+        print(f"  bands    {ca} strip along the edge with a {cb} strip beside it: {lettered(t, cells, 6)}")
     if a.grid:
         print_grid(t)
 
@@ -383,9 +491,11 @@ def parse(argv):
     p = argparse.ArgumentParser(description="Pixel-art lint for the item icons, badges and traits.")
     p.add_argument("targets", nargs="*", help="groups, icon keys, or key patterns (badge.voice_*)")
     p.add_argument("--frames", action="store_true", help="the shield, rosette and tile frames alone")
+    p.add_argument("--drafts", action="store_true", help="the variants in drafts.py (of the keys named, or all)")
     p.add_argument("--twin", type=float, default=7.0, help="CIE76 dE under which two touching colours are twins")
     p.add_argument("--max-colours", type=int, default=7, help="colours over which an icon is busy")
     p.add_argument("--dark", type=float, default=12.0, help="dE to Discord's dark background of a lost edge")
+    p.add_argument("--pillow", type=float, default=7.0, help="L* by which a rim darker on every side is pillow shading")
     p.add_argument("--grid", action="store_true", help="print each icon's grid with row and column numbers")
     p.add_argument("--detail", action="store_true", help="every finding, even for many icons")
     p.add_argument("--all", action="store_true", help="list the icons with no finding too")
@@ -403,7 +513,15 @@ def parse(argv):
 
 def main(argv=None):
     a = parse(sys.argv[1:] if argv is None else argv)
-    icons = [] if a.frames else merge_alike([icon_target(k) for k in (a.keys or ICONS)])
+    if a.drafts:
+        import drafts
+        icons = [Target(f"{k} - {label}", list(grid), opaque(grid))
+                 for k, variants in drafts.DRAFTS.items() if not a.keys or k in a.keys
+                 for label, grid in variants
+                 if export.grid_image(k, grid)]                      # the same checks as export
+        a.keys = a.keys or list(drafts.DRAFTS)
+    else:
+        icons = [] if a.frames else merge_alike([icon_target(k) for k in (a.keys or ICONS)])
     every = ([] if a.keys else list(frame_targets())) + icons
     results = merge_tiers([(t, lint(t, a)) for t in every])
     icons = [t for t, _ in results if not t.label.startswith("frame ")]

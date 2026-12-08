@@ -131,7 +131,7 @@ they work in any server), and **the bot uploads them itself**.
 - **`ApplicationEmojiService`**, on the first Ready, lists the application's emojis, uploads any
   missing sprite (from both folders via `ItemEmojis.Sources`), and records the markup in the static
   `ItemEmojis` map. Names: mushrooms `shroom_<slug>`, the rest `ItemEmojis.EmojiName`'s short
-  prefixes (`c_`, `s_`, `th_`, `ti_`, `ac_`, `gr_`, `au_`, `tr2_`, `b_`, `pb_` for Plynling badges, `pr_` for the garden's produce (`prod.<slug>`, see `garden.md`), and `ui_` for interface marks,
+  prefixes (`c_`, `s_`, `th_`, `ti_`, `ac_`, `gr_`, `au_`, `tr2_`, `b_`, `pb_` for Plynling badges, and `ui_` for interface marks,
   `Helpers/Core/UiIcons`) — Discord caps names at 32 chars. Each
   application (dev, prod) gets its own copy with no manual step.
 - **An existing emoji is reused by name, never replaced** — to change a picture, delete the emoji in
@@ -143,7 +143,7 @@ they work in any server), and **the bot uploads them itself**.
   application emoji named with one of the bot's prefixes (today's, `shroom_`, or retired) that no
   shipped sprite claims — earlier revisions, old family prefixes, retired items. A name outside
   those prefixes is never touched, so **don't upload a hand-made application emoji whose name
-  starts with one** (`c_`, `s_`, `th_`, `ti_`, `ac_`, `gr_`, `au_`, `tr_`, `tr2_`, `b_`, `pb_`, `pr_`, `ui_`, `shroom_`).
+  starts with one** (`c_`, `s_`, `th_`, `ti_`, `ac_`, `gr_`, `au_`, `tr_`, `tr2_`, `b_`, `pb_`, `pr_` (the garden's retired produce icons), `ui_`, `shroom_`).
   Nothing is deleted when a sprite folder is missing or yields no sprite, so a broken publish can't
   wipe the list. Messages already posted with a deleted emoji show its `:name:` instead.
 - **Emoji properties are computed**: `ItemInfo.Emoji`, `CollectionSet.Emoji`, `CosmeticInfo.Emoji`,

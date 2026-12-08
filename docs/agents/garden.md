@@ -53,9 +53,11 @@ Plynling death; **the Plynling plays no part** beyond eating four of its crops.
   its worst by the checks, 6 plots a page) with no duplicate custom-id.
 - **Produce is an item** (`ItemKind.Produce`, appended): sells at `ItemCatalog.UnitSellPrice`, not the
   rarity table, logged `earn.produce`; trades and gifts like any item. Its page is « Récoltes »
-  (`InventoryPage.Produce`), icons `prod.<slug>` with the `pr_` emoji prefix, art in
-  `tools/item-art`. `GardenCatalog` never reads `ItemCatalog` (cross-file static order); the
-  catalogue goes the other way in `ItemCatalog.BuildAll`.
+  (`InventoryPage.Produce`). **No drawn icons for now** (the owner's call, 8.34.5): a product shows
+  its catalogue emoji (`GardenText.ProductEmoji`), the first icons' `pr_` emojis are retired
+  (`ItemEmojis.RetiredPrefixes`), and why they failed is in `tools/item-art/VERDICTS.md`.
+  `GardenCatalog` never reads `ItemCatalog` (cross-file static order); the catalogue goes the other
+  way in `ItemCatalog.BuildAll`.
 - **Garden foods are pantry-only** (`FoodInfo.ItemKey`, `PantryOnly`): no shop price, no `food.*`
   twin, `CareOutcome.NoStock` before `TooPoor`, so a missing carrot never falls back to cailloux.
 - **No member XP, no `PlynlingScore`, no `Patronage`.** The garden has its own XP (harvests, helps).

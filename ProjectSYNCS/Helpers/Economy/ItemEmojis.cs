@@ -41,7 +41,7 @@ public static class ItemEmojis
     {
         ("col.", "c_"), ("set.", "s_"), ("cos.theme.", "th_"), ("cos.title.", "ti_"),
         ("cos.accessory.", "ac_"), ("cos.grave.", "gr_"), ("cos.aura.", "au_"), ("trait.", "tr2_"), ("badge.", "b_"),
-        ("plbadge.", "pb_"), ("ui.", "ui_"), ("prod.", "pr_"),
+        ("plbadge.", "pb_"), ("ui.", "ui_"),
     };
 
     // Redrawing one picture gives it a revision instead: « _v2 » after its name, so the new picture
@@ -116,8 +116,9 @@ public static class ItemEmojis
     }
 
     // Family prefixes the bot named emojis with once and no longer does: a redrawn family's old
-    // emojis still carry them. Append when a family gets a new prefix (traits: tr_ → tr2_).
-    private static readonly string[] RetiredPrefixes = { "tr_" };
+    // emojis still carry them. Append when a family gets a new prefix (traits: tr_ → tr2_) or loses
+    // its pictures (pr_, the garden's produce: shown by their catalogue emoji since 8.34.5).
+    private static readonly string[] RetiredPrefixes = { "tr_", "pr_" };
 
     /// <summary>
     /// The application emojis the bot made and no longer uses: named with one of its prefixes
