@@ -3,6 +3,11 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.36.0 — 2026-12-08
+
+- New owner test tools `/debug garden show · ripen · level · helps · reset`: a garden's raw numbers, every crop ripe now, a chosen garden level, today's helps forgotten, or a fresh start.
+- The owner tools `/debug delete` and `/debug react` are now `/debug message delete` and `/debug message react`.
+
 ## 8.35.0 — 2026-12-08
 
 - A garden card its owner posts now has the « Donner un coup de main » menu, so neighbours can help straight from it.

@@ -174,7 +174,7 @@ service is the only writer: any write drops that guild's entry. A failed read de
 
 (Except `help`, readable by staff: see *`/report` and the monthly digest*.)
 
-`tell`, `delete` (one of her own messages, by link; refuses anyone else's), `react` (adds — or with `remove` takes back — her reaction on any message, by link; the emoji goes through `EmoteMarkup.Parse`, and Discord refusing it is reported, not thrown), `confession` (who wrote
+`tell`, `message delete` (one of her own messages, by link; refuses anyone else's), `message react` (adds — or with `remove` takes back — her reaction on any message, by link; the emoji goes through `EmoteMarkup.Parse`, and Discord refusing it is reported, not thrown; the two were folded into the `message` group to make room for `garden`, `DebugModule.Message.cs`), `garden show · ripen · level · helps · reset` (the garden's test tools, see `garden.md`), `confession` (who wrote
 confession #N, see `community.md`), `dm`, `absent`, `plynling`, `emotes`, `digest` (last month's digest in your DMs now, yours or a preview of Tata's, see
 *`/report` and the monthly digest*), `quiz` (post or close a pop quiz now, see `quiz.md`),
 `sticker` (post any of her sticker strips here, bypassing the gate, see `personality/reactions.md`),
@@ -191,7 +191,8 @@ the affinity it draws toward — the numbers players never see, `DebugModule.Aff
 (moves two living Plynlings' affinity by ±200 at most through `ShiftAffinityAsync`, the events' path:
 clamp, bands and margin apply, a couple only breaks up, never forms; a bond change is journalled but
 `scored: false` — no score, no badge, the bond's `ScoredBonds` bit left unset; `affinity` is a group
-because `/debug` is at Discord's 25), each comparing `Context.User.Id` to
+because `/debug` is at Discord's 25 — a new tool goes in a group, existing or new, and the checks
+count every top-level command's entries), each comparing `Context.User.Id` to
 `AvailabilityService.OwnerId` inline and replying ephemerally — except `answers`, which posts its
 result in the open. `DebugModule` carries no
 `[CommandContextType]` (it never reads `Context.Guild`); `/debug plynling` checks for a DM itself.

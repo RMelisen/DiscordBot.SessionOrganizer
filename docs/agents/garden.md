@@ -73,6 +73,17 @@ Plynling death; **the Plynling plays no part** beyond eating four of its crops.
   Only the `voisin` badge (a palier counted like `nanny`, stored in `MemberBadge.Count`) reaches
   the member side.
 
+## The owner's test tools (`/debug garden`)
+
+`show` (the raw profile and plots: XP and next level, each plot's id, size, sowing, sown and ready
+times, helps, and the user's helps today against `HelpXpPerDay`), `ripen` (every growing crop ready
+now), `level` (XP set to the start of a level, to open types and crops), `helps` (forgets the helps a
+person gave today, to retry the once-a-day rule and the XP cap; the plots keep their counts and
+cuts), `reset` (`confirm` required: profile, plots and the helps received deleted; inventory,
+cailloux and the `voisin` badge stay). Owner only, on a server, ephemeral
+(`DebugModule.Garden.cs`, the `GardenService` debug methods). None is a player action: no
+`EconomyLog` metric, no badge, no XP until a ripened crop is actually harvested.
+
 ## The numbers
 
 They live in `Helpers/Garden/GardenCatalog` (types, products) and `GardenRules` (units, plot and

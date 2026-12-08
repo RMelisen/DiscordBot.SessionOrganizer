@@ -64,8 +64,8 @@ public static class StaffHelpCards
                 "**`tell`** — Me fait dire un message dans un salon, éventuellement en réponse à un message. " +
                 "Avec `announce`, je précise que c'est de ta part.\n" +
                 "**`dm`** — M'envoie dire un message privé à quelqu'un.\n" +
-                "**`delete`** — Supprime un de mes messages, par son lien. Jamais celui de quelqu'un d'autre.\n" +
-                "**`react`** — Me fait réagir à un message avec l'émoji de ton choix, par son lien (ou retirer ma réaction).\n" +
+                "**`message delete`** — Supprime un de mes messages, par son lien. Jamais celui de quelqu'un d'autre.\n" +
+                "**`message react`** — Me fait réagir à un message avec l'émoji de ton choix, par son lien (ou retirer ma réaction).\n" +
                 "**`sticker`** — Poste ici une de mes images, au choix de l'humeur.")
             .AddField("Mon comportement",
                 "**`silence`** — Sur un serveur (celui-ci, ou `server`), je ne parle plus que pour répondre aux commandes et aux boutons. Les rappels, " +
@@ -89,7 +89,9 @@ public static class StaffHelpCards
                 "**`heal`** — Remet un Plynling vivant en pleine forme : besoins au max, guéri, sans stress.\n" +
                 "**`affinity show`** — Les points d'affinité d'un Plynling avec chacun, et sa compatibilité cachée.\n" +
                 "**`affinity add`** — Ajoute ou retire des points d'affinité entre deux Plynlings vivants (sans score ni badge).\n" +
-                "**`sweep`** — Lance tout de suite le passage horaire des Plynlings.")
+                "**`sweep`** — Lance tout de suite le passage horaire des Plynlings.\n" +
+                "**`garden show`** · **`ripen`** · **`level`** · **`helps`** · **`reset`** — Le potager : ses chiffres bruts, tout mûrir " +
+                "maintenant, choisir un niveau, oublier les coups de main du jour, ou l'effacer.")
             .WithFooter($"Project S.Y.N.C.S. v{AppInfo.Version}")
             .Build();
 }

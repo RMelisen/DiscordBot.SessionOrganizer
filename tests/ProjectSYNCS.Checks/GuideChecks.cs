@@ -22,6 +22,13 @@ public static class GuideChecks
         var commands = AllCommandPaths().ToList();
         if (commands.Count < 50) fail($"guide: only {commands.Count} commands found by reflection, the scan is broken");
 
+        // Discord refuses a 26th subcommand or group under one command, at startup (/debug sits at 25).
+        foreach (var top in commands.Select(c => c.Split(' ')).Where(p => p.Length > 1).GroupBy(p => p[0]))
+        {
+            var entries = top.Select(p => p[1]).Distinct().Count();
+            if (entries > 25) fail($"{top.Key} has {entries} subcommands and groups (Discord's cap is 25)");
+        }
+
         foreach (var path in commands)
         {
             if (Excluded.Any(e => path == e || path.StartsWith(e + " "))) continue;

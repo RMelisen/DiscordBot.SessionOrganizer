@@ -224,6 +224,60 @@ public class GardenService
         return new(GardenOutcome.Done, await ViewAsync(guildId, ownerId), NoHarvest, 0, after > before ? after : 0);
     }
 
+    // ---- The owner's test tools (/debug garden) -------------------------------------------------
+    // Nothing here is a player action: no XP, no metrics, no badge. Each is one unit of work.
+
+    /// <summary>How many helps <paramref name="helperId"/> gave on <paramref name="now"/>'s Paris day, in any garden.</summary>
+    public Task<int> HelpsGivenOnAsync(ulong guildId, ulong helperId, DateTimeOffset now)
+    {
+        var day = AppTime.DayKey(now);
+        return _db.GardenHelps.CountAsync(h => h.GuildId == guildId && h.HelperId == helperId && h.Day == day);
+    }
+
+    /// <summary>Every crop of the garden still growing becomes ripe now. Returns how many.</summary>
+    public Task<int> DebugRipenAsync(ulong guildId, ulong userId, DateTimeOffset now) =>
+        EconomySave.RetryAsync(_db, async () =>
+        {
+            var plots = await _db.GardenPlots.Where(p => p.GuildId == guildId && p.UserId == userId && p.CropKey != null).ToListAsync();
+            var growing = plots.Where(p => !GardenRules.IsReady(p.ReadyAt, now)).ToList();
+            foreach (var p in growing) p.ReadyAt = now;
+            if (growing.Count > 0) await _db.SaveChangesAsync();
+            return growing.Count;
+        });
+
+    /// <summary>Sets the garden XP to the start of <paramref name="level"/> (the profile is made if missing). Returns the XP before.</summary>
+    public Task<long> DebugSetLevelAsync(ulong guildId, ulong userId, int level) =>
+        EconomySave.RetryAsync(_db, async () =>
+        {
+            var profile = await ProfileAsync(guildId, userId);
+            var before = profile.Xp;
+            profile.Xp = GardenRules.XpFor(Math.Clamp(level, 1, GardenRules.MaxLevel));
+            await _db.SaveChangesAsync();
+            return before;
+        });
+
+    /// <summary>
+    /// Forgets the helps <paramref name="helperId"/> gave today, so the once-a-day rule and the daily
+    /// XP cap can be tried again. The plots keep their help counts and cuts. Returns how many.
+    /// </summary>
+    public async Task<int> DebugForgetHelpsTodayAsync(ulong guildId, ulong helperId, DateTimeOffset now)
+    {
+        var day = AppTime.DayKey(now);
+        return await _db.GardenHelps.Where(h => h.GuildId == guildId && h.HelperId == helperId && h.Day == day).ExecuteDeleteAsync();
+    }
+
+    /// <summary>
+    /// Wipes a garden: its profile, plots and the helps received, so the next /garden view starts it
+    /// afresh. Harvests already in the inventory, cailloux and the voisin badge stay. Returns the plots removed.
+    /// </summary>
+    public async Task<int> DebugResetAsync(ulong guildId, ulong userId)
+    {
+        await _db.GardenHelps.Where(h => h.GuildId == guildId && h.OwnerId == userId).ExecuteDeleteAsync();
+        var plots = await _db.GardenPlots.Where(p => p.GuildId == guildId && p.UserId == userId).ExecuteDeleteAsync();
+        await _db.GardenProfiles.Where(p => p.GuildId == guildId && p.UserId == userId).ExecuteDeleteAsync();
+        return plots;
+    }
+
     // ---- Helpers -------------------------------------------------------------------------------
 
     // The person's profile, created (not saved) when missing.

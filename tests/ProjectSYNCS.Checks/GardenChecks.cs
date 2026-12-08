@@ -82,6 +82,12 @@ public static class GardenChecks
             return await act(Svc(c));
         }
 
+        public async Task<T> Run<T>(Func<GardenService, Task<T>> act)
+        {
+            using var c = New();
+            return await act(Svc(c));
+        }
+
         public GardenPlot Plot(int id)
         {
             using var c = New();
@@ -290,6 +296,41 @@ public static class GardenChecks
             Expect(db.Profile(helper) is { } hp && hp.HelpsGiven == GardenRules.HelpXpPerDay + 1 && hp.Xp == GardenRules.HelpXpPerDay * GardenRules.HelpXp,
                 "help XP stops after HelpXpPerDay helps a day");
             Expect(db.Plot(gardens[^1].Plot).Helps == 1, "a help past the XP cap still cuts the time");
+        }
+
+        // The owner's test tools (/debug garden): ripen, level, forget today's helps, reset.
+        using (var db = new Db())
+        {
+            const ulong owner = 7100, helper = 7101;
+            var plot = (await db.Start(owner, t0)).Plots[0].Id;
+            Expect(await db.Run(s => s.DebugRipenAsync(Guild, owner, t0)) == 0, "ripen: nothing growing, nothing ripened");
+            await db.Do(s => s.SowAsync(Guild, owner, plot, "prod.carotte", t0));
+            Expect(await db.Run(s => s.DebugRipenAsync(Guild, owner, t0.AddMinutes(1))) == 1 && GardenRules.IsReady(db.Plot(plot).ReadyAt, t0.AddMinutes(1)),
+                "ripen: the growing crop is ripe now");
+            Expect((await db.Do(s => s.HarvestAsync(Guild, owner, plot, t0.AddMinutes(1)))).Outcome == GardenOutcome.Done, "ripen: and it harvests");
+
+            Expect(await db.Run(s => s.DebugSetLevelAsync(Guild, owner, 7)) > 0 && GardenRules.LevelFor(db.Profile(owner).Xp) == 7
+                   && db.Profile(owner).Xp == GardenRules.XpFor(7), "level: the XP is the start of the level");
+            await db.Run(s => s.DebugSetLevelAsync(Guild, owner, 99));
+            Expect(GardenRules.LevelFor(db.Profile(owner).Xp) == GardenRules.MaxLevel, "level: clamped to the top");
+
+            await db.Do(s => s.SowAsync(Guild, owner, plot, "prod.carotte", t0.AddMinutes(2)));
+            Expect((await db.Do(s => s.HelpAsync(Guild, helper, owner, plot, false, false, t0.AddMinutes(3)))).Outcome == GardenOutcome.Done, "a help to forget");
+            Expect(await db.Run(s => s.HelpsGivenOnAsync(Guild, helper, t0.AddMinutes(3))) == 1, "helps given today: one");
+            Expect(await db.Run(s => s.DebugForgetHelpsTodayAsync(Guild, helper, t0.AddMinutes(3))) == 1 && db.Plot(plot).Helps == 1,
+                "helps: today's row forgotten, the plot keeps its count");
+            Expect((await db.Do(s => s.HelpAsync(Guild, helper, owner, plot, false, false, t0.AddMinutes(4)))).Outcome == GardenOutcome.Done,
+                "helps: the same garden can be helped again the same day");
+
+            var text = DebugModule.GardenToolsModule.Describe((await db.Do(s => s.SowAsync(Guild, owner, plot, "prod.carotte", t0))).View, "Quelqu'un", 7, t0);
+            Expect(text.Contains("5/5 avec XP") && text.Contains($"#{plot}"), $"show: the XP cap and the plot id ({text})");
+
+            Expect(await db.Run(s => s.DebugResetAsync(Guild, owner)) == 1, "reset: one plot removed");
+            using (var c = db.New())
+                Expect(!c.GardenPlots.Any(p => p.UserId == owner) && !c.GardenProfiles.Any(p => p.UserId == owner) && !c.GardenHelps.Any(h => h.OwnerId == owner),
+                    "reset: profile, plots and helps received are gone");
+            Expect((await db.Start(owner, t0)).Plots.Single() is { Slot: 1, Size: 1, CropKey: null }, "reset: the next view starts afresh");
+            Expect(DebugModule.GardenToolsModule.Describe(null, "Personne", 0, t0).Contains("pas de potager"), "show: no garden");
         }
 
         // Help

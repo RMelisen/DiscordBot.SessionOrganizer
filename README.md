@@ -62,7 +62,8 @@ sources in [`guide/`](guide/), linked from `/help`.
 | `/admin mute · unmute` | Discord timeout, saying what's missing when it can't | staff |
 | `/admin plynling rename · resurrect · passion-reset · cure`, `/plynling freeze/thaw user:` | Manage someone's Plynling | staff |
 | `/debug tell · dm · absent` | Speak through the bot; flag yourself away | owner |
-| `/debug delete · confession` | Delete one of her messages by link; see who wrote a confession | owner |
+| `/debug message delete · react`, `/debug confession` | Delete one of her messages or make her react to one, by link; see who wrote a confession | owner |
+| `/debug garden show · ripen · level · helps · reset` | Garden test tools: raw numbers, ripen every crop now, set a garden level, forget today's helps, wipe a garden | owner |
 | `/debug silence` | Silence mode: she only answers commands, nothing on her own initiative | owner |
 | `/debug quiz` | Post or close a pop quiz, or crown the week, now (tests) | owner |
 | `/debug quokka` | Make Quokka show up in the bots channel now (tests) | owner |
