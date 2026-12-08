@@ -3,6 +3,14 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.35.0 — 2026-12-08
+
+- A garden card its owner posts now has the « Donner un coup de main » menu, so neighbours can help straight from it.
+- « Tout récolter » stays clickable while crops grow, so a card left open can still harvest once they are ready.
+- Only a helper's first five helps of the day earn garden XP; later helps still speed crops up.
+- Enlarging a plot now costs 2,560, 10,240 then 20,480 cailloux, whatever its type.
+- Clicking someone else's garden card no longer starts a garden of your own.
+
 ## 8.34.5 — 2026-12-07
 
 - Garden produce shows its plain emoji instead of drawn icons for now; the old produce emojis are removed.

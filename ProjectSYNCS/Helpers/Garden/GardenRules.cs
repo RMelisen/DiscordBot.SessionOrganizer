@@ -12,8 +12,11 @@ public static class GardenRules
     // Each help removes this share of the time still left.
     public const double HelpCut = 0.10;
 
-    // Garden XP for helping someone else's plot.
+    // Garden XP for helping someone else's plot, earned on a helper's first HelpXpPerDay helps of a
+    // Paris day only: helps past that still cut the time but pay no XP, so helping every garden on
+    // the server cannot rush the levels.
     public const int HelpXp = 3;
+    public const int HelpXpPerDay = 5;
 
     // Cumulative XP to be at `level` (1-based): XpFor(1) == 0.
     public static long XpFor(int level) =>
@@ -64,14 +67,12 @@ public static class GardenRules
     private static readonly long[] PlotPrices = { 70, 75, 80, 85, 170, 260, 320, 380, 400, 470, 900 };
     private const long PlotWall = 6;
 
-    // The price of enlarging a plot of this type up to `toSize` (2..MaxSize); each step dearer.
+    // The price of enlarging a plot up to `toSize` (2..MaxSize, clamped): the same for every type,
+    // the owner's figures. A late-game sink: the first step costs what the 12th plot or so does.
     public static long EnlargePrice(PlotType t, int toSize) =>
-        Round5(EnlargeBase * t.YieldFactor * Math.Pow(Math.Max(1, toSize - 1), EnlargeExponent));
+        EnlargePrices[Math.Clamp(toSize, 2, Math.Min(t.MaxSize, EnlargePrices.Length + 1)) - 2];
 
-    private const double EnlargeBase = 80;
-    private const double EnlargeExponent = 5.5;
-
-    private static long Round5(double v) => Math.Max(5, (long)Math.Round(v / 5) * 5);
+    private static readonly long[] EnlargePrices = { 2560, 10240, 20480 };
 
     // The type and product keys that open at exactly this level (types first).
     public static IReadOnlyList<string> UnlocksAt(int level) =>

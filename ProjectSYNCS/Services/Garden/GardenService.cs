@@ -182,7 +182,8 @@ public class GardenService
 
     /// <summary>
     /// A neighbour helps a growing plot: the time left drops by <see cref="GardenRules.HelpCut"/>, the
-    /// helper earns garden XP. Once per day per garden, three helps per sowing, never on one's own or a
+    /// helper earns garden XP (on their first <see cref="GardenRules.HelpXpPerDay"/> helps of the day;
+    /// the profile's Version token makes two simultaneous helps recount). Once per day per garden, three helps per sowing, never on one's own or a
     /// bot's garden. The result's View is the owner's garden; NewLevel the helper's.
     /// </summary>
     public Task<GardenResult> HelpAsync(ulong guildId, ulong helperId, ulong ownerId, int plotId, bool helperIsBot, bool ownerIsBot, DateTimeOffset now) =>
@@ -211,9 +212,11 @@ public class GardenService
         plot.ReadyAt = newReady;
         plot.Helps++;
 
+        // XP on the helper's first HelpXpPerDay helps of the day, across every garden; this one not counted yet.
+        var helpedToday = await _db.GardenHelps.CountAsync(h => h.GuildId == guildId && h.HelperId == helperId && h.Day == day);
         var helper = await ProfileAsync(guildId, helperId);
         var before = GardenRules.LevelFor(helper.Xp);
-        helper.Xp += GardenRules.HelpXp;
+        if (helpedToday < GardenRules.HelpXpPerDay) helper.Xp += GardenRules.HelpXp;
         helper.HelpsGiven++;
         await EconomyLog.AddAsync(_db, guildId, EconomyLog.ActGardenHelp, 1, now);
         await _db.SaveChangesAsync();

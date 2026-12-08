@@ -683,10 +683,12 @@ quantity is fixed at sowing.
 
 - **Plots and levels:** six plot types (Potager, Champ, Verger, Élevage, Rucher, Pêcherie) opened by
   garden level (1 to 20, from harvest and helping XP). The Champ also grows the Potager's crops. Plots
-  are bought with cailloux, each dearer than the last, and enlarged in steps for bigger harvests.
-- **Neighbours:** on someone else's garden, one help per garden per Paris day on a growing crop cuts
-  10 % of its remaining time; a crop takes at most three. Helpers earn garden XP and the **Bon voisin**
-  badge (5/25/75/200/500).
+  are bought with cailloux, each dearer than the last, and enlarged for bigger harvests (2,560, 10,240 then
+  20,480 cailloux, any type).
+- **Neighbours:** on someone else's garden (or a garden card its owner posted), one help per garden per
+  Paris day on a growing crop cuts 10 % of its remaining time; a crop takes at most three. A helper's
+  first five helps of the day earn garden XP; every help counts for the **Bon voisin** badge
+  (5/25/75/200/500).
 - **Produce** (24 crops: vegetables, grain, fruit, eggs and meat, honey, fish) lands in the inventory's
   « Récoltes » page, sells at its own price and trades like any item. Carotte, Pomme, Miel and Œufs
   also feed Plynlings, from the pantry only.

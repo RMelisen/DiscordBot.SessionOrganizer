@@ -272,6 +272,26 @@ public static class GardenChecks
                 "a buy at a stale plot count is Stale, nothing charged");
         }
 
+        // Help XP: a helper's first HelpXpPerDay helps of a Paris day pay XP, across gardens; later ones
+        // still cut the time and count for the badge, but pay nothing.
+        using (var db = new Db())
+        {
+            const ulong helper = 7000;
+            var gardens = new List<(ulong Owner, int Plot)>();
+            for (var i = 1; i <= GardenRules.HelpXpPerDay + 1; i++)
+            {
+                var owner = helper + (ulong)i;
+                var p = (await db.Start(owner, t0)).Plots[0].Id;
+                await db.Do(s => s.SowAsync(Guild, owner, p, "prod.carotte", t0));
+                gardens.Add((owner, p));
+            }
+            foreach (var (owner, p) in gardens)
+                Expect((await db.Do(s => s.HelpAsync(Guild, helper, owner, p, false, false, t0))).Outcome == GardenOutcome.Done, $"help in garden {owner}");
+            Expect(db.Profile(helper) is { } hp && hp.HelpsGiven == GardenRules.HelpXpPerDay + 1 && hp.Xp == GardenRules.HelpXpPerDay * GardenRules.HelpXp,
+                "help XP stops after HelpXpPerDay helps a day");
+            Expect(db.Plot(gardens[^1].Plot).Helps == 1, "a help past the XP cap still cuts the time");
+        }
+
         // Help
         using (var db = new Db())
         {
@@ -494,6 +514,8 @@ public static class GardenChecks
         Expect(Enumerable.Range(1, 30).All(n => GardenRules.PlotPrice(n) > 0), "plot prices positive far out");
         Expect(GardenCatalog.Types.All(t => Enumerable.Range(1, t.MaxSize).All(s => GardenRules.Units(GardenCatalog.CropsFor(t.Key, GardenRules.MaxLevel)[0], t, s) >= 1)), "never zero units");
         Expect(GardenCatalog.Types.All(t => Enumerable.Range(2, t.MaxSize - 2).All(s => GardenRules.EnlargePrice(t, s + 1) > GardenRules.EnlargePrice(t, s))), "each enlargement dearer");
+        Expect(GardenCatalog.Types.All(t => t.MaxSize == 4 && GardenRules.EnlargePrice(t, 2) == 2560 && GardenRules.EnlargePrice(t, 3) == 10240 && GardenRules.EnlargePrice(t, 4) == 20480),
+            "enlarging costs 2 560, 10 240, 20 480 on every type (the owner's figures)");
 
         var potager = GardenCatalog.Type("potager")!;
         var carotte = GardenCatalog.Product("prod.carotte")!;

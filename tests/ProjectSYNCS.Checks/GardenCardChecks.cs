@@ -89,7 +89,8 @@ public static class GardenCardChecks
                             Expect(!ids.Any(id => id.StartsWith("gdn:sow") || id.StartsWith("gdn:harv") || id.StartsWith("gdn:buy") || id.StartsWith("gdn:grow")),
                                 $"{name}/page {page + 1}: a visitor can only help");
                         else
-                            Expect(ids.All(id => !id.StartsWith("gdn:help")), $"{name}/page {page + 1}: no help on your own card");
+                            Expect(ids.Where(id => id.StartsWith("gdn:help")).All(id => id == $"gdn:help:{Owner}:{page}"),
+                                $"{name}/page {page + 1}: the owner's card helps only this garden");
                     }
                 }
             }
@@ -121,6 +122,22 @@ public static class GardenCardChecks
             var sow = Selects(GardenCards.Build(mixed, Owner, "A", 0, Now)).First(s => s.CustomId.StartsWith("gdn:sow:"));
             var sowPlot = mixed.Plots.Single(p => $"gdn:sow:{p.Id}" == sow.CustomId);
             Expect(sow.Options.Select(o => o.Value).SequenceEqual(GardenCatalog.CropsFor(sowPlot.TypeKey, 20).Select(c => c.Key)), "the sow select lists CropsFor");
+
+            // A posted card can be helped: the owner's card carries the same help select as a visitor's,
+            // and no « Rien à aider » line when nothing grows (the owner needs no excuse).
+            var ownerHelp = Selects(GardenCards.Build(mixed, Owner, "A", 0, Now)).SingleOrDefault(s => s.CustomId == $"gdn:help:{Owner}:0");
+            var visitorHelp = Selects(GardenCards.Build(mixed, Visitor, "A", 0, Now)).SingleOrDefault(s => s.CustomId == $"gdn:help:{Owner}:0");
+            Expect(ownerHelp is not null && visitorHelp is not null && ownerHelp.Options.Select(o => o.Value).SequenceEqual(visitorHelp.Options.Select(o => o.Value)),
+                "the owner's posted card offers the neighbours' help select");
+            var ownerNothing = GardenCards.Build(Garden(3, 20, 1, Fill.Ready, 0), Owner, "A", 0, Now);
+            Expect(!Selects(ownerNothing).Any(s => s.CustomId.StartsWith("gdn:help:")) && !Texts(ownerNothing).Any(t => t.Contains("Rien à aider")),
+                "nothing growing: no help select and no excuse on the owner's card");
+
+            // « Tout récolter » stays live while anything is in the ground, so a card left open still
+            // harvests once a countdown passes; with the ground empty it is off.
+            ButtonComponent HarvAll(GardenView v) => Buttons(GardenCards.Build(v, Owner, "A", 0, Now)).Single(b => b.CustomId.StartsWith("gdn:harvall:"));
+            Expect(HarvAll(Garden(3, 20, 1, Fill.Growing, 0)).IsDisabled != true, "« Tout récolter » is live while crops only grow");
+            Expect(HarvAll(Garden(3, 20, 1, Fill.Idle, 0)).IsDisabled == true, "« Tout récolter » is off with nothing in the ground");
 
             // A new garden: the free Potager, one idle plot, level 1.
             var fresh = Garden(1, 1, 1, Fill.Idle, 0);

@@ -16,7 +16,7 @@ Chaque **parcelle** de la carte est soit en train de pousser, soit prête, soit 
 
 1. Sur une parcelle libre, ouvre le menu **Semer…** et choisis une culture.
 2. Elle pousse **toute seule**, de **8 heures** à **5 jours** selon la culture. La carte affiche l'heure de fin en clair (« prêt dans 3 h »).
-3. Quand elle est prête, le bouton **Récolter** apparaît, et **Tout récolter** vide toutes les parcelles prêtes d'un coup.
+3. Quand elle est prête, le bouton **Récolter** apparaît, et **Tout récolter** vide toutes les parcelles prêtes d'un coup. Si tu as laissé la carte ouverte, **Tout récolter** marche quand même une fois le compte à rebours passé.
 4. La récolte tombe dans ton inventaire, sur la page **Récoltes** (voir plus bas), et te rapporte de l'**XP de potager**.
 
 Une culture prête **attend aussi longtemps qu'il faut** : rien ne se perd si tu viens le week-end. Les cultures courtes conviennent à qui passe chaque jour, les longues à qui passe moins souvent. Tu n'as aucune raison de regarder toutes les heures, et je ne te préviens pas en MP.
@@ -28,7 +28,7 @@ La quantité récoltée est fixée **au moment du semis** : agrandir une parcell
 Tu commences avec **un Potager**, gratuit. Pour la suite :
 
 - **Acheter une parcelle** (bouton **Acheter une parcelle**) : tu choisis son type. Chaque parcelle coûte plus cher que la précédente, et les dernières sont de vraies économies de longue haleine.
-- **Agrandir une parcelle** (menu **Agrandir une parcelle…**) : elle passe à la taille suivante, et chaque semis rapporte davantage. Je te montre le prix et je demande confirmation. Les premiers agrandissements sont abordables, les suivants beaucoup moins.
+- **Agrandir une parcelle** (menu **Agrandir une parcelle…**) : elle passe à la taille suivante, et chaque semis rapporte davantage. Je te montre le prix et je demande confirmation. C'est un projet de longue haleine : **2 560** cailloux pour la taille 2, **10 240** pour la 3, **20 480** pour la 4, quel que soit le terrain.
 - **Le niveau de potager** monte avec l'XP, **récoltes et coups de main** compris, jusqu'au niveau 20. Chaque niveau ouvre quelque chose : une culture, ou un nouveau type de parcelle.
 
 | Type | Niveau | Ce qu'il pousse |
@@ -74,12 +74,12 @@ Le détail de chaque culture. Les quantités sont celles d'une parcelle **de tai
 
 ## Donner un coup de main
 
-Sur le potager de quelqu'un d'autre, le menu **Donner un coup de main…** liste ce qui est en train de pousser. Tu en choisis une, et elle **gagne du temps** : le temps qu'il lui reste diminue de **10 %**.
+Sur le potager de quelqu'un d'autre (ou sur la carte qu'il a postée), le menu **Donner un coup de main…** liste ce qui est en train de pousser. Tu en choisis une, et elle **gagne du temps** : le temps qu'il lui reste diminue de **10 %**.
 
 - **Un seul coup de main par jour et par potager** (le jour change à minuit, heure de Paris).
 - Une même culture accepte **trois coups de main au plus**.
 - Pas dans ton propre potager, et pas pour les bots.
-- Tu gagnes un peu d'XP de potager à chaque fois, et le propriétaire voit sur sa carte qui l'a aidé.
+- Tes **cinq premiers coups de main de la journée** te rapportent un peu d'XP de potager ; les suivants aident tout autant, mais sans XP. Le propriétaire voit sur sa carte qui l'a aidé.
 
 Les coups de main te valent aussi le succès **🌻 Bon voisin** (voir [Niveaux et classements](niveaux.md)).
 

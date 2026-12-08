@@ -30,7 +30,11 @@ Plynling death; **the Plynling plays no part** beyond eating four of its crops.
 - **Helps.** One per helper per garden per Paris day (`AppTime.DayKey`), enforced by the unique
   index `(GuildId, OwnerId, HelperId, Day)` on `GardenHelp` and not by a check alone; at most
   `MaxHelps` (3) per production; each cuts 10 % of the time still left; never one's own garden,
-  never a bot, never an idle or ready plot. The unique-index race is caught by `EconomySave.IsRace`, which retries
+  never a bot, never an idle or ready plot. **Help XP is capped**: only a helper's first
+  `HelpXpPerDay` (5) helps of a Paris day, across gardens, pay `HelpXp`; later ones still cut and
+  count for `voisin` (counted from `GardenHelp` rows by `Day`; the helper's profile `Version` makes
+  two simultaneous helps recount). **The help select is on the owner's card too** (a posted card
+  invites help); the handler turns the owner away (`OwnGarden`). The unique-index race is caught by `EconomySave.IsRace`, which retries
   both the unique violation and `DbUpdateConcurrencyException`. `voisin` is incremented by the handler after the service
   accepts (not for refusals).
 - **Every write is an `EconomySave.RetryAsync` unit** that re-reads, re-checks, changes and saves
@@ -47,6 +51,11 @@ Plynling death; **the Plynling plays no part** beyond eating four of its crops.
 - **`gdn:page` checks the clicker against the message's opener** (`InteractionMetadata.User`, the
   clicker if Discord omits it). The card is redrawn for the opener, so a visitor's card stays a
   visitor's whoever clicks; « Retour » and « Non » are `gdn:page` too.
+- **« Tout récolter » is live while anything is in the ground**, not only when something was ripe at
+  drawing time: a card left open must still harvest once a countdown passes (too early → `NotReady`,
+  which redraws and brings the « Récolter » buttons back).
+- **The plot verbs (`sow`, `harv`, `growok`) don't start the clicker's garden** (`RunAsync(start:
+  false)`): a passer-by clicking a posted card gets `NotOwner`, not a garden of their own.
 - **Owner verbs refuse a non-owner privately before touching the database**; every handler defers
   first (the Pi's database can outrun 3 s). Each row has its own verb (`sow`, `harv`, `harvall`,
   `buy`, `type`, `grow`, `growok`, `help`, `page`); the card stays under 40 components (measured at
@@ -72,6 +81,8 @@ enlargement prices, XP curve, help cut). **They are retuned only through `-- gar
 two or three), which fails if a plot pays back outside its band, if garden income outgrows its share
 of `/work` + `/daily`, or if level 20 lands outside its target. Change a number, re-run the
 simulation, keep every band green; never tune by feel. Every level up to 20 must unlock something.
+**The enlargement prices are the owner's figures** (2,560, 10,240, 20,480 for sizes 2–4, every type,
+8.35.0): a late-game sink, not tuned by the simulation.
 
 ## Kept open (not built)
 

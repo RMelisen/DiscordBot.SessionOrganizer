@@ -17,10 +17,12 @@ namespace ProjectSYNCS.Commands;
 //   gdn:grow:{ownerId}:{n} select of the page's enlargeable plots (value: the plot id) → BuildGrow,
 //                         whose « Agrandir » is gdn:growok:{plotId}:{toSize}
 //   (the step carries the price it showed: the service refuses a stale one, GardenOutcome.Stale)
-//   gdn:help:{ownerId}:{n} a visitor's select of the owner's growing plots (value: the plot id)
+//   gdn:help:{ownerId}:{n} a neighbour's select of the owner's growing plots (value: the plot id), on
+//                         the visitor's card and the owner's (posted, anyone but the owner may use it)
 //   gdn:page:{ownerId}:{n} the pagers, and the way back from a step
 // Components: a page of six plots is at worst 6 × 3 (a ripe plot is a section with its button, an
-// idle one a text with its select row) plus the heading, the footer and three rows — about 32 of 40.
+// idle one a text with its select row) plus the heading, the footer and four rows — the checks
+// measure it (GardenCardChecks prints the worst).
 public static class GardenCards
 {
     public const int PlotsPerPage = 6;
@@ -34,8 +36,8 @@ public static class GardenCards
         Math.Max(0, view.Plots.ToList().FindIndex(p => p.Id == plotId)) / PlotsPerPage;
 
     /// <summary>
-    /// The garden as <paramref name="viewerId"/> sees it: the owner's card has the actions, anyone
-    /// else's only the « coup de main » select. <paramref name="notice"/> is one public line of hers
+    /// The garden as <paramref name="viewerId"/> sees it: the owner's card has the actions and the
+    /// « coup de main » select (for neighbours who see it posted), anyone else's only the select. <paramref name="notice"/> is one public line of hers
     /// above it (a harvest, a purchase, a level-up). A page past the end shows the last one.
     /// </summary>
     public static MessageComponent Build(GardenView view, ulong viewerId, string ownerName, int page, DateTimeOffset now,
@@ -75,16 +77,21 @@ public static class GardenCards
 
         if (isOwner)
         {
-            var anyRipe = view.Plots.Any(p => p.CropKey is not null && GardenRules.IsReady(p.ReadyAt, now));
+            // Live while anything is in the ground, not only when something was ripe at drawing time: a
+            // card left open must still harvest once its countdown passes (too early, the service says
+            // so privately and redraws, which also brings the plots' « Récolter » back).
+            var anyPlanted = view.Plots.Any(p => p.CropKey is not null);
             container.AddComponent(new ActionRowBuilder()
-                .WithButton("Tout récolter", $"gdn:harvall:{ownerId}:{page}", ButtonStyle.Success, new Emoji("🧺"), disabled: !anyRipe)
+                .WithButton("Tout récolter", $"gdn:harvall:{ownerId}:{page}", ButtonStyle.Success, new Emoji("🧺"), disabled: !anyPlanted)
                 .WithButton("Acheter une parcelle", $"gdn:buy:{ownerId}", ButtonStyle.Primary, new Emoji("🪴")));
             if (GrowSelect(onPage, ownerId, page) is { } grow)
                 container.AddComponent(new ActionRowBuilder().WithSelectMenu(grow));
         }
-        else if (HelpSelect(view, ownerId, page, now) is { } help)
+        // The help select is on the owner's card too, so a posted garden can be helped by whoever sees
+        // it (the handler turns the owner away). A visitor with nothing to help is told why.
+        if (HelpSelect(view, ownerId, page, now) is { } help)
             container.AddComponent(new ActionRowBuilder().WithSelectMenu(help));
-        else
+        else if (!isOwner)
             container.AddComponent(new TextDisplayBuilder(GardenText.NothingToHelp));
 
         var card = new ComponentBuilderV2().AddComponent(container);

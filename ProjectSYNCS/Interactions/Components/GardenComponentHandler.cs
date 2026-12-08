@@ -10,8 +10,9 @@ namespace ProjectSYNCS.Interactions.Components;
 // The garden card's controls (GardenCards lists the ids). Every handler defers first (the Pi's
 // database can outrun 3 s), then re-checks who clicked: the verbs that carry the owner's id answer
 // anyone else with a private refusal before touching anything, the ones that carry a plot id let the
-// service check the plot is the clicker's (NotOwner), and « coup de main » is anyone but the owner.
-// Every owner-side verb starts the garden first, so buying never skips the free Potager. The card is
+// service check the plot is the clicker's (NotOwner), and « coup de main » is anyone but the owner
+// (it sits on the owner's posted card too). The owner-id verbs start the garden first, so buying
+// never skips the free Potager; the plot verbs don't need to. The card is
 // redrawn in place; a refusal is a private follow-up; a harvest, a purchase, a help or a level-up puts
 // one short public line of hers above the card.
 public class GardenComponentHandler : InteractionModuleBase<SocketInteractionContext>
@@ -33,7 +34,7 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
     public async Task OnSowAsync(string plotStr, string[] selected)
     {
         if (!int.TryParse(plotStr, out var plotId) || selected.Length == 0) return;
-        var (result, now) = await RunAsync((g, now) => g.SowAsync(Context.Guild.Id, Context.User.Id, plotId, selected[0], now));
+        var (result, now) = await RunAsync((g, now) => g.SowAsync(Context.Guild.Id, Context.User.Id, plotId, selected[0], now), start: false);
         await ShowAsync(result, now, result.View is { } v ? GardenCards.PageOf(v, plotId) : 0, null);
     }
 
@@ -41,7 +42,7 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
     public async Task OnHarvestAsync(string plotStr)
     {
         if (!int.TryParse(plotStr, out var plotId)) return;
-        var (result, now) = await RunAsync((g, now) => g.HarvestAsync(Context.Guild.Id, Context.User.Id, plotId, now));
+        var (result, now) = await RunAsync((g, now) => g.HarvestAsync(Context.Guild.Id, Context.User.Id, plotId, now), start: false);
         await ShowAsync(result, now, result.View is { } v ? GardenCards.PageOf(v, plotId) : 0, HarvestNotice(result));
     }
 
@@ -101,7 +102,7 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
     public async Task OnGrowConfirmedAsync(string plotStr, string sizeStr)
     {
         if (!int.TryParse(plotStr, out var plotId) || !int.TryParse(sizeStr, out var toSize)) return;
-        var (result, now) = await RunAsync((g, now) => g.EnlargeAsync(Context.Guild.Id, Context.User.Id, plotId, toSize, now));
+        var (result, now) = await RunAsync((g, now) => g.EnlargeAsync(Context.Guild.Id, Context.User.Id, plotId, toSize, now), start: false);
         await ShowAsync(result, now, result.View is { } v ? GardenCards.PageOf(v, plotId) : 0,
             result.Outcome == GardenOutcome.Done ? Line(GardenText.EnlargedLines) : null);
     }
@@ -164,12 +165,14 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
 
     // ---- Shared ----------------------------------------------------------------------------------
 
-    // Defers, starts the clicker's garden, then runs the action.
-    private async Task<(GardenResult Result, DateTimeOffset Now)> RunAsync(Func<GardenService, DateTimeOffset, Task<GardenResult>> act)
+    // Defers, starts the clicker's garden (unless `start` is false), then runs the action. The plot verbs
+    // don't start it: a plot exists only in a started garden, and a passer-by clicking the owner's
+    // posted card must get the private NotOwner, not a garden of their own as a side effect.
+    private async Task<(GardenResult Result, DateTimeOffset Now)> RunAsync(Func<GardenService, DateTimeOffset, Task<GardenResult>> act, bool start = true)
     {
         await DeferAsync();
         var now = DateTimeOffset.UtcNow;
-        await _garden.GetOrStartAsync(Context.Guild.Id, Context.User.Id, now);
+        if (start) await _garden.GetOrStartAsync(Context.Guild.Id, Context.User.Id, now);
         return (await act(_garden, now), now);
     }
 
