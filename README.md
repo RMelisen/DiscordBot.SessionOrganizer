@@ -694,7 +694,7 @@ quantity is fixed at sowing.
   Paris day on a growing crop cuts 10 % of its remaining time; a crop takes at most three. A helper's
   first five helps of the day earn garden XP; every help counts for the **Bon voisin** badge
   (5/25/75/200/500).
-- **Produce** (64 crops: vegetables, herbs, poultry, grain, flowers, fruit, honey, grapes, meat and
+- **Produce** (92 crops: vegetables, herbs, poultry, grain, flowers, fruit, honey, grapes, meat and
   milk, fish) is counted in real units (« 16 kg de carottes », « 20 boîtes d'œufs ») and lands in the
   inventory's « Récoltes » page; it sells at its own price per unit, set per type, and trades like any
   item. Plynlings do not eat it.

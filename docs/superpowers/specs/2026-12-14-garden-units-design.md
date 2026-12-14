@@ -128,7 +128,7 @@ between two looks waits for the next one). ★ = new product. XP follows grow ti
 | 🍒 cerise ★ | 7 | 48 h | 30 | kg | 4 | 60 |
 | 🍐 poire | 9 | 72 h | 70 | kg | 3 | 70 |
 | 🍋 citron ★ | 10 | 48 h | 50 | kg | 3 | 75 |
-| 🍑 prune | 12 | 72 h | 60 | kg | 4 | 80 |
+| 🫐 prune | 12 | 72 h | 60 | kg | 4 | 80 |
 | 🥝 kiwi ★ | 14 | 72 h | 60 | kg | 3 | 60 |
 | 🌰 noix | 16 | 120 h | 40 | kg | 10 | 80 |
 | 🌰 châtaigne ★ | 17 | 120 h | 80 | kg | 4 | 64 |
@@ -180,6 +180,7 @@ give little wax).
 
 - **A Discord menu holds 25 choices**: the Champ's sow menu lists its 8 crops plus the Potager's
   14 = 22; no other type passes 9. More Potager or Champ crops later need a second menu.
+  (9.1.1 adds 3 and fills it: 25. The next Potager or Champ crop needs that second menu.)
 - One emoji per product, except noix and châtaigne (both 🌰: there is no other nut emoji).
 - No product prints the same name as another item (a check enforces it); hence the two foraged
   items renamed « sauvage ».
@@ -227,3 +228,45 @@ band green, and every change is reported.
   whether they need « sauvage » there too.
 - Docs: `garden.md`, `plynling.md` (the four garden foods), the guide's potager page, README,
   `/help` if it lists foods, the 9.1.0 changelog entry.
+
+## 9.1.1: 28 more crops (92 in all)
+
+The owner asked for more crops wherever they fit. Each one is appended (new `prod.*` keys), earns per
+day inside its type's existing range (it widens the choice, it is not a better crop), and takes its
+XP from its grow time like the others. Level 1 now offers 8 crops (radis, ciboulette). The Champ's
+sow menu reaches 25, Discord's cap. The simulation bands pass unchanged; no quantity was tuned.
+
+| Type | Crop | Level | Grows | Size-1 harvest | Price |
+|---|---|:-:|:-:|---|---|
+| Potager | radis | 1 | 8 h | 12 bottes | 2 |
+| Potager | épinards | 5 | 24 h | 8 kg | 4 |
+| Champ | avoine | 9 | 36 h | 20 sacs de 10 kg | 3 |
+| Aromates | ciboulette | 1 | 24 h | 12 bottes | 1 |
+| Aromates | romarin | 3 | 72 h | 20 bottes | 2 |
+| Aromates | coriandre | 5 | 24 h | 12 bottes | 2 |
+| Aromates | sauge | 7 | 48 h | 16 bottes | 2 |
+| Aromates | estragon | 10 | 48 h | 10 bottes | 3 |
+| Basse-cour | œufs de caille | 5 | 24 h | 10 douzaines | 3 |
+| Basse-cour | pintade | 11 | 96 h | 8 pièces | 15 |
+| Parterre | muguet | 5 | 48 h | 12 bouquets | 3 |
+| Parterre | dahlia | 8 | 72 h | 12 bouquets | 6 |
+| Parterre | iris | 13 | 72 h | 12 bouquets | 8 |
+| Parterre | lys | 15 | 96 h | 12 bouquets | 12 |
+| Verger | abricot | 8 | 48 h | 30 kg | 4 |
+| Verger | pêche | 11 | 72 h | 50 kg | 4 |
+| Verger | figue | 13 | 72 h | 30 kg | 7 |
+| Verger | noisette | 15 | 120 h | 30 kg | 10 |
+| Rucher | propolis | 14 | 120 h | 100 g | 2 le gramme |
+| Rucher | gelée royale | 17 | 120 h | 50 g | 6 le gramme |
+| Vigne | feuilles de vigne | 10 | 24 h | 4 kg | 6 |
+| Vigne | muscat | 13 | 96 h | 40 kg | 5 |
+| Vigne | raisin noir | 16 | 120 h | 60 kg | 4 |
+| Élevage | lait de brebis | 12 | 24 h | 20 litres | 3 |
+| Élevage | agneau | 14 | 120 h | 30 kg | 12 |
+| Pêcherie | moules | 12 | 48 h | 20 kg | 5 |
+| Pêcherie | anguille | 16 | 96 h | 8 kg | 25 |
+| Pêcherie | saumon | 17 | 72 h | 15 kg | 16 |
+
+With everything held and every icon uploaded, the inventory's « Récoltes » page passed Discord's
+6,000 characters: it now falls back to the plain emoji, then drops the prices, like the wardrobe.
+Pêche takes 🍑, the real peach, so prune moves to 🫐.

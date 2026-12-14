@@ -403,19 +403,31 @@ public class InventoryModule : SyncsModuleBase
         {
             // What the garden brought in, in catalogue order; a sale is `/inventory sell`.
             // One field per kind of plot, in units: « 🥕 16 kg de carottes · 1 caillou le kg »; a list past
-            // 1024 goes on in « (suite) » fields (FieldChunks): out of reach today, a guard for a longer catalogue.
-            var any = false;
-            foreach (var type in GardenCatalog.Types.OrderBy(t => t.UnlockLevel))
+            // 1024 goes on in « (suite) » fields (FieldChunks). Everything held with every icon uploaded
+            // (92 crops) is past 6000: then the plain emoji replace the icons, and past that the prices go.
+            List<(string Name, string Value)> Fields(bool icons, bool prices)
             {
-                var lines = GardenCatalog.Products.Where(p => p.Types[0] == type.Key && Count(p.Key) > 0)
-                    .Select(p => $"{ItemCatalog.Amount(ItemCatalog.ByKey(p.Key)!, Count(p.Key))} · {GardenText.PriceLabel(p)}")
-                    .ToList();
-                if (lines.Count == 0) continue;
-                any = true;
-                var chunks = FieldChunks.Split(lines);
-                for (var c = 0; c < chunks.Count; c++)
-                    embed.AddField(c == 0 ? $"{type.Emoji} {type.Name}" : $"{type.Name} (suite)", chunks[c]);
+                var fields = new List<(string Name, string Value)>();
+                foreach (var type in GardenCatalog.Types.OrderBy(t => t.UnlockLevel))
+                {
+                    var lines = GardenCatalog.Products.Where(p => p.Types[0] == type.Key && Count(p.Key) > 0)
+                        .Select(p => (icons ? ItemCatalog.Amount(ItemCatalog.ByKey(p.Key)!, Count(p.Key))
+                                              : $"{p.Emoji} {GardenText.Amount(p, Count(p.Key))}")
+                                     + (prices ? $" · {GardenText.PriceLabel(p)}" : ""))
+                        .ToList();
+                    if (lines.Count == 0) continue;
+                    var chunks = FieldChunks.Split(lines);
+                    for (var c = 0; c < chunks.Count; c++)
+                        fields.Add((c == 0 ? $"{type.Emoji} {type.Name}" : $"{type.Name} (suite)", chunks[c]));
+                }
+                return fields;
             }
+            static int Length(List<(string Name, string Value)> f) => f.Sum(x => x.Name.Length + x.Value.Length);
+            var produce = Fields(icons: true, prices: true);
+            if (Length(produce) > WardrobeBudget) produce = Fields(icons: false, prices: true);
+            if (Length(produce) > WardrobeBudget) produce = Fields(icons: false, prices: false);
+            foreach (var (name, value) in produce) embed.AddField(name, value);
+            var any = produce.Count > 0;
             embed.WithDescription(any
                 ? "Ce que ton potager a donné. Pour vendre : `/inventory sell`."
                 : "Aucune récolte en main pour l'instant. Le potager : `/garden view`.");

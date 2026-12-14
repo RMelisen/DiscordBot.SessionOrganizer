@@ -3,6 +3,12 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.1.1 — 2026-12-14
+
+- The garden has 28 new crops, 92 in all, across every plot type: radis and ciboulette from level 1, épinards, avoine, four more herbs, quail eggs and pintade, four flowers, four fruits, propolis and royal jelly, two vine crops, sheep milk and lamb, mussels, eel and salmon.
+- The inventory's « Récoltes » page stays within Discord's limit when nearly every crop is held.
+- Plums now show 🫐, leaving 🍑 to the new peaches.
+
 ## 9.1.0 — 2026-12-14
 
 - Garden XP is counted in finer steps: levels need ten times the XP, harvests and helps give five times more, so each level takes twice as long. Existing garden XP is multiplied by ten, so nobody changes level.

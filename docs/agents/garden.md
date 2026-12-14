@@ -92,9 +92,13 @@ none of the produce: the four garden foods are off its menu).
   first (the Pi's database can outrun 3 s). Each control has its own verb (`plot`, `sow`, `harv`,
   `harvall`, `buy`, `pick` (and the old `type`), `grow`, `growok`, `help`, `page`); every card stays under 40 components
   (measured at its worst by the checks, 6 plots a page) with no duplicate custom-id.
+  **The Champ's sow menu is full** (Potager + Champ crops = 25, Discord's cap, since 9.1.1): one
+  more Potager or Champ crop needs a second menu first; the checks fail past 25.
 - **Produce is an item** (`ItemKind.Produce`, appended): sells at `ItemCatalog.UnitSellPrice`, not the
   rarity table, logged `earn.produce`; trades and gifts like any item. Its page is « Récoltes »
-  (`InventoryPage.Produce`). **No drawn icons for now** (the owner's call, 8.34.5): a product shows
+  (`InventoryPage.Produce`); everything held with every icon uploaded passes 6000, so past the
+  budget it shows the plain emoji, then drops the prices (like the wardrobe dropping names).
+  **No drawn icons for now** (the owner's call, 8.34.5): a product shows
   its catalogue emoji (`GardenText.ProductEmoji`), the first icons' `pr_` emojis are retired
   (`ItemEmojis.RetiredPrefixes`), and why they failed is in `tools/item-art/VERDICTS.md`.
   `GardenCatalog` never reads `ItemCatalog` (cross-file static order); the catalogue goes the other

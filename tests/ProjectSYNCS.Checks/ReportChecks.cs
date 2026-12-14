@@ -242,7 +242,7 @@ public static class ReportChecks
                     Measure($"/inventory view {invPage}", inv, names: true);
                     Console.WriteLine($"/inventory view {invPage} at worst: {inv.Length} chars, longest field {inv.Fields.Max(f => f.Value.Length)}");
                 }
-                catch (ArgumentException ex) { Fail($"/inventory view {invPage} with everything held throws: {ex.Message}"); }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { Fail($"/inventory view {invPage} with everything held throws: {ex.Message}"); }
             }
             // The wardrobe is two pages so each keeps its names with everything owned (one page went
             // icons-only past ~120 cosmetics): every slot's last item still shows by name, and the

@@ -516,13 +516,13 @@ public static class GardenChecks
     public static void Catalog()
     {
         Expect(GardenCatalog.Types.Select(t => t.Key).SequenceEqual(new[] { "potager", "champ", "verger", "elevage", "rucher", "pecherie", "aromates", "bassecour", "parterre", "vigne" }), "the ten types, appended");
-        Expect(GardenCatalog.Products.Count == 64, $"64 products ({GardenCatalog.Products.Count})");
+        Expect(GardenCatalog.Products.Count == 92, $"92 products ({GardenCatalog.Products.Count})");
         Expect(GardenCatalog.Products.Take(24).Select(p => p.Key).SequenceEqual(OldKeys), "the 24 old keys keep their order");
         Expect(GardenRules.Units(Get("prod.carotte"), TypeOf("potager"), 1) == 16 && GardenRules.Units(Get("prod.carotte"), TypeOf("champ"), 1) == 24, "16 kg at home, ×1.5 in a Champ");
         Expect(GardenRules.Units(Get("prod.ble"), TypeOf("champ"), 1) == 16, "a Champ crop at home is not multiplied");
         Expect(GardenRules.Area(TypeOf("aromates"), 2) == 1.5 && GardenRules.Area(TypeOf("potager"), 6) == 14, "areas follow the +50 % steps");
-        Expect(GardenCatalog.CropsFor("champ", 20).Count == 22 && GardenCatalog.Types.All(t => GardenCatalog.CropsFor(t.Key, 20).Count <= 25), "every sow menu fits 25");
-        Expect(GardenCatalog.CropsFor("potager", 1).Count == 4 && GardenCatalog.CropsFor("aromates", 1).Count == 2, "six crops at level 1");
+        Expect(GardenCatalog.CropsFor("champ", 20).Count == 25 && GardenCatalog.Types.All(t => GardenCatalog.CropsFor(t.Key, 20).Count <= 25), "every sow menu fits 25");
+        Expect(GardenCatalog.CropsFor("potager", 1).Count == 5 && GardenCatalog.CropsFor("aromates", 1).Count == 3, "eight crops at level 1");
         Expect(Get("prod.oeufs").Types.SequenceEqual(new[] { "bassecour" }) && Get("prod.poulet").Types.SequenceEqual(new[] { "bassecour" }), "œufs and poulet moved to the Basse-cour");
         var emojis = GardenCatalog.Products.Where(p => p.Emoji != "🌰").Select(p => p.Emoji).ToList();
         Expect(emojis.Distinct().Count() == emojis.Count && GardenCatalog.Products.Count(p => p.Emoji == "🌰") == 2, "one emoji per product but the two nuts");

@@ -155,8 +155,8 @@ public static class GardenCardChecks
             var fresh = Garden(1, 1, 1, Fill.Idle, 0);
             var freshText = string.Join("\n", Texts(GardenCards.Build(fresh, Owner, "Nouveau", 0, Now)));
             Expect(freshText.Contains("Niveau 1") && freshText.Contains("Potager"), "a new garden shows its level and its Potager");
-            Expect(Selects(GardenCards.BuildPlot(fresh, fresh.Plots[0], Owner, "Nouveau", Now)).Single(s => s.CustomId.StartsWith("gdn:sow:")).Options.Count == 4,
-                "a new garden can sow carotte, salade, haricots and courgette");
+            Expect(Selects(GardenCards.BuildPlot(fresh, fresh.Plots[0], Owner, "Nouveau", Now)).Single(s => s.CustomId.StartsWith("gdn:sow:")).Options.Count == 5,
+                "a new garden can sow carotte, salade, haricots, courgette and radis");
 
             // Units (9.1.0): the plot card says its area and the harvest in its unit, never « ×n ».
             var carrots = Garden(1, 1, 1, Fill.Growing, 0);
@@ -181,7 +181,7 @@ public static class GardenCardChecks
                     Expect(o.Description.Length <= 100 && o.Description.Contains(GardenText.Amount(p, GardenRules.Units(p, type, tp.Size))) && o.Description.Contains(GardenText.PriceLabel(p)),
                         $"{type.Key} {p.Key}: « {o.Description} »");
             }
-            Expect(GardenCatalog.CropsFor("champ", 20).Count == 22, "the Champ's menu holds 22 crops");
+            Expect(GardenCatalog.CropsFor("champ", 20).Count == 25, "the Champ's menu holds 25 crops, the cap");
             // Old data: an Élevage plot sown with œufs before they moved to the Basse-cour still draws.
             var old = Garden(1, 20, 1, Fill.Growing, 0);
             old.Plots[0].TypeKey = "elevage";
