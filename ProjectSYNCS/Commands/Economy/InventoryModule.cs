@@ -70,7 +70,7 @@ public class InventoryModule : SyncsModuleBase
     public async Task GiveAsync(
         [Summary("user", "À qui l'offrir")] IUser user,
         [Summary("item", "Quel objet")] [Autocomplete(typeof(InventoryItemAutocompleteHandler))] string item,
-        [Summary("quantity", "Combien")] [MinValue(1)] [MaxValue(99)] int quantity = 1)
+        [Summary("quantity", "Combien")] [MinValue(1)] [MaxValue(InputCaps.ItemQuantity)] int quantity = 1)
     {
         if (user.Id == Context.User.Id)
         {
@@ -92,7 +92,7 @@ public class InventoryModule : SyncsModuleBase
         }
 
         var info = ItemCatalog.ByKey(item)!;
-        var text = PlynlingText.Gave(Context.User.Id, user.Id, quantity, info.Emoji, ItemCatalog.ClearName(info));
+        var text = PlynlingText.Gave(Context.User.Id, user.Id, quantity, info);
         foreach (var set in completed) text += "\n" + PlynlingText.SetCompleted(user.Id, set);
         // Public, and it pings the recipient — users only, as every relay here.
         await RespondAsync(text, allowedMentions: new AllowedMentions(AllowedMentionTypes.Users));
@@ -103,8 +103,8 @@ public class InventoryModule : SyncsModuleBase
         [Summary("user", "Avec qui échanger")] IUser user,
         [Summary("give", "Ce que tu donnes")] [Autocomplete(typeof(InventoryItemAutocompleteHandler))] string give,
         [Summary("want", "Ce que tu veux en échange")] [Autocomplete(typeof(TradeWantAutocompleteHandler))] string want,
-        [Summary("give_quantity", "Combien tu en donnes")] [MinValue(1)] [MaxValue(99)] int giveQuantity = 1,
-        [Summary("want_quantity", "Combien tu en veux")] [MinValue(1)] [MaxValue(99)] int wantQuantity = 1)
+        [Summary("give_quantity", "Combien tu en donnes")] [MinValue(1)] [MaxValue(InputCaps.ItemQuantity)] int giveQuantity = 1,
+        [Summary("want_quantity", "Combien tu en veux")] [MinValue(1)] [MaxValue(InputCaps.ItemQuantity)] int wantQuantity = 1)
     {
         var g = Context.Guild.Id;
         var fromGive = 0;
@@ -148,7 +148,7 @@ public class InventoryModule : SyncsModuleBase
     [SlashCommand("sell", "Vendre des objets contre des cailloux")]
     public async Task SellAsync(
         [Summary("item", "Quel objet")] [Autocomplete(typeof(InventoryItemAutocompleteHandler))] string item,
-        [Summary("quantity", "Combien")] [MinValue(1)] [MaxValue(99)] int quantity = 1)
+        [Summary("quantity", "Combien")] [MinValue(1)] [MaxValue(InputCaps.ItemQuantity)] int quantity = 1)
     {
         var (outcome, earned, balance) = await _inventory.SellAsync(Context.Guild.Id, Context.User.Id, item, quantity);
         await RespondAsync(outcome switch
@@ -402,17 +402,19 @@ public class InventoryModule : SyncsModuleBase
         else if (page == InventoryPage.Produce)
         {
             // What the garden brought in, in catalogue order; a sale is `/inventory sell`.
-            // One field per kind of plot (at most five lines each), so 24 lines never reach 1024.
+            // One field per kind of plot, in units: « 🥕 16 kg de carottes · 1 caillou le kg »; a list past
+            // 1024 goes on in « (suite) » fields (FieldChunks): out of reach today, a guard for a longer catalogue.
             var any = false;
-            foreach (var type in GardenCatalog.Types)
+            foreach (var type in GardenCatalog.Types.OrderBy(t => t.UnlockLevel))
             {
                 var lines = GardenCatalog.Products.Where(p => p.Types[0] == type.Key && Count(p.Key) > 0)
-                    .Select(p => ItemCatalog.ByKey(p.Key)!)
-                    .Select(i => $"{i.Emoji} {i.Name} ×{Count(i.Key)} · {ItemCatalog.UnitSellPrice(i)} 🪨 pièce")
+                    .Select(p => $"{ItemCatalog.Amount(ItemCatalog.ByKey(p.Key)!, Count(p.Key))} · {GardenText.PriceLabel(p)}")
                     .ToList();
                 if (lines.Count == 0) continue;
                 any = true;
-                embed.AddField($"{type.Emoji} {type.Name}", string.Join("\n", lines));
+                var chunks = FieldChunks.Split(lines);
+                for (var c = 0; c < chunks.Count; c++)
+                    embed.AddField(c == 0 ? $"{type.Emoji} {type.Name}" : $"{type.Name} (suite)", chunks[c]);
             }
             embed.WithDescription(any
                 ? "Ce que ton potager a donné. Pour vendre : `/inventory sell`."

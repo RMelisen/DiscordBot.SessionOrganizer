@@ -133,10 +133,11 @@ public class GardenService
 
     // ---- Buying and enlarging ------------------------------------------------------------------
 
-    public Task<GardenResult> BuyAsync(ulong guildId, ulong userId, string typeKey, int expectedPlotsOwned, DateTimeOffset now) =>
-        EconomySave.RetryAsync(_db, () => BuyOnceAsync(guildId, userId, typeKey, expectedPlotsOwned, now));
+    // expectedPrice is the price the step showed (null: the count alone pins it, as in the checks).
+    public Task<GardenResult> BuyAsync(ulong guildId, ulong userId, string typeKey, int expectedPlotsOwned, DateTimeOffset now, long? expectedPrice = null) =>
+        EconomySave.RetryAsync(_db, () => BuyOnceAsync(guildId, userId, typeKey, expectedPlotsOwned, now, expectedPrice));
 
-    private async Task<GardenResult> BuyOnceAsync(ulong guildId, ulong userId, string typeKey, int expectedPlotsOwned, DateTimeOffset now)
+    private async Task<GardenResult> BuyOnceAsync(ulong guildId, ulong userId, string typeKey, int expectedPlotsOwned, DateTimeOffset now, long? expectedPrice)
     {
         var profile = await ProfileAsync(guildId, userId);
         if (GardenCatalog.Type(typeKey) is not { } type) return await RefusedAsync(GardenOutcome.WrongType, guildId, userId);
@@ -146,6 +147,7 @@ public class GardenService
         // The price shown was for this many plots: a stale step (another purchase since) charges nothing.
         if (slots.Count != expectedPlotsOwned) return await RefusedAsync(GardenOutcome.Stale, guildId, userId);
         var price = GardenRules.PlotPrice(slots.Count);
+        if (expectedPrice is { } shown && shown != price) return await RefusedAsync(GardenOutcome.Stale, guildId, userId);
         var wallet = await PebbleService.GetOrCreateWalletAsync(_db, guildId, userId);
         if (wallet.Balance < price) return await RefusedAsync(GardenOutcome.TooPoor, guildId, userId);
 

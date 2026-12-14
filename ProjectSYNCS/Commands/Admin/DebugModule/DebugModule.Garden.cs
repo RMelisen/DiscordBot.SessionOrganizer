@@ -129,11 +129,11 @@ public partial class DebugModule
             var type = GardenCatalog.Type(plot.TypeKey);
             var head = $"`#{plot.Id}` {(type is null ? plot.TypeKey : GardenText.PlotName(type, plot.Slot))} · taille {plot.Size} · semis {plot.Sowing}";
             if (plot.CropKey is null) return head + " · libre";
-            var crop = GardenCatalog.Product(plot.CropKey)?.Name ?? plot.CropKey;
+            var crop = GardenCatalog.Product(plot.CropKey) is { } p ? GardenText.Amount(p, plot.Units) : $"{plot.CropKey} ×{plot.Units}";
             var sown = plot.SownAt is { } s ? $"<t:{s.ToUnixTimeSeconds()}:R>" : "?";
             var ready = plot.ReadyAt is { } r ? $"<t:{r.ToUnixTimeSeconds()}:R>{(GardenRules.IsReady(r, now) ? " (mûr)" : "")}" : "?";
             var helpers = view.HelpersByPlot.TryGetValue(plot.Id, out var h) && h.Count > 0 ? " " + string.Join(" ", h.Select(id => $"<@{id}>")) : "";
-            return $"{head} · {crop} ×{plot.Units} · semé {sown} · prêt {ready} · aides {plot.Helps}/{GardenRules.MaxHelps}{helpers}";
+            return $"{head} · {crop} · semé {sown} · prêt {ready} · aides {plot.Helps}/{GardenRules.MaxHelps}{helpers}";
         }
 
         private static string Upper(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];

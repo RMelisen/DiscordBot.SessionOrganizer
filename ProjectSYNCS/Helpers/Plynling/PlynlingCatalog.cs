@@ -44,12 +44,16 @@ public sealed record SpeciesInfo(PlynlingSpecies Species, PlynlingFamily Family,
 
 // WithArticle exists because the foods differ in gender ("un champignon", "une morille"):
 // lines say "Tu donnes {1} à Rex" rather than guessing an article.
-// ItemKey: a garden product that is this food (« prod.carotte »); then it is served from the pantry only —
-// it has no « food.* » twin, is not in the shop, and its Price is 0 (never charged). Score: what a meal of it adds to the Plynling's score (PlynlingScore.Meal).
+// ItemKey: a garden product that was this food (« prod.carotte »); it has no « food.* » twin, is not in the
+// shop, and its Price is 0. Since 9.1.0 those are off the menu (the owner's call: produce is for selling):
+// they stay only so old meal counters keep a name. Score: what a meal of it adds to the Plynling's score (PlynlingScore.Meal).
 public sealed record FoodInfo(PlynlingFood Food, string Name, string WithArticle, long Price, double Hunger, double Happiness,
     string? ItemKey = null, int Score = 1)
 {
     public bool PantryOnly => ItemKey is not null;
+
+    // What « Nourrir » offers and FeedAsync accepts: the mushrooms only.
+    public bool OnMenu => ItemKey is null;
 }
 
 // Everything that is data rather than behaviour: species, foods, memorials.
@@ -86,6 +90,9 @@ public static class PlynlingCatalog
         new FoodInfo(PlynlingFood.Honey,    "Miel",       "du miel",        0, 0.05, 0.35, "prod.miel",    Score: 2),
         new FoodInfo(PlynlingFood.Eggs,     "Œufs",       "des œufs",       0, 0.50, 0.05, "prod.oeufs",   Score: 2),
     };
+
+    // The « Nourrir » select's foods, in Foods order.
+    public static IReadOnlyList<FoodInfo> MenuFoods => Foods.Where(f => f.OnMenu).ToList();
 
     public static SpeciesInfo Info(PlynlingSpecies species) => Species.First(s => s.Species == species);
     public static FoodInfo Info(PlynlingFood food) => Foods.First(f => f.Food == food);

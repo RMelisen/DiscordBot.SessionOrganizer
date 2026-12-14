@@ -109,7 +109,7 @@ public static class GardenCardChecks
             Expect(past.Any(t => t.Contains("Page 2/2")), "a page past the end shows the last one");
             var first = string.Join("\n", Texts(GardenCards.Build(twelve, Owner, "A", 0, Now)));
             var second = string.Join("\n", Texts(GardenCards.Build(twelve, Owner, "A", 1, Now)));
-            Expect(first.Contains("n°1") && first.Contains("n°6") && !first.Contains("n°7") && second.Contains("n°7") && second.Contains("n°12"),
+            Expect(first.Contains(" 1**") && first.Contains(" 6**") && !first.Contains(" 7**") && second.Contains(" 7**") && second.Contains(" 12**"),
                 "the pages split the plots by slot");
 
             // The overview is plain: no picture on the title or the plots, no « next level opens », no helpers.
@@ -143,8 +143,11 @@ public static class GardenCardChecks
             var sow = Selects(GardenCards.BuildPlot(mixed, sowPlot, Owner, "A", Now)).Single(s => s.CustomId == $"gdn:sow:{sowPlot.Id}");
             Expect(sow.Options.Select(o => o.Value).SequenceEqual(GardenCatalog.CropsFor(sowPlot.TypeKey, 20).Select(c => c.Key)), "the sow select lists CropsFor");
             var bigPlot = Garden(1, 20, 1, Fill.Growing, 0);
-            var bigText = string.Join("\n", Texts(GardenCards.BuildPlot(bigPlot, bigPlot.Plots[0], Owner, "A", Now)));
-            Expect(bigText.Contains(PebbleEconomy.Cailloux(GardenRules.EnlargePrice(GardenCatalog.Type(bigPlot.Plots[0].TypeKey)!, 2))), "a plot's card shows the next size's price");
+            var bigCard = GardenCards.BuildPlot(bigPlot, bigPlot.Plots[0], Owner, "A", Now);
+            var nextPrice = PebbleEconomy.Cailloux(GardenRules.EnlargePrice(GardenCatalog.Type(bigPlot.Plots[0].TypeKey)!, 2));
+            Expect(Buttons(bigCard).Any(b => b.Label == $"Agrandir - {nextPrice}"), "« Agrandir - price » carries the next size's price");
+            Expect(!string.Join("\n", Texts(bigCard)).Contains(nextPrice), "no price line in the plot card's text (it is on the button)");
+            Expect(GardenText.PlotName(GardenCatalog.Types[0], 3) == "Potager 3", "plots are named « Potager 3 »");
             var lastPage = GardenCards.BuildPlot(twelve, twelve.Plots[8], Owner, "A", Now);
             Expect(AllIds(lastPage).Contains($"gdn:page:{Owner}:1"), "« Retour » goes back to the plot's page");
 
@@ -152,8 +155,40 @@ public static class GardenCardChecks
             var fresh = Garden(1, 1, 1, Fill.Idle, 0);
             var freshText = string.Join("\n", Texts(GardenCards.Build(fresh, Owner, "Nouveau", 0, Now)));
             Expect(freshText.Contains("Niveau 1") && freshText.Contains("Potager"), "a new garden shows its level and its Potager");
-            Expect(Selects(GardenCards.BuildPlot(fresh, fresh.Plots[0], Owner, "Nouveau", Now)).Single(s => s.CustomId.StartsWith("gdn:sow:")).Options.Count == 2,
-                "a new garden can sow carotte and salade");
+            Expect(Selects(GardenCards.BuildPlot(fresh, fresh.Plots[0], Owner, "Nouveau", Now)).Single(s => s.CustomId.StartsWith("gdn:sow:")).Options.Count == 4,
+                "a new garden can sow carotte, salade, haricots and courgette");
+
+            // Units (9.1.0): the plot card says its area and the harvest in its unit, never « ×n ».
+            var carrots = Garden(1, 1, 1, Fill.Growing, 0);
+            var carrotPlot = carrots.Plots[0];
+            var carrotText = string.Join("\n", Texts(GardenCards.BuildPlot(carrots, carrotPlot, Owner, "A", Now)));
+            var carrotCrop = GardenCatalog.Product(carrotPlot.CropKey!)!;
+            Expect(carrotText.Contains(GardenText.AreaLabel(GardenCatalog.Type(carrotPlot.TypeKey)!, carrotPlot.Size))
+                   && carrotText.Contains(GardenText.Amount(carrotCrop, carrotPlot.Units)) && !carrotText.Contains($"×{carrotPlot.Units}"),
+                $"the plot card shows its area and the harvest in units ({carrotText})");
+            var carrotOverview = string.Join("\n", Texts(GardenCards.Build(carrots, Owner, "A", 0, Now)));
+            Expect(carrotOverview.Contains(GardenText.Amount(carrotCrop, carrotPlot.Units)) && !carrotOverview.Contains($"×{carrotPlot.Units}"), "the overview too");
+            // Every sow menu at level 20: every product reads within 100 characters, with its unit and price.
+            foreach (var type in GardenCatalog.Types)
+            {
+                var tv = Garden(1, 20, 6, Fill.Idle, 0);
+                var tp = tv.Plots[0];
+                tp.TypeKey = type.Key;
+                tp.Size = type.MaxSize;
+                var menu = Selects(GardenCards.BuildPlot(tv, tp, Owner, "A", Now)).Single(s => s.CustomId.StartsWith("gdn:sow:"));
+                Expect(menu.Options.Count == GardenCatalog.CropsFor(type.Key, 20).Count && menu.Options.Count <= 25, $"{type.Key}: the sow menu lists its crops, at most 25");
+                foreach (var (o, p) in menu.Options.Zip(GardenCatalog.CropsFor(type.Key, 20)))
+                    Expect(o.Description.Length <= 100 && o.Description.Contains(GardenText.Amount(p, GardenRules.Units(p, type, tp.Size))) && o.Description.Contains(GardenText.PriceLabel(p)),
+                        $"{type.Key} {p.Key}: « {o.Description} »");
+            }
+            Expect(GardenCatalog.CropsFor("champ", 20).Count == 22, "the Champ's menu holds 22 crops");
+            // Old data: an Élevage plot sown with œufs before they moved to the Basse-cour still draws.
+            var old = Garden(1, 20, 1, Fill.Growing, 0);
+            old.Plots[0].TypeKey = "elevage";
+            old.Plots[0].CropKey = "prod.oeufs";
+            old.Plots[0].Units = 2;
+            Expect(string.Join("\n", Texts(GardenCards.BuildPlot(old, old.Plots[0], Owner, "A", Now))).Contains(GardenText.Amount(GardenCatalog.Product("prod.oeufs")!, 2)),
+                "an old Élevage plot growing œufs still draws");
 
             // A neighbour on a plot's card: a growing plot with helps left offers the hand; anything else says why.
             var grow = Garden(4, 20, 1, Fill.Mixed, 1);
@@ -187,9 +222,23 @@ public static class GardenCardChecks
             // The two steps.
             var buy = GardenCards.BuildBuy(Owner, 20, 12);
             Shape("buy step", buy, ref worstCount);
-            Expect(Selects(buy).Single().CustomId == $"gdn:type:{Owner}:12" && Selects(buy).Single().Options.Count == GardenCatalog.Types.Count,
+            Expect(Selects(buy).Single().CustomId == $"gdn:pick:{Owner}:12:{GardenRules.PlotPrice(12)}" && Selects(buy).Single().Options.Count == GardenCatalog.Types.Count,
                 "the buy step lists every unlocked type");
-            Expect(Selects(GardenCards.BuildBuy(Owner, 1, 1)).Single().Options.Count == 1, "a level-1 garden can only buy a Potager");
+            Expect(Selects(GardenCards.BuildBuy(Owner, 1, 1)).Single().Options.Select(o => o.Value).SequenceEqual(new[] { "potager", "aromates" }),
+                "a level-1 garden can buy a Potager or a Jardin d'aromates");
+            var order = Selects(buy).Single().Options.Select(o => GardenCatalog.Type(o.Value)!.UnlockLevel).ToList();
+            Expect(order.SequenceEqual(order.OrderBy(l => l)), "the buy step lists types by opening level");
+            Expect(Selects(buy).Single().Options.All(o => o.Description.Length <= 100), "the buy step's descriptions fit 100");
+            // Never cut mid-word: every listed item is a whole crop name or « les cultures du X ».
+            var names = GardenCatalog.Products.Select(p => p.Name).Concat(GardenCatalog.Types.Select(t => $"les cultures du {t.Name}")).ToHashSet();
+            foreach (var lvl in new[] { 1, 4, 10, 20 })
+                foreach (var o in Selects(GardenCards.BuildBuy(Owner, lvl, 3)).Single().Options)
+                {
+                    var list = o.Description[(o.Description.IndexOf(": ") + 2)..].TrimEnd('.', '…');
+                    Expect(o.Description.Length <= 100 && list.Split(", ").All(names.Contains), $"level {lvl} {o.Value}: whole names only ({o.Description})");
+                }
+            var champ = Selects(buy).Single().Options.Single(o => o.Value == "champ").Description;
+            Expect(champ.Contains("les cultures du Potager") && champ.Contains("pomme de terre"), $"the Champ lists the Potager once, then its own crops ({champ})");
             Expect(Texts(buy).Any(t => t.Contains(PebbleEconomy.Cailloux(GardenRules.PlotPrice(12)))), "the buy step shows the price");
             Expect(Texts(buy).Any(t => t.StartsWith("## Nouvelle parcelle")), "the buy step's title has no emoji");
             var plot0 = twelve.Plots[0];
@@ -214,6 +263,11 @@ public static class GardenCardChecks
                         shapes.AddRange(AllIds(GardenCards.BuildPlot(view, p, Visitor, "A", Now)));
                     }
                 }
+            foreach (var id in AllIds(buy).Where(i => i.StartsWith("gdn:pick:")))
+            {
+                var parts = id.Split(':');
+                Expect(parts.Length == 5 && ulong.TryParse(parts[2], out _) && int.TryParse(parts[3], out _) && long.TryParse(parts[4], out _), $"id {id} has the shape gdn:pick:{{owner}}:{{plots}}:{{price}}");
+            }
             foreach (var id in shapes.Where(i => new[] { "gdn:page:", "gdn:type:", "gdn:growok:", "gdn:plot:", "gdn:help:", "gdn:grow:" }.Any(i.StartsWith)))
             {
                 var parts = id.Split(':');

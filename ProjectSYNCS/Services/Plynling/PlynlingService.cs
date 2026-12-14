@@ -10,7 +10,7 @@ public enum AdoptOutcome { Adopted, AlreadyHasOne }
 
 public enum CureOutcome { Cured, NoPlynling, Dead, NotSick }
 
-public enum CareOutcome { Done, NoPlynling, Dead, Frozen, Wasted, TooPoor, Asleep, Sulking, TooSoon, NotOwner, NotSick, AlreadyTreated, NoStock }
+public enum CareOutcome { Done, NoPlynling, Dead, Frozen, Wasted, TooPoor, Asleep, Sulking, TooSoon, NotOwner, NotSick, AlreadyTreated, NoStock, OffMenu }
 
 // The happy gift: cailloux, or an item instead — never both. Nothing when both are empty.
 public sealed record GiftResult(long Cailloux, ItemFind? Find)
@@ -176,6 +176,8 @@ public partial class PlynlingService
         var info = PlynlingCatalog.Info(food);
         var plynling = await GetByIdAsync(plynlingId, now);
         if (plynling is null) return new FeedResult(CareOutcome.NoPlynling, null, info.Price, 0);
+        // Garden produce is off the menu (9.1.0): a card drawn before still offers it; nothing is taken.
+        if (!info.OnMenu) return new FeedResult(CareOutcome.OffMenu, plynling, 0, 0);
 
         // The feeder's pantry first — one of that food for their own Plynling, two for someone
         // else's (the same « double » rule) — or else cailloux from their own wallet.

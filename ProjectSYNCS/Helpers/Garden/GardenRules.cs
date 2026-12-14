@@ -15,13 +15,17 @@ public static class GardenRules
     // Garden XP for helping someone else's plot, earned on a helper's first HelpXpPerDay helps of a
     // Paris day only: helps past that still cut the time but pay no XP, so helping every garden on
     // the server cannot rush the levels.
-    public const int HelpXp = 3;
+    public const int HelpXp = 15;
     public const int HelpXpPerDay = 5;
 
     // Cumulative XP to be at `level` (1-based): XpFor(1) == 0.
     public static long XpFor(int level) =>
-        level <= 1 ? 0 : (long)Math.Round(XpScale * Math.Pow(Math.Min(level, MaxLevel) - 1, XpExponent));
+        level <= 1 ? 0 : XpMultiplier * (long)Math.Round(XpScale * Math.Pow(Math.Min(level, MaxLevel) - 1, XpExponent));
 
+    // ×10 in 9.1.0 (with harvest and help XP ×5, the owner's call): finer steps, each level twice as
+    // slow as before. The multiplier applies after the rounding, so every threshold is exactly ten
+    // times the old one: stored XP was multiplied by 10 then (ScaleGardenXp) and nobody changed level.
+    private const long XpMultiplier = 10;
     private const double XpScale = 2.5;
     private const double XpExponent = 2.5;
 
@@ -32,13 +36,20 @@ public static class GardenRules
         return level;
     }
 
-    // Units at sowing: base units × the type's yield × a size factor (+50 % per size step), never
-    // under 1; halves round to even (banker's: 4.5 gives 4, 7.5 gives 8), as the simulation was tuned with. `size` runs from 1 to the type's MaxSize (clamped).
+    // Units at sowing: base units × a size factor (+50 % per size step) × the type's YieldFactor when
+    // the crop is a guest there (its home, Types[0], is another type: a carrot in a Champ), never under 1;
+    // halves round to even (banker's: 4.5 gives 4, 7.5 gives 8). `size` runs from 1 to the type's MaxSize (clamped).
     public static int Units(Product p, PlotType t, int size)
     {
         var s = Math.Clamp(size, 1, t.MaxSize);
-        return Math.Max(1, (int)Math.Round(p.BaseUnits * t.YieldFactor * (1 + 0.5 * (s - 1))));
+        var guest = p.Types[0] == t.Key ? 1.0 : t.YieldFactor;
+        return Math.Max(1, (int)Math.Round(p.BaseUnits * guest * SizeFactor(s)));
     }
+
+    // The area of a plot of this size, in the type's AreaUnit: it grows with the harvest (+50 % a step).
+    public static double Area(PlotType t, int size) => t.AreaOne * SizeFactor(Math.Clamp(size, 1, t.MaxSize));
+
+    private static double SizeFactor(int size) => 1 + 0.5 * (size - 1);
 
     public static DateTimeOffset ReadyAt(Product p, DateTimeOffset sownAt) => sownAt.AddHours(p.GrowHours);
 
@@ -52,18 +63,26 @@ public static class GardenRules
 
     public static bool IsReady(DateTimeOffset? readyAt, DateTimeOffset now) => readyAt is { } r && r <= now;
 
-    // The price of the next plot for someone who owns `plotsOwned` (1 = just the free one): the same for
-    // every plot, the owner's figure, like the enlargements. Not tuned by the simulation.
-    public static long PlotPrice(int plotsOwned) => FlatPlotPrice;
+    // The price of the next plot for someone who owns `plotsOwned` (1 = just the free one): 2,560 for the
+    // second, then half again for each one after, rounded to tens (9.1.0, the owner's pick over a plot cap:
+    // with a flat price plots paid back in a month and a player bought them without end). The exponent
+    // stops at MaxPricedPlots so the price never overflows.
+    public static long PlotPrice(int plotsOwned)
+    {
+        var n = Math.Clamp(plotsOwned, 1, MaxPricedPlots);
+        return (long)Math.Round(SecondPlotPrice * Math.Pow(PlotPriceGrowth, n - 1) / 10) * 10;
+    }
 
-    public const long FlatPlotPrice = 2560;
+    public const long SecondPlotPrice = 2560;
+    public const double PlotPriceGrowth = 1.5;
+    private const int MaxPricedPlots = 80;
 
-    // The price of enlarging a plot up to `toSize` (2..MaxSize, clamped): the same for every type,
-    // the owner's figures. A late-game sink: the first step costs what the 12th plot or so does.
+    // The price of enlarging a plot up to `toSize` (2..MaxSize, clamped): the same for every type. Sizes
+    // 2–4 are the owner's figures (8.35.0); 5 and 6 (9.1.0) keep doubling. A late-game sink.
     public static long EnlargePrice(PlotType t, int toSize) =>
         EnlargePrices[Math.Clamp(toSize, 2, Math.Min(t.MaxSize, EnlargePrices.Length + 1)) - 2];
 
-    private static readonly long[] EnlargePrices = { 2560, 10240, 20480 };
+    private static readonly long[] EnlargePrices = { 2560, 10240, 20480, 40960, 81920 };
 
     // The type and product keys that open at exactly this level (types first).
     public static IReadOnlyList<string> UnlocksAt(int level) =>

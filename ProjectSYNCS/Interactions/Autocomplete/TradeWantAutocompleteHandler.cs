@@ -31,7 +31,7 @@ public sealed class TradeWantAutocompleteHandler : AutocompleteHandler
         await using var scope = services.CreateAsyncScope();
         var inventory = scope.ServiceProvider.GetRequiredService<InventoryService>();
         var mine = (await inventory.GetAllAsync(context.Guild.Id, context.User.Id)).ToDictionary(i => i.Key, i => i.Quantity);
-        string Mine(ItemInfo i) => $" · tu en as {mine.GetValueOrDefault(i.Key)}";
+        string Mine(ItemInfo i) => $" · tu en as {ItemCatalog.CountLabel(i, mine.GetValueOrDefault(i.Key))}";
 
         var userOption = interaction.Data.Options.FirstOrDefault(o => o.Name == "user")?.Value?.ToString();
         if (!ulong.TryParse(userOption, out var userId))
@@ -50,7 +50,7 @@ public sealed class TradeWantAutocompleteHandler : AutocompleteHandler
             .OrderBy(x => x.Info!.Kind).ThenBy(x => x.Info!.Name, french)
             .Take(MaxSuggestions)
             .Select(x => new AutocompleteResult(
-                TradeAutocomplete.Clamp($"{ItemCatalog.TextEmoji(x.Info!)}{ItemCatalog.ClearName(x.Info!)} ×{x.Row.Quantity}{Mine(x.Info!)}"),
+                TradeAutocomplete.Clamp($"{ItemCatalog.HeldLine(x.Info!, x.Row.Quantity)}{Mine(x.Info!)}"),
                 x.Info!.Key)));
     }
 }

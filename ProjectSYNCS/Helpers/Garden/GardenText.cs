@@ -15,8 +15,28 @@ public static class GardenText
     /// <summary>« 🥕 carotte »: the picture and the name.</summary>
     public static string ProductLabel(Product p) => $"{ProductEmoji(p)} {p.Name}";
 
-    /// <summary>« Potager n°2 », without a picture.</summary>
-    public static string PlotName(PlotType type, int slot) => $"{type.Name} n°{slot}";
+    /// <summary>« Potager 2 », without a picture.</summary>
+    public static string PlotName(PlotType type, int slot) => $"{type.Name} {slot}";
+
+    /// <summary>
+    /// An amount of a product in its unit: « 16 kg de carottes », « 1 pot de miel », « 20 boîtes d'œufs »,
+    /// and for a piece the noun itself: « 1 salade », « 24 salades ». Numbers grouped like every number she prints.
+    /// </summary>
+    public static string Amount(Product p, long n)
+    {
+        var number = LevelCardUi.Xp(n);
+        if (p.Unit.IsPiece) return n == 1 ? $"1 {p.Name}" : $"{number} {p.Noun}";
+        return $"{number} {(n == 1 ? p.Unit.One : p.Unit.Many)} {p.Noun}";
+    }
+
+    /// <summary>The price of one unit: « 1 caillou le kg », « 12 cailloux pièce ».</summary>
+    public static string PriceLabel(Product p) => $"{PebbleEconomy.Cailloux(p.Price)} {p.Unit.Per}";
+
+    /// <summary>A plot's area at this size: « 4 m² », « 1,5 m² », « 7 arbres ».</summary>
+    public static string AreaLabel(PlotType type, int size) =>
+        $"{GardenRules.Area(type, size).ToString("0.#", Fr)} {type.AreaUnit}";
+
+    private static readonly System.Globalization.CultureInfo Fr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
 
     /// <summary>The XP line of the heading: « Niveau 3 · 48/73 XP », or the top level.</summary>
     public static string LevelLine(long xp)
@@ -35,7 +55,7 @@ public static class GardenText
         GardenOutcome.Locked => "Ton potager n'a pas encore le niveau pour ça. Récolte encore un peu.",
         GardenOutcome.WrongType => "Ça ne pousse pas dans cette parcelle.",
         GardenOutcome.Busy => "Il y a déjà quelque chose en terre, ici.",
-        GardenOutcome.NotReady => "Ce n'est pas encore mûr. Une carotte ne se presse pas.",
+        GardenOutcome.NotReady => "Ce n'est pas encore mûr. Hmpf. " + Emotes.SyncsSulk,   // she pouts (the owner's call)
         GardenOutcome.Idle => "Il n'y a rien en terre, ici.",
         GardenOutcome.TooPoor => "Tu n'as pas assez de cailloux pour ça.",
         GardenOutcome.MaxSize => "Cette parcelle a déjà sa taille maximale.",
@@ -59,7 +79,8 @@ public static class GardenText
 
     public const string BuyIntro = "Une nouvelle parcelle coûte {0}. Quelle sorte de terrain ?";
 
-    public const string GrowIntro = "Agrandir {0}, de la taille {1} à la taille {2}, coûte {3}. Ce qui est déjà en terre garde sa récolte ; les suivantes seront plus grosses.";
+    // `{0}` the plot, `{1}` and `{2}` its area now and after (« 4 m² », « 6 m² »), `{3}` the price.
+    public const string GrowIntro = "Agrandir {0}, de {1} à {2}, coûte {3}. Ce qui est déjà en terre garde sa récolte ; les suivantes seront plus grosses.";
 
     public const string NothingToHelp = "Rien à aider sur cette parcelle pour l'instant : la terre est vide, c'est déjà mûr, ou elle a eu tous ses coups de main.";
 
@@ -68,7 +89,7 @@ public static class GardenText
 
     public const string OverviewHintVisitor = "Ouvre une parcelle pour donner un coup de main.";
 
-    // `{0}` is what came in (« 🥕 carotte ×2, 🥬 salade ×1 »).
+    // `{0}` is what came in (« 🥕 16 kg de carottes, 🥬 24 salades »).
     public static readonly string[] HarvestLines =
     {
         "Récolte rentrée : {0}. Je note tout, évidemment.",
@@ -109,13 +130,13 @@ public static class GardenText
         "Niveau {1} pour {0} ! Je suis presque fière.",
     };
 
-    /// <summary>The harvested crops as « 🥕 carotte ×2, 🥬 salade ×1 », a crop once however many plots gave it.</summary>
+    /// <summary>The harvested crops as « 🥕 24 kg de carottes, 🥬 24 salades », a crop once however many plots gave it.</summary>
     public static string Harvested(IEnumerable<HarvestLine> lines) =>
         string.Join(", ", lines
             .GroupBy(l => l.ProductKey)
             .Select(g => (Product: GardenCatalog.Product(g.Key), Units: g.Sum(l => l.Units)))
             .Where(x => x.Product is not null)
-            .Select(x => $"{ProductLabel(x.Product!)} ×{x.Units}"));
+            .Select(x => $"{ProductEmoji(x.Product!)} {Amount(x.Product!, x.Units)}"));
 
     /// <summary>A person's name as shown inside a line: hostile text is escaped.</summary>
     public static string Safe(string name) => Format.Sanitize(name);

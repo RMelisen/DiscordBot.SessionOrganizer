@@ -683,20 +683,23 @@ Everyone starts with a free **Potager** plot; a plot grows one crop at a time, f
 picked when sowing. Nothing ticks and nothing withers: a ready harvest waits as long as it must, and the
 quantity is fixed at sowing.
 
-- **Plots and levels:** six plot types (Potager, Champ, Verger, Élevage, Rucher, Pêcherie) opened by
-  garden level (1 to 20, from harvest and helping XP). The Champ also grows the Potager's crops. Plots
-  are bought with cailloux (2,560 each) and enlarged for bigger harvests (2,560, 10,240 then 20,480
-  cailloux, any type).
+- **Plots and levels:** ten plot types (Potager, Jardin d'aromates, Basse-cour, Champ, Parterre de
+  fleurs, Verger, Rucher, Vigne, Élevage, Pêcherie) opened by garden level (1 to 20, from harvest and
+  helping XP); Verger and Rucher open together, as do Élevage and Pêcherie. The Champ also grows the
+  Potager's crops. Each type has a real area (m², ares, trees, hives…). Plots are bought with cailloux,
+  each half again the last (2,560 for the second, then 3,840, 5,760…), and enlarged up to size 6 for
+  bigger harvests (2,560, 10,240, 20,480, 40,960 then 81,920 cailloux, any type; size 6 yields ×3.5).
 - **Neighbours:** from a plot's card on someone else's garden (or a garden card its owner posted, where
   the plot's card opens privately), one help per garden per
   Paris day on a growing crop cuts 10 % of its remaining time; a crop takes at most three. A helper's
   first five helps of the day earn garden XP; every help counts for the **Bon voisin** badge
   (5/25/75/200/500).
-- **Produce** (24 crops: vegetables, grain, fruit, eggs and meat, honey, fish) lands in the inventory's
-  « Récoltes » page, sells at its own price and trades like any item. Carotte, Pomme, Miel and Œufs
-  also feed Plynlings, from the pantry only.
-- The garden gives no member XP and no Plynling score, and its income stays a fraction of `/work` and
-  `/daily`.
+- **Produce** (64 crops: vegetables, herbs, poultry, grain, flowers, fruit, honey, grapes, meat and
+  milk, fish) is counted in real units (« 16 kg de carottes », « 20 boîtes d'œufs ») and lands in the
+  inventory's « Récoltes » page; it sells at its own price per unit, set per type, and trades like any
+  item. Plynlings do not eat it.
+- The garden gives no member XP and no Plynling score. It earns about what `/work` does at first and
+  several times more after months; plots getting dearer keep it slow.
 
 ### Arcade
 

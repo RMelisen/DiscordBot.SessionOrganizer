@@ -55,8 +55,8 @@ public sealed class InventoryItemAutocompleteHandler : AutocompleteHandler
             .Take(MaxSuggestions)
             .Select(x =>
             {
-                var line = $"{ItemCatalog.TextEmoji(x.Info!)}{ItemCatalog.ClearName(x.Info!)} ×{x.Row.Quantity}";
-                if (theirs is not null) line += $" · {otherName} en a {theirs.GetValueOrDefault(x.Info!.Key)}";
+                var line = ItemCatalog.HeldLine(x.Info!, x.Row.Quantity);
+                if (theirs is not null) line += $" · {otherName} en a {ItemCatalog.CountLabel(x.Info!, theirs.GetValueOrDefault(x.Info!.Key))}";
                 return new AutocompleteResult(TradeAutocomplete.Clamp(line), x.Info!.Key);
             });
         return AutocompletionResult.FromSuccess(results);

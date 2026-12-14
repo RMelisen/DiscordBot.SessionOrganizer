@@ -256,6 +256,7 @@ public static class GardenChecks
             Expect(db.Dashboard().GetValueOrDefault(EconomyLog.SpendGarden) == GardenRules.PlotPrice(1), "logged");
 
             var plot = r1.View!.Plots[0].Id;
+            db.Fund(A, GardenRules.EnlargePrice(potager, 2) - 1);
             Expect((await db.Do(s => s.EnlargeAsync(Guild, A, plot, 2, t0))).Outcome == GardenOutcome.TooPoor && db.Plot(plot).Size == 1, "enlarging too poor charges nothing");
             db.Fund(A, 1_000_000);
             for (var size = 2; size <= potager.MaxSize; size++)
@@ -276,6 +277,10 @@ public static class GardenChecks
             var staleBuy = await db.Do(s => s.BuyAsync(Guild, A, "potager", 2, t0));   // three plots now
             Expect(staleBuy.Outcome == GardenOutcome.Stale && db.Balance(A) == afterFirst && db.New().GardenPlots.Count(p => p.UserId == A) == 3,
                 "a buy at a stale plot count is Stale, nothing charged");
+            // The step also pins the price it showed: a card drawn before a price change is Stale too.
+            var wrongPrice = await db.Do(s => s.BuyAsync(Guild, A, "potager", 3, t0, expectedPrice: GardenRules.PlotPrice(3) - 10));
+            Expect(wrongPrice.Outcome == GardenOutcome.Stale && db.Balance(A) == afterFirst && db.New().GardenPlots.Count(p => p.UserId == A) == 3,
+                "a buy at a price no longer the next one is Stale, nothing charged");
         }
 
         // Help XP: a helper's first HelpXpPerDay helps of a Paris day pay XP, across gardens; later ones
@@ -401,9 +406,17 @@ public static class GardenChecks
         Expect(ItemCatalog.Shop.All(s => s.Item.Kind != ItemKind.Produce), "produce is never in the shop");
         Expect(ItemCatalog.Collectibles.All(i => i.Kind == ItemKind.Collectible), "produce is not a collectible");
 
-        var clear = ItemCatalog.Produce.Select(ItemCatalog.ClearName).ToHashSet();
-        Expect(ItemCatalog.All.Where(i => i.Kind != ItemKind.Produce).All(i => !clear.Contains(ItemCatalog.ClearName(i))), "no produce shares a printed name with another item");
+        // Case ignored: « tulipe » and the « Tulipe » accessory read the same in a picker.
+        var clear = ItemCatalog.Produce.Select(ItemCatalog.ClearName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var clashes = ItemCatalog.All.Where(i => i.Kind != ItemKind.Produce && clear.Contains(ItemCatalog.ClearName(i))).Select(i => i.Key).ToList();
+        Expect(clashes.Count == 0, $"no produce shares a printed name with another item, case ignored: {string.Join(", ", clashes)}");
         Expect(clear.Count == GardenCatalog.Products.Count, "produce names are distinct");
+        // A whole harvest at size 6 goes in one /inventory sell, give or trade (9.1.0: harvests run to hundreds).
+        var biggest = GardenCatalog.Products.Max(p => GardenRules.Units(p, GardenCatalog.Type(p.Types[0])!, 6));
+        var quantityCaps = typeof(ProjectSYNCS.Commands.InventoryModule).GetMethods()
+            .SelectMany(m => m.GetParameters()).Where(p => p.Name is "quantity" or "giveQuantity" or "wantQuantity")
+            .Select(p => p.GetCustomAttributes(typeof(Discord.Interactions.MaxValueAttribute), false).Cast<Discord.Interactions.MaxValueAttribute>().Single().Value).ToList();
+        Expect(quantityCaps.Count == 4 && quantityCaps.All(c => c >= biggest), $"sell, give and trade take a whole size-6 harvest ({biggest}): caps {string.Join(", ", quantityCaps)}");
         // No drawn icons for now: a product shows its catalogue emoji, and its old pr_ emoji is stale.
         Expect(GardenCatalog.Products.All(p => ItemEmojis.EmojiName(p.Key) is null), "products have no emoji name");
         Expect(GardenCatalog.Products.All(p => GardenText.ProductEmoji(p) == p.Emoji && p.Emoji.Length > 0), "products show their catalogue emoji");
@@ -486,20 +499,35 @@ public static class GardenChecks
         Expect(empty.Fields.Length == 0 && empty.Description.Contains("Aucune récolte"), "an empty page says so plainly");
     }
 
-    // Append-only: a stored key never moves nor goes; new ones go at the end of their type.
-    private static readonly (string Type, string[] Keys)[] Pinned =
+    // Append-only: a stored key never moves nor goes; new ones go at the end of the catalogue.
+    private static readonly string[] OldKeys =
     {
-        ("potager", new[] { "prod.carotte", "prod.salade", "prod.poireau", "prod.tomate", "prod.potiron" }),
-        ("champ", new[] { "prod.ble", "prod.orge", "prod.lin", "prod.sarrasin", "prod.riz" }),
-        ("verger", new[] { "prod.pomme", "prod.poire", "prod.prune", "prod.noix" }),
-        ("elevage", new[] { "prod.oeufs", "prod.lait", "prod.poulet", "prod.porc" }),
-        ("rucher", new[] { "prod.miel", "prod.cire" }),
-        ("pecherie", new[] { "prod.poisson", "prod.ecrevisses", "prod.crevettes", "prod.huitres" }),
+        "prod.carotte", "prod.salade", "prod.poireau", "prod.tomate", "prod.potiron",
+        "prod.ble", "prod.orge", "prod.lin", "prod.sarrasin", "prod.riz",
+        "prod.pomme", "prod.poire", "prod.prune", "prod.noix",
+        "prod.oeufs", "prod.lait", "prod.poulet", "prod.porc",
+        "prod.miel", "prod.cire",
+        "prod.poisson", "prod.ecrevisses", "prod.crevettes", "prod.huitres",
     };
+
+    private static Product Get(string key) => GardenCatalog.Product(key)!;
+    private static PlotType TypeOf(string key) => GardenCatalog.Type(key)!;
 
     public static void Catalog()
     {
-        Expect(GardenCatalog.Types.Select(t => t.Key).SequenceEqual(new[] { "potager", "champ", "verger", "elevage", "rucher", "pecherie" }), "the six types, in order");
+        Expect(GardenCatalog.Types.Select(t => t.Key).SequenceEqual(new[] { "potager", "champ", "verger", "elevage", "rucher", "pecherie", "aromates", "bassecour", "parterre", "vigne" }), "the ten types, appended");
+        Expect(GardenCatalog.Products.Count == 64, $"64 products ({GardenCatalog.Products.Count})");
+        Expect(GardenCatalog.Products.Take(24).Select(p => p.Key).SequenceEqual(OldKeys), "the 24 old keys keep their order");
+        Expect(GardenRules.Units(Get("prod.carotte"), TypeOf("potager"), 1) == 16 && GardenRules.Units(Get("prod.carotte"), TypeOf("champ"), 1) == 24, "16 kg at home, ×1.5 in a Champ");
+        Expect(GardenRules.Units(Get("prod.ble"), TypeOf("champ"), 1) == 16, "a Champ crop at home is not multiplied");
+        Expect(GardenRules.Area(TypeOf("aromates"), 2) == 1.5 && GardenRules.Area(TypeOf("potager"), 6) == 14, "areas follow the +50 % steps");
+        Expect(GardenCatalog.CropsFor("champ", 20).Count == 22 && GardenCatalog.Types.All(t => GardenCatalog.CropsFor(t.Key, 20).Count <= 25), "every sow menu fits 25");
+        Expect(GardenCatalog.CropsFor("potager", 1).Count == 4 && GardenCatalog.CropsFor("aromates", 1).Count == 2, "six crops at level 1");
+        Expect(Get("prod.oeufs").Types.SequenceEqual(new[] { "bassecour" }) && Get("prod.poulet").Types.SequenceEqual(new[] { "bassecour" }), "œufs and poulet moved to the Basse-cour");
+        var emojis = GardenCatalog.Products.Where(p => p.Emoji != "🌰").Select(p => p.Emoji).ToList();
+        Expect(emojis.Distinct().Count() == emojis.Count && GardenCatalog.Products.Count(p => p.Emoji == "🌰") == 2, "one emoji per product but the two nuts");
+        Expect(ItemCatalog.ByKey("col.cerise")!.Name == "Cerise sauvage" && ItemCatalog.ByKey("col.chataigne")!.Name == "Châtaigne sauvage", "the foraged cherry and chestnut are « sauvage »");
+        Expect(GardenCatalog.Types.Where(t => t.Key != "champ").All(t => t.YieldFactor == 1.0) && TypeOf("champ").YieldFactor == 1.5, "only the Champ multiplies a guest crop");
         Expect(GardenCatalog.Type("potager")!.UnlockLevel == 1, "the starter is open at level 1");
         Expect(GardenCatalog.StarterType == "potager", "the starter type");
         Expect(GardenCatalog.Type("nope") is null && GardenCatalog.Product("prod.nope") is null, "unknown keys give null");
@@ -510,23 +538,14 @@ public static class GardenChecks
         Expect(new[] { "prod.ble", "prod.orge", "prod.lin", "prod.sarrasin", "prod.riz" }.All(k => !GardenCatalog.Product(k)!.Types.Contains("potager")), "never the other way round");
         Expect(GardenCatalog.Products.All(p => p.GrowHours is >= 8 and <= 120), "8 h to 120 h");
         Expect(Enumerable.Range(2, GardenRules.MaxLevel - 1).All(l => GardenRules.UnlocksAt(l).Count > 0), "every level unlocks something");
-        Expect(GardenCatalog.CropsFor("potager", 1).Count >= 2, "a choice from the first day");
         Expect(GardenCatalog.Products.All(p => p.Price > 0 && p.BaseUnits > 0 && p.Xp > 0), "positive numbers");
-        Expect(GardenCatalog.Products.Count is >= 22 and <= 26, "about two dozen products");
-        Expect(GardenCatalog.Type("champ")!.YieldFactor > GardenCatalog.Type("potager")!.YieldFactor, "a carrot gives more in a Champ");
-
-        foreach (var (type, keys) in Pinned)
-        {
-            var actual = GardenCatalog.Products.Where(p => p.Types[0] == type).Select(p => p.Key).ToArray();
-            Expect(actual.SequenceEqual(keys), $"{type}: pinned keys and order");
-        }
+        Expect(GardenCatalog.Products.All(p => p.Unit is not null && p.Noun.Length > 0), "every product has a unit and its words");
 
         // Unlocks: types and products by level 15 / 20, a product never before its type.
         Expect(GardenCatalog.Types.All(t => t.UnlockLevel <= 15), "every type open by level 15");
         Expect(GardenCatalog.Products.All(p => p.UnlockLevel <= GardenRules.MaxLevel), "every product open by level 20");
         Expect(GardenCatalog.Products.All(p => p.Types.Any(t => GardenCatalog.Type(t)!.UnlockLevel <= p.UnlockLevel)), "no crop before a type that grows it");
-        Expect(GardenCatalog.Types.Zip(GardenCatalog.Types.Skip(1)).All(z => z.First.UnlockLevel < z.Second.UnlockLevel), "types open in order");
-        Expect(GardenCatalog.Types.All(t => t.MaxSize >= 2 && t.YieldFactor > 0), "every type can be enlarged");
+        Expect(GardenCatalog.Types.All(t => t.MaxSize >= 2 && t.YieldFactor > 0 && t.AreaOne > 0 && t.AreaUnit.Length > 0), "every type can be enlarged and has an area");
 
         // Long crops pay slightly less per hour than short ones, per run more.
         var short8 = GardenCatalog.Products.Where(p => p.GrowHours <= 12).ToList();
@@ -547,13 +566,53 @@ public static class GardenChecks
         Expect(GardenRules.LevelFor(0) == 1 && GardenRules.LevelFor(GardenRules.XpFor(GardenRules.MaxLevel)) == GardenRules.MaxLevel, "level bounds");
         Expect(GardenRules.LevelFor(long.MaxValue / 2) == GardenRules.MaxLevel, "capped");
         Expect(GardenRules.XpFor(1) == 0, "level 1 costs nothing");
+        // ScaleGardenXp multiplied stored XP by 10: every threshold must be exactly ten times the 9.0.0 one,
+        // or someone sitting on a threshold loses a level.
+        Expect(Enumerable.Range(2, GardenRules.MaxLevel - 1).All(l => GardenRules.XpFor(l) == 10 * (long)Math.Round(2.5 * Math.Pow(l - 1, 2.5))),
+            "every level threshold is ten times the 9.0.0 one (ScaleGardenXp)");
+        Expect(GardenRules.HelpXp == 15 && GardenCatalog.Product("prod.carotte")!.Xp == 5, "harvest and help XP are five times the 9.0.0 values");
         Expect(Enumerable.Range(1, GardenRules.MaxLevel - 1).All(l => GardenRules.XpFor(l + 1) > GardenRules.XpFor(l)), "XP strictly rising");
         Expect(Enumerable.Range(1, GardenRules.MaxLevel).All(l => GardenRules.LevelFor(GardenRules.XpFor(l)) == l && (l == 1 || GardenRules.LevelFor(GardenRules.XpFor(l) - 1) == l - 1)), "LevelFor inverts XpFor");
-        Expect(Enumerable.Range(1, 30).All(n => GardenRules.PlotPrice(n) == 2560), "every new plot costs 2 560 (the owner's figure)");
+        // 9.1.0: each new plot costs half again the one before (the owner chose a rising price over a cap).
+        Expect(new[] { 1, 2, 3, 4, 5 }.Select(GardenRules.PlotPrice).SequenceEqual(new[] { 2560L, 3840, 5760, 8640, 12960 }),
+            "the second plot costs 2 560, then each new plot half again the last");
+        Expect(Enumerable.Range(1, 60).All(n => GardenRules.PlotPrice(n + 1) > GardenRules.PlotPrice(n) && GardenRules.PlotPrice(n) % 10 == 0),
+            "every new plot dearer than the last, in round tens");
+        Expect(GardenRules.PlotPrice(0) == 2560 && GardenRules.PlotPrice(10_000) > 0 && GardenRules.PlotPrice(10_000) == GardenRules.PlotPrice(1_000),
+            "no overflow however many plots, and none cheaper than the second");
         Expect(GardenCatalog.Types.All(t => Enumerable.Range(1, t.MaxSize).All(s => GardenRules.Units(GardenCatalog.CropsFor(t.Key, GardenRules.MaxLevel)[0], t, s) >= 1)), "never zero units");
         Expect(GardenCatalog.Types.All(t => Enumerable.Range(2, t.MaxSize - 2).All(s => GardenRules.EnlargePrice(t, s + 1) > GardenRules.EnlargePrice(t, s))), "each enlargement dearer");
-        Expect(GardenCatalog.Types.All(t => t.MaxSize == 4 && GardenRules.EnlargePrice(t, 2) == 2560 && GardenRules.EnlargePrice(t, 3) == 10240 && GardenRules.EnlargePrice(t, 4) == 20480),
-            "enlarging costs 2 560, 10 240, 20 480 on every type (the owner's figures)");
+        var prices = new[] { 2560L, 10240, 20480, 40960, 81920 };
+        Expect(GardenCatalog.Types.All(t => t.MaxSize == 6 && Enumerable.Range(2, 5).All(s => GardenRules.EnlargePrice(t, s) == prices[s - 2])),
+            "size 6; enlarging costs 2 560, 10 240, 20 480, 40 960, 81 920 on every type");
+
+        // Units in French (9.1.0).
+        Expect(GardenText.Amount(Get("prod.carotte"), 16) == "16 kg de carottes" && GardenText.Amount(Get("prod.carotte"), 1) == "1 kg de carottes", "kg");
+        Expect(GardenText.Amount(Get("prod.salade"), 1) == "1 salade" && GardenText.Amount(Get("prod.salade"), 24) == "24 salades", "pieces");
+        Expect(GardenText.Amount(Get("prod.oeufs"), 20) == "20 boîtes d'œufs" && GardenText.Amount(Get("prod.miel"), 1) == "1 pot de miel", "units, elision");
+        Expect(GardenText.Amount(Get("prod.riz"), 1260) == $"{LevelCardUi.Xp(1260)} kg de riz", "thousands are grouped like every number she prints");
+        Expect(GardenText.PriceLabel(Get("prod.carotte")) == "1 caillou le kg" && GardenText.PriceLabel(Get("prod.potiron")) == "12 cailloux pièce", "price per unit");
+        Expect(GardenText.AreaLabel(TypeOf("aromates"), 2) == "1,5 m²" && GardenText.AreaLabel(TypeOf("verger"), 6) == "7 arbres" && GardenText.AreaLabel(TypeOf("potager"), 1) == "4 m²", "areas");
+        Expect(GardenCatalog.Products.All(p => GardenText.Amount(p, 2).StartsWith("2 ") && !GardenText.Amount(p, 2).Contains("  ")), "every product reads");
+        Expect(GardenText.Harvested(new[] { new HarvestLine("prod.carotte", 16, 5), new HarvestLine("prod.carotte", 8, 5) }) == "🥕 24 kg de carottes", "a harvest line sums and reads in units");
+        var bag = ItemCatalog.ByKey("prod.oeufs")!;
+        Expect(ItemCatalog.Amount(bag, 3) == "🥚 3 boîtes d'œufs" && ItemCatalog.Amount(ItemCatalog.ByKey("col.galet")!, 3) == "🪨 Galet ×3", "items: produce in units, the rest ×n");
+        // Review minors (9.1.0): pickers and the trade's holdings count produce in its unit.
+        var carotteItem = ItemCatalog.ByKey("prod.carotte")!;
+        var galet = ItemCatalog.ByKey("col.galet")!;
+        Expect(ItemCatalog.CountLabel(carotteItem, 16) == "16 kg" && ItemCatalog.CountLabel(bag, 1) == "1 boîte" && ItemCatalog.CountLabel(ItemCatalog.ByKey("prod.salade")!, 24) == "24"
+            && ItemCatalog.CountLabel(galet, 3) == "3" && ItemCatalog.CountLabel(carotteItem, 1260) == $"{LevelCardUi.Xp(1260)} kg", "a count: the unit for produce, a bare number otherwise");
+        Expect(ItemCatalog.HeldLine(carotteItem, 16) == "🥕 carotte · 16 kg" && ItemCatalog.HeldLine(ItemCatalog.ByKey("prod.salade")!, 24) == "🥬 salade ×24"
+            && ItemCatalog.HeldLine(galet, 3) == "🪨 Galet ×3", "a picker line: produce in its unit, pieces and the rest ×n");
+        Expect(PlynlingText.TradeHolding(carotteItem, 1, 16, 2, 0).Contains("**16 kg**") && PlynlingText.TradeHolding(galet, 1, 3, 2, 0).Contains("**3**"), "trade holdings in units");
+        // A long field goes on in more fields, every line kept, in order, none past the cap.
+        var many = Enumerable.Range(0, 120).Select(i => $"ligne {i} " + new string('x', 30)).ToList();
+        var chunks = FieldChunks.Split(many, 1024);
+        Expect(chunks.Count > 1 && chunks.All(c => c.Length <= 1024) && string.Join("\n", chunks) == string.Join("\n", many), "a long field splits at 1024, nothing lost");
+        Expect(FieldChunks.Split(new[] { "a", "b" }, 1024).SequenceEqual(new[] { "a\nb" }), "a short field stays one");
+        // Sow menus read by level (stable: catalogue order within a level).
+        Expect(GardenCatalog.Types.All(t => GardenCatalog.CropsFor(t.Key, 20).Select(p => p.UnlockLevel).SequenceEqual(GardenCatalog.CropsFor(t.Key, 20).Select(p => p.UnlockLevel).OrderBy(l => l))),
+            "every sow menu lists crops by level");
 
         var potager = GardenCatalog.Type("potager")!;
         var carotte = GardenCatalog.Product("prod.carotte")!;

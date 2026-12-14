@@ -3,15 +3,19 @@
 `/garden view [user]` (`GardenModule`, guild-only, public), `GardenService`, `GardenComponentHandler`
 (`gdn:` verbs), the `prod.*` items, the `voisin` badge. Design and why: `docs/superpowers/specs/
 2026-12-07-garden-design.md`. Read `economy.md` (and `economy/inventory.md`, *Produce*) before touching
-selling or the dashboard, `plynling.md` (*The card and care*) for the garden foods, `xp.md` for badges.
+selling or the dashboard, `plynling.md` (*The card and care*) for the retired garden foods, `xp.md` for
+badges. The 9.1.0 rework (units, ten types, paired unlocks, prices per type):
+`docs/superpowers/specs/2026-12-14-garden-units-design.md`.
 
 ## What it is for, and what it must never become
 
 A personal garden per (guild, user) that brings people back **without being a chore**. Sow, wait,
 collect. **No watering, no upkeep, no streak, no "ready" DM, no loop.** Nothing is produced in under
-8 hours, a ready harvest waits forever, nothing withers. It stays a fraction of `/work` + `/daily`,
-and a new plot takes weeks to pay back. The garden belongs to the person and survives every
-Plynling death; **the Plynling plays no part** beyond eating four of its crops.
+8 hours, a ready harvest waits forever, nothing withers. Early on it earns about what `/work` does;
+after months it earns several times more, a long-term reward kept in check by **plots that get dearer
+one after another** and by the big enlargements. A new plot takes weeks to pay back. The garden belongs
+to the person and survives every Plynling death; **the Plynling plays no part** (since 9.1.0 it eats
+none of the produce: the four garden foods are off its menu).
 
 ## Rules a maintainer must not break
 
@@ -22,11 +26,26 @@ Plynling death; **the Plynling plays no part** beyond eating four of its crops.
 - **Units and `ReadyAt` are fixed at sowing.** Enlarging a plot or retuning a number changes the
   *next* sowing only, never one in the ground. `GardenPlot.Sowing` (+1 per sow) separates one
   production from the next: helps and "who helped" read `(PlotId, Sowing)`.
+- **A harvest is in real units, at kitchen-garden scale** (9.1.0, the owner's pick over a farm scale):
+  each product has a `Unit` (kg, litre, botte, sac, pot, boîte de 6, douzaine, bouquet…), a `Noun`
+  for the amount line (« 16 kg de carottes ») and a price **per unit** that differs by type; a type
+  has an area (`AreaOne` in m², ares, trees, hives…), and size `s` multiplies units and area by
+  1 + 0.5 × (s − 1) (size 6 is ×3.5; private to `GardenRules`, read through `Units` and `Area`).
+  Words go through `GardenText.Amount`, `PriceLabel`, `AreaLabel` and `ItemCatalog.Amount`,
+  `QuantityLabel`, `CountLabel`, `HeldLine` (pickers); never format a quantity by hand. The admin
+  dashboard's « Produits récoltés » (`item.harvested`) adds these units up, kilos, litres and pieces
+  alike: a rough volume, ten to twenty-five times the pre-9.1.0 count from the update on. **Types
+  open in pairs** where the owner asked (Rucher with Verger, Pêcherie with Élevage), and level 1
+  opens Potager and Jardin d'aromates.
 - **Append-only keys**: plot-type keys, `prod.*` product keys (stored as items), the four
   `PlynlingFood` names (`food.<name>`, `meal.food.<name>`), the `EconomyLog` metric keys
   (`earn.produce`, `spend.garden`, `act.harvest`, `act.garden_help`, `item.harvested`), the `voisin`
   badge key, and `GardenOutcome` (new members **appended only**: `AlreadyReady`, `Stale` were).
-  The garden level is **derived from XP**, never stored, so the curve retunes with no migration.
+  The garden level is **derived from XP**, never stored, so the curve retunes with no migration —
+  unless it is rescaled: 9.1.0 counted XP ten times finer (`XpFor` exactly ×10 after rounding,
+  harvest and help XP ×5, each level twice as slow: the owner's call), and the data migration
+  `ScaleGardenXp` multiplied stored XP by 10 so nobody changed level. A future rescale does the same,
+  with the checks pinning the thresholds to the old ones.
 - **Helps.** One per helper per garden per Paris day (`AppTime.DayKey`), enforced by the unique
   index `(GuildId, OwnerId, HelperId, Day)` on `GardenHelp` and not by a check alone; at most
   `MaxHelps` (3) per production; each cuts 10 % of the time still left; never one's own garden,
@@ -43,10 +62,11 @@ Plynling death; **the Plynling plays no part** beyond eating four of its crops.
   twice). `GardenPlot` and `GardenProfile` carry the `Version` token (`AppDbContext.BumpVersions`).
   Inventory goes through `InventoryService.AddAsync`, the wallet through
   `PebbleService.GetOrCreateWalletAsync`, in the same unit.
-- **Price pinning (`Stale`).** The confirm ids carry what the person saw: `gdn:type:{owner}:{plotsOwned}`
-  and `gdn:growok:{plot}:{toSize}`. If the plot count or the next size moved since, the service
+- **Price pinning (`Stale`).** The confirm ids carry what the person saw: `gdn:pick:{owner}:{plotsOwned}:{price}`
+  (9.1.0; the older `gdn:type:{owner}:{plotsOwned}` still routes, and always answers `Stale`, since it
+  showed the flat price) and `gdn:growok:{plot}:{toSize}`. A price that no longer matches is `Stale` too. If the plot count or the next size moved since, the service
   returns `Stale` and charges nothing, so a card left open cannot buy at a price the person never
-  saw (each size costs more; plots are flat today, but the pin stays so a retune needs no new id).
+  saw (each size costs more, and so does each new plot since 9.1.0).
   Keep the numbers in the ids when editing them. « Tout récolter » carries its page
   (`gdn:harvall:{owner}:{page}`), and a plot's card computes its page (`GardenCards.PageOf`), so
   « Retour » and a refusal land on the page the plot is on, not page 0.
@@ -54,8 +74,9 @@ Plynling death; **the Plynling plays no part** beyond eating four of its crops.
   line per plot with « Ouvrir » (`gdn:plot:{owner}:{plot}`), plus « Tout récolter » and « Acheter
   une parcelle » for the owner; everything else is on the plot's card (`BuildPlot`: sow, harvest,
   enlarge, help, who helped, the next size's price). Sowing returns to the overview; a harvest, an
-  enlargement or a help redraws the plot's card. **No emoji on the titles, no « next level opens »
-  line on the card, and a level-up says the level only** (the owner's call).
+  enlargement or a help redraws the plot's card. **No emoji on the titles nor on « Tout récolter »,
+  « Acheter une parcelle » and « Récolter », no « next level opens » line on the card, and a level-up
+  says the level only** (the owner's call).
 - **`gdn:page` checks the clicker against the message's opener** (`InteractionMetadata.User`, the
   clicker if Discord omits it). The card is redrawn for the opener, so a visitor's card stays a
   visitor's whoever clicks; « Retour » is `gdn:page`. **« Ouvrir » is anyone's**: on a message the
@@ -69,7 +90,7 @@ Plynling death; **the Plynling plays no part** beyond eating four of its crops.
   false)`): a passer-by clicking a posted card gets `NotOwner`, not a garden of their own.
 - **Owner verbs refuse a non-owner privately before touching the database**; every handler defers
   first (the Pi's database can outrun 3 s). Each control has its own verb (`plot`, `sow`, `harv`,
-  `harvall`, `buy`, `type`, `grow`, `growok`, `help`, `page`); every card stays under 40 components
+  `harvall`, `buy`, `pick` (and the old `type`), `grow`, `growok`, `help`, `page`); every card stays under 40 components
   (measured at its worst by the checks, 6 plots a page) with no duplicate custom-id.
 - **Produce is an item** (`ItemKind.Produce`, appended): sells at `ItemCatalog.UnitSellPrice`, not the
   rarity table, logged `earn.produce`; trades and gifts like any item. Its page is « Récoltes »
@@ -78,8 +99,10 @@ Plynling death; **the Plynling plays no part** beyond eating four of its crops.
   (`ItemEmojis.RetiredPrefixes`), and why they failed is in `tools/item-art/VERDICTS.md`.
   `GardenCatalog` never reads `ItemCatalog` (cross-file static order); the catalogue goes the other
   way in `ItemCatalog.BuildAll`.
-- **Garden foods are pantry-only** (`FoodInfo.ItemKey`, `PantryOnly`): no shop price, no `food.*`
-  twin, `CareOutcome.NoStock` before `TooPoor`, so a missing carrot never falls back to cailloux.
+- **Plynlings no longer eat produce** (9.1.0, the owner's call): the four garden foods stay in
+  `PlynlingCatalog.Foods` (append-only `PlynlingFood`) but off the menu (`FoodInfo.OnMenu`,
+  `MenuFoods`), and feeding one returns `CareOutcome.OffMenu` before anything is taken. `NoStock` and
+  its line stay, now unreachable, in case a pantry food ever comes back.
 - **No member XP, no `PlynlingScore`, no `Patronage`.** The garden has its own XP (harvests, helps).
   Only the `voisin` badge (a palier counted like `nanny`, stored in `MemberBadge.Count`) reaches
   the member side.
@@ -100,13 +123,19 @@ cailloux and the `voisin` badge stay). Owner only, on a server, ephemeral
 They live in `Helpers/Garden/GardenCatalog` (types, products) and `GardenRules` (units, plot and
 enlargement prices, XP curve, help cut). **They are retuned only through `-- garden-sim`**
 (`tests/ProjectSYNCS.Checks`, sections 77–78: a casual player, one look a day, and a regular one,
-two or three), which fails if a plot pays back outside its band, if garden income outgrows its share
-of `/work` + `/daily`, or if level 20 lands outside its target. Change a number, re-run the
-simulation, keep every band green; never tune by feel. Every level up to 20 must unlock something.
-**The enlargement prices are the owner's figures** (2,560, 10,240, 20,480 for sizes 2–4, every type,
-8.35.0): a late-game sink, not tuned by the simulation. **So is the plot price**: every new plot
-costs `FlatPlotPrice` (2,560, 9.0.0). The simulation earns from the garden alone, so its plot and
-level bands fail at these prices; the retune is deferred (the owner's call).
+three), who each buy the best-paying open type. It fails if plot 2 pays back outside 30–75 days or a
+later plot past 120, if the regular player owns fewer than 6 plots or is under level 15 after a year,
+or if the casual one is under level 3 on day 30. **Incomes are printed, not failed** (the 9.1.0 run:
+124–142 a day on days 60–90, about 1,300–1,500 on days 335–365, against 97.5 for `/work`). A quantity
+may move by ±25 % at most to meet a band, recorded in the spec's table. The simulation stops buying
+at 100 plots (`SimPlotCap`) and prints when it does: a price that stops rising hung it once. Change a
+number, re-run the simulation, keep every band green; never tune by feel. Every level up to 20 must unlock something.
+**The enlargement prices are the owner's figures** (2,560, 10,240, 20,480, 40,960, 81,920 for sizes
+2–6, every type; 5 and 6 added in 9.1.0): a late-game sink, not tuned by the simulation. **So is the
+plot price** (9.1.0, the owner's pick over a plot cap): 2,560 for the second plot, then half again for
+each one after (`SecondPlotPrice`, `PlotPriceGrowth`), rounded to tens. At the flat 9.0.0 price a plot
+paid back in a month whatever the count, and a player bought them without end (about 10,000 a day
+after a year).
 
 ## Kept open (not built)
 

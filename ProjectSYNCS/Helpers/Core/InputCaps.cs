@@ -22,6 +22,12 @@ namespace ProjectSYNCS.Helpers;
 public static class InputCaps
 {
     /// <summary>
+    /// How many of one item `/inventory sell`, `give` and `trade` move at once. A garden harvest runs
+    /// to hundreds of units (420 kg of riz at size 6, 9.1.0), and one command must carry it whole.
+    /// </summary>
+    public const int ItemQuantity = 9999;
+
+    /// <summary>
     /// A session, poll or vote title. Lands in an embed title (256) behind a phase
     /// prefix — the longest is "🔴 EN COURS — Activité : " — so this leaves ample room.
     /// </summary>

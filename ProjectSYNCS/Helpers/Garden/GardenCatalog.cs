@@ -1,80 +1,165 @@
 namespace ProjectSYNCS.Helpers;
 
-// One kind of plot (Potager, Champ…). Key is stored: append-only. YieldFactor multiplies the units of
-// every harvest; MaxSize is how far a plot of this type can be enlarged (sizes run 1..MaxSize).
-public sealed record PlotType(string Key, string Name, string Emoji, int UnlockLevel, double YieldFactor, int MaxSize);
+// One kind of plot (Potager, Champ…). Key is stored: append-only. MaxSize is how far a plot of this type
+// can be enlarged (sizes run 1..MaxSize). YieldFactor multiplies a *guest* crop only, one whose home
+// (Types[0]) is another type: a Potager crop in a Champ gives 1.5× (a field row, not the field's real
+// area, which would break the economy). AreaOne is the size-1 area in AreaUnit (« m² », « arbres »…);
+// each size step adds half of it, like the harvest (GardenRules.Area).
+public sealed record PlotType(string Key, string Name, string Emoji, int UnlockLevel, double YieldFactor, int MaxSize,
+    double AreaOne, string AreaUnit);
+
+// What one unit of a product is, in French: One / Many after the number (« 1 pot », « 3 pots »), Per after
+// a price (« 7 cailloux le pot de 500 g »). Piece has no words: the product's own noun is counted.
+public sealed record GardenUnit(string One, string Many, string Per)
+{
+    public bool IsPiece => One.Length == 0;
+}
 
 // One crop. Key is the full `prod.<slug>` and is stored: append-only. Types are the plot types that
-// grow it; Price is per unit; Xp is garden XP per harvest.
+// grow it (the first is its home); BaseUnits is a size-1 harvest at home, in Unit; Price is per unit;
+// Xp is garden XP per harvest. Noun is what follows the number and the unit: « de carottes », « d'œufs »,
+// or for a Piece the plural noun (« salades »).
 public sealed record Product(
     string Key, string Name, string Emoji, IReadOnlyList<string> Types,
-    int UnlockLevel, int GrowHours, int BaseUnits, int Xp, long Price);
+    int UnlockLevel, int GrowHours, int BaseUnits, int Xp, long Price, GardenUnit Unit, string Noun);
 
-// The garden's types and products (Le potager). Pure data: the numbers come from the simulation
-// (GardenSimulation in the checks), so retune them there. Nothing here reads ItemCatalog.
+// The garden's types and products (Le potager), at kitchen-garden scale: real units and plausible
+// quantities for the plot's area, prices close to real euros (1 caillou ≈ 1 €), the design in
+// docs/superpowers/specs/2026-12-14-garden-units-design.md. The simulation (GardenSimulation in the
+// checks) checks the paybacks. Nothing here reads ItemCatalog.
 public static class GardenCatalog
 {
     public const string StarterType = "potager";
 
-    // Append-only; order is the display order and the order of "the newest type unlocked".
+    // Units: declared before Products, which reads them (same file, so textual order holds).
+    public static readonly GardenUnit Kg = new("kg", "kg", "le kg");
+    public static readonly GardenUnit Piece = new("", "", "pièce");
+    public static readonly GardenUnit Botte = new("botte", "bottes", "la botte");
+    public static readonly GardenUnit Sac10 = new("sac", "sacs", "le sac de 10 kg");
+    public static readonly GardenUnit Sac25 = new("sac", "sacs", "le sac de 25 kg");
+    public static readonly GardenUnit Pot500 = new("pot", "pots", "le pot de 500 g");
+    public static readonly GardenUnit Boite6 = new("boîte", "boîtes", "la boîte de 6");
+    public static readonly GardenUnit Litre = new("litre", "litres", "le litre");
+    public static readonly GardenUnit Douzaine = new("douzaine", "douzaines", "la douzaine");
+    public static readonly GardenUnit Bouquet = new("bouquet", "bouquets", "le bouquet");
+    public static readonly GardenUnit Toison = new("toison", "toisons", "la toison");
+    public static readonly GardenUnit Bougie = new("bougie", "bougies", "la bougie");
+    public static readonly GardenUnit Gramme = new("g", "g", "le gramme");
+
+    // Append-only; the buy card sorts by UnlockLevel, so a type added later can open early.
     public static readonly IReadOnlyList<PlotType> Types = new PlotType[]
     {
-        new("potager", "Potager", "🌱", 1, 1.0, 4),
-        new("champ", "Champ", "🌾", 4, 1.2, 4),
-        new("verger", "Verger", "🌳", 7, 1.4, 4),
-        new("elevage", "Élevage", "🐄", 10, 1.4, 4),
-        new("rucher", "Rucher", "🐝", 13, 1.6, 4),
-        new("pecherie", "Pêcherie", "🎣", 15, 1.5, 4),
+        new("potager", "Potager", "🌱", 1, 1.0, 6, 4, "m²"),
+        new("champ", "Champ", "🌾", 4, 1.5, 6, 2, "ares"),
+        new("verger", "Verger", "🌳", 7, 1.0, 6, 2, "arbres"),
+        new("elevage", "Élevage", "🐄", 10, 1.0, 6, 100, "m² d'enclos"),
+        new("rucher", "Rucher", "🐝", 7, 1.0, 6, 2, "ruches"),
+        new("pecherie", "Pêcherie", "🎣", 10, 1.0, 6, 20, "m² d'étang"),
+        new("aromates", "Jardin d'aromates", "🫙", 1, 1.0, 6, 1, "m²"),
+        new("bassecour", "Basse-cour", "🐓", 3, 1.0, 6, 20, "m²"),
+        new("parterre", "Parterre de fleurs", "💐", 5, 1.0, 6, 4, "m²"),
+        new("vigne", "Vigne", "🍷", 9, 1.0, 6, 2, "rangs"),
     };
 
-    private static readonly string[] Potager = { "potager" };
     private static readonly string[] PotagerChamp = { "potager", "champ" };
     private static readonly string[] Champ = { "champ" };
     private static readonly string[] Verger = { "verger" };
     private static readonly string[] Elevage = { "elevage" };
     private static readonly string[] Rucher = { "rucher" };
     private static readonly string[] Pecherie = { "pecherie" };
+    private static readonly string[] Aromates = { "aromates" };
+    private static readonly string[] BasseCour = { "bassecour" };
+    private static readonly string[] Parterre = { "parterre" };
+    private static readonly string[] Vigne = { "vigne" };
 
-    // Append-only within a type: crops are listed in unlock order.
+    // Append-only: the first 24 are the 8.34.0 keys in their order; new crops go at the end. The order
+    // of a type's crops in its sow menu is catalogue order.
     public static readonly IReadOnlyList<Product> Products = new Product[]
     {
-        // Potager (the Champ grows them all)
-        new("prod.carotte", "carotte", "🥕", PotagerChamp, 1, 8, 1, 1, 1),
-        new("prod.salade", "salade", "🥬", PotagerChamp, 1, 12, 2, 2, 1),
-        new("prod.poireau", "poireau", "🧅", PotagerChamp, 2, 24, 3, 3, 1),
-        new("prod.tomate", "tomate", "🍅", PotagerChamp, 3, 48, 3, 6, 2),
-        new("prod.potiron", "potiron", "🎃", PotagerChamp, 5, 72, 4, 8, 2),
+        // key, name, emoji, types, level, hours, units, XP, price, unit, noun
+        new("prod.carotte", "carotte", "🥕", PotagerChamp, 1, 8, 16, 5, 1, Kg, "de carottes"),
+        new("prod.salade", "salade", "🥬", PotagerChamp, 1, 12, 24, 10, 1, Piece, "salades"),
+        new("prod.poireau", "poireau", "🧅", PotagerChamp, 2, 24, 12, 15, 3, Kg, "de poireaux"),
+        new("prod.tomate", "tomate", "🍅", PotagerChamp, 3, 48, 32, 30, 3, Kg, "de tomates"),
+        new("prod.potiron", "potiron", "🎃", PotagerChamp, 5, 72, 12, 40, 12, Piece, "potirons"),
+        new("prod.ble", "blé", "🌾", Champ, 4, 24, 16, 15, 3, Sac10, "de blé"),
+        new("prod.orge", "orge", "🍺", Champ, 6, 36, 16, 25, 4, Sac10, "d'orge"),
+        new("prod.lin", "lin", "🌸", Champ, 8, 60, 40, 35, 4, Kg, "de lin"),
+        new("prod.sarrasin", "sarrasin", "🥞", Champ, 11, 72, 40, 40, 5, Kg, "de sarrasin"),
+        new("prod.riz", "riz", "🍚", Champ, 14, 96, 120, 50, 2, Kg, "de riz"),
+        new("prod.pomme", "pomme", "🍎", Verger, 7, 48, 60, 30, 2, Kg, "de pommes"),
+        new("prod.poire", "poire", "🍐", Verger, 9, 72, 70, 40, 3, Kg, "de poires"),
+        new("prod.prune", "prune", "🍑", Verger, 12, 72, 60, 40, 4, Kg, "de prunes"),
+        new("prod.noix", "noix", "🌰", Verger, 16, 120, 40, 60, 10, Kg, "de noix"),
+        new("prod.oeufs", "œufs", "🥚", BasseCour, 3, 12, 20, 10, 2, Boite6, "d'œufs"),
+        new("prod.lait", "lait", "🥛", Elevage, 10, 24, 90, 15, 1, Litre, "de lait"),
+        new("prod.poulet", "poulet", "🍗", BasseCour, 10, 72, 18, 40, 15, Piece, "poulets"),
+        new("prod.porc", "porc", "🥓", Elevage, 17, 120, 56, 60, 9, Kg, "de porc"),
+        new("prod.miel", "miel", "🍯", Rucher, 7, 36, 20, 30, 7, Pot500, "de miel"),
+        new("prod.cire", "cire", "🕯️", Rucher, 13, 96, 32, 50, 10, Bougie, "de cire"),
+        new("prod.poisson", "poisson", "🐟", Pecherie, 10, 16, 8, 15, 12, Kg, "de poisson"),
+        new("prod.ecrevisses", "écrevisses", "🦞", Pecherie, 18, 48, 8, 30, 25, Kg, "d'écrevisses"),
+        new("prod.crevettes", "crevettes", "🦐", Pecherie, 19, 24, 6, 15, 18, Kg, "de crevettes"),
+        new("prod.huitres", "huîtres", "🦪", Pecherie, 20, 96, 48, 50, 9, Douzaine, "d'huîtres"),
+
+        // 9.1.0. Potager (the Champ grows them too)
+        new("prod.haricots", "haricots", "🫘", PotagerChamp, 1, 24, 6, 15, 4, Kg, "de haricots"),
+        new("prod.courgette", "courgette", "🥒", PotagerChamp, 1, 24, 16, 15, 2, Kg, "de courgettes"),
+        new("prod.petits_pois", "petits pois", "🫛", PotagerChamp, 4, 36, 8, 25, 5, Kg, "de petits pois"),
+        new("prod.ail", "ail", "🧄", PotagerChamp, 6, 72, 6, 40, 8, Kg, "d'ail"),
+        new("prod.fraise", "fraise", "🍓", PotagerChamp, 7, 48, 6, 30, 8, Kg, "de fraises"),
+        new("prod.poivron", "poivron", "🫑", PotagerChamp, 8, 48, 12, 30, 4, Kg, "de poivrons"),
+        new("prod.melon", "melon", "🍈", PotagerChamp, 9, 72, 12, 40, 4, Piece, "melons"),
+        new("prod.aubergine", "aubergine", "🍆", PotagerChamp, 9, 48, 16, 30, 3, Kg, "d'aubergines"),
+        new("prod.piment", "piment", "🌶️", PotagerChamp, 11, 48, 4, 30, 10, Kg, "de piments"),
         // Champ
-        new("prod.ble", "blé", "🌾", Champ, 4, 24, 3, 3, 1),
-        new("prod.orge", "orge", "🍺", Champ, 6, 36, 5, 5, 1),
-        new("prod.lin", "lin", "🌸", Champ, 8, 60, 7, 7, 1),
-        new("prod.sarrasin", "sarrasin", "🥞", Champ, 11, 72, 4, 8, 2),
-        new("prod.riz", "riz", "🍚", Champ, 14, 96, 5, 10, 2),
+        new("prod.pomme_de_terre", "pomme de terre", "🥔", Champ, 4, 48, 20, 30, 4, Sac25, "de pommes de terre"),
+        new("prod.mais", "maïs", "🌽", Champ, 6, 72, 18, 40, 3, Sac10, "de maïs"),
+        new("prod.tournesol", "tournesol", "🌻", Champ, 8, 72, 50, 40, 3, Kg, "de graines de tournesol"),
         // Verger
-        new("prod.pomme", "pomme", "🍎", Verger, 7, 48, 3, 6, 2),
-        new("prod.poire", "poire", "🍐", Verger, 9, 72, 4, 8, 2),
-        new("prod.prune", "prune", "🍑", Verger, 12, 72, 2, 8, 4),
-        new("prod.noix", "noix", "🌰", Verger, 16, 120, 3, 12, 4),
-        // Élevage
-        new("prod.oeufs", "œufs", "🥚", Elevage, 10, 12, 2, 2, 1),
-        new("prod.lait", "lait", "🥛", Elevage, 12, 24, 3, 3, 1),
-        new("prod.poulet", "poulet", "🍗", Elevage, 14, 72, 2, 8, 4),
-        new("prod.porc", "porc", "🥓", Elevage, 17, 120, 2, 12, 6),
+        new("prod.cerise", "cerise", "🍒", Verger, 7, 48, 30, 30, 4, Kg, "de cerises"),
+        new("prod.citron", "citron", "🍋", Verger, 10, 48, 50, 30, 3, Kg, "de citrons"),
+        new("prod.kiwi", "kiwi", "🥝", Verger, 14, 72, 60, 40, 3, Kg, "de kiwis"),
+        new("prod.chataigne", "châtaigne", "🌰", Verger, 17, 120, 80, 60, 4, Kg, "de châtaignes"),
+        new("prod.olive", "olive", "🫒", Verger, 18, 96, 40, 50, 5, Kg, "d'olives"),
         // Rucher
-        new("prod.miel", "miel", "🍯", Rucher, 13, 36, 3, 6, 2),
-        new("prod.cire", "cire", "🕯️", Rucher, 17, 96, 5, 10, 2),
+        new("prod.pollen", "pollen", "🏵️", Rucher, 11, 48, 2, 30, 25, Kg, "de pollen"),
+        // Élevage
+        new("prod.laine", "laine", "🐑", Elevage, 16, 120, 8, 60, 15, Toison, "de laine"),
+        new("prod.lait_chevre", "lait de chèvre", "🐐", Elevage, 18, 24, 30, 15, 2, Litre, "de lait de chèvre"),
+        new("prod.boeuf", "bœuf", "🥩", Elevage, 20, 120, 30, 60, 15, Kg, "de bœuf"),
         // Pêcherie
-        new("prod.poisson", "poisson", "🐟", Pecherie, 15, 16, 3, 3, 1),
-        new("prod.ecrevisses", "écrevisses", "🦞", Pecherie, 18, 48, 3, 6, 2),
-        new("prod.crevettes", "crevettes", "🦐", Pecherie, 19, 24, 3, 3, 1),
-        new("prod.huitres", "huîtres", "🦪", Pecherie, 20, 96, 5, 10, 2),
+        new("prod.truite", "truite", "🐠", Pecherie, 11, 48, 10, 30, 14, Kg, "de truite"),
+        new("prod.calamar", "calamar", "🦑", Pecherie, 13, 48, 6, 30, 15, Kg, "de calamar"),
+        new("prod.crabe", "crabe", "🦀", Pecherie, 20, 96, 10, 50, 15, Piece, "crabes"),
+        // Jardin d'aromates
+        new("prod.basilic", "basilic", "🌿", Aromates, 1, 12, 16, 10, 2, Botte, "de basilic"),
+        new("prod.persil", "persil", "☘️", Aromates, 1, 24, 12, 15, 1, Botte, "de persil"),
+        new("prod.menthe", "menthe", "🍃", Aromates, 2, 24, 10, 15, 2, Botte, "de menthe"),
+        new("prod.thym", "thym", "🪴", Aromates, 4, 72, 20, 40, 2, Botte, "de thym"),
+        new("prod.gingembre", "gingembre", "🫚", Aromates, 8, 96, 6, 50, 10, Kg, "de gingembre"),
+        new("prod.safran", "safran", "💮", Aromates, 15, 120, 4, 60, 30, Gramme, "de safran"),
+        // Basse-cour
+        new("prod.caille", "caille", "🐦", BasseCour, 4, 48, 12, 30, 4, Piece, "cailles"),
+        new("prod.lapin", "lapin", "🐇", BasseCour, 6, 72, 10, 40, 12, Piece, "lapins"),
+        new("prod.canard", "canard", "🦆", BasseCour, 8, 96, 8, 50, 20, Piece, "canards"),
+        new("prod.oie", "oie", "🪿", BasseCour, 12, 120, 4, 60, 35, Piece, "oies"),
+        new("prod.dinde", "dinde", "🦃", BasseCour, 14, 120, 6, 60, 30, Piece, "dindes"),
+        // Parterre de fleurs
+        new("prod.tulipe", "tulipe coupée", "🌷", Parterre, 5, 48, 16, 30, 4, Bouquet, "de tulipes"),
+        new("prod.rose", "rose", "🌹", Parterre, 7, 72, 12, 40, 8, Bouquet, "de roses"),
+        new("prod.lavande", "lavande", "🪻", Parterre, 9, 96, 20, 50, 6, Bouquet, "de lavande"),
+        new("prod.pivoine", "pivoine", "🌺", Parterre, 11, 72, 12, 40, 10, Bouquet, "de pivoines"),
+        // Vigne
+        new("prod.raisin", "raisin", "🍇", Vigne, 9, 96, 60, 50, 3, Kg, "de raisin"),
     };
 
     public static PlotType? Type(string key) => Types.FirstOrDefault(t => t.Key == key);
 
     public static Product? Product(string key) => Products.FirstOrDefault(p => p.Key == key);
 
-    // What a plot of this type can grow at this garden level, in catalogue order.
+    // What a plot of this type can grow at this garden level, by opening level (stable: catalogue order
+    // within a level), so a sow menu reads in the order crops arrive.
     public static IReadOnlyList<Product> CropsFor(string typeKey, int level) =>
-        Products.Where(p => p.Types.Contains(typeKey) && p.UnlockLevel <= level).ToList();
+        Products.Where(p => p.Types.Contains(typeKey) && p.UnlockLevel <= level).OrderBy(p => p.UnlockLevel).ToList();
 }

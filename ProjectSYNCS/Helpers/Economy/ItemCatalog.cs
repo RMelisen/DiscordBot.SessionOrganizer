@@ -125,6 +125,31 @@ public static class ItemCatalog
     public static long UnitSellPrice(ItemInfo item) =>
         item.Kind == ItemKind.Produce && GardenCatalog.Product(item.Key) is { } product ? product.Price : SellPrice(item.Rarity);
 
+    // A held amount as she prints it: produce in its unit (« 🥚 3 boîtes d'œufs »), anything else « 🪨 Galet ×3 ».
+    public static string Amount(ItemInfo item, long n) =>
+        item.Kind == ItemKind.Produce && GardenCatalog.Product(item.Key) is { } product
+            ? $"{item.Emoji} {GardenText.Amount(product, n)}"
+            : $"{item.Emoji} {item.Name} ×{n}";
+
+    // An amount in a sentence (selling, gifts, trades): « 3 × 🪨 Galet », produce « 🥕 16 kg de carottes ».
+    public static string QuantityLabel(ItemInfo item, long n) =>
+        item.Kind == ItemKind.Produce && GardenCatalog.Product(item.Key) is { } product
+            ? $"{item.Emoji} {GardenText.Amount(product, n)}"
+            : $"{n} × {item.Emoji} {ClearName(item)}";
+
+    // How many someone holds, short: produce in its unit (« 16 kg », « 1 boîte »), a piece or anything
+    // else a bare number (the name is already on the line).
+    public static string CountLabel(ItemInfo item, long n) =>
+        item.Kind == ItemKind.Produce && GardenCatalog.Product(item.Key) is { Unit.IsPiece: false } product
+            ? $"{LevelCardUi.Xp(n)} {(n == 1 ? product.Unit.One : product.Unit.Many)}"
+            : n.ToString();
+
+    // A line in an item picker (sell, give, trade): « 🥕 carotte · 16 kg », otherwise « 🪨 Galet ×3 ».
+    public static string HeldLine(ItemInfo item, long n) =>
+        item.Kind == ItemKind.Produce && GardenCatalog.Product(item.Key) is { Unit.IsPiece: false }
+            ? $"{TextEmoji(item)}{ClearName(item)} · {CountLabel(item, n)}"
+            : $"{TextEmoji(item)}{ClearName(item)} ×{n}";
+
     public static string RarityLabel(ItemRarity rarity) => rarity switch
     {
         ItemRarity.Common => "commun",
@@ -286,10 +311,11 @@ public static class ItemCatalog
         Add("tresors", "couronne", "👑", "Couronne", ItemRarity.Legendary);
 
         Add("saisons", "primevere", "🌼", "Primevère", ItemRarity.Common, Season.Spring);
-        Add("saisons", "cerise", "🍒", "Cerise", ItemRarity.Rare, Season.Spring);
+        // « sauvage » since 9.1.0: the garden's Verger grows a « cerise » and a « châtaigne », and no two items print one name.
+        Add("saisons", "cerise", "🍒", "Cerise sauvage", ItemRarity.Rare, Season.Spring);
         Add("saisons", "coquelicot", "🌺", "Coquelicot", ItemRarity.Common, Season.Summer);
         Add("saisons", "coquillage", "🐚", "Coquillage", ItemRarity.Rare, Season.Summer);
-        Add("saisons", "chataigne", "🌰", "Châtaigne", ItemRarity.Common, Season.Autumn);
+        Add("saisons", "chataigne", "🌰", "Châtaigne sauvage", ItemRarity.Common, Season.Autumn);
         Add("saisons", "citrouille", "🎃", "Citrouille", ItemRarity.Rare, Season.Autumn);
         Add("saisons", "flocon", "❄️", "Flocon", ItemRarity.Common, Season.Winter);
         Add("saisons", "cristal_givre", "💎", "Cristal de givre", ItemRarity.Rare, Season.Winter);

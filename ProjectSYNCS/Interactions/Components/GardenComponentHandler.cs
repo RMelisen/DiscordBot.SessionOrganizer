@@ -97,12 +97,23 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
         await Context.Interaction.ModifyCardAsync(GardenCards.BuildBuy(Context.User.Id, GardenRules.LevelFor(view.Profile.Xp), view.Plots.Count));
     }
 
-    // Picking the terrain buys it: the step already showed the price.
+    // Picking the terrain buys it: the step already showed the price, which the id carries (9.1.0), so a
+    // step drawn before a price change is Stale rather than charging what it never showed.
+    [ComponentInteraction("gdn:pick:*:*:*", ignoreGroupNames: true)]
+    public async Task OnPickAsync(string ownerStr, string ownedStr, string priceStr, string[] selected)
+    {
+        if (!long.TryParse(priceStr, out var price)) return;
+        await BuyAsync(ownerStr, ownedStr, price, selected);
+    }
+
+    // A buy step drawn before 9.1.0 (no price in its id) showed the old flat price: always Stale.
     [ComponentInteraction("gdn:type:*:*", ignoreGroupNames: true)]
-    public async Task OnTypeAsync(string ownerStr, string ownedStr, string[] selected)
+    public Task OnTypeAsync(string ownerStr, string ownedStr, string[] selected) => BuyAsync(ownerStr, ownedStr, -1, selected);
+
+    private async Task BuyAsync(string ownerStr, string ownedStr, long price, string[] selected)
     {
         if (!await OwnerOnlyAsync(ownerStr) || selected.Length == 0 || !int.TryParse(ownedStr, out var owned)) return;
-        var (result, now) = await RunAsync((g, now) => g.BuyAsync(Context.Guild.Id, Context.User.Id, selected[0], owned, now));
+        var (result, now) = await RunAsync((g, now) => g.BuyAsync(Context.Guild.Id, Context.User.Id, selected[0], owned, now, price));
         var type = GardenCatalog.Type(selected[0]);
         var notice = result.Outcome == GardenOutcome.Done && type is not null
             ? Line(GardenText.BoughtLines, $"{type.Emoji} {type.Name}") : null;
@@ -244,7 +255,7 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
     private ulong OpenerId() =>
         (Context.Interaction as SocketMessageComponent)?.Message?.InteractionMetadata?.User?.Id ?? Context.User.Id;
 
-    // « 🥕 carotte ×2 » on the card, as a line of hers; null when nothing came in.
+    // « 🥕 16 kg de carottes » on the card, as a line of hers; null when nothing came in.
     private string? HarvestNotice(GardenResult result) =>
         result.Outcome == GardenOutcome.Done && result.Harvested.Count > 0
             ? Line(GardenText.HarvestLines, GardenText.Harvested(result.Harvested))

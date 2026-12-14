@@ -32,7 +32,8 @@ recent day holding a hit, so the windows move (see shame).
 
 ## Data migrations
 
-Migrations are schema-only except eight deliberate data migrations riding apply-on-startup:
+Migrations are schema-only except nine deliberate data migrations riding apply-on-startup:
+`ScaleGardenXp` (garden XP ×10, `garden.md`),
 `ResetMemberXp` and `ResetXpTotals` (XP wipes), `AddPlynlingPassions` (backfill),
 `PrepareProdLaunch` (one-guild launch prep), `SwapLaunchPairGenders` (those three are detailed in
 `plynling.md`), `RetireBackpackAndHeadphones`, `RetirePumpkinGraveFrame` and `RetireMagicWand` (cosmetics refunded and

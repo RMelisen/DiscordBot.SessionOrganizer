@@ -3,6 +3,26 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.1.0 — 2026-12-14
+
+- Garden XP is counted in finer steps: levels need ten times the XP, harvests and helps give five times more, so each level takes twice as long. Existing garden XP is multiplied by ten, so nobody changes level.
+- Plots are named « Potager 1 » instead of « Potager n°1 ».
+- The plot card's « Agrandir » button now shows the price, and the small price line under the plot is gone.
+- Harvesting too early now gets a pout from her instead of a carrot proverb.
+- The garden counts in real units at kitchen-garden scale: harvests in kilos, bottes, litres, sacks, egg boxes or pieces (« 16 kg de carottes »), plots with a real area (m², ares, trees, hives), and prices per unit that differ by plot type.
+- Four new plot types: Jardin d'aromates, Basse-cour, Parterre de fleurs and Vigne, and 40 new crops (64 in all), including more from level 1.
+- Verger and Rucher now open together at level 7, Élevage and Pêcherie at level 10.
+- Plots can be enlarged up to size 6 (40,960 then 81,920 cailloux for sizes 5 and 6), each size adding half the starting harvest.
+- Each new plot costs half again the last: 2,560 for the second, then 3,840, 5,760, 8,640…
+- Plynlings no longer eat garden produce: carrots, apples, honey and eggs are off their menu.
+- The cherries and chestnuts a Plynling finds foraging are now « Cerise sauvage » and « Châtaigne sauvage ».
+- No emoji on the « Tout récolter », « Acheter une parcelle » and « Récolter » buttons.
+- `/inventory sell`, `give` and `trade` now take up to 9,999 of an item at once, so a whole harvest goes in one command.
+- Produce reads in its unit in the item pickers and trade offers (« carotte · 16 kg »), sow menus list crops by level, and the new-plot menu names each type's own crops without cutting a word.
+- Chat: she takes « on ne te l'a pas demandé » as being told to keep out, « je te renvoie le compliment » as a riposte, and « syncs reviens » as a call back.
+- Chat: her logs, code or hardware talked about near her name get their own answer, and a question put to her by name (« syncs, tu… ? ») is answered as a question.
+- Pop quiz: up to four questions a day (two on average) instead of two or three a week, and a question now waits for someone to be talking anywhere on the server rather than in the quiz channel itself, so it can live in the bots channel.
+
 ## 9.0.0 — 2026-12-14
 
 - The garden card is now an overview: one line per plot with an « Ouvrir » button that opens the plot's own card (what grows, who helped, the next size's price), where it is sown, harvested and enlarged.

@@ -4,20 +4,21 @@ using ProjectSYNCS.Helpers;
 // section fails when the economy leaves its bands. `-- garden-sim` prints the tables. Deterministic:
 // no random, no clock.
 //
-// The bands (controller's ruling, Dec 2026):
-//  - plot prices climb by at most 2x per step (n = 1..10);
-//  - casual: plots 2-5 pay back in 14-21 days, plots 6-10 in at most 60, never faster than the one
-//    before; casual owns 7 plots or more after a year;
-//  - regular: income days 60-90 at most half of /work, days 335-365 at most /work; owns 8 plots or
-//    more after a year; each first enlargement pays back within 60 days on the plot's best crop;
-//  - regular reaches the top level between day 120 and 240; casual is level 5 by day 30.
+// The bands (9.1.0, the garden-units spec):
+//  - both players: plot 2 pays back in 30-75 days (the spec: an early animal plot in about a month);
+//    any later plot in at most 120, since each costs half again the last (a plot bought with less
+//    than 120 days left in the year is not judged). Later types may pay faster: no ordering band;
+//  - regular owns 6 plots or more after a year, and is at least level 15 on day 365 (the top level
+//    is wanted between day 240 and 365, printed when later);
+//  - casual is at least level 3 on day 30;
+//  - incomes are printed, not failed: the garden earns past /work after months, by design.
 //
 // Policy of a look: (1) collect and sell everything ready, XP added; (2) buy whatever is the best
-// buy (plot or enlargement: the shortest price / daily gain) while it is affordable, and save for it
-// when it is not; (3) sow every idle plot with the crop that pays the most per hour *until it is
-// collected* (the first look at or after it is ready), which is "the most per hour among those ready
-// by the next look" without a special case for when none is. Buying comes before sowing so a new
-// plot starts at once. No helps: they only speed things up.
+// buy (a plot of the best-paying open type, or an enlargement: the shortest price / daily gain)
+// while it is affordable, and save for it when it is not; (3) sow every idle plot with the crop that
+// pays the most per hour *until it is collected* (the first look at or after it is ready), which is
+// "the most per hour among those ready by the next look" without a special case for when none is.
+// Buying comes before sowing so a new plot starts at once. No helps: they only speed things up.
 public static class GardenSimulation
 {
     private static readonly DateTime Start = new(2027, 1, 4);
@@ -39,7 +40,15 @@ public static class GardenSimulation
 
     private sealed record Outcome(
         string Name, List<Plot> Plots, int[] LevelAt, double Income60To90, double Income335To365,
-        int? MaxLevelDay, List<string> FirstEnlargements, DateTimeOffset End);
+        int? MaxLevelDay, List<string> FirstEnlargements, DateTimeOffset End, int? CapDay);
+
+    // A safety net: the simulation stops buying plots here, so a price that stops rising cannot make it
+    // buy without end (the flat 9.0.0 price did, and the run hung). Hitting it is printed, a finding.
+    private const int SimPlotCap = 100;
+
+    // How long a plot after the second may take to pay back: plots get dearer (9.1.0), so later ones
+    // are slower by design, but never past four months.
+    private const int LaterPlotDays = 120;
 
     private static readonly int[] MilestoneDays = { 30, 90, 180, 365 };
 
@@ -76,6 +85,7 @@ public static class GardenSimulation
         var levelAt = new int[MilestoneDays.Length];
         int? maxLevelDay = null;
         var firstEnlargements = new List<string>();
+        int? capDay = null;
 
         for (var i = 0; i < looks.Count; i++)
         {
@@ -100,9 +110,10 @@ public static class GardenSimulation
             // 2. Buy the best buy while it is affordable.
             while (true)
             {
-                var type = GardenCatalog.Types.Last(t => t.UnlockLevel <= level);
+                var (type, plotGain) = GardenCatalog.Types.Where(t => t.UnlockLevel <= level)
+                    .Select(t => (Type: t, Gain: Best(t, 1, level, looks, i).PerDay))
+                    .MaxBy(x => x.Gain);
                 var plotPrice = GardenRules.PlotPrice(plots.Count);
-                var plotGain = Best(type, 1, level, looks, i).PerDay;
                 var bestDays = plotGain > 0 ? plotPrice / plotGain : double.MaxValue;
                 Plot? enlarge = null;
                 long enlargePrice = 0;
@@ -117,6 +128,7 @@ public static class GardenSimulation
 
                 if (enlarge is null)
                 {
+                    if (plots.Count >= SimPlotCap) { capDay ??= day + 1; break; }
                     if (money < plotPrice) break;
                     money -= plotPrice;
                     plots.Add(new Plot { Type = type, Price = plotPrice, BoughtAt = now, BoughtDay = day });
@@ -148,13 +160,40 @@ public static class GardenSimulation
         }
 
         return new Outcome(name, plots, levelAt, dayIncome.Skip(60).Take(30).Average(), dayIncome.Skip(335).Take(30).Average(),
-            maxLevelDay, firstEnlargements, looks[^1]);
+            maxLevelDay, firstEnlargements, looks[^1], capDay);
+    }
+
+    // `-- garden-guide` prints guide/potager.md's two tables from the catalogue, so the page is pasted, never
+    // retyped (64 products).
+    private static void PrintGuideTables()
+    {
+        var types = GardenCatalog.Types.OrderBy(t => t.UnlockLevel).ToList();
+        string Home(Product p) => GardenCatalog.Type(p.Types[0])!.Name;
+        Console.WriteLine("| Type | Niveau | Surface (taille 1) | Ce qu'il produit |");
+        Console.WriteLine("|---|:-:|---|---|");
+        foreach (var t in types)
+        {
+            var own = GardenCatalog.Products.Where(p => p.Types[0] == t.Key).OrderBy(p => p.UnlockLevel).Select(p => p.Name.ToLowerInvariant());
+            var guests = GardenCatalog.Types.Where(h => GardenCatalog.Products.Any(p => p.Types[0] == h.Key && p.Types.Skip(1).Contains(t.Key))).Select(h => h.Name).ToList();
+            var lead = guests.Count > 0 ? $"**tout ce que fait le {string.Join(" et le ", guests)}**, plus " : "";
+            Console.WriteLine($"| {t.Emoji} **{t.Name}** | {t.UnlockLevel} | {GardenText.AreaLabel(t, 1)} | {lead}{string.Join(", ", own)} |");
+        }
+        Console.WriteLine();
+        Console.WriteLine("| Culture | Parcelle | Niveau | Pousse en | Récolte (taille 1) | Prix |");
+        Console.WriteLine("|---|---|:-:|:-:|---|---|");
+        foreach (var p in GardenCatalog.Products.OrderBy(p => types.FindIndex(t => t.Key == p.Types[0])).ThenBy(p => p.UnlockLevel).ThenBy(p => p.GrowHours))
+        {
+            var home = GardenCatalog.Type(p.Types[0])!;
+            Console.WriteLine($"| {p.Emoji} {p.Name.ToLowerInvariant()} | {home.Name} | {p.UnlockLevel} | {p.GrowHours} h | {GardenText.Amount(p, GardenRules.Units(p, home, 1))} | {GardenText.PriceLabel(p)} |");
+        }
+        Console.WriteLine();
     }
 
     private static string Back(Plot p) => p.PaidBackAt is { } at ? $"{(at - p.BoughtAt).TotalDays:0.0}" : "-";
 
     public static void Run(Action<string> fail, string[] args)
     {
+        if (args.Contains("garden-guide")) PrintGuideTables();
         var casual = Play("casual (19:00)", new[] { 19 });
         var regular = Play("regular (08:00, 13:00, 20:00)", new[] { 8, 13, 20 });
         var halfWork = 0.5 * PebbleEconomy.ShiftsPerDay * (PebbleEconomy.WorkMin + PebbleEconomy.WorkMax) / 2.0;
@@ -176,52 +215,36 @@ public static class GardenSimulation
                 Console.WriteLine($"level at day 30/90/180/365: {string.Join("/", o.LevelAt)}; max level on day {o.MaxLevelDay?.ToString() ?? "-"}; "
                     + $"income days 60-90: {o.Income60To90:0.0}/day (half of /work: {halfWork:0.0}); days 335-365: {o.Income335To365:0.0}/day (/work: {work:0.0}); "
                     + $"plots at the end: {o.Plots.Count}");
+                if (o.CapDay is { } cd) Console.WriteLine($"plot count hit the simulation cap of {SimPlotCap} on day {cd}");
                 Console.WriteLine("sizes at the end: " + string.Join(" ", o.Plots.Select(p => p.Size)));
                 foreach (var line in o.FirstEnlargements) Console.WriteLine("  first enlargement: " + line);
             }
         }
 
-        // Prices climb gently.
-        for (var n = 1; n <= 10; n++)
-        {
-            var ratio = (double)GardenRules.PlotPrice(n + 1) / GardenRules.PlotPrice(n);
-            if (ratio > 2.0) fail($"garden sim: plot price {n + 1} is {ratio:0.00}x plot price {n} (2.0 at most)");
-        }
-
-        // Casual: paybacks.
-        if (casual.Plots.Count < 7) fail($"garden sim: the casual player owns {casual.Plots.Count} plots after a year (7 wanted)");
-        double? previous = null;
-        for (var n = 2; n <= Math.Min(10, casual.Plots.Count); n++)
-        {
-            var p = casual.Plots[n - 1];
-            if (p.PaidBackAt is not { } at)
+        // Paybacks, both players.
+        foreach (var o in new[] { casual, regular })
+            for (var n = 2; n <= o.Plots.Count; n++)
             {
-                // Bought too late to be judged: only a plot that had 60 days and still has not paid back fails.
-                if ((casual.End - p.BoughtAt).TotalDays >= 60) fail($"garden sim: casual plot {n} has not paid back after {(casual.End - p.BoughtAt).TotalDays:0} days");
-                continue;
+                var p = o.Plots[n - 1];
+                var left = (o.End - p.BoughtAt).TotalDays;
+                var cap = n == 2 ? 75 : LaterPlotDays;
+                if (p.PaidBackAt is not { } at)
+                {
+                    if (left >= cap) fail($"garden sim: {o.Name} plot {n} has not paid back after {left:0} days ({cap} at most)");
+                    continue;
+                }
+                var days = (at - p.BoughtAt).TotalDays;
+                if (n == 2 && (days < 30 || days > 75)) fail($"garden sim: {o.Name} plot 2 pays back in {days:0.0} days (30–75)");
+                if (n > 2 && days > LaterPlotDays) fail($"garden sim: {o.Name} plot {n} pays back in {days:0.0} days ({LaterPlotDays} at most)");
             }
-            var days = (at - p.BoughtAt).TotalDays;
-            if (n <= 5 && (days < 14 || days > 21)) fail($"garden sim: casual plot {n} pays back in {days:0.0} days (14–21)");
-            if (n >= 6 && days > 60) fail($"garden sim: casual plot {n} pays back in {days:0.0} days (60 at most)");
-            if (previous is { } before && days < before - 1e-9) fail($"garden sim: casual plot {n} pays back in {days:0.0} days, faster than the plot before ({before:0.0})");
-            previous = days;
-        }
 
-        // Regular: income, plots, enlargements, level.
-        if (regular.Income60To90 > halfWork)
-            fail($"garden sim: the regular player's income is {regular.Income60To90:0.0}/day on days 60–90 (more than {halfWork:0.0}, half of /work)");
-        if (regular.Income335To365 > work)
-            fail($"garden sim: the regular player's income is {regular.Income335To365:0.0}/day on days 335–365 (more than {work:0.0}, /work)");
-        if (regular.Plots.Count < 8) fail($"garden sim: the regular player owns {regular.Plots.Count} plots after a year (8 wanted)");
-        foreach (var line in regular.FirstEnlargements)
-        {
-            var days = double.Parse(line[(line.LastIndexOf('=') + 1)..].Replace("days", "").Trim());
-            if (days > 60) fail($"garden sim: a first enlargement pays back too slowly ({line}; 60 days at most)");
-        }
-        if (regular.MaxLevelDay is not { } maxDay) fail("garden sim: the regular player never reaches the top level");
-        else if (maxDay < 120 || maxDay > 240) fail($"garden sim: the regular player reaches level {GardenRules.MaxLevel} on day {maxDay} (120–240)");
+        // Regular: plots and level. Incomes are printed only.
+        if (regular.Plots.Count < 6) fail($"garden sim: the regular player owns {regular.Plots.Count} plots after a year (6 wanted)");
+        if (regular.LevelAt[^1] < 15) fail($"garden sim: the regular player is only level {regular.LevelAt[^1]} on day 365 (15 wanted)");
+        if (print && regular.MaxLevelDay is { } maxDay && maxDay < 240)
+            Console.WriteLine($"note: the regular player reaches level {GardenRules.MaxLevel} early, on day {maxDay} (240–365 wanted)");
 
-        // Casual: level 5 by day 30.
-        if (casual.LevelAt[0] < 5) fail($"garden sim: the casual player is only level {casual.LevelAt[0]} on day 30 (level 5 wanted)");
+        // Casual: level 3 by day 30.
+        if (casual.LevelAt[0] < 3) fail($"garden sim: the casual player is only level {casual.LevelAt[0]} on day 30 (level 3 wanted)");
     }
 }

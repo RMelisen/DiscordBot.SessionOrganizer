@@ -197,7 +197,7 @@ public abstract partial class PlynlingModule : SyncsModuleBase
             var menu = new SelectMenuBuilder()
                 .WithCustomId($"plyn:feed:{plynling.Id}")
                 .WithPlaceholder("Nourrir…");
-            foreach (var food in PlynlingCatalog.Foods)
+            foreach (var food in PlynlingCatalog.MenuFoods)
                 menu.AddOption(PlynlingCardUi.FoodOptionLabel(food, pantry?.GetValueOrDefault(food.Food) ?? 0), food.Food.ToString(),
                     PlynlingCardUi.FoodOptionDescription(food),
                     // Its picture once the bot's emojis are up; no icon rather than 🍄 ×4 before that.

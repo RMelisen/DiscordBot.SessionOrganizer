@@ -8,7 +8,7 @@ Chacun a droit à son potager, et je tiens les registres : qui a semé quoi, qua
 
 Tout part de **`/garden view`**. Sans option, c'est ton potager. Avec **`user`**, c'est celui de quelqu'un d'autre. La carte est **publique** : poste-la, et tes voisins pourront venir t'aider.
 
-Le potager est à **toi**, pas à ton Plynling : il n'en faut pas pour jouer, et il reste quoi qu'il arrive. Ton Plynling n'y change rien, il se contente de manger une partie de ce qui y pousse.
+Le potager est à **toi**, pas à ton Plynling : il n'en faut pas pour jouer, et il reste quoi qu'il arrive. Ton Plynling n'y change rien, et il ne mange pas tes récoltes : elles sont pour le marché.
 
 ## Semer et récolter
 
@@ -25,52 +25,98 @@ La quantité récoltée est fixée **au moment du semis** : agrandir une parcell
 
 ## Des parcelles, des niveaux
 
-Tu commences avec **un Potager**, gratuit. Pour la suite :
+Tu commences avec **un Potager** de 4 m², gratuit. Pour la suite :
 
-- **Acheter une parcelle** (bouton **Acheter une parcelle**) : tu choisis son type. Chaque nouvelle parcelle coûte **2 560** cailloux, quel que soit le terrain.
-- **Agrandir une parcelle** (bouton **Agrandir** sur sa fiche) : elle passe à la taille suivante, et chaque semis rapporte davantage. Je te montre le prix et je demande confirmation. C'est un projet de longue haleine : **2 560** cailloux pour la taille 2, **10 240** pour la 3, **20 480** pour la 4, quel que soit le terrain.
+- **Acheter une parcelle** (bouton **Acheter une parcelle**) : tu choisis son type. La deuxième parcelle coûte **2 560** cailloux, puis **chaque nouvelle parcelle coûte moitié plus que la précédente** : 3 840, 5 760, 8 640, 12 960, 19 440… quel que soit le terrain. Les premières s'amortissent en quelques semaines, les suivantes de plus en plus lentement.
+- **Agrandir une parcelle** (bouton **Agrandir** sur sa fiche) : elle passe à la taille suivante, jusqu'à la **taille 6**. Chaque taille ajoute la moitié de la surface de départ, et la récolte grandit d'autant : une parcelle de taille 6 produit **3,5 fois** plus qu'à la taille 1. Je te montre le prix et je demande confirmation : **2 560** cailloux pour la taille 2, **10 240** pour la 3, **20 480** pour la 4, **40 960** pour la 5, **81 920** pour la 6, quel que soit le terrain.
 - **Le niveau de potager** monte avec l'XP, **récoltes et coups de main** compris, jusqu'au niveau 20. Chaque niveau ouvre quelque chose : une culture, ou un nouveau type de parcelle.
 
-| Type | Niveau | Ce qu'il pousse |
-|---|:-:|---|
-| 🌱 **Potager** | 1 | carotte, salade, poireau, tomate, potiron |
-| 🌾 **Champ** | 4 | **tout ce que fait le Potager**, plus blé, orge, lin, sarrasin, riz |
-| 🌳 **Verger** | 7 | pomme, poire, prune, noix |
-| 🐄 **Élevage** | 10 | œufs, lait, poulet, porc |
-| 🐝 **Rucher** | 13 | miel, cire |
-| 🎣 **Pêcherie** | 15 | poisson, écrevisses, crevettes, huîtres |
+Dès le niveau 1, tu peux acheter un **Potager** ou un **Jardin d'aromates**. Certains terrains ouvrent ensemble : le **Verger** et le **Rucher** au niveau 7, l'**Élevage** et la **Pêcherie** au niveau 10.
+
+| Type | Niveau | Surface (taille 1) | Ce qu'il produit |
+|---|:-:|---|---|
+| 🌱 **Potager** | 1 | 4 m² | carotte, salade, haricots, courgette, poireau, tomate, petits pois, potiron, ail, fraise, poivron, melon, aubergine, piment |
+| 🫙 **Jardin d'aromates** | 1 | 1 m² | basilic, persil, menthe, thym, gingembre, safran |
+| 🐓 **Basse-cour** | 3 | 20 m² | œufs, caille, lapin, canard, poulet, oie, dinde |
+| 🌾 **Champ** | 4 | 2 ares | **tout ce que fait le Potager**, plus blé, pomme de terre, orge, maïs, lin, tournesol, sarrasin, riz |
+| 💐 **Parterre de fleurs** | 5 | 4 m² | tulipe coupée, rose, lavande, pivoine |
+| 🌳 **Verger** | 7 | 2 arbres | pomme, cerise, poire, citron, prune, kiwi, noix, châtaigne, olive |
+| 🐝 **Rucher** | 7 | 2 ruches | miel, pollen, cire |
+| 🍷 **Vigne** | 9 | 2 rangs | raisin |
+| 🐄 **Élevage** | 10 | 100 m² d'enclos | lait, laine, porc, lait de chèvre, bœuf |
+| 🎣 **Pêcherie** | 10 | 20 m² d'étang | poisson, truite, calamar, écrevisses, crevettes, huîtres, crabe |
 
 !!! syncs smug ""
     Oui, il y a de la viande et du poisson. C'est un potager de campagne, pas un refuge. Et le Champ pousse tout ce que pousse le Potager, jamais l'inverse : c'est la logique des champs.
 
-Le détail de chaque culture. Les quantités sont celles d'une parcelle **de taille 1** du type indiqué ; une plus grande rapporte plus, et un Champ davantage qu'un Potager.
+Le détail de chaque culture. Tout se compte **comme dans la vraie vie** : en kilos, en bottes, en litres, en sacs, en boîtes d'œufs. La récolte indiquée est celle d'une parcelle **de taille 1** de son terrain ; une plus grande rapporte plus, et une culture du Potager semée dans un Champ donne **moitié plus**. Le prix est celui que je paie **par unité** (le kilo, la botte, la pièce…).
 
-| Culture | Parcelle | Niveau | Pousse en | Quantité | Prix à l'unité |
-|---|---|:-:|:-:|:-:|:-:|
-| 🥕 carotte | Potager | 1 | 8 h | 1 | 1 |
-| 🥬 salade | Potager | 1 | 12 h | 2 | 1 |
-| 🧅 poireau | Potager | 2 | 24 h | 3 | 1 |
-| 🍅 tomate | Potager | 3 | 48 h | 3 | 2 |
-| 🎃 potiron | Potager | 5 | 72 h | 4 | 2 |
-| 🌾 blé | Champ | 4 | 24 h | 4 | 1 |
-| 🍺 orge | Champ | 6 | 36 h | 6 | 1 |
-| 🌸 lin | Champ | 8 | 60 h | 8 | 1 |
-| 🥞 sarrasin | Champ | 11 | 72 h | 5 | 2 |
-| 🍚 riz | Champ | 14 | 96 h | 6 | 2 |
-| 🍎 pomme | Verger | 7 | 48 h | 4 | 2 |
-| 🍐 poire | Verger | 9 | 72 h | 6 | 2 |
-| 🍑 prune | Verger | 12 | 72 h | 3 | 4 |
-| 🌰 noix | Verger | 16 | 120 h | 4 | 4 |
-| 🥚 œufs | Élevage | 10 | 12 h | 3 | 1 |
-| 🥛 lait | Élevage | 12 | 24 h | 4 | 1 |
-| 🍗 poulet | Élevage | 14 | 72 h | 3 | 4 |
-| 🥓 porc | Élevage | 17 | 120 h | 3 | 6 |
-| 🍯 miel | Rucher | 13 | 36 h | 5 | 2 |
-| 🕯️ cire | Rucher | 17 | 96 h | 8 | 2 |
-| 🐟 poisson | Pêcherie | 15 | 16 h | 4 | 1 |
-| 🦞 écrevisses | Pêcherie | 18 | 48 h | 4 | 2 |
-| 🦐 crevettes | Pêcherie | 19 | 24 h | 4 | 1 |
-| 🦪 huîtres | Pêcherie | 20 | 96 h | 8 | 2 |
+| Culture | Parcelle | Niveau | Pousse en | Récolte (taille 1) | Prix |
+|---|---|:-:|:-:|---|---|
+| 🥕 carotte | Potager | 1 | 8 h | 16 kg de carottes | 1 caillou le kg |
+| 🥬 salade | Potager | 1 | 12 h | 24 salades | 1 caillou pièce |
+| 🫘 haricots | Potager | 1 | 24 h | 6 kg de haricots | 4 cailloux le kg |
+| 🥒 courgette | Potager | 1 | 24 h | 16 kg de courgettes | 2 cailloux le kg |
+| 🧅 poireau | Potager | 2 | 24 h | 12 kg de poireaux | 3 cailloux le kg |
+| 🍅 tomate | Potager | 3 | 48 h | 32 kg de tomates | 3 cailloux le kg |
+| 🫛 petits pois | Potager | 4 | 36 h | 8 kg de petits pois | 5 cailloux le kg |
+| 🎃 potiron | Potager | 5 | 72 h | 12 potirons | 12 cailloux pièce |
+| 🧄 ail | Potager | 6 | 72 h | 6 kg d'ail | 8 cailloux le kg |
+| 🍓 fraise | Potager | 7 | 48 h | 6 kg de fraises | 8 cailloux le kg |
+| 🫑 poivron | Potager | 8 | 48 h | 12 kg de poivrons | 4 cailloux le kg |
+| 🍆 aubergine | Potager | 9 | 48 h | 16 kg d'aubergines | 3 cailloux le kg |
+| 🍈 melon | Potager | 9 | 72 h | 12 melons | 4 cailloux pièce |
+| 🌶️ piment | Potager | 11 | 48 h | 4 kg de piments | 10 cailloux le kg |
+| 🌿 basilic | Jardin d'aromates | 1 | 12 h | 16 bottes de basilic | 2 cailloux la botte |
+| ☘️ persil | Jardin d'aromates | 1 | 24 h | 12 bottes de persil | 1 caillou la botte |
+| 🍃 menthe | Jardin d'aromates | 2 | 24 h | 10 bottes de menthe | 2 cailloux la botte |
+| 🪴 thym | Jardin d'aromates | 4 | 72 h | 20 bottes de thym | 2 cailloux la botte |
+| 🫚 gingembre | Jardin d'aromates | 8 | 96 h | 6 kg de gingembre | 10 cailloux le kg |
+| 💮 safran | Jardin d'aromates | 15 | 120 h | 4 g de safran | 30 cailloux le gramme |
+| 🥚 œufs | Basse-cour | 3 | 12 h | 20 boîtes d'œufs | 2 cailloux la boîte de 6 |
+| 🐦 caille | Basse-cour | 4 | 48 h | 12 cailles | 4 cailloux pièce |
+| 🐇 lapin | Basse-cour | 6 | 72 h | 10 lapins | 12 cailloux pièce |
+| 🦆 canard | Basse-cour | 8 | 96 h | 8 canards | 20 cailloux pièce |
+| 🍗 poulet | Basse-cour | 10 | 72 h | 18 poulets | 15 cailloux pièce |
+| 🪿 oie | Basse-cour | 12 | 120 h | 4 oies | 35 cailloux pièce |
+| 🦃 dinde | Basse-cour | 14 | 120 h | 6 dindes | 30 cailloux pièce |
+| 🌾 blé | Champ | 4 | 24 h | 16 sacs de blé | 3 cailloux le sac de 10 kg |
+| 🥔 pomme de terre | Champ | 4 | 48 h | 20 sacs de pommes de terre | 4 cailloux le sac de 25 kg |
+| 🍺 orge | Champ | 6 | 36 h | 16 sacs d'orge | 4 cailloux le sac de 10 kg |
+| 🌽 maïs | Champ | 6 | 72 h | 18 sacs de maïs | 3 cailloux le sac de 10 kg |
+| 🌸 lin | Champ | 8 | 60 h | 40 kg de lin | 4 cailloux le kg |
+| 🌻 tournesol | Champ | 8 | 72 h | 50 kg de graines de tournesol | 3 cailloux le kg |
+| 🥞 sarrasin | Champ | 11 | 72 h | 40 kg de sarrasin | 5 cailloux le kg |
+| 🍚 riz | Champ | 14 | 96 h | 120 kg de riz | 2 cailloux le kg |
+| 🌷 tulipe coupée | Parterre de fleurs | 5 | 48 h | 16 bouquets de tulipes | 4 cailloux le bouquet |
+| 🌹 rose | Parterre de fleurs | 7 | 72 h | 12 bouquets de roses | 8 cailloux le bouquet |
+| 🪻 lavande | Parterre de fleurs | 9 | 96 h | 20 bouquets de lavande | 6 cailloux le bouquet |
+| 🌺 pivoine | Parterre de fleurs | 11 | 72 h | 12 bouquets de pivoines | 10 cailloux le bouquet |
+| 🍎 pomme | Verger | 7 | 48 h | 60 kg de pommes | 2 cailloux le kg |
+| 🍒 cerise | Verger | 7 | 48 h | 30 kg de cerises | 4 cailloux le kg |
+| 🍐 poire | Verger | 9 | 72 h | 70 kg de poires | 3 cailloux le kg |
+| 🍋 citron | Verger | 10 | 48 h | 50 kg de citrons | 3 cailloux le kg |
+| 🍑 prune | Verger | 12 | 72 h | 60 kg de prunes | 4 cailloux le kg |
+| 🥝 kiwi | Verger | 14 | 72 h | 60 kg de kiwis | 3 cailloux le kg |
+| 🌰 noix | Verger | 16 | 120 h | 40 kg de noix | 10 cailloux le kg |
+| 🌰 châtaigne | Verger | 17 | 120 h | 80 kg de châtaignes | 4 cailloux le kg |
+| 🫒 olive | Verger | 18 | 96 h | 40 kg d'olives | 5 cailloux le kg |
+| 🍯 miel | Rucher | 7 | 36 h | 20 pots de miel | 7 cailloux le pot de 500 g |
+| 🏵️ pollen | Rucher | 11 | 48 h | 2 kg de pollen | 25 cailloux le kg |
+| 🕯️ cire | Rucher | 13 | 96 h | 32 bougies de cire | 10 cailloux la bougie |
+| 🍇 raisin | Vigne | 9 | 96 h | 60 kg de raisin | 3 cailloux le kg |
+| 🥛 lait | Élevage | 10 | 24 h | 90 litres de lait | 1 caillou le litre |
+| 🐑 laine | Élevage | 16 | 120 h | 8 toisons de laine | 15 cailloux la toison |
+| 🥓 porc | Élevage | 17 | 120 h | 56 kg de porc | 9 cailloux le kg |
+| 🐐 lait de chèvre | Élevage | 18 | 24 h | 30 litres de lait de chèvre | 2 cailloux le litre |
+| 🥩 bœuf | Élevage | 20 | 120 h | 30 kg de bœuf | 15 cailloux le kg |
+| 🐟 poisson | Pêcherie | 10 | 16 h | 8 kg de poisson | 12 cailloux le kg |
+| 🐠 truite | Pêcherie | 11 | 48 h | 10 kg de truite | 14 cailloux le kg |
+| 🦑 calamar | Pêcherie | 13 | 48 h | 6 kg de calamar | 15 cailloux le kg |
+| 🦞 écrevisses | Pêcherie | 18 | 48 h | 8 kg d'écrevisses | 25 cailloux le kg |
+| 🦐 crevettes | Pêcherie | 19 | 24 h | 6 kg de crevettes | 18 cailloux le kg |
+| 🦪 huîtres | Pêcherie | 20 | 96 h | 48 douzaines d'huîtres | 9 cailloux la douzaine |
+| 🦀 crabe | Pêcherie | 20 | 96 h | 10 crabes | 15 cailloux pièce |
 
 ## Donner un coup de main
 
@@ -86,16 +132,15 @@ Les coups de main te valent aussi le succès **🌻 Bon voisin** (voir [Niveaux 
 !!! syncs love ""
     Je note tout, évidemment. Chaque coup de main, chaque voisin. C'est adorable.
 
-## Vendre ou donner à manger
+## Vendre ou échanger
 
 Ce que tu récoltes est rangé dans ton [inventaire](cailloux.md#inventory-view), sur la page **🧺 Récoltes**.
 
-- **Vendre** : `/inventory sell`, comme n'importe quel objet, mais chaque culture a **son propre prix** (la colonne du tableau, par unité). C'est Roncebelle qui achète.
-- **Donner à manger** : quatre récoltes sont aussi des plats pour Plynling, **carotte**, **pomme**, **miel** et **œufs**. Elles se servent **uniquement depuis ton garde-manger**, jamais contre des cailloux : voir [Prendre soin de lui](plynlings/soins.md#nourrir).
+- **Vendre** : `/inventory sell`, comme n'importe quel objet, mais chaque culture a **son propre prix** (la colonne **Prix** du tableau, par unité). C'est Roncebelle qui achète.
 - **Échanger ou offrir** : `/inventory trade` et `/inventory give` marchent aussi pour tes récoltes.
 
-!!! warning "Ça ne rend pas riche"
-    Le potager est un complément, pas une planche à billets : il rapporte une fraction de ce que donnent `/work` et `/daily`, et une nouvelle parcelle met **des semaines** à s'amortir. C'est fait exprès. Un potager, ça se cultive tranquillement.
+!!! warning "Ça demande de la patience"
+    Au début, le potager rapporte à peu près ce que donne `/work`. Il ne devient vraiment rentable qu'au bout de plusieurs mois, parcelle après parcelle : chacune coûte plus cher que la précédente et met **des semaines** à s'amortir. C'est fait exprès. Un potager, ça se cultive tranquillement.
 
 ## Ce que le potager ne fait pas
 

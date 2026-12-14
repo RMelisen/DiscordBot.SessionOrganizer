@@ -72,6 +72,9 @@ public static class PlynlingText
 
     // A garden food, with none (or too few) in the feeder's pantry: it is never bought. `needed` is
     // 1 for one's own Plynling, 2 for someone else's.
+    // A card drawn before 9.1.0 still offers a garden food: she refuses it, privately.
+    public const string OffMenu = "Ça ne se mange plus : les récoltes du potager, c'est pour le marché. Les Plynlings restent aux champignons.";
+
     public static string NoStock(string food, int needed) =>
         $"Pas assez de {food.ToLowerInvariant()} au garde-manger : il t'en faut {needed}. Ça ne s'achète pas, ça se récolte au potager.";
 
@@ -106,14 +109,14 @@ public static class PlynlingText
         $"Tu as acheté **{quantity} × {food}** pour {PebbleEconomy.Cailloux(price)}" +
         (discounted ? " (−10 %)" : "") + $". Il te reste {PebbleEconomy.Cailloux(balance)}.";
 
-    public static string Gave(ulong fromId, ulong toId, int quantity, string emoji, string name) =>
-        $"<@{fromId}> offre **{quantity} × {emoji} {name}** à <@{toId}> !";
+    public static string Gave(ulong fromId, ulong toId, int quantity, ItemInfo item) =>
+        $"<@{fromId}> offre **{ItemCatalog.QuantityLabel(item, quantity)}** à <@{toId}> !";
 
     public static string Sold(int quantity, ItemInfo item, long earned, long balance) =>
-        $"Tu as vendu **{quantity} × {item.Emoji} {ItemCatalog.ClearName(item)}** pour {PebbleEconomy.Cailloux(earned)}. Il te reste {PebbleEconomy.Cailloux(balance)}.";
+        $"Tu as vendu **{ItemCatalog.QuantityLabel(item, quantity)}** pour {PebbleEconomy.Cailloux(earned)}. Il te reste {PebbleEconomy.Cailloux(balance)}.";
 
-    // Trades. The two sides are « N × emoji nom ».
-    public static string TradeSide(ItemInfo item, int quantity) => $"**{quantity} × {item.Emoji} {ItemCatalog.ClearName(item)}**";
+    // Trades. The two sides are « N × emoji nom », produce in its unit (« 🥕 16 kg de carottes »).
+    public static string TradeSide(ItemInfo item, int quantity) => $"**{ItemCatalog.QuantityLabel(item, quantity)}**";
 
     // holdings: one TradeHolding line per side, under the offer.
     public static string TradeOffered(ulong fromId, ulong toId, string give, string want, string holdings, DateTimeOffset expires) =>
@@ -124,7 +127,7 @@ public static class PlynlingText
     public static string TradeHolding(ItemInfo item, ulong toId, int toHas, ulong fromId, int fromHas)
     {
         var rarity = item.Kind is ItemKind.Food or ItemKind.Care or ItemKind.Produce ? "" : $" ({ItemCatalog.RarityLabel(item.Rarity)})";
-        return $"> {item.Emoji} {ItemCatalog.ClearName(item)}{rarity} — <@{toId}> en a **{toHas}**, <@{fromId}> **{fromHas}**";
+        return $"> {item.Emoji} {ItemCatalog.ClearName(item)}{rarity} — <@{toId}> en a **{ItemCatalog.CountLabel(item, toHas)}**, <@{fromId}> **{ItemCatalog.CountLabel(item, fromHas)}**";
     }
 
     public static string TradeDone(ulong fromId, ulong toId, string give, string want) =>

@@ -155,7 +155,7 @@ Offre un objet à quelqu'un, tout de suite et sans contrepartie.
 
 - **`user`** : à qui ;
 - **`item`** : quel objet (la liste te propose les tiens) ;
-- **`quantity`** : combien, de 1 à 99 (1 par défaut).
+- **`quantity`** : combien, de 1 à 9 999 (1 par défaut).
 
 Ton premier cadeau te vaut le succès **🤝 Générosité**.
 
@@ -164,8 +164,8 @@ Ton premier cadeau te vaut le succès **🤝 Générosité**.
 Propose un échange, que l'autre accepte ou refuse.
 
 - **`user`** : avec qui ;
-- **`give`** : ce que tu donnes, et **`give_quantity`** combien (1 à 99) ;
-- **`want`** : ce que tu veux en échange, et **`want_quantity`** combien (1 à 99).
+- **`give`** : ce que tu donnes, et **`give_quantity`** combien (1 à 9 999) ;
+- **`want`** : ce que tu veux en échange, et **`want_quantity`** combien (1 à 9 999).
 
 La proposition est publique et mentionne la personne, avec ce que chacun possède déjà des deux objets. Elle clique **🤝 Accepter** ou **Refuser**. L'offre dure **1 heure**, et tu n'as qu'**une** offre ouverte à la fois : en proposer une nouvelle remplace l'ancienne. Si je redémarre entre-temps, l'offre est perdue.
 
@@ -174,7 +174,7 @@ La proposition est publique et mentionne la personne, avec ce que chacun possèd
 Revends des objets contre des cailloux, au prix de leur rareté (voir le tableau plus haut). La nourriture et les soins se revendent comme des objets communs. Les **récoltes** du [potager](potager.md) ont chacune leur propre prix, à l'unité.
 
 - **`item`** : quel objet ;
-- **`quantity`** : combien, de 1 à 99 (1 par défaut).
+- **`quantity`** : combien, de 1 à 9 999 (1 par défaut).
 
 Les cosmétiques ne se revendent pas. Revendre un objet ne défait jamais une collection déjà complétée.
 
