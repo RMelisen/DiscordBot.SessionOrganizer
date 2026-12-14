@@ -190,7 +190,7 @@ public static class GardenChecks
         {
             var plot1 = (await db.Start(A, t0)).Plots[0].Id;
             Expect((await db.Do(s => s.HarvestAllAsync(Guild, A, ready))).Outcome == GardenOutcome.Idle, "all idle");
-            db.Fund(A, 1_000);
+            db.Fund(A, 10_000);
             var bought = await db.Do(s => s.BuyAsync(Guild, A, "potager", 1, t0));
             var plot2 = bought.View!.Plots.Single(p => p.Slot == 2).Id;
             await db.Do(s => s.SowAsync(Guild, A, plot1, "prod.carotte", t0));
@@ -206,7 +206,7 @@ public static class GardenChecks
         using (var db = new Db())
         {
             var plot1 = (await db.Start(A, t0)).Plots[0].Id;
-            db.Fund(A, 1_000);
+            db.Fund(A, 10_000);
             var plot2 = (await db.Do(s => s.BuyAsync(Guild, A, "potager", 1, t0))).View!.Plots.Single(p => p.Slot == 2).Id;
             await db.Do(s => s.SowAsync(Guild, A, plot1, "prod.carotte", t0));
             await db.Do(s => s.SowAsync(Guild, A, plot2, "prod.carotte", t0));
@@ -541,7 +541,6 @@ public static class GardenChecks
     {
         var t0 = new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
         var ready = t0.AddHours(10);
-        Expect(GardenText.Unlocked("elevage") == "l'Élevage 🐄" && GardenText.Unlocked("verger") == "le Verger 🌳", "a plot type elides before a vowel and an É");
         Expect(GardenRules.AfterHelp(ready, t0) == t0.AddHours(9), "−10 % of the time left");
         Expect(GardenRules.AfterHelp(ready, ready.AddHours(1)) == ready, "a ready crop is not moved");
         Expect(GardenRules.AfterHelp(ready, ready) == ready, "ready exactly now is not moved");
@@ -550,9 +549,7 @@ public static class GardenChecks
         Expect(GardenRules.XpFor(1) == 0, "level 1 costs nothing");
         Expect(Enumerable.Range(1, GardenRules.MaxLevel - 1).All(l => GardenRules.XpFor(l + 1) > GardenRules.XpFor(l)), "XP strictly rising");
         Expect(Enumerable.Range(1, GardenRules.MaxLevel).All(l => GardenRules.LevelFor(GardenRules.XpFor(l)) == l && (l == 1 || GardenRules.LevelFor(GardenRules.XpFor(l) - 1) == l - 1)), "LevelFor inverts XpFor");
-        Expect(Enumerable.Range(1, 14).All(n => GardenRules.PlotPrice(n + 1) > GardenRules.PlotPrice(n)), "each plot dearer");
-        Expect(Enumerable.Range(1, 10).All(n => (double)GardenRules.PlotPrice(n + 1) / GardenRules.PlotPrice(n) <= 2.0), "a plot costs at most twice the one before (plots 2 to 12)");
-        Expect(Enumerable.Range(1, 30).All(n => GardenRules.PlotPrice(n) > 0), "plot prices positive far out");
+        Expect(Enumerable.Range(1, 30).All(n => GardenRules.PlotPrice(n) == 2560), "every new plot costs 2 560 (the owner's figure)");
         Expect(GardenCatalog.Types.All(t => Enumerable.Range(1, t.MaxSize).All(s => GardenRules.Units(GardenCatalog.CropsFor(t.Key, GardenRules.MaxLevel)[0], t, s) >= 1)), "never zero units");
         Expect(GardenCatalog.Types.All(t => Enumerable.Range(2, t.MaxSize - 2).All(s => GardenRules.EnlargePrice(t, s + 1) > GardenRules.EnlargePrice(t, s))), "each enlargement dearer");
         Expect(GardenCatalog.Types.All(t => t.MaxSize == 4 && GardenRules.EnlargePrice(t, 2) == 2560 && GardenRules.EnlargePrice(t, 3) == 10240 && GardenRules.EnlargePrice(t, 4) == 20480),

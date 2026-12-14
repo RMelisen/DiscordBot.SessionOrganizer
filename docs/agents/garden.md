@@ -33,8 +33,9 @@ Plynling death; **the Plynling plays no part** beyond eating four of its crops.
   never a bot, never an idle or ready plot. **Help XP is capped**: only a helper's first
   `HelpXpPerDay` (5) helps of a Paris day, across gardens, pay `HelpXp`; later ones still cut and
   count for `voisin` (counted from `GardenHelp` rows by `Day`; the helper's profile `Version` makes
-  two simultaneous helps recount). **The help select is on the owner's card too** (a posted card
-  invites help); the handler turns the owner away (`OwnGarden`). The unique-index race is caught by `EconomySave.IsRace`, which retries
+  two simultaneous helps recount). **Helping is a button on a plot's card** (`gdn:help:{owner}:{plot}`),
+  shown to anyone but the owner on a growing plot with helps left; the handler still turns the owner
+  away (`OwnGarden`). The unique-index race is caught by `EconomySave.IsRace`, which retries
   both the unique violation and `DbUpdateConcurrencyException`. `voisin` is incremented by the handler after the service
   accepts (not for refusals).
 - **Every write is an `EconomySave.RetryAsync` unit** that re-reads, re-checks, changes and saves
@@ -45,21 +46,31 @@ Plynling death; **the Plynling plays no part** beyond eating four of its crops.
 - **Price pinning (`Stale`).** The confirm ids carry what the person saw: `gdn:type:{owner}:{plotsOwned}`
   and `gdn:growok:{plot}:{toSize}`. If the plot count or the next size moved since, the service
   returns `Stale` and charges nothing, so a card left open cannot buy at a price the person never
-  saw (the price rises with each plot and each size). Keep the numbers in the ids when editing them. The select and « Tout récolter » ids carry the
-  page too (`gdn:harvall:{owner}:{page}`, `gdn:grow:{owner}:{page}`, `gdn:help:{owner}:{page}`), so a
-  refusal redraws the page the click came from, not page 0.
+  saw (each size costs more; plots are flat today, but the pin stays so a retune needs no new id).
+  Keep the numbers in the ids when editing them. « Tout récolter » carries its page
+  (`gdn:harvall:{owner}:{page}`), and a plot's card computes its page (`GardenCards.PageOf`), so
+  « Retour » and a refusal land on the page the plot is on, not page 0.
+- **Two levels: an overview and a plot's card** (8.37.0, the owner's call). The overview is one
+  line per plot with « Ouvrir » (`gdn:plot:{owner}:{plot}`), plus « Tout récolter » and « Acheter
+  une parcelle » for the owner; everything else is on the plot's card (`BuildPlot`: sow, harvest,
+  enlarge, help, who helped, the next size's price). Sowing returns to the overview; a harvest, an
+  enlargement or a help redraws the plot's card. **No emoji on the titles, no « next level opens »
+  line on the card, and a level-up says the level only** (the owner's call).
 - **`gdn:page` checks the clicker against the message's opener** (`InteractionMetadata.User`, the
   clicker if Discord omits it). The card is redrawn for the opener, so a visitor's card stays a
-  visitor's whoever clicks; « Retour » and « Non » are `gdn:page` too.
+  visitor's whoever clicks; « Retour » is `gdn:page`. **« Ouvrir » is anyone's**: on a message the
+  clicker opened it redraws in place; on someone else's (an owner's posted card) it answers with the
+  plot's card **ephemerally**, so a neighbour helps without taking the card over (a help made there
+  keeps its line private). « Non » under the enlarge step is `gdn:plot`, back to the plot.
 - **« Tout récolter » is live while anything is in the ground**, not only when something was ripe at
   drawing time: a card left open must still harvest once a countdown passes (too early → `NotReady`,
-  which redraws and brings the « Récolter » buttons back).
+  which redraws).
 - **The plot verbs (`sow`, `harv`, `growok`) don't start the clicker's garden** (`RunAsync(start:
   false)`): a passer-by clicking a posted card gets `NotOwner`, not a garden of their own.
 - **Owner verbs refuse a non-owner privately before touching the database**; every handler defers
-  first (the Pi's database can outrun 3 s). Each row has its own verb (`sow`, `harv`, `harvall`,
-  `buy`, `type`, `grow`, `growok`, `help`, `page`); the card stays under 40 components (measured at
-  its worst by the checks, 6 plots a page) with no duplicate custom-id.
+  first (the Pi's database can outrun 3 s). Each control has its own verb (`plot`, `sow`, `harv`,
+  `harvall`, `buy`, `type`, `grow`, `growok`, `help`, `page`); every card stays under 40 components
+  (measured at its worst by the checks, 6 plots a page) with no duplicate custom-id.
 - **Produce is an item** (`ItemKind.Produce`, appended): sells at `ItemCatalog.UnitSellPrice`, not the
   rarity table, logged `earn.produce`; trades and gifts like any item. Its page is « Récoltes »
   (`InventoryPage.Produce`). **No drawn icons for now** (the owner's call, 8.34.5): a product shows
@@ -93,7 +104,9 @@ two or three), which fails if a plot pays back outside its band, if garden incom
 of `/work` + `/daily`, or if level 20 lands outside its target. Change a number, re-run the
 simulation, keep every band green; never tune by feel. Every level up to 20 must unlock something.
 **The enlargement prices are the owner's figures** (2,560, 10,240, 20,480 for sizes 2–4, every type,
-8.35.0): a late-game sink, not tuned by the simulation.
+8.35.0): a late-game sink, not tuned by the simulation. **So is the plot price**: every new plot
+costs `FlatPlotPrice` (2,560, 8.37.0). The simulation earns from the garden alone, so its plot and
+level bands fail at these prices; the retune is deferred (the owner's call).
 
 ## Kept open (not built)
 

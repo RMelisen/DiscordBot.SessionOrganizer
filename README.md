@@ -677,16 +677,18 @@ Plynling: its owner is pinged in the game channel and answers like any visit.
 
 ### The garden
 
-`/garden view [user]` opens a personal garden (public, so a posted one invites help). Everyone starts
-with a free **Potager** plot; a plot grows one crop at a time, from 8 hours to 5 days, picked when
-sowing. Nothing ticks and nothing withers: a ready harvest waits as long as it must, and the
+`/garden view [user]` opens a personal garden (public, so a posted one invites help): an overview of
+the plots, each with an « Ouvrir » button for its own card (sow, harvest, enlarge, help, who helped).
+Everyone starts with a free **Potager** plot; a plot grows one crop at a time, from 8 hours to 5 days,
+picked when sowing. Nothing ticks and nothing withers: a ready harvest waits as long as it must, and the
 quantity is fixed at sowing.
 
 - **Plots and levels:** six plot types (Potager, Champ, Verger, Élevage, Rucher, Pêcherie) opened by
   garden level (1 to 20, from harvest and helping XP). The Champ also grows the Potager's crops. Plots
-  are bought with cailloux, each dearer than the last, and enlarged for bigger harvests (2,560, 10,240 then
-  20,480 cailloux, any type).
-- **Neighbours:** on someone else's garden (or a garden card its owner posted), one help per garden per
+  are bought with cailloux (2,560 each) and enlarged for bigger harvests (2,560, 10,240 then 20,480
+  cailloux, any type).
+- **Neighbours:** from a plot's card on someone else's garden (or a garden card its owner posted, where
+  the plot's card opens privately), one help per garden per
   Paris day on a growing crop cuts 10 % of its remaining time; a crop takes at most three. A helper's
   first five helps of the day earn garden XP; every help counts for the **Bon voisin** badge
   (5/25/75/200/500).

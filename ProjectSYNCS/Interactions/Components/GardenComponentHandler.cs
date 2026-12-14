@@ -10,11 +10,12 @@ namespace ProjectSYNCS.Interactions.Components;
 // The garden card's controls (GardenCards lists the ids). Every handler defers first (the Pi's
 // database can outrun 3 s), then re-checks who clicked: the verbs that carry the owner's id answer
 // anyone else with a private refusal before touching anything, the ones that carry a plot id let the
-// service check the plot is the clicker's (NotOwner), and « coup de main » is anyone but the owner
-// (it sits on the owner's posted card too). The owner-id verbs start the garden first, so buying
-// never skips the free Potager; the plot verbs don't need to. The card is
-// redrawn in place; a refusal is a private follow-up; a harvest, a purchase, a help or a level-up puts
-// one short public line of hers above the card.
+// service check the plot is the clicker's (NotOwner), and « coup de main » is anyone but the owner.
+// « Ouvrir » is anyone's: on a message they opened it turns the card into the plot's card in place;
+// on someone else's (an owner's posted card) it answers with the plot's card privately, so a neighbour
+// can help without taking over the card. The owner-id verbs start the garden first, so buying never
+// skips the free Potager; the plot verbs don't need to. A refusal is a private follow-up; a harvest,
+// a purchase, a help or a level-up puts one short public line of hers above the card.
 public class GardenComponentHandler : InteractionModuleBase<SocketInteractionContext>
 {
     private readonly GardenService _garden;
@@ -28,8 +29,37 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
         _picker = picker;
     }
 
+    // ---- Opening a plot --------------------------------------------------------------------------
+
+    // « Ouvrir » on the overview, and « Non » under the enlarge step.
+    [ComponentInteraction("gdn:plot:*:*", ignoreGroupNames: true)]
+    public async Task OnOpenPlotAsync(string ownerStr, string plotStr)
+    {
+        if (!ulong.TryParse(ownerStr, out var ownerId) || !int.TryParse(plotStr, out var plotId)) return;
+        var inPlace = OpenerId() == Context.User.Id;
+        await DeferAsync();
+        var now = DateTimeOffset.UtcNow;
+        var view = await _garden.PeekAsync(Context.Guild.Id, ownerId, now);
+        if (view is null)
+        {
+            await FollowupAsync(string.Format(GardenText.NoGarden, GardenText.Safe(NameOf(ownerId))), ephemeral: true, allowedMentions: AllowedMentions.None);
+            return;
+        }
+        var plot = view.Plots.FirstOrDefault(p => p.Id == plotId);
+        if (plot is null)
+        {
+            await FollowupAsync(GardenText.Refusal(GardenOutcome.UnknownPlot), ephemeral: true, allowedMentions: AllowedMentions.None);
+            if (inPlace) await Redraw(view, 0, now, null);
+            return;
+        }
+        var card = GardenCards.BuildPlot(view, plot, Context.User.Id, NameOf(ownerId), now);
+        if (inPlace) await Context.Interaction.ModifyCardAsync(card);
+        else await Context.Interaction.FollowupCardAsync(card, ephemeral: true);
+    }
+
     // ---- The owner's plots -----------------------------------------------------------------------
 
+    // Sowing ends what there was to do on the plot: back to the overview, on the plot's page.
     [ComponentInteraction("gdn:sow:*", ignoreGroupNames: true)]
     public async Task OnSowAsync(string plotStr, string[] selected)
     {
@@ -38,12 +68,13 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
         await ShowAsync(result, now, result.View is { } v ? GardenCards.PageOf(v, plotId) : 0, null);
     }
 
+    // A harvest stays on the plot's card, now idle, so it can be sown again at once.
     [ComponentInteraction("gdn:harv:*", ignoreGroupNames: true)]
     public async Task OnHarvestAsync(string plotStr)
     {
         if (!int.TryParse(plotStr, out var plotId)) return;
         var (result, now) = await RunAsync((g, now) => g.HarvestAsync(Context.Guild.Id, Context.User.Id, plotId, now), start: false);
-        await ShowAsync(result, now, result.View is { } v ? GardenCards.PageOf(v, plotId) : 0, HarvestNotice(result));
+        await ShowAsync(result, now, result.View is { } v ? GardenCards.PageOf(v, plotId) : 0, HarvestNotice(result), plotId);
     }
 
     [ComponentInteraction("gdn:harvall:*:*", ignoreGroupNames: true)]
@@ -79,22 +110,22 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
         await ShowAsync(result, now, result.View is { } v ? GardenCards.Pages(v.Plots.Count) - 1 : 0, notice);
     }
 
-    // The enlarge select: the choice of plot opens the confirmation with the next size's price.
+    // « Agrandir » on a plot's card opens the confirmation with the next size's price.
     [ComponentInteraction("gdn:grow:*:*", ignoreGroupNames: true)]
-    public async Task OnGrowAsync(string ownerStr, string pageStr, string[] selected)
+    public async Task OnGrowAsync(string ownerStr, string plotStr)
     {
-        if (!await OwnerOnlyAsync(ownerStr) || selected.Length == 0) return;
+        if (!await OwnerOnlyAsync(ownerStr) || !int.TryParse(plotStr, out var plotId)) return;
         await DeferAsync();
         var now = DateTimeOffset.UtcNow;
         var view = await _garden.GetOrStartAsync(Context.Guild.Id, Context.User.Id, now);
-        var plot = int.TryParse(selected[0], out var plotId) ? view.Plots.FirstOrDefault(p => p.Id == plotId) : null;
+        var plot = view.Plots.FirstOrDefault(p => p.Id == plotId);
         if (plot is null || GardenCatalog.Type(plot.TypeKey) is not { } type || plot.Size >= type.MaxSize)
         {
             await FollowupAsync(GardenText.Refusal(plot is null ? GardenOutcome.UnknownPlot : GardenOutcome.MaxSize), ephemeral: true, allowedMentions: AllowedMentions.None);
-            await Redraw(view, int.TryParse(pageStr, out var page) ? page : 0, now, null);
+            await Redraw(view, plot is null ? 0 : GardenCards.PageOf(view, plotId), now, null, plot?.Id);
             return;
         }
-        await Context.Interaction.ModifyCardAsync(GardenCards.BuildGrow(Context.User.Id, plot, GardenCards.PageOf(view, plot.Id)));
+        await Context.Interaction.ModifyCardAsync(GardenCards.BuildGrow(Context.User.Id, plot));
     }
 
     // The id carries the size the step priced: a repeated click or a second open step is Stale, not charged.
@@ -104,15 +135,15 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
         if (!int.TryParse(plotStr, out var plotId) || !int.TryParse(sizeStr, out var toSize)) return;
         var (result, now) = await RunAsync((g, now) => g.EnlargeAsync(Context.Guild.Id, Context.User.Id, plotId, toSize, now), start: false);
         await ShowAsync(result, now, result.View is { } v ? GardenCards.PageOf(v, plotId) : 0,
-            result.Outcome == GardenOutcome.Done ? Line(GardenText.EnlargedLines) : null);
+            result.Outcome == GardenOutcome.Done ? Line(GardenText.EnlargedLines) : null, plotId);
     }
 
     // ---- A neighbour's hand ----------------------------------------------------------------------
 
     [ComponentInteraction("gdn:help:*:*", ignoreGroupNames: true)]
-    public async Task OnHelpAsync(string ownerStr, string pageStr, string[] selected)
+    public async Task OnHelpAsync(string ownerStr, string plotStr)
     {
-        if (!ulong.TryParse(ownerStr, out var ownerId) || selected.Length == 0 || !int.TryParse(selected[0], out var plotId)) return;
+        if (!ulong.TryParse(ownerStr, out var ownerId) || !int.TryParse(plotStr, out var plotId)) return;
         if (ownerId == Context.User.Id)
         {
             await RespondAsync(GardenText.Refusal(GardenOutcome.OwnGarden), ephemeral: true, allowedMentions: AllowedMentions.None);
@@ -136,17 +167,17 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
         else
             await FollowupAsync(GardenText.Refusal(result.Outcome), ephemeral: true, allowedMentions: AllowedMentions.None);
 
-        if (result.View is { } view) await Redraw(view, int.TryParse(pageStr, out var page) ? page : 0, now, notice);
+        if (result.View is { } view) await Redraw(view, GardenCards.PageOf(view, plotId), now, notice, plotId);
     }
 
-    // ---- Paging, and the way back from a step ----------------------------------------------------
+    // ---- Paging, and the way back from a plot or a step ------------------------------------------
 
     [ComponentInteraction("gdn:page:*:*", ignoreGroupNames: true)]
     public async Task OnPageAsync(string ownerStr, string pageStr)
     {
         if (!ulong.TryParse(ownerStr, out var ownerId) || !int.TryParse(pageStr, out var page)) return;
         // Only whoever opened the message turns its pages (a visitor pages their own visitor card; « Retour »
-        // and « Non » close the owner's own step): anyone else is turned away before the database.
+        // closes their own plot card or step): anyone else is turned away before the database.
         if (OpenerId() != Context.User.Id)
         {
             await RespondAsync(GardenText.NotYourCard, ephemeral: true, allowedMentions: AllowedMentions.None);
@@ -184,9 +215,10 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
         return false;
     }
 
-    // A refusal is private and redraws the garden as it is now, on the same page (unless it is not the clicker's: nothing to show);
-    // an accepted action redraws it with its public line.
-    private async Task ShowAsync(GardenResult result, DateTimeOffset now, int page, string? notice)
+    // A refusal is private and redraws the garden as it is now (unless it is not the clicker's: nothing
+    // to show); an accepted action redraws it with its public line. With `plotId`, the plot's card is
+    // redrawn (if the plot still exists), else the overview on `page`.
+    private async Task ShowAsync(GardenResult result, DateTimeOffset now, int page, string? notice, int? plotId = null)
     {
         if (result.Outcome != GardenOutcome.Done)
         {
@@ -195,15 +227,18 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
         }
         else if (result.NewLevel > 0)
             notice = (notice is null ? "" : notice + "\n") + LevelUpNotice(Context.User.Id, result.NewLevel);
-        if (result.View is { } view) await Redraw(view, page, now, notice);
+        if (result.View is { } view) await Redraw(view, page, now, notice, plotId);
     }
 
     // The garden is shown to whoever opened the message: the owner's card for them, a visitor's for anyone
     // else. A message's opener is in its interaction metadata; without it, the clicker.
-    private async Task Redraw(GardenView view, int page, DateTimeOffset now, string? notice)
+    private async Task Redraw(GardenView view, int page, DateTimeOffset now, string? notice, int? plotId = null)
     {
         var ownerId = view.Profile.UserId;
-        await Context.Interaction.ModifyCardAsync(GardenCards.Build(view, OpenerId(), NameOf(ownerId), page, now, notice));
+        var plot = plotId is { } id ? view.Plots.FirstOrDefault(p => p.Id == id) : null;
+        await Context.Interaction.ModifyCardAsync(plot is null
+            ? GardenCards.Build(view, OpenerId(), NameOf(ownerId), page, now, notice)
+            : GardenCards.BuildPlot(view, plot, OpenerId(), NameOf(ownerId), now, notice));
     }
 
     private ulong OpenerId() =>
@@ -215,14 +250,9 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
             ? Line(GardenText.HarvestLines, GardenText.Harvested(result.Harvested))
             : null;
 
-    private string LevelUpNotice(ulong userId, int level)
-    {
-        var name = GardenText.Safe(NameOf(userId));
-        var opens = GardenText.UnlockedAt(level);
-        return opens is null
-            ? Line(GardenText.LevelUpLines, name, level)
-            : Line(GardenText.LevelUpOpensLines, name, level, opens);
-    }
+    // The level only: what it opens is not announced (the owner's call).
+    private string LevelUpNotice(ulong userId, int level) =>
+        Line(GardenText.LevelUpLines, GardenText.Safe(NameOf(userId)), level);
 
     // The template first, then the format: a stray brace in a name must not reach the template.
     private string Line(string[] pool, params object[] args) => string.Format(_picker.Pick(pool), args);

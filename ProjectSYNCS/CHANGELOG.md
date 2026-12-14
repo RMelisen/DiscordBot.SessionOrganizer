@@ -3,6 +3,14 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 8.37.0 — 2026-12-14
+
+- The garden card is now an overview: one line per plot with an « Ouvrir » button that opens the plot's own card (what grows, who helped, the next size's price), where it is sown, harvested and enlarged.
+- Neighbours give their hand from a plot's card too; opening a plot on someone's posted garden shows it privately.
+- The garden card no longer says what the next level opens, and a garden level-up no longer announces it either.
+- Every new plot now costs 2,560 cailloux.
+- Plainer titles: no emoji on the garden's, the plots' or « Nouvelle parcelle ».
+
 ## 8.36.0 — 2026-12-08
 
 - New owner test tools `/debug garden show · ripen · level · helps · reset`: a garden's raw numbers, every crop ripe now, a chosen garden level, today's helps forgotten, or a fresh start.

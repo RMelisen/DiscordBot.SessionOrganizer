@@ -85,12 +85,16 @@ public static class GardenCardChecks
                             notice: "🥕 une ligne de plus, courte et publique.");
                         Shape($"{name}/{who}/page {page + 1}", card, ref worstCount);
                         var ids = AllIds(card);
+                        var onPage = view.Plots.Skip(page * GardenCards.PlotsPerPage).Take(GardenCards.PlotsPerPage).ToList();
+                        Expect(onPage.All(p => ids.Contains($"gdn:plot:{Owner}:{p.Id}")) && ids.Count(i => i.StartsWith("gdn:plot:")) == onPage.Count,
+                            $"{name}/{who}/page {page + 1}: every plot on the page, and only those, has « Ouvrir »");
+                        Expect(!ids.Any(id => id.StartsWith("gdn:sow") || id.StartsWith("gdn:harv:") || id.StartsWith("gdn:grow") || id.StartsWith("gdn:help")),
+                            $"{name}/{who}/page {page + 1}: the overview sows, harvests, enlarges and helps nothing itself");
                         if (viewer == Visitor)
-                            Expect(!ids.Any(id => id.StartsWith("gdn:sow") || id.StartsWith("gdn:harv") || id.StartsWith("gdn:buy") || id.StartsWith("gdn:grow")),
-                                $"{name}/page {page + 1}: a visitor can only help");
-                        else
-                            Expect(ids.Where(id => id.StartsWith("gdn:help")).All(id => id == $"gdn:help:{Owner}:{page}"),
-                                $"{name}/page {page + 1}: the owner's card helps only this garden");
+                            Expect(!ids.Any(id => id.StartsWith("gdn:harvall") || id.StartsWith("gdn:buy")), $"{name}/page {page + 1}: a visitor can only open plots");
+                        foreach (var plot in onPage)
+                            Shape($"{name}/{who}/plot {plot.Slot}", GardenCards.BuildPlot(view, plot, viewer, "Un nom \\ *long* " + new string('x', 32), Now,
+                                notice: "🥕 une ligne de plus, courte et publique."), ref worstCount);
                     }
                 }
             }
@@ -107,71 +111,78 @@ public static class GardenCardChecks
             var second = string.Join("\n", Texts(GardenCards.Build(twelve, Owner, "A", 1, Now)));
             Expect(first.Contains("n°1") && first.Contains("n°6") && !first.Contains("n°7") && second.Contains("n°7") && second.Contains("n°12"),
                 "the pages split the plots by slot");
-            Expect(Selects(GardenCards.Build(twelve, Owner, "A", 0, Now)).All(s => !s.CustomId.StartsWith("gdn:grow:") || s.Options.All(o => int.Parse(o.Value) < 106)),
-                "the enlarge select lists only the page's plots");
 
-            // The owner's actions, in the right place.
+            // The overview is plain: no picture on the title or the plots, no « next level opens », no helpers.
+            var overview = string.Join("\n", Texts(GardenCards.Build(Garden(6, 20, 1, Fill.Growing, 2), Owner, "A", 0, Now)));
+            Expect(overview.Contains("## Potager de A") && !GardenCatalog.Types.Any(t => overview.Contains(t.Emoji)), "no plot-type emoji on the overview's title or plots");
+            Expect(!overview.Contains("Au niveau") && !overview.Contains("<@5000>") && !overview.Contains("🤝"), "the overview has no unlock line and no helpers");
+            var low = string.Join("\n", Texts(GardenCards.Build(Garden(1, 1, 1, Fill.Idle, 0), Owner, "A", 0, Now)));
+            Expect(!low.Contains("poireau") && !low.Contains("Au niveau"), "a level-1 garden does not announce what level 2 opens");
+
+            // The owner's overview: « Tout récolter » and « Acheter une parcelle ».
             var mixed = Garden(6, 20, 1, Fill.Mixed, 0);
             var mixedIds = AllIds(GardenCards.Build(mixed, Owner, "A", 0, Now));
-            Expect(mixedIds.Contains($"gdn:harvall:{Owner}:0") && mixedIds.Contains($"gdn:buy:{Owner}"), "harvest-all and buy are on the owner's card");
-            Expect(mixed.Plots.Where(p => p.CropKey is null).All(p => mixedIds.Contains($"gdn:sow:{p.Id}")), "every idle plot has its sow select");
-            Expect(mixed.Plots.Where(p => p.CropKey is not null && GardenRules.IsReady(p.ReadyAt, Now)).All(p => mixedIds.Contains($"gdn:harv:{p.Id}")),
-                "every ripe plot has its harvest button");
-            Expect(!mixed.Plots.Where(p => p.CropKey is not null && !GardenRules.IsReady(p.ReadyAt, Now)).Any(p => mixedIds.Contains($"gdn:harv:{p.Id}") || mixedIds.Contains($"gdn:sow:{p.Id}")),
-                "a growing plot has no harvest and no sow");
-            var sow = Selects(GardenCards.Build(mixed, Owner, "A", 0, Now)).First(s => s.CustomId.StartsWith("gdn:sow:"));
-            var sowPlot = mixed.Plots.Single(p => $"gdn:sow:{p.Id}" == sow.CustomId);
-            Expect(sow.Options.Select(o => o.Value).SequenceEqual(GardenCatalog.CropsFor(sowPlot.TypeKey, 20).Select(c => c.Key)), "the sow select lists CropsFor");
+            Expect(mixedIds.Contains($"gdn:harvall:{Owner}:0") && mixedIds.Contains($"gdn:buy:{Owner}"), "harvest-all and buy are on the owner's overview");
+            Expect(Buttons(GardenCards.Build(mixed, Owner, "A", 0, Now)).Where(b => b.CustomId.StartsWith("gdn:plot:")).All(b => b.Style == ButtonStyle.Primary && b.Label == "Ouvrir"),
+                "« Ouvrir » is blurple (it opens the next step)");
 
-            // A posted card can be helped: the owner's card carries the same help select as a visitor's,
-            // and no « Rien à aider » line when nothing grows (the owner needs no excuse).
-            var ownerHelp = Selects(GardenCards.Build(mixed, Owner, "A", 0, Now)).SingleOrDefault(s => s.CustomId == $"gdn:help:{Owner}:0");
-            var visitorHelp = Selects(GardenCards.Build(mixed, Visitor, "A", 0, Now)).SingleOrDefault(s => s.CustomId == $"gdn:help:{Owner}:0");
-            Expect(ownerHelp is not null && visitorHelp is not null && ownerHelp.Options.Select(o => o.Value).SequenceEqual(visitorHelp.Options.Select(o => o.Value)),
-                "the owner's posted card offers the neighbours' help select");
-            var ownerNothing = GardenCards.Build(Garden(3, 20, 1, Fill.Ready, 0), Owner, "A", 0, Now);
-            Expect(!Selects(ownerNothing).Any(s => s.CustomId.StartsWith("gdn:help:")) && !Texts(ownerNothing).Any(t => t.Contains("Rien à aider")),
-                "nothing growing: no help select and no excuse on the owner's card");
+            // A plot's card, the owner's: an idle plot sows, a ripe one harvests, a growing one does neither;
+            // every one enlarges until its last size and goes back to its page.
+            foreach (var plot in mixed.Plots)
+            {
+                var card = GardenCards.BuildPlot(mixed, plot, Owner, "A", Now);
+                var ids = AllIds(card);
+                var ripe = plot.CropKey is not null && GardenRules.IsReady(plot.ReadyAt, Now);
+                Expect(ids.Contains($"gdn:sow:{plot.Id}") == (plot.CropKey is null), $"plot {plot.Slot}: sow only when idle");
+                Expect(ids.Contains($"gdn:harv:{plot.Id}") == ripe, $"plot {plot.Slot}: harvest only when ripe");
+                Expect(ids.Contains($"gdn:grow:{Owner}:{plot.Id}") == (plot.Size < GardenCatalog.Type(plot.TypeKey)!.MaxSize), $"plot {plot.Slot}: enlarge until the last size");
+                Expect(ids.Contains($"gdn:page:{Owner}:0") && !ids.Any(i => i.StartsWith("gdn:help:")), $"plot {plot.Slot}: « Retour », and no help for the owner");
+                Expect(!Texts(card).Any(t => GardenCatalog.Types.Any(ty => t.Contains("## " + ty.Emoji))), $"plot {plot.Slot}: no emoji on the title");
+            }
+            var sowPlot = mixed.Plots.First(p => p.CropKey is null);
+            var sow = Selects(GardenCards.BuildPlot(mixed, sowPlot, Owner, "A", Now)).Single(s => s.CustomId == $"gdn:sow:{sowPlot.Id}");
+            Expect(sow.Options.Select(o => o.Value).SequenceEqual(GardenCatalog.CropsFor(sowPlot.TypeKey, 20).Select(c => c.Key)), "the sow select lists CropsFor");
+            var bigPlot = Garden(1, 20, 1, Fill.Growing, 0);
+            var bigText = string.Join("\n", Texts(GardenCards.BuildPlot(bigPlot, bigPlot.Plots[0], Owner, "A", Now)));
+            Expect(bigText.Contains(PebbleEconomy.Cailloux(GardenRules.EnlargePrice(GardenCatalog.Type(bigPlot.Plots[0].TypeKey)!, 2))), "a plot's card shows the next size's price");
+            var lastPage = GardenCards.BuildPlot(twelve, twelve.Plots[8], Owner, "A", Now);
+            Expect(AllIds(lastPage).Contains($"gdn:page:{Owner}:1"), "« Retour » goes back to the plot's page");
+
+            // A new garden: the free Potager, one idle plot, level 1, carotte and salade.
+            var fresh = Garden(1, 1, 1, Fill.Idle, 0);
+            var freshText = string.Join("\n", Texts(GardenCards.Build(fresh, Owner, "Nouveau", 0, Now)));
+            Expect(freshText.Contains("Niveau 1") && freshText.Contains("Potager"), "a new garden shows its level and its Potager");
+            Expect(Selects(GardenCards.BuildPlot(fresh, fresh.Plots[0], Owner, "Nouveau", Now)).Single(s => s.CustomId.StartsWith("gdn:sow:")).Options.Count == 2,
+                "a new garden can sow carotte and salade");
+
+            // A neighbour on a plot's card: a growing plot with helps left offers the hand; anything else says why.
+            var grow = Garden(4, 20, 1, Fill.Mixed, 1);
+            foreach (var plot in grow.Plots)
+            {
+                var card = GardenCards.BuildPlot(grow, plot, Visitor, "A", Now);
+                var helpable = plot.CropKey is not null && !GardenRules.IsReady(plot.ReadyAt, Now) && plot.Helps < GardenRules.MaxHelps;
+                var ids = AllIds(card);
+                Expect(ids.Contains($"gdn:help:{Owner}:{plot.Id}") == helpable, $"visitor, plot {plot.Slot}: the help button only on a growing plot with helps left");
+                Expect(Texts(card).Any(t => t.Contains("Rien à aider")) == !helpable, $"visitor, plot {plot.Slot}: a plain line when there is nothing to help");
+                Expect(!ids.Any(i => i.StartsWith("gdn:sow") || i.StartsWith("gdn:harv") || i.StartsWith("gdn:grow")), $"visitor, plot {plot.Slot}: no owner action");
+            }
+            var full = Garden(1, 20, 1, Fill.Growing, GardenRules.MaxHelps);
+            Expect(!AllIds(GardenCards.BuildPlot(full, full.Plots[0], Visitor, "A", Now)).Any(i => i.StartsWith("gdn:help:")), "a plot with all its helps: no help button");
+
+            // Helpers show on the plot's card, only with a crop in the ground.
+            var idle = Garden(1, 1, 1, Fill.Idle, 3);
+            Expect(!string.Join("\n", Texts(GardenCards.BuildPlot(idle, idle.Plots[0], Owner, "A", Now))).Contains("<@5000>"), "an idle plot does not list the last sowing's helpers");
+            var helped = Garden(1, 1, 1, Fill.Growing, 2);
+            var helpedText = string.Join("\n", Texts(GardenCards.BuildPlot(helped, helped.Plots[0], Owner, "A", Now)));
+            Expect(helpedText.Contains("<@5000>") && helpedText.Contains("<@5001>") && helpedText.Contains("2/3"), "a growing plot's card lists its helpers");
 
             // « Tout récolter » stays live while anything is in the ground, so a card left open still
             // harvests once a countdown passes; with the ground empty it is off.
             ButtonComponent HarvAll(GardenView v) => Buttons(GardenCards.Build(v, Owner, "A", 0, Now)).Single(b => b.CustomId.StartsWith("gdn:harvall:"));
             Expect(HarvAll(Garden(3, 20, 1, Fill.Growing, 0)).IsDisabled != true, "« Tout récolter » is live while crops only grow");
             Expect(HarvAll(Garden(3, 20, 1, Fill.Idle, 0)).IsDisabled == true, "« Tout récolter » is off with nothing in the ground");
-
-            // A new garden: the free Potager, one idle plot, level 1.
-            var fresh = Garden(1, 1, 1, Fill.Idle, 0);
-            var freshText = string.Join("\n", Texts(GardenCards.Build(fresh, Owner, "Nouveau", 0, Now)));
-            Expect(freshText.Contains("Niveau 1") && freshText.Contains("Potager"), "a new garden shows its level and its Potager");
-            Expect(Selects(GardenCards.Build(fresh, Owner, "Nouveau", 0, Now)).Single(s => s.CustomId.StartsWith("gdn:sow:")).Options.Count == 2,
-                "a new garden can sow carotte and salade");
-
-            // The visitor: the select lists growing, not-ready plots of the owner; none → no select and a plain line.
-            var grow = Garden(4, 20, 1, Fill.Mixed, 1);
-            var help = Selects(GardenCards.Build(grow, Visitor, "A", 0, Now)).Single(s => s.CustomId == $"gdn:help:{Owner}:0");
-            var growing = grow.Plots.Where(p => p.CropKey is not null && !GardenRules.IsReady(p.ReadyAt, Now)).Select(p => p.Id.ToString()).ToList();
-            Expect(help.Options.Select(o => o.Value).SequenceEqual(growing), "the help select lists exactly the growing plots");
-            var nothing = Garden(3, 20, 1, Fill.Ready, 0);
-            var nothingCard = GardenCards.Build(nothing, Visitor, "A", 0, Now);
-            Expect(!Selects(nothingCard).Any(), "no growing plot: no select for a visitor");
-            Expect(Texts(nothingCard).Any(t => t.Contains("Rien à aider")), "no growing plot: a plain line says why");
-
-            // A plot that has had its MaxHelps is not offered; with none left, no select and the plain line.
-            var full = Garden(3, 20, 1, Fill.Growing, GardenRules.MaxHelps);
-            var fullCard = GardenCards.Build(full, Visitor, "A", 0, Now);
-            Expect(!Selects(fullCard).Any() && Texts(fullCard).Any(t => t.Contains("Rien à aider")), "plots with all their helps: no help select");
-            var oneFull = Garden(3, 20, 1, Fill.Growing, 0);
-            oneFull.Plots[0].Helps = GardenRules.MaxHelps;
-            var oneFullHelp = Selects(GardenCards.Build(oneFull, Visitor, "A", 0, Now)).Single(s => s.CustomId == $"gdn:help:{Owner}:0");
-            Expect(oneFullHelp.Options.Count == 2 && oneFullHelp.Options.All(o => o.Value != oneFull.Plots[0].Id.ToString()), "the full plot is left out of the help select");
             Expect(Buttons(GardenCards.Build(Garden(1, 20, 1, Fill.Idle, 0), Owner, "A", 0, Now)).Single(b => b.CustomId.StartsWith("gdn:buy:")).Style == ButtonStyle.Primary,
                 "« Acheter une parcelle » is blurple (it opens the next step)");
-
-            // Helpers show only on a plot with a crop in the ground.
-            var idleWithHelpers = string.Join("\n", Texts(GardenCards.Build(Garden(1, 1, 1, Fill.Idle, 3), Owner, "A", 0, Now)));
-            Expect(!idleWithHelpers.Contains("<@5000>"), "an idle plot does not list the last sowing's helpers");
-            var growingWithHelpers = string.Join("\n", Texts(GardenCards.Build(Garden(1, 1, 1, Fill.Growing, 2), Owner, "A", 0, Now)));
-            Expect(growingWithHelpers.Contains("<@5000>") && growingWithHelpers.Contains("<@5001>") && growingWithHelpers.Contains("🤝 2"), "a growing plot lists its helpers");
 
             // The two steps.
             var buy = GardenCards.BuildBuy(Owner, 20, 12);
@@ -180,21 +191,30 @@ public static class GardenCardChecks
                 "the buy step lists every unlocked type");
             Expect(Selects(GardenCards.BuildBuy(Owner, 1, 1)).Single().Options.Count == 1, "a level-1 garden can only buy a Potager");
             Expect(Texts(buy).Any(t => t.Contains(PebbleEconomy.Cailloux(GardenRules.PlotPrice(12)))), "the buy step shows the price");
-            var plot = twelve.Plots[0];
-            var confirm = GardenCards.BuildGrow(Owner, plot, 0);
+            Expect(Texts(buy).Any(t => t.StartsWith("## Nouvelle parcelle")), "the buy step's title has no emoji");
+            var plot0 = twelve.Plots[0];
+            var confirm = GardenCards.BuildGrow(Owner, plot0);
             Shape("grow step", confirm, ref worstCount);
-            Expect(AllIds(confirm).Contains($"gdn:growok:{plot.Id}:{plot.Size + 1}"), "the grow step confirms with growok");
-            Expect(Texts(confirm).Any(t => t.Contains(PebbleEconomy.Cailloux(GardenRules.EnlargePrice(GardenCatalog.Type(plot.TypeKey)!, plot.Size + 1)))),
+            Expect(AllIds(confirm).Contains($"gdn:growok:{plot0.Id}:{plot0.Size + 1}") && AllIds(confirm).Contains($"gdn:plot:{Owner}:{plot0.Id}"),
+                "the grow step confirms with growok, and « Non » goes back to the plot");
+            Expect(Texts(confirm).Any(t => t.Contains(PebbleEconomy.Cailloux(GardenRules.EnlargePrice(GardenCatalog.Type(plot0.TypeKey)!, plot0.Size + 1)))),
                 "the grow step shows the next size's price");
 
-            // The ids carry what the step priced: every page, type and growok id parses and stays unique.
+            // The ids carry numbers: every page, plot, help, grow, type and growok id parses.
             var shapes = new List<string>();
             shapes.AddRange(AllIds(buy));
             shapes.AddRange(AllIds(confirm));
             foreach (var (_, view) in largest)
                 for (var page = 0; page < GardenCards.Pages(view.Plots.Count); page++)
-                    shapes.AddRange(AllIds(GardenCards.Build(view, Owner, "A", page, Now)).Where(i => i.StartsWith("gdn:page:")));
-            foreach (var id in shapes.Where(i => i.StartsWith("gdn:page:") || i.StartsWith("gdn:type:") || i.StartsWith("gdn:growok:")))
+                {
+                    shapes.AddRange(AllIds(GardenCards.Build(view, Owner, "A", page, Now)));
+                    foreach (var p in view.Plots.Skip(page * GardenCards.PlotsPerPage).Take(GardenCards.PlotsPerPage))
+                    {
+                        shapes.AddRange(AllIds(GardenCards.BuildPlot(view, p, Owner, "A", Now)));
+                        shapes.AddRange(AllIds(GardenCards.BuildPlot(view, p, Visitor, "A", Now)));
+                    }
+                }
+            foreach (var id in shapes.Where(i => new[] { "gdn:page:", "gdn:type:", "gdn:growok:", "gdn:plot:", "gdn:help:", "gdn:grow:" }.Any(i.StartsWith)))
             {
                 var parts = id.Split(':');
                 var ok = parts.Length == 4 && ulong.TryParse(parts[2], out _) && int.TryParse(parts[3], out var n) && n >= 0;

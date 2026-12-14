@@ -52,20 +52,11 @@ public static class GardenRules
 
     public static bool IsReady(DateTimeOffset? readyAt, DateTimeOffset now) => readyAt is { } r && r <= now;
 
-    // The price of the next plot for someone who owns `plotsOwned` (1 = just the free one). Strictly
-    // rising, never more than 2x a step up to the 12th plot, then PlotWall x each.
-    public static long PlotPrice(int plotsOwned)
-    {
-        var n = Math.Max(1, plotsOwned);
-        if (n <= PlotPrices.Length) return PlotPrices[n - 1];
-        return PlotPrice(n - 1) * PlotWall;
-    }
+    // The price of the next plot for someone who owns `plotsOwned` (1 = just the free one): the same for
+    // every plot, the owner's figure, like the enlargements. Not tuned by the simulation.
+    public static long PlotPrice(int plotsOwned) => FlatPlotPrice;
 
-    // Plots 2..5 pay back in about 18-21 days of ordinary play, 6..10 in 33-60 (they climb about
-    // 1.1-1.6x a step, the one jump 2x at the 5th), the 13th plot and on cost PlotWall times the one before. Never more than 2x a
-    // step up to the 12th. Tuned by GardenSimulation: change them there first.
-    private static readonly long[] PlotPrices = { 70, 75, 80, 85, 170, 260, 320, 380, 400, 470, 900 };
-    private const long PlotWall = 6;
+    public const long FlatPlotPrice = 2560;
 
     // The price of enlarging a plot up to `toSize` (2..MaxSize, clamped): the same for every type,
     // the owner's figures. A late-game sink: the first step costs what the 12th plot or so does.

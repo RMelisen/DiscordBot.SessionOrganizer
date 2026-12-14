@@ -18,22 +18,6 @@ public static class GardenText
     /// <summary>« Potager n°2 », without a picture.</summary>
     public static string PlotName(PlotType type, int slot) => $"{type.Name} n°{slot}";
 
-    /// <summary>A crop or a plot type by its key, for « what the next level opens ».</summary>
-    public static string Unlocked(string key) =>
-        GardenCatalog.Type(key) is { } type ? $"{(StartsWithVowel(type.Name) ? "l'" : "le ")}{type.Name} {type.Emoji}"
-        : GardenCatalog.Product(key) is { } product ? ProductLabel(product)
-        : key;
-
-    // A plot type's name starts with a vowel (É included) when the article elides: « l'Élevage ».
-    private static bool StartsWithVowel(string name) => name.Length > 0 && "AEIOUYÀÂÉÈÊÎÔÛ".Contains(char.ToUpperInvariant(name[0]));
-
-    /// <summary>What a level opens, as one phrase (« le Verger 🌳, 🥕 carotte »), or null when it opens nothing.</summary>
-    public static string? UnlockedAt(int level)
-    {
-        var keys = GardenRules.UnlocksAt(level);
-        return keys.Count == 0 ? null : string.Join(", ", keys.Select(Unlocked));
-    }
-
     /// <summary>The XP line of the heading: « Niveau 3 · 48/73 XP », or the top level.</summary>
     public static string LevelLine(long xp)
     {
@@ -77,7 +61,12 @@ public static class GardenText
 
     public const string GrowIntro = "Agrandir {0}, de la taille {1} à la taille {2}, coûte {3}. Ce qui est déjà en terre garde sa récolte ; les suivantes seront plus grosses.";
 
-    public const string NothingToHelp = "Rien à aider ici pour l'instant : tout est mûr ou la terre est vide. Reviens plus tard.";
+    public const string NothingToHelp = "Rien à aider sur cette parcelle pour l'instant : la terre est vide, c'est déjà mûr, ou elle a eu tous ses coups de main.";
+
+    // The overview's footer: what « Ouvrir » is for.
+    public const string OverviewHintOwner = "Ouvre une parcelle pour semer, récolter ou l'agrandir. Tes voisins peuvent l'ouvrir pour te donner un coup de main.";
+
+    public const string OverviewHintVisitor = "Ouvre une parcelle pour donner un coup de main.";
 
     // `{0}` is what came in (« 🥕 carotte ×2, 🥬 salade ×1 »).
     public static readonly string[] HarvestLines =
@@ -112,18 +101,12 @@ public static class GardenText
         "{0} a fait un saut chez {1}. {2} gagne du temps. Je ne dis rien, mais je suis touchée.",
     };
 
-    // `{0}` is who levelled up, `{1}` the level, `{2}` what it opens (« le Verger 🌳 », « 🍅 tomate »).
-    public static readonly string[] LevelUpOpensLines =
-    {
-        "{0} passe au niveau {1} du potager ! Au programme : {2}.",
-        "Niveau {1} pour {0} ! Ça ouvre {2}. Je suis presque fière.",
-    };
-
-    // The same when the level opens nothing.
+    // `{0}` is who levelled up, `{1}` the level. What the level opens is not said (the owner's call).
     public static readonly string[] LevelUpLines =
     {
         "{0} passe au niveau {1} du potager !",
         "Niveau {1} pour {0}. Les mains sont de plus en plus vertes.",
+        "Niveau {1} pour {0} ! Je suis presque fière.",
     };
 
     /// <summary>The harvested crops as « 🥕 carotte ×2, 🥬 salade ×1 », a crop once however many plots gave it.</summary>
