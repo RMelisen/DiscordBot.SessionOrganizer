@@ -58,7 +58,7 @@ public static class ConfigSetupCards
                 builder.AddComponent(new TextDisplayBuilder(
                     "## Mise en place — les salons en option\nLaisse vide ce que tu ne veux pas : c'est éteint.\n" + step));
                 Channel(builder, view, page, HealthSlot.Quiz,
-                    "**Salon du quiz** — deux ou trois questions par semaine. Vide : pas de quiz.");
+                    "**Salon du quiz** — jusqu'à quatre questions par jour (le salon des bots convient bien). Vide : pas de quiz.");
                 Channel(builder, view, page, HealthSlot.Confess,
                     "**Salon des confessions** — où `/confess` poste, anonymement. Vide : `/confess` est fermé.");
                 Channel(builder, view, page, HealthSlot.FreeGames,

@@ -432,14 +432,14 @@ Every counter starts at zero the day it ships and nothing can be backfilled.
 
 ### Pop quiz
 
-Two or three times **a week** she posts a question in the server's quiz channel, and the **first
+Up to four times **a day** she posts a question in the server's quiz channel, and the **first
 right answer wins** cailloux: 25, 40 or 60 depending on difficulty. Off until staff pick
-a channel with **`/config quiz-channel set`**.
+a channel with **`/config quiz-channel set`** (the bots channel suits it well).
 
-- **When:** one slot in each of 10:30–14:00, 14:00–18:00 and 18:00–22:00 (Paris), each
-  kept four times in five, so 0 to 3 a day. A slot waits until someone has spoken in the
-  channel in the last hour, so she never asks an empty room, and two questions are at
-  least 2 hours apart.
+- **When:** one slot in each of 10:30–13:30, 13:30–16:30, 16:30–19:30 and 19:30–22:00
+  (Paris), each kept one time in two, so 0 to 4 a day, 2 on average. A slot waits until
+  someone has spoken anywhere on the server in the last hour, so she never asks while
+  everyone is away, and two questions are at least 2 hours apart.
 - **Multiple choice** (A/B/C/D buttons): **one click per person**. A wrong click is told
   privately and that person is out of the round.
 - **Open questions:** type the answer in the channel. Case, accents, punctuation and small

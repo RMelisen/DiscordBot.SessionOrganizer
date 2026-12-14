@@ -191,7 +191,7 @@ public partial class ConfigModule
             _config = config;
         }
 
-        [SlashCommand("set", "Choisir le salon du quiz (deux ou trois questions par semaine)")]
+        [SlashCommand("set", "Choisir le salon du quiz (jusqu'à quatre questions par jour)")]
         public async Task SetAsync(
             [Summary("channel", "Le salon du quiz")]
             [ChannelTypes(ChannelType.Text, ChannelType.News)] IGuildChannel channel)
@@ -207,7 +207,7 @@ public partial class ConfigModule
             await _config.SetQuizChannelAsync(Context.Guild.Id, channel.Id);
 
             await SayAsync(Context,
-                $"Le quiz se passera dans <#{channel.Id}>. Jusqu'à deux questions par jour, quand il y a du monde. Révisez ദ്ദി◝ ⩊ ◜.ᐟ");
+                $"Le quiz se passera dans <#{channel.Id}>. Jusqu'à quatre questions par jour, quand il y a du monde sur le serveur. Révisez ദ്ദി◝ ⩊ ◜.ᐟ");
         }
 
         [SlashCommand("clear", "Arrêter le quiz sur ce serveur")]

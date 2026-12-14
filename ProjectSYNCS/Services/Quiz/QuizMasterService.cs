@@ -25,13 +25,13 @@ public enum QuizPickResult
     Won,
 }
 
-// Her pop quiz: posts a question two or three times a week (never more than three a day) in the guild's quiz channel
+// Her pop quiz: posts up to four questions a day (two on average) in the guild's quiz channel
 // (/config quiz-channel), takes the first right answer, pays it, and reveals the answer
 // when nobody finds it within the hour. When to post is Helpers/Quiz/QuizSchedule, what to ask
 // is Helpers/Quiz/QuizBank, how a typed answer is judged is Helpers/Quiz/QuizAnswer.
 //
 // **Registered twice on one instance**, like MorningGreetingService: the host runs its
-// loop, BotService feeds it every message (typed answers, and the channel's quiet clock),
+// loop, BotService feeds it every message (typed answers, and the server's quiet clock),
 // and QuizComponentHandler and /debug quiz call into it. Public for those two, so the
 // internal BreakdownService is resolved from the provider rather than injected.
 //
@@ -41,7 +41,7 @@ public enum QuizPickResult
 // **Rounds are stored, the rest is in memory.** A restart resumes every open round (the
 // buttons find it by id; the first tick reloads the typed-answer cache and closes whatever
 // came due meanwhile). Lost on restart, by design: today's slots (redrawn, past ones
-// dropped), the channel's quiet clock (reseeded from history), and who already tried a
+// dropped), the server's quiet clock (reseeded from the quiz channel), and who already tried a
 // multiple-choice round — so after a restart someone who clicked wrong may click again.
 //
 // **A win happens once**: an in-memory claim (_claimed) stops a second caller before any
@@ -53,11 +53,11 @@ public sealed class QuizMasterService : BackgroundService
     private static readonly TimeSpan CheckInterval = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan FirstDelay = TimeSpan.FromSeconds(30);
 
-    // How far back to look for a human message when the channel's quiet clock is unknown.
+    // How far back to look in the quiz channel when the server's quiet clock is unknown.
     private const int SeedDepth = 20;
 
     // DailyRotation salts, keyed by the guild's round count (questions) or the round id
-    // (her lines): spent three times a day at most, so ResponsePicker's history would be wiped by
+    // (her lines): spent four times a day at most, so ResponsePicker's history would be wiped by
     // restarts long before it helped. Changing a salt reshuffles that walk.
     private const ulong QuestionSalt = 0x5359_4E43_5351_5545; // "SYNCSQUE"
     private const ulong IntroSalt = 0x5359_4E43_5351_494E;    // "SYNCSQIN"
@@ -77,7 +77,9 @@ public sealed class QuizMasterService : BackgroundService
     // Today's slots per guild, drawn on the first tick of the Paris day.
     private readonly Dictionary<ulong, (int Day, List<DateTimeOffset> Slots)> _plans = new();
 
-    // When a human last spoke, per channel. Fed by every message; seeded from history.
+    // When a human last spoke anywhere on the server, per guild: the quiz channel may be a quiet
+    // bots channel, so its own chat is no sign anyone is around. Fed by every message; seeded
+    // from the quiz channel's history.
     private readonly Dictionary<ulong, DateTimeOffset> _lastHumanAt = new();
 
     // Open rounds by channel (one per guild at most), for typed answers and the closing pass.
@@ -270,13 +272,13 @@ public sealed class QuizMasterService : BackgroundService
         lock (_gate) return _openByChannel.Values.Any(r => r.GuildId == guildId);
     }
 
-    // The channel's last human message, from the gateway feed, or from its history the
+    // The server's last human message, from the gateway feed, or from the quiz channel's history the
     // first time it is needed. Null when there is none at all.
     private async Task<DateTimeOffset?> LastHumanAtAsync(SocketTextChannel channel)
     {
         lock (_gate)
         {
-            if (_lastHumanAt.TryGetValue(channel.Id, out var known))
+            if (_lastHumanAt.TryGetValue(channel.Guild.Id, out var known))
                 return known == DateTimeOffset.MinValue ? null : known;
         }
 
@@ -298,8 +300,8 @@ public sealed class QuizMasterService : BackgroundService
         lock (_gate)
         {
             // The gateway may have recorded something newer while history was loading.
-            if (!_lastHumanAt.TryGetValue(channel.Id, out var current) || current < seeded)
-                _lastHumanAt[channel.Id] = current = seeded;
+            if (!_lastHumanAt.TryGetValue(channel.Guild.Id, out var current) || current < seeded)
+                _lastHumanAt[channel.Guild.Id] = current = seeded;
             return current == DateTimeOffset.MinValue ? null : current;
         }
     }
@@ -408,7 +410,7 @@ public sealed class QuizMasterService : BackgroundService
     // ---- Answers ---------------------------------------------------------------------------------
 
     /// <summary>
-    /// Fed every message by BotService. Keeps the channel's quiet clock, and judges a typed
+    /// Fed every message by BotService. Keeps the server's quiet clock, and judges a typed
     /// answer to an open question. Returns true when it won the round: BotService then skips
     /// ChatterService, so the winner gets her congratulations, not a comeback.
     /// </summary>
@@ -421,7 +423,7 @@ public sealed class QuizMasterService : BackgroundService
         QuizRound? round;
         lock (_gate)
         {
-            _lastHumanAt[channel.Id] = now;
+            _lastHumanAt[channel.Guild.Id] = now;
             _openByChannel.TryGetValue(channel.Id, out round);
         }
         if (round is null || round.Closed || now >= round.ClosesAt) return false;

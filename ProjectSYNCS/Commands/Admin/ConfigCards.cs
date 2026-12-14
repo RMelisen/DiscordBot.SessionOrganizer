@@ -82,7 +82,7 @@ public static class ConfigCards
                 : $"> <#{config.LevelUpChannelId}>");
 
         Section(container,
-            "**Salon du quiz** — ses questions, deux ou trois par semaine",
+            "**Salon du quiz** — ses questions, jusqu'à quatre par jour",
             "> " + Single(config.QuizChannelId, 0, "*aucun : pas de quiz sur ce serveur*"));
 
         Section(container,

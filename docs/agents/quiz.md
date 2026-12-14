@@ -1,7 +1,7 @@
 # Pop quiz
 
-Up to three times a day SYNCS posts a question in the guild's quiz channel; the first right answer
-wins cailloux and a point on `/quiz leaderboard`.
+Up to four times a day SYNCS posts a question in the guild's quiz channel (the bots channel on the
+home server); the first right answer wins cailloux and a point on `/quiz leaderboard`.
 
 | Piece | Role |
 |---|---|
@@ -21,16 +21,18 @@ wins cailloux and a point on `/quiz leaderboard`.
 - **Off by default.** `GuildSettings.QuizChannelId` (`/config quiz-channel set|clear`) has no
   hardcoded fallback: zero means no quiz. Clearing it leaves an open round to finish where it is
   (the round stores its own channel).
-- **Three slots a day**, one each in 10:30–14:00, 14:00–18:00 and 18:00–22:00 Paris, each kept
-  at `SlotChance` (12%): 0–3 a day, 0.36 on average, so 2–3 a week. The first window opens after the Monday
-  crown (10:00). Drawn in memory on the first tick of the Paris day; a restart
+- **Four slots a day**, one each in 10:30–13:30, 13:30–16:30, 16:30–19:30 and 19:30–22:00 Paris,
+  each kept at `SlotChance` (50%): 0–4 a day, 2 on average. The first window opens after the
+  Monday crown (10:00). Drawn in memory on the first tick of the Paris day; a restart
   redraws and drops past slots, so an update can cost a quiz but never doubles one.
-- **A due slot waits for people**: it posts only when a human spoke in the quiz channel within
-  `ActiveWithin` (60 min), no round is open in the guild, fewer than `MaxPerDay` (3) were posted
-  today (counted in SQL on `QuizRound.Day`) and the last one is `MinGap` (2 h) old. Past `DayEnd`
-  (22:00) or at the cap, the day's slots are dropped.
-- **The quiet clock** is `_lastHumanAt`, fed by `HandleMessageAsync` for every message, seeded
-  from the last 20 messages the first time a channel is needed.
+- **A due slot waits for people**: it posts only when a human spoke **anywhere in the guild**
+  within `ActiveWithin` (60 min), no round is open in the guild, fewer than `MaxPerDay` (4) were
+  posted today (counted in SQL on `QuizRound.Day`) and the last one is `MinGap` (2 h) old. Past
+  `DayEnd` (22:00) or at the cap, the day's slots are dropped.
+- **The quiet clock** is `_lastHumanAt`, **per guild**, fed by `HandleMessageAsync` for every
+  message, seeded from the quiz channel's last 20 messages when nobody has spoken since the
+  restart. Guild-wide on purpose: the quiz lives in a bots channel, where slash commands leave no
+  messages, so that channel's own chat would starve the slots.
 - **Its own 1-minute tick**, never shared: a round must close close to the hour it announced.
 - Breakdown in progress → no post and no typed answers in that channel.
 
@@ -100,7 +102,7 @@ send uses `AllowedMentions.None`: the winner's mention is a pill, not a ping.
 ## Lines
 
 `QuizIntroLines`, `QuizWinLines` / `QuizOwnerWinLines` (Papa wins: adoration, never a pinch) and
-`QuizTimeoutLines` go through `DailyRotation` keyed by the round id (spent three times a day at most; a
+`QuizTimeoutLines` go through `DailyRotation` keyed by the round id (spent four times a day at most; a
 restart would wipe `ResponsePicker`). The ephemeral `QuizWrongLines` / `QuizAlreadyTriedLines`
 are spent often and use `ResponsePicker`. Win lines take `{0}` mention, `{1}` answer, `{2}`
 reward; timeout lines `{0}` answer — no stray braces.

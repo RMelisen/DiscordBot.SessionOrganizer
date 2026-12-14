@@ -131,7 +131,7 @@ public class HelpModule : SyncsModuleBase
                 "**`/shame user:@quelqu'un`** — Dénonce quelqu'un. **Réservé au staff**, et " +
                 "**2 votes maximum par personne visée et par jour**.")
             .AddField("Quiz",
-                "Deux ou trois fois **par semaine**, je pose une question dans le salon du quiz : " +
+                "Jusqu'à **quatre fois par jour**, je pose une question dans le salon du quiz : " +
                 "le **premier** qui trouve gagne des cailloux. Question à choix : **un seul clic** " +
                 "par personne. Question libre : réponds directement dans le salon.\n" +
                 "**`/quiz leaderboard`** — Les meilleurs au quiz.")

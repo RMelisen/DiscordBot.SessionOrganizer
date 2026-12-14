@@ -3,24 +3,25 @@ namespace ProjectSYNCS.Helpers;
 // When QuizMasterService posts a question. Pure, so the rules can be checked without a
 // gateway; every wall-clock time is Paris (AppTime), so DST never moves a window.
 //
-// Three slots a day, one per window, each kept at SlotChance: 0 to 3 quizzes a day, 0.36
-// on average, so 2 to 3 a week. A due slot still waits until the channel has had someone in it recently
-// (ActiveWithin), so a question never lands in an empty room; it waits at most until
+// Four slots a day, one per window, each kept at SlotChance: 0 to 4 quizzes a day, 2 on
+// average. A due slot still waits until someone has spoken on the server recently
+// (ActiveWithin), so a question never lands while everyone is away; it waits at most until
 // DayEnd, then the day is over. MinGap keeps two slots near a window edge apart.
 public static class QuizSchedule
 {
     public static readonly TimeSpan OpenFor = TimeSpan.FromHours(1);
     public static readonly TimeSpan MinGap = TimeSpan.FromHours(2);
     public static readonly TimeSpan ActiveWithin = TimeSpan.FromMinutes(60);
-    public const int MaxPerDay = 3;
-    public const double SlotChance = 0.12;
+    public const int MaxPerDay = 4;
+    public const double SlotChance = 0.5;
 
     // The first opens after QuizCrown.CrownHour (10:00), so Monday's crown comes before any question.
     private static readonly (TimeSpan Start, TimeSpan End)[] Windows =
     {
-        (new TimeSpan(10, 30, 0), new TimeSpan(14, 0, 0)),
-        (new TimeSpan(14, 0, 0), new TimeSpan(18, 0, 0)),
-        (new TimeSpan(18, 0, 0), new TimeSpan(22, 0, 0)),
+        (new TimeSpan(10, 30, 0), new TimeSpan(13, 30, 0)),
+        (new TimeSpan(13, 30, 0), new TimeSpan(16, 30, 0)),
+        (new TimeSpan(16, 30, 0), new TimeSpan(19, 30, 0)),
+        (new TimeSpan(19, 30, 0), new TimeSpan(22, 0, 0)),
     };
 
     /// <summary>No slot is posted at or after this wall-clock time; a waiting one is dropped.</summary>

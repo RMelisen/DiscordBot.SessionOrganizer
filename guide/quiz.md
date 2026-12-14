@@ -9,12 +9,12 @@ De temps en temps, je pose une question dans le salon du quiz. La **première** 
 ## Quand et où
 
 - Les questions tombent dans le **salon du quiz**, choisi par le staff. Tant qu'il n'y en a pas, il n'y a pas de quiz.
-- En moyenne **deux ou trois questions par semaine**, jamais plus de **trois par jour**, entre 10 h 30 et 22 h, avec au moins 2 h entre deux questions. Le moment exact est une surprise.
-- Je ne parle pas dans le vide : une question n'arrive que si quelqu'un a écrit dans le salon du quiz dans l'heure qui précède. Si le salon dort, la question attend (jusqu'à 22 h au plus tard).
+- En moyenne **deux questions par jour**, jamais plus de **quatre**, entre 10 h 30 et 22 h, avec au moins 2 h entre deux questions. Certains jours, aucune. Le moment exact est une surprise.
+- Je ne parle pas dans le vide : une question n'arrive que si quelqu'un a écrit quelque part sur le serveur dans l'heure qui précède. Si tout le monde dort, la question attend (jusqu'à 22 h au plus tard).
 - Une question reste ouverte **1 heure**. Passé ce délai, je donne la réponse et elle est perdue pour tout le monde.
 
 !!! syncs bored ""
-    Un salon du quiz qui dort, c'est une question qui attend. Et moi avec. J'ai l'habitude.
+    Un serveur qui dort, c'est une question qui attend. Et moi avec. J'ai l'habitude.
 
 Chaque question a une catégorie (jeux vidéo, sciences, champignons, histoire, cuisine…) et une difficulté, affichées en haut de la carte.
 
