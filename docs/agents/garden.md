@@ -50,7 +50,7 @@ Plynling death; **the Plynling plays no part** beyond eating four of its crops.
   Keep the numbers in the ids when editing them. « Tout récolter » carries its page
   (`gdn:harvall:{owner}:{page}`), and a plot's card computes its page (`GardenCards.PageOf`), so
   « Retour » and a refusal land on the page the plot is on, not page 0.
-- **Two levels: an overview and a plot's card** (8.37.0, the owner's call). The overview is one
+- **Two levels: an overview and a plot's card** (9.0.0, the owner's call). The overview is one
   line per plot with « Ouvrir » (`gdn:plot:{owner}:{plot}`), plus « Tout récolter » and « Acheter
   une parcelle » for the owner; everything else is on the plot's card (`BuildPlot`: sow, harvest,
   enlarge, help, who helped, the next size's price). Sowing returns to the overview; a harvest, an
@@ -105,7 +105,7 @@ of `/work` + `/daily`, or if level 20 lands outside its target. Change a number,
 simulation, keep every band green; never tune by feel. Every level up to 20 must unlock something.
 **The enlargement prices are the owner's figures** (2,560, 10,240, 20,480 for sizes 2–4, every type,
 8.35.0): a late-game sink, not tuned by the simulation. **So is the plot price**: every new plot
-costs `FlatPlotPrice` (2,560, 8.37.0). The simulation earns from the garden alone, so its plot and
+costs `FlatPlotPrice` (2,560, 9.0.0). The simulation earns from the garden alone, so its plot and
 level bands fail at these prices; the retune is deferred (the owner's call).
 
 ## Kept open (not built)
