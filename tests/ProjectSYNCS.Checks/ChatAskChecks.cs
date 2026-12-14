@@ -310,5 +310,28 @@ public static class ChatAskChecks
             var got = (bool)addresses.Invoke(null, new object[] { asName, 999UL })!;
             if (got != expected) Fail($"AddressesHer(TagAsName(\"{text}\")) = {got}, expected {expected}");
         }
+
+        // A question put to her by name, untagged: answered as a Question. Her name opening (past « hé »)
+        // or closing it, a « ? », and « tu » / « t' » in it; a question about her stays talk about her.
+        var asksHerByName = cues.GetMethod("AsksHerByName", BindingFlags.Public | BindingFlags.Static)!;
+        foreach (var (text, expected) in new[]
+        {
+            ("Syncs tu es de l’assemblée de Jodoigne ?", true), ("hé syncs, t'as vu le match ?", true),
+            ("t'as vu le match, syncs ?", true), ("syncs, tu viens de quelle ville ?", true),
+            ("SYNCS n'a pas voulu venir vous aider ?", false), ("Chez syncs ?", false), ("syncs tu es de l'assemblée", false),
+            ("syncs, il est où Luca ?", false), ("tu crois que syncs va répondre ?", false), ("syncs ?", false),
+        })
+        {
+            var got = (bool)asksHerByName.Invoke(null, new object[] { text })!;
+            if (got != expected) Fail($"AsksHerByName(\"{text}\") = {got}, expected {expected}");
+        }
+        // And it is a Question, as ReadIntent reads it (the path needs both).
+        if (readIntent.Invoke(null, new object[] { "Syncs tu es de l’assemblée de Jodoigne ?" })!.ToString() != "Question")
+            Fail("ReadIntent(\"Syncs tu es de l’assemblée de Jodoigne ?\") is not Question");
+
+        // « reviens » is calling her back only as the whole message: not someone else coming back, nor a later visit.
+        foreach (var text in new[] { "je reviens", "reviens demain", "reviens sur ce que t'as dit", "je reviens dans 5 min" })
+            if (readIntent.Invoke(null, new object[] { text })!.ToString() == "AreYouThere")
+                Fail($"ReadIntent(\"{text}\") = AreYouThere, expected anything else");
     }
 }

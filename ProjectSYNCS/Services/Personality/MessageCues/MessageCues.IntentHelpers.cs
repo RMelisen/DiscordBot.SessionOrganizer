@@ -56,6 +56,13 @@ internal static partial class MessageCues
             && (EndsWith(t, "ou pas") || breaks.Any(b => b >= 2 && t[b - 2] == "ou" && t[b - 1] == "pas"));
     }
 
+    // « syncs reviens », « reviens parmi nous stp »: the call back is the whole message (see _comeBackAlone).
+    private static bool IsComeBack(List<string> t)
+    {
+        var words = t.Select(Squash).Where(w => !_comeBackFillers.Contains(w)).ToList();
+        return words.Count > 0 && _comeBackAlone.Contains(string.Join(' ', words));
+    }
+
     // « réponds à ma question », « t'as pas répondu », « tu esquives », « réponds ! » (see _answerMePhrases).
     private static bool IsAnswerMe(List<string> t, HashSet<int> breaks)
     {

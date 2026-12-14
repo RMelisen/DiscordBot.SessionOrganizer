@@ -68,6 +68,9 @@ public static class AnswerKinds
     public const string Sides = "talked-about:sides";
     public const string PapaSides = "papa:sides";
     public const string Laughed = "talked-about:laughed";
+    // « les logs de syncs », « pour refroidir syncs »: her insides talked about (TalkedAboutInsidesLines).
+    // From Papa it is his work on her, counted PapaWorksOnHer.
+    public const string Insides = "talked-about:insides";
     // One of her commands written as a message (« /visit syncs »): where to type it (TypedCommandLines).
     public const string TypedCommand = "typed-command";
     // A reply under the morning hello struck by its fun fact (FunFactReactionLines).

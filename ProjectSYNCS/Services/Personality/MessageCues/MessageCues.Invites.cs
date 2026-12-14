@@ -19,6 +19,8 @@ internal enum NameTalk
     Sides,
     // « bahahaha la réaction de syncs »: laughed about.
     Laughed,
+    // « les logs de syncs », « pour refroidir syncs »: her code, data or hardware talked about.
+    Insides,
 }
 
 // Invitations (ChatIntent.Invite / Uninvite) and the name-talk reading. Every list here is read by the
@@ -186,9 +188,19 @@ internal static partial class MessageCues
     // Longer, the laugh is about anything.
     private const int MaxLaughedTokens = 15;
 
+    // Her insides talked about: « les logs de syncs », « qui modifie les commentaires de syncs », « pour
+    // refroidir syncs ». A word for her code, her data or her hardware within InsidesWindow words of her
+    // name. Squashed like the words they meet. No « bug » or « planté » (a bug report to her isn't her
+    // guts), no « câble » (her hair, docs/syncs-appearance.md), no « chauffe » (« syncs chauffe la salle »).
+    private static readonly string[] _insidesPhrases = SquashAll(
+        "logs", "log", "code", "codes", "code source", "commentaires", "commentaire", "serveur", "raspberry",
+        "refroidir", "refroidissement", "ventilo", "ventilateur", "ventirad", "radiateur", "surchauffe", "processeur",
+        "cpu", "ram", "base de donnees", "bdd", "database", "github", "carte sd").ToArray();
+    private const int InsidesWindow = 5;
+
     /// <summary>
     /// What a message naming her says about her: someone defending her, Papa working on her, a dig, ship
-    /// talk, her consulted, put on a side or laughed about; <see cref="NameTalk.None"/> otherwise. Pure; the caller has already checked the
+    /// talk, her consulted, put on a side or laughed about, her insides; <see cref="NameTalk.None"/> otherwise. Pure; the caller has already checked the
     /// message names her, and reads a specific intent first when it is said to her.
     /// </summary>
     public static NameTalk ReadNameTalk(string content)
@@ -212,6 +224,7 @@ internal static partial class MessageCues
             return NameTalk.Consulted;
         if (names.Any(i => IsSubjectPhrase(t, i, _sidesSubjectPhrases, negatedAfter: true))) return NameTalk.Sides;
         if (t.Count <= MaxLaughedTokens && IsLaughing(t, content, content)) return NameTalk.Laughed;
+        if (names.Any(i => NearPhrase(t, i, _insidesPhrases, InsidesWindow))) return NameTalk.Insides;
         return NameTalk.None;
     }
 

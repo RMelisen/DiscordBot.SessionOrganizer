@@ -125,6 +125,32 @@ internal static partial class MessageCues
         return false;
     }
 
+    // Openers allowed before her name at the start of a question: « hé syncs, tu… ? », « dis syncs, t'as… ? ».
+    private static readonly HashSet<string> _askOpeners = new() { "he", "eh", "oh", "dis", "bon", "alors", "yo", "hey", "mais" };
+
+    /// <summary>
+    /// Whether a message naming her untagged is a question put to her: a « ? », her name as an address
+    /// opening it (past an « hé » or a « dis ») or closing it, and « tu » or « t' » in what is asked
+    /// (« syncs tu es de l'assemblée de Jodoigne ? », « t'as vu le match, syncs ? »). The talked-about path
+    /// then answers it as a <see cref="ChatIntent.Question"/>; « SYNCS n'a pas voulu venir ? » stays talk
+    /// about her. The caller has already checked <see cref="AddressesHer"/>.
+    /// </summary>
+    public static bool AsksHerByName(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content) || !content.Contains('?')) return false;
+        var words = AddressWords(content);
+        if (!words.Any(_selfNames.Contains)) words = GlueSpelledOutRuns(words);
+        var first = 0;
+        while (first < words.Count && _askOpeners.Contains(words[first])) first++;
+        var name = first < words.Count && _selfNames.Contains(words[first]) ? first
+            : words.Count > 0 && _selfNames.Contains(words[^1]) ? words.Count - 1
+            : -1;
+        if (name < 0 || !IsAddressAt(words, name, 1)) return false;
+        // Second person (_secondPerson, read here, never in an initializer): the question is to her.
+        // « syncs, il est où Luca ? » has none and stays talk about her.
+        return words.Where((w, i) => i != name).Any(_secondPerson.Contains);
+    }
+
     /// <summary>
     /// The message with her own tag written as her name, so a tag mid-sentence reads like « syncs »
     /// (« ni à @SYNCS » is « ni à syncs »): <see cref="AddressesHer"/> and <see cref="ReadNameTalk"/> then

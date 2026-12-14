@@ -317,6 +317,13 @@ internal sealed partial class ChatterService
             what = "named greeting";
             pick = await GreetingPickAsync(message, isOwner);
         }
+        // « syncs tu es de l'assemblée de Jodoigne ? »: a question put to her by name, as a reply's would be.
+        // Not Papa's: he never gets Question.
+        else if (!isOwner && addressed && intent == ChatIntent.Question && MessageCues.AsksHerByName(content))
+        {
+            what = "named question";
+            pick = IntentPick.Of(BotResponses.IntentLines[ChatIntent.Question], AnswerKinds.Intent(ChatIntent.Question));
+        }
         else
         {
             what = "talked-about line";
@@ -350,6 +357,10 @@ internal sealed partial class ChatterService
             : IntentPick.Of(BotResponses.TalkedAboutSidesLines, AnswerKinds.Sides),
         // « bahahaha la réaction de syncs »: it was on purpose. Papa included.
         NameTalk.Laughed => IntentPick.Of(BotResponses.TalkedAboutLaughLines, AnswerKinds.Laughed),
+        // « les logs de syncs », « pour refroidir syncs »: her insides are hers. From Papa, it is his work on her.
+        NameTalk.Insides => isOwner
+            ? IntentPick.Of(BotResponses.OwnerWorksOnHerLines, AnswerKinds.PapaWorksOnHer)
+            : IntentPick.Of(BotResponses.TalkedAboutInsidesLines, AnswerKinds.Insides),
         _ => null,
     };
 

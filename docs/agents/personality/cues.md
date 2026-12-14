@@ -71,7 +71,8 @@ runs the same streak gate, then specific intent → greeting → Tata warmth →
 name (talked about, `people.md`) → fallback (`Interrogations`, or a fact line), with a command written as a
 message read first of all, below the threat and the rescue; Papa's mentions try his intent twin, then his pet
 name, before `OwnerGreetings`. **The talked-about path** answers a specific intent too (« syncs, ça va ? »
-addresses her), before the greeting. Answering the content outranks Tata's warmth roll.
+addresses her), before the greeting, and a question put to her by name after it (`AsksHerByName`,
+`intents.md`). Answering the content outranks Tata's warmth roll.
 
 **Secret member badges ride on her answers** (see `xp.md`): `tron`, `quoicoubeh`, `hush` and the
 shutdown threat award only once the reply is actually sent (`ReplyWithTypingAsync` non-null), and a

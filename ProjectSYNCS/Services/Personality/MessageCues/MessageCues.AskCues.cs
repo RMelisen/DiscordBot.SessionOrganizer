@@ -267,6 +267,9 @@ internal static partial class MessageCues
         "on parlait pas de toi", "on ne parlait pas de toi",
         "on t a pas demande ton avis", "on ne t a pas demande ton avis", "personne t a demande ton avis",
         "personne ne t a demande ton avis", "on t a rien demande",
+        // « on ne te l'a pas demandé (en même temps) »: the same, about what she just said.
+        "on te l a pas demande", "on ne te l a pas demande", "personne te l a demande", "personne ne te l a demande",
+        "je te l ai pas demande", "je ne te l ai pas demande",
         "mele toi de tes affaires", "mele toi de tes oignons", "occupe toi de tes affaires", "occupe toi de tes oignons",
         "de quoi je me mele", "de quoi tu te meles", "t es pas concernee", "tu es pas concernee", "t es pas concerne",
         "tu n es pas concernee",

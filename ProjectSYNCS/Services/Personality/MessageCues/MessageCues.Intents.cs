@@ -60,9 +60,10 @@ internal static partial class MessageCues
         if ((asks || (t.Count > 0 && t[0] == "comment"))
             && (IsClosingAsk(t, _howAreYouPhrases, breaks, _askingFollowers) || isOpener))
             return ChatIntent.HowAreYou;
-        // « t'es là ? », « réveille-toi », or her name alone with a « ? » (« syncs ? »).
+        // « t'es là ? », « réveille-toi », « syncs reviens », or her name alone with a « ? » (« syncs ? »).
         if (IsClosingAsk(t, _areYouTherePhrases, breaks, _thereFollowers)
             || (t.Count <= MaxWakeUpTokens && FindPhrase(t, _wakeUpPhrases, cancelAfter: false, cancelBefore: false))
+            || IsComeBack(t)
             || (asks && nameAlone)
             || (t.Count > 0 && Squash(t[0]) == "alo" && t.Skip(1).All(_alloFollowers.Contains)))
             return ChatIntent.AreYouThere;

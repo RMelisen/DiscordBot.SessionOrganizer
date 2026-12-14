@@ -95,6 +95,8 @@ tagging or replying to her. She heard her name and has no idea why.
 | She is the one to ask (« demande à syncs », « syncs saura ») | `TalkedAboutConsultedLines`, the same for Papa |
 | Put on someone's side (« syncs est du côté de @Luca », « syncs me donne raison ») | `TalkedAboutSidesLines`, Papa `OwnerSidesLines` |
 | A laugh about her, in fifteen words at most (« bahahaha la réaction de syncs ») | `TalkedAboutLaughLines`, the same for Papa |
+| Her insides: her code, data or hardware near her name (« les logs de syncs », « pour refroidir syncs ») | `TalkedAboutInsidesLines`: touchy, they're hers; Papa's is his work on her, `OwnerWorksOnHerLines` |
+| A question put to her by name, « tu » in it (« syncs tu es de l'assemblée de Jodoigne ? »), after the greeting | `IntentLines[Question]`, not Papa (`intents.md`, *Where each is read*) |
 | Anything else | `TalkedAboutLines`, Papa `TalkedAboutOwnerLines` |
 
 **What is said about her** is `MessageCues.ReadNameTalk`, read whether or not `AddressesHer` thinks
@@ -107,8 +109,8 @@ ship verb with her as its object (`_shipHerPhrases`: « vous la shippez », « s
 syncs a planté »), no « mariée » (it squashes onto Marie). « version de syncs » alone isn't Papa working
 on her (« c'est quoi la version de syncs ? » asks). Counted as
 `talked-about:defended`, `papa:defended`, `papa:works-on-her`, `talked-about:ship`,
-`talked-about:dig`, `papa:dig`, `talked-about:consulted`, `talked-about:sides`, `papa:sides` and
-`talked-about:laughed`, none of them unrecognised.
+`talked-about:dig`, `papa:dig`, `talked-about:consulted`, `talked-about:sides`, `papa:sides`,
+`talked-about:laughed` and `talked-about:insides`, none of them unrecognised.
 
 **Consulted, sides and laughs** are read last, after ship talk. Consulted is a phrase (`_consultedPhrases`),
 never after a past tense (« j'ai demandé à syncs », « il a déjà demandé à syncs » report), or her name as the
@@ -120,6 +122,11 @@ glue words as a subject dig, a negator before or just after cancelling. A side a
 est du côté de @Luca »; « le bug vient de syncs du côté de la base » is a place); no bare « avec moi » (« syncs
 avec moi en vocal ? »). A laugh anywhere in a short message (`IsLaughing`, emoji and
 GigaLaugh included); in a longer one the laugh is about anything.
+
+**Insides** are read last of all: a word for her code, data or hardware (`_insidesPhrases`: logs, code,
+commentaires, serveur, refroidir, ventilo, processeur, base de données, github…) within five words of her
+name. No « bug » or « planté » (a bug report isn't her guts), no « câble » (her hair), no « chauffe »
+(« syncs chauffe la salle »).
 
 **A command written as a message** (« /visit syncs », « ;visit syncs »: Discord sends the text when nothing
 was picked from the list) gets where to type it, `TypedCommandLines` with `{2}` the real command, before

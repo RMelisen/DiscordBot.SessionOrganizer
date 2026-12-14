@@ -252,6 +252,7 @@ internal static partial class MessageCues
     private static readonly string[] _backAtYouPhrases =
     {
         "je te retourne le compliment", "je te retourne la politesse", "je te le retourne", "retour a l envoyeur",
+        "je te renvoie le compliment", "je te renvoie la politesse", "je te le renvoie",
         "c est celui qui dit qui est", "celui qui dit qui est", "je peux en dire autant", "je pourrais en dire autant",
         "dit celle qui", "dixit celle qui", "dit la bot qui", "dit le bot qui", "c est l hopital qui se fout de la charite",
         "l hopital qui se fout de la charite", "l hopital qui se moque de la charite", "venant de toi",
@@ -431,6 +432,16 @@ internal static partial class MessageCues
     // Waking her up: anywhere, but short. « debout » alone would be « stand up » in a game.
     private static readonly string[] _wakeUpPhrases = { "reveille toi", "reveilles toi", "debout la dedans", "wake up" };
     private const int MaxWakeUpTokens = 5;
+
+    // Calling her back: « syncs reviens », « reviens parmi nous », « reviiiens stp ». The whole message,
+    // once her name is dropped, give or take _comeBackFillers: « reviens demain », « reviens sur ce que
+    // t'as dit » and « je reviens » are something else. Compared squashed.
+    private static readonly HashSet<string> _comeBackAlone = SquashAll(
+        "reviens", "revient", "reviens nous", "reviens parmi nous", "reviens vers nous", "reviens nous voir",
+        "come back");
+    private static readonly HashSet<string> _comeBackFillers = SquashAll(
+        "syncs", "sync", "stp", "svp", "please", "pls", "allez", "oh", "eh", "he", "mais", "bon", "on", "t", "attend", "attends",
+        "s", "il", "te", "plait", "plais", "vite");
 
     // « allô ? », « allô syncs ? »: opening the message, with nothing but these after it. Not « nan
     // mais allô » or « allô quoi », the meme that means « are you serious? ».

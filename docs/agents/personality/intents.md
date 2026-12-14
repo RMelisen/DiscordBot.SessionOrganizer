@@ -51,7 +51,9 @@ with `dotnet run --project tests/ProjectSYNCS.Checks -- --mc-review`.
 
 **Where each is read.** A reply to her: every intent. A mention: the specific ones and `Question`
 (a bare tag is `Interrogations`). Her name said untagged: the specific ones only — she may not be
-the one asked a question — and only when `MessageCues.AddressesHer`: her name used at least once as
+the one asked a question — save a `Question` plainly put to her (`MessageCues.AsksHerByName`: a « ? »,
+her name opening it, past an « hé » or a « dis », or closing it, and « tu » / « t' » in it: « syncs tu es
+de l'assemblée de Jodoigne ? »; not Papa's), answered after the name talk and the greeting — and only when `MessageCues.AddressesHer`: her name used at least once as
 an address (not after « avec », « à », « la », « que », « c'est »…, and not the subject of a
 third-person verb or « qui »: « syncs a posté le sondage », « c'est syncs qui gère ça ») and nobody
 else tagged. « @Luca, discute avec Syncs quand tu peux » is said to Luca and gets a talked-about

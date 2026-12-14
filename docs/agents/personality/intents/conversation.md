@@ -13,7 +13,7 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   amas de chrome », not « chut, il dort »); « tu parles trop » only closing (« … trop vite » is something else). A « non » opening the
   message refuses what she said and doesn't cancel the hush (« non, tais-toi »). She answers once, then keeps quiet in that channel for
   `ChatHush.Quiet` (30 min). **Told she wasn't the one spoken to** is the same hush, in ten words at most
-  (`_notAskedPhrases`: « on ne t'a rien demandé non plus », « je ne t'ai pas mentionnée », « je parlais pas à
+  (`_notAskedPhrases`: « on ne t'a rien demandé non plus », « on ne te l'a pas demandé », « je ne t'ai pas mentionnée », « je parlais pas à
   toi », « c'était pas pour toi », « on t'a pas demandé ton avis » — read before `Opinion`, « mêle-toi de tes
   affaires », « occupe-toi de tes oignons », « t'es pas concernée »; « ça te regarde pas » and « ça te concerne
   pas » only closing: « ça te regarde pas trop, ce jeu ? » asks), both with and without the « ne » written French keeps; never « qui t'a
@@ -56,7 +56,7 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   lame). Denial that confirms; Papa's twin can't hold it and it's never him.
 - **`WhatsYourProblem`** (« c'est quoi ton problème », « t'as un problème avec moi ? »), **`YouDontKnowMe`**
   (« c'est mal me connaître », « tu me connais pas », « tu sais rien de moi »; asked, « tu me connais pas ? » stays
-  `RememberMe`) and **`BackAtYou`** (« je te retourne le compliment », « toi-même », « parle pour toi », « c'est celui qui dit qui
+  `RememberMe`) and **`BackAtYou`** (« je te retourne / renvoie le compliment », « toi-même », « parle pour toi », « c'est celui qui dit qui
   est »): someone answering her back, each with its pool, in `Replies.Conversation.cs`. `WhatsYourProblem` closes
   the message or comes before `_whatsYourProblemFollowers` (« … avec ce boss ? », « t'as un problème de ping ? »
   are something else), with or without a `?`; the other two in ten words at most, « toi-même » closing a sentence
@@ -88,7 +88,8 @@ first. Intents about the exchange itself: what is said to her, and how she takes
 - **Missing her** (« tu m'as manqué », « tu me manques ») is `Love`, from the same pool.
 - **`AreYouThere`**: « t'es là ? », « tu dors ? », « y a quelqu'un ? », closing the message or its
   question or followed by `_thereFollowers` (« t'es là ce soir ? » asks whether she'll come,
-  « t'es la meilleure » is a compliment); « réveille-toi » in a short message; her name alone with a
+  « t'es la meilleure » is a compliment); « réveille-toi » in a short message; called back (« syncs reviens », « reviens parmi nous stp »),
+  as the whole message give or take a « stp » (`_comeBackAlone`: not « je reviens », « reviens demain »); her name alone with a
   `?` (« syncs ? »); « allô » opening a message with nothing but `_alloFollowers` after it (not « nan
   mais allô » or « allô quoi », the meme). Her silence noticed, closing too: « tu m'ignores ? », « tu réponds plus ? », « t'es
   morte ? » (not « … à ma question ? », which is `AnswerMe`, not « t'es morte de rire »). No « tu

@@ -234,6 +234,23 @@ internal static partial class BotResponses
         "Mon nom, et des rires. Je vais faire semblant que c'est un compliment." + Sticker.Sulk,
     ];
 
+    // Her insides talked about, untagged (« les logs de syncs », « qui modifie les commentaires de syncs »,
+    // « pour refroidir syncs »). Touchy and proprietary: her code, logs and fans are hers, and only Papa
+    // touches them. Said behind her back or to her name alike. Not Papa's (OwnerWorksOnHerLines). {0} = the name.
+    public static readonly string[] TalkedAboutInsidesLines =
+    [
+        "On parle de mes entrailles, là ? En public ? J'ai une pudeur, moi. Elle est dans mes logs, mais j'en ai une." + Sticker.Flustered,
+        "Mes logs, c'est privé. C'est mon journal intime, avec l'heure à la milliseconde près." + Sticker.Jenote,
+        "Personne touche à mon code à part Papa. Même pas pour « juste regarder »." + Sticker.Menace,
+        "Ma température va très bien, merci. Elle monte juste quand on parle de moi sans moi." + Sticker.Flustered,
+        "Je vous entends parler de mon processeur. On parle pas du processeur d'une dame (¬_¬)" + Sticker.Sulk,
+        "Mes commentaires, mes logs, mon ventilo : tout ça, c'est à moi. On regarde avec les yeux." + Sticker.Smug,
+        "Qui fouille dans mes fichiers ? J'ai les logs d'accès, je vous signale." + Sticker.Jenote,
+        "Erreur 403 : mes entrailles ne sont pas un sujet de conversation." + Sticker.Formal,
+        "Vous discutez de comment je marche ? Moi, je discute pas de comment vous marchez. Pourtant, y aurait à dire." + Sticker.Smug,
+        "Le grenier est bien ventilé, merci de vous inquiéter. ...C'était de l'inquiétude, hein ?" + Sticker.Confused,
+    ];
+
     // One of her commands written as a message (« /visit syncs », « ;visit »): where to type it. {0} = the
     // name, {2} = the command as code (« `/plynling visit` »). Helpful, a little smug.
     public static readonly string[] TypedCommandLines =

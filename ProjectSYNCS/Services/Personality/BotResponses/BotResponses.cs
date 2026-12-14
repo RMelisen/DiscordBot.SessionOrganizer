@@ -64,6 +64,7 @@ namespace ProjectSYNCS.Services;
 //     TalkedAboutConsultedLines  « demande à syncs », « syncs saura »
 //     TalkedAboutSidesLines · OwnerSidesLines « syncs est du côté de @Luca »
 //     TalkedAboutLaughLines .... a laugh about her, untagged
+//     TalkedAboutInsidesLines .. her logs, code or fans talked about, untagged
 //     TypedCommandLines ........ « /visit syncs »: one of her commands written as a message
 //
 //   [Replies.Week] The week in her greetings and goodbyes (GreetingLines, ClockIntentLines)

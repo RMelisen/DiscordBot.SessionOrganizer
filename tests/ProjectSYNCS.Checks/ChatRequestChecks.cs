@@ -319,6 +319,11 @@ public static class ChatRequestChecks
                 ("syncs est pas de ton côté", "None"),
                 ("Bahahaha la réaction de Syncs", "Laughed"), ("la tête de syncs 😂", "Laughed"),
                 ("mdr hier soir on a joué jusqu'à 3h et après on a parlé de syncs et de tout le reste avec Luca", "None"),
+                // From /debug answers: her insides talked about. Not a bug report, nor her cable (her hair).
+                ("<@345917214966415362> qui modifie les commentaires de Syncs 👀", "Insides"), ("On t'a volé les logs de syncs?", "Insides"),
+                ("Pour refroidir Syncs", "Insides"), ("le code source de syncs est sur github", "Insides"),
+                ("faut un ventilo pour syncs", "Insides"), ("syncs a bugué", "None"), ("le câble de syncs", "None"),
+                ("syncs chauffe la salle", "None"), ("demande à syncs ses logs", "Consulted"),
             })
             {
                 var got = readNameTalk.Invoke(null, new object[] { text })!.ToString();
