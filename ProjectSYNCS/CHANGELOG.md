@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.1.2 — 2026-12-15
+
+- She knows two more members by name.
+
 ## 9.1.1 — 2026-12-14
 
 - The garden has 28 new crops, 92 in all, across every plot type: radis and ciboulette from level 1, épinards, avoine, four more herbs, quail eggs and pintade, four flowers, four fruits, propolis and royal jelly, two vine crops, sheep milk and lamb, mussels, eel and salmon.

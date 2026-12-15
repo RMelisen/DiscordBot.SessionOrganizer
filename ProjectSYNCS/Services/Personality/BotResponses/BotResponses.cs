@@ -510,6 +510,8 @@ internal static partial class BotResponses
         [624617392965812237] = PersonGender.Boy,            // Noah
         [399689079022813196] = PersonGender.Girl,           // Alicia
         [689127159662510089] = PersonGender.Girl,           // Soleyne
+        [1306999240286933022] = PersonGender.Girl,          // Mirella
+        [721702021886902293] = PersonGender.Boy,            // Danilo
     };
 
     /// <summary>
@@ -555,6 +557,8 @@ internal static partial class BotResponses
         [624617392965812237] = "Noah",
         [399689079022813196] = "Alicia",
         [689127159662510089] = "Soleyne",
+        [1306999240286933022] = "Mirella",
+        [721702021886902293] = "Danilo",
     };
 
     // Real first name for a user, or the supplied fallback when unknown. Home-server only,
