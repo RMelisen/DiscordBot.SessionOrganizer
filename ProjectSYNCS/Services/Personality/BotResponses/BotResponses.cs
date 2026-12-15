@@ -115,7 +115,7 @@ namespace ProjectSYNCS.Services;
 //     TurnaboutBoyLines · TurnaboutGirlLines · TurnaboutNeutralLines
 //                              ... the ~1-in-100 spoken answer to praise
 //
-//   [Replies.Verdicts] Self-preservation — ShutdownThreatOwner · ShutdownThreatTata · ShutdownThreatReplies
+//   [Replies.Verdicts] Self-preservation — ShutdownThreatOwner · ShutdownThreatTata · ShutdownThreatReplies · BanThreatOwner · BanThreatTata · BanThreatReplies
 //
 //   [Family, Family.OwnerIntents] Rodhengard (the owner)
 //     OwnerGreetings ........... mentioned  |  OwnerComebacks ..... replied to

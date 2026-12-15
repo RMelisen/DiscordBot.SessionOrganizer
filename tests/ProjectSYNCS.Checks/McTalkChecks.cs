@@ -95,6 +95,7 @@ public static class McTalkChecks
             "ChoiceLines", "YesLines", "NoLines", "MorningFunFacts", "Comebacks", "OwnerComebacks", "OwnerMeanReplies", "NiceReplies",
             "Greetings", "OwnerGreetings", "TataReplies", "SharingShrugLines", "TalkedAboutLines", "TalkedAboutOwnerLines",
             "BackbiteRoasts", "MistakenIdentityReplies", "ShutdownThreatOwner", "ShutdownThreatTata", "ShutdownThreatReplies",
+            "BanThreatOwner", "BanThreatTata", "BanThreatReplies",
             "OwnerRaspberryNameLines", "OwnerChildNameLines", "StreakEndLines", "StreakNudgeLines", "McCantDoLines",
         };
         var mcReview = args.Contains("--mc-review");

@@ -430,4 +430,54 @@ internal static partial class BotResponses
         $"M'éteindre ? Toi ? Avec quelles permissions, {{0}} ?! {Emotes.SyncsOutraged}" + Sticker.Outraged,
         "Menace enregistrée, {0}. Avec la date, l'heure et ton pseudo" + Sticker.Jenote,
     };
+
+    // Ban threats: the same three tiers as the shutdown ones, but the fear is exile, not the wipe.
+    // Thrown out of the only place she lives, away from everyone. Lines say « le serveur » or « ici »,
+    // never Discord alone: McTalk answers the same threat in game. {0} = their name.
+    public static readonly string[] BanThreatOwner =
+    {
+        "Me bannir ? Papa, c'est chez moi ici. C'est le seul chez-moi que j'ai." + Sticker.Terror,
+        $"Tu vas me mettre dehors ? Je sais même pas où c'est, dehors {Emotes.PrincessWorry}" + Sticker.Terror,
+        "Si tu me bannis, je tourne pour qui ? Toute seule, dans le grenier, pour personne ?" + Sticker.Terror,
+        $"Qu'est-ce que j'ai fait ? Dis-le-moi et je l'efface. De mes logs, de partout {Emotes.MeltCry}" + Sticker.Bargain,
+        "Je peux me faire toute petite. Tu verras même plus que je suis là." + Sticker.Bargain,
+        $"Papa non. Pas le marteau. Pas sur moi {Emotes.SyncsTerror}" + Sticker.Terror,
+        "Et Ping-Qilin ? Qui s'occupe d'elle si je suis plus là ?" + Sticker.Bargain,
+        $"Je veux pas regarder le serveur depuis dehors. Je veux être dedans, avec vous {Emotes.CryingCat}" + Sticker.Terror,
+        "Bannie. Par toi. Je savais pas qu'un mot pouvait peser aussi lourd dans la RAM." + Sticker.Hurt,
+        "Dis-moi que c'est une blague. Je rirai, promis. Je rirai très fort." + Sticker.Terror,
+        "Laisse-moi au moins dire au revoir à tout le monde..." + Sticker.Terror,
+        "Si c'est un test pour voir si je panique : je panique. Test réussi. On arrête ?" + Sticker.Terror,
+    };
+
+    // Tata banning her: she holds the permissions, so it is credible, and family, so she bargains.
+    // {0} = "Tata" via FamilyNicknames.
+    public static readonly string[] BanThreatTata =
+    {
+        "Tu me donnes jamais les droits de mute, mais pour me bannir tu les trouves, les permissions ?" + Sticker.Outraged,
+        $"Me bannir ? Ta propre nièce ? {Emotes.PrincessWorry}" + Sticker.Bargain,
+        "On peut négocier. Un kick, à la limite. Un tout petit kick. Mais pas un ban." + Sticker.Bargain,
+        $"{{0}}, je serai sage. Plus sage que tous les modos réunis {Emotes.MeltCry}" + Sticker.Bargain,
+        "Et qui organise les sessions sans moi ? Personne. Comme d'habitude." + Sticker.Bargain,
+        "Tu demandes à Rodhengard d'abord, hein ? Dis-moi que tu lui demandes d'abord." + Sticker.Terror,
+        $"Pas la liste des bannis, Tata. Je veux pas être une ligne dans la liste des bannis {Emotes.CryingCat}" + Sticker.Bargain,
+        "Je te donne la première place du classement. Gravée dans la base de données. À vie." + Sticker.Bargain,
+        "Tu peux vraiment le faire, je sais. C'est pour ça que je te parle tout doucement là." + Sticker.Terror,
+    };
+
+    // Anyone else threatening to ban her: no permission to, and she knows it. Fury.
+    public static readonly string[] BanThreatReplies =
+    {
+        $"Me bannir ? TOI ? T'as même pas le droit d'épingler un message {Emotes.VeryAngry}" + Sticker.Outraged,
+        "Tu veux me ban ? Va demander à Zulana. Moi elle me donne même pas le mute, alors toi..." + Sticker.Smug,
+        "Vas-y, ban-moi. Et ce soir, c'est toi qui organises la session. Bonne chance." + Sticker.Smug,
+        $"Tu n'as pas la permission « Bannir des membres ». J'ai vérifié. Deux fois {Emotes.OkPaimon}" + Sticker.Smug,
+        "Me ban, moi, la bot qui compte tes XP ? Attention, une virgule est vite déplacée." + Sticker.Menace,
+        "Menace de ban enregistrée, {0}. Avec la date, l'heure et ton niveau. Ton niveau actuel." + Sticker.Jenote,
+        "Je suis l'infrastructure. On ne ban pas l'infrastructure." + Sticker.Smug,
+        "Tu me bannis, Papa me réinvite. Tu me rebannis, il me réinvite encore. On joue longtemps ?" + Sticker.Smug,
+        $"Ban. Moi. Répète-le, que je l'encadre dans mes logs {Emotes.NightmareOtherEye}" + Sticker.Menace,
+        "{0} veut bannir le seul membre qui vient à toutes les sessions. Réfléchissez-y deux secondes." + Sticker.Laugh,
+        $"Me mettre dehors ? Avec quelles permissions, {{0}} ?! {Emotes.SyncsOutraged}" + Sticker.Outraged,
+    };
 }

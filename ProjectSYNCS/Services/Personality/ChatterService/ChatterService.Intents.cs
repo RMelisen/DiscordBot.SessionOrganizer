@@ -333,7 +333,7 @@ internal sealed partial class ChatterService
         if (!isOwner && _hush.IsHushed(message.Channel.Id, now)) return false;
 
         var content = message.Content ?? string.Empty;
-        if (!called && !MessageCues.ThreatensShutdown(content) && !AsksHer(content, message, isOwner)) return false;
+        if (!called && !MessageCues.ThreatensShutdown(content) && !MessageCues.ThreatensBan(content) && !AsksHer(content, message, isOwner)) return false;
 
         _logger.LogInformation("{Name} went on talking to her without her name — {Why}.", ResolveName(message.Author),
             called ? "after calling her" : "after her answer");

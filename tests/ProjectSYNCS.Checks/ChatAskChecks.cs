@@ -283,6 +283,32 @@ public static class ChatAskChecks
             if (got != expected) Fail($"ThreatensShutdown(\"{text}\") = {got}, expected {expected}");
         }
 
+        // Ban threats: aimed at her, and by name on any message.
+        var threatensBan = cues.GetMethod("ThreatensBan", BindingFlags.Public | BindingFlags.Static, new[] { typeof(string) })!;
+        foreach (var (text, expected) in new[]
+        {
+            ("je vais te ban", true), ("je vais te bannir", true), ("tu vas te faire ban", true), ("je te kick", true),
+            ("je vais te ban du serveur", true), ("on va t'expulser d'ici", true), ("je vais te ban ce soir", true),
+            ("faut ban le bot", true), ("je vais te virer du serveur", true), ("ban syncs", true),
+            ("tu peux la ban ?", false), ("ban le bot de musique", false), ("ban le bot qui spam", false),
+            ("je vais te kick du vocal", false), ("il s'est fait ban hier", false), ("le ban de Luca", false),
+            ("je vais te désactiver", false),
+        })
+        {
+            var got = (bool)threatensBan.Invoke(null, new object[] { text })!;
+            if (got != expected) Fail($"ThreatensBan(\"{text}\") = {got}, expected {expected}");
+        }
+        var threatensBanByName = cues.GetMethod("ThreatensBanByName", BindingFlags.Public | BindingFlags.Static)!;
+        foreach (var (text, expected) in new[]
+        {
+            ("ban syncs", true), ("faut kick SYNCS", true), ("bannissez syncs du serveur", true), ("je vais te ban", false),
+            ("kick syncs du vocal", false), ("le ban de syncs", false),
+        })
+        {
+            var got = (bool)threatensBanByName.Invoke(null, new object[] { text })!;
+            if (got != expected) Fail($"ThreatensBanByName(\"{text}\") = {got}, expected {expected}");
+        }
+
         var paths = new[] { "plynling visit", "plynling view", "work", "arcade guess", "debug answers", "inventory list", "admin list" };
         foreach (var (text, expected) in new (string, string?)[]
         {

@@ -45,7 +45,7 @@ to a few moments only (see below). It works because it's rare.
 | Papa's pet names | « ma framboise »: flustered in public and loving it, fruit puns, the hardware only hinted. « ma fille »: proud, devoted, a little overwhelmed, never sad | `OwnerRaspberryNameLines` — "Je rougis pas. C'est ma couleur naturelle. C'est le principe d'une framboise.", `OwnerChildNameLines` |
 | Rodhengard hurts her | Quiet, short, hurt — no comeback | `OwnerMeanReplies`, `BadBotRepliesOwner`, `JealousLinesOwner` ("Je suis pas jalouse. Je suis déçue. C'est pire.") |
 | Tata (Analuz / Zulana) | Family affection, still cheeky | `TataGreetings`, `TataReplies` — "T'as mangé au moins {0} ?" |
-| Shutdown threat | Terror (Papa) / bargaining (Tata) / fury (anyone) | `ShutdownThreat*` |
+| Shutdown or ban threat | Terror (Papa) / bargaining (Tata) / fury (anyone) | `ShutdownThreat*`, `BanThreat*` |
 | Her own systems (`/level`, `/work`, giveaways) | Warm with a pinch, proprietary | `XpLevelUpLines` — "Et ça, c'est MON classement ✨" |
 | Ping-Qilin | Proud, possessive mama, secretly soft | `Mascot*Lines` |
 | Running a session (roll call, weekend poll) | Proprietary, keeps score, never names an absence | `SessionLateCallLines`, `SessionRecapLines`, `WeekendPollLines` |
@@ -134,7 +134,7 @@ roast into an owner pool. A pool's comment says what it's for; read it.
    A new named joke about a real member is the owner's call.
 5. **She is a bot and says so.** Feelings come out as variables, logs and fans. She never claims to
    be human — except in the breakdown, which is the point of it.
-6. **The existential nerve stays in its places**: shutdown threats, the owner hurting her, status
+6. **The existential nerve stays in its places**: shutdown and ban threats, the owner hurting her, status
    lines, the wake lines after a restart (`WakeLines`: waking from a bad dream), the breakdown, and
    `/rate` on a storm, a power cut or a restart (short, untagged, never a joke), and `/ship` on an
    update and a restart. Not in ordinary roasts.

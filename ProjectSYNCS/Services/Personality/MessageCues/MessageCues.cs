@@ -589,6 +589,29 @@ internal static partial class MessageCues
         "tes", "ta", "ton", "mes", "ma", "mon", "les", "le", "la", "l", "des", "du", "de", "d", "un", "une",
     };
 
+    // Threats to ban or kick her off the server. The shutdown rules hold: never a bare verb, always
+    // « te », « le bot » or her name beside it. No « la ban », « l'expulser »: « tu peux la ban ? »
+    // asks her to ban someone else, which no shutdown verb ever does.
+    private static readonly string[] _banPhrases =
+    {
+        "ban le bot", "ban ce bot", "bannir le bot", "bannir ce bot", "bannis le bot",
+        "kick le bot", "kicker le bot", "kick ce bot", "expulser le bot", "expulse le bot",
+        "te ban", "te banne", "te banner", "te bannir", "te bannis",
+        "te kick", "te kicker", "t expulse", "t expulser", "t exclure", "t exclus",
+        "te faire ban", "te faire bannir", "te faire kick", "te faire kicker", "te faire expulser",
+        "te vire du serveur", "te virer du serveur", "te vire d ici", "te virer d ici",
+    };
+
+    // Ban verbs paired with every spelling of her name, as _shutdownNamePhrases does.
+    private static readonly string[] _banNamePhrases =
+        new[] { "ban", "banne", "bannir", "bannis", "bannissez", "kick", "kicker", "kickez", "expulse", "expulser", "expulsez" }
+            .SelectMany(_ => _selfNames, (verb, name) => verb + " " + name).ToArray();
+
+    // After a ban phrase, an object usually means something else: « te kick du vocal », « ban le
+    // bot de musique », « ban le bot qui spam ». Unless the place is the server: « te ban du serveur ».
+    private static readonly HashSet<string> _banObjects = new(_threatObjects) { "qui" };
+    private static readonly HashSet<string> _banPlaces = new() { "serveur", "serv", "server", "discord", "ici" };
+
     // SaysVerdict takes a word set alongside its phrases; the name-paired check has no
     // bare words of its own, since a bare "syncs" is just her name being said.
     private static readonly HashSet<string> _noWords = new();

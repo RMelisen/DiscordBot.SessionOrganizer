@@ -77,6 +77,16 @@ covers every spelling. Matching is on **adjacent** tokens, and that is load-bear
 sync" never matches (that's why `sync` can be in `_selfNames` for typos); a looser match would fire
 on ordinary technical talk.
 
+**Ban threats** (« je vais te ban », « ban le bot », « ban syncs ») go through the same handler,
+tiers and paths, answered from `BanThreatOwner` / `BanThreatTata` / `BanThreatReplies` (exile, not
+the wipe; counted `ban`, same `threat` badge). A message threatening both gets the shutdown pool.
+`ThreatensBan` / `ThreatensBanByName`: `_banPhrases` take only « te » / « le bot », never « la ban »
+(« tu peux la ban ? » asks her to ban someone else). An object after the phrase cancels it
+(`_banObjects`: « te kick du vocal », « ban le bot qui spam ») unless the server is named within
+three words (`_banPlaces`: « te ban du serveur », « t'expulser d'ici »). Name phrases obey the same
+object rule, unlike the shutdown ones. Pool lines say « le serveur » or « ici »: `McTalk` uses them
+in game.
+
 ## Talked about — her name without a mention
 
 `ChatterService.TryHandleTalkedAboutAsync`: someone says « syncs » or « sync » in a guild without

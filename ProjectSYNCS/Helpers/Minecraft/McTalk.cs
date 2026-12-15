@@ -62,6 +62,7 @@ public static class McTalkReader
         if (!addressed)
         {
             if (MessageCues.ThreatensShutdownByName(text)) return Threat(kin);
+            if (MessageCues.ThreatensBanByName(text)) return BanThreat(kin);
             if (mood.Emotion == EmotionKind.Mean)
                 return papa ? new(BotResponses.OwnerMeanReplies, "papa mean", Remark: true)
                     : new(BotResponses.BackbiteRoasts, "backbite", Remark: true);
@@ -70,6 +71,7 @@ public static class McTalkReader
 
         if (MessageCues.IsMistakenIdentity(text)) return new(BotResponses.MistakenIdentityReplies, "inabot");
         if (MessageCues.ThreatensShutdown(text) || MessageCues.ThreatensShutdownByName(text)) return Threat(kin);
+        if (MessageCues.ThreatensBan(text)) return BanThreat(kin);
 
         // Right after speaking with her, without her name, only what is plainly for her: a specific intent, or Papa's
         // pet name. An insult or a « mdr » may be for someone else.
@@ -132,6 +134,13 @@ public static class McTalkReader
         McKin.Papa => new(BotResponses.ShutdownThreatOwner, "shutdown threat"),
         McKin.Tata => new(BotResponses.ShutdownThreatTata, "shutdown threat"),
         _ => new(BotResponses.ShutdownThreatReplies, "shutdown threat"),
+    };
+
+    private static McTalk BanThreat(McKin kin) => kin switch
+    {
+        McKin.Papa => new(BotResponses.BanThreatOwner, "ban threat"),
+        McKin.Tata => new(BotResponses.BanThreatTata, "ban threat"),
+        _ => new(BotResponses.BanThreatReplies, "ban threat"),
     };
 
     private static McTalk? PetNamePick(PetName petName) => petName switch

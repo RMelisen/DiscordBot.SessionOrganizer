@@ -183,25 +183,34 @@ internal sealed partial class ChatterService
     // Checked only on messages aimed at her (reply or mention), never ambiently: the
     // vocabulary overlaps with ordinary talk about restarting a game server, and
     // "faut couper le serveur" said about Minecraft must not terrify her.
+    //
+    // A ban threat (« je vais te ban ») takes the same tiers with its own pools: exile, not the wipe.
+    // A message threatening both gets the shutdown answer.
     private async Task<bool> TryHandleShutdownThreatAsync(SocketUserMessage message, ChatPath path)
     {
-        // The by-name path already matched its own wording (ThreatensShutdownByName).
-        if (path != ChatPath.Name && !MessageCues.ThreatensShutdown(message.Content ?? string.Empty)) return false;
+        var content = message.Content ?? string.Empty;
+        var byName = path == ChatPath.Name;
+        var shutdown = byName ? MessageCues.ThreatensShutdownByName(content) : MessageCues.ThreatensShutdown(content);
+        if (!shutdown && !(byName ? MessageCues.ThreatensBanByName(content) : MessageCues.ThreatensBan(content)))
+            return false;
 
         var name = ResolveName(message.Author);
 
-        var (pool, who) = message.Author.Id switch
+        var (pool, who) = (message.Author.Id, shutdown) switch
         {
-            OwnerId => (BotResponses.ShutdownThreatOwner, "terrified (owner)"),
-            BotResponses.TataId => (BotResponses.ShutdownThreatTata, "bargaining (Tata)"),
-            _ => (BotResponses.ShutdownThreatReplies, "furious"),
+            (OwnerId, true) => (BotResponses.ShutdownThreatOwner, "terrified (owner)"),
+            (OwnerId, false) => (BotResponses.BanThreatOwner, "terrified (owner)"),
+            (BotResponses.TataId, true) => (BotResponses.ShutdownThreatTata, "bargaining (Tata)"),
+            (BotResponses.TataId, false) => (BotResponses.BanThreatTata, "bargaining (Tata)"),
+            (_, true) => (BotResponses.ShutdownThreatReplies, "furious"),
+            _ => (BotResponses.BanThreatReplies, "furious"),
         };
 
-        _logger.LogInformation("{Name} threatened to shut the bot down — {Reaction}.", name, who);
+        _logger.LogInformation("{Name} threatened to {What} the bot — {Reaction}.", name, shutdown ? "shut down" : "ban", who);
 
         var line = string.Format(_picker.Pick(pool), name, CurrentWeekday());
-        Count(message, path, AnswerKinds.Shutdown);
-        if (await ReplyWithTypingAsync(message, line, "shutdown-threat reply") is not null)
+        Count(message, path, shutdown ? AnswerKinds.Shutdown : AnswerKinds.Ban);
+        if (await ReplyWithTypingAsync(message, line, "threat reply") is not null)
             Award(message, MemberBadges.Keys.Threat);
         return true;
     }

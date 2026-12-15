@@ -178,6 +178,32 @@ internal static partial class MessageCues
         return false;
     }
 
+    /// <summary>
+    /// Whether the message threatens to ban or kick her off the server (« je vais te ban », « ban le
+    /// bot »). Like <see cref="ThreatensShutdown"/>, only for messages aimed at her.
+    /// </summary>
+    public static bool ThreatensBan(string content) => ThreatensBan(content, byNameOnly: false);
+
+    /// <summary>The ban threats that name her (« ban syncs »): safe on any message.</summary>
+    public static bool ThreatensBanByName(string content) => ThreatensBan(content, byNameOnly: true);
+
+    private static bool ThreatensBan(string content, bool byNameOnly)
+    {
+        if (string.IsNullOrWhiteSpace(content)) return false;
+
+        var tokens = TokenizeOrdered(content).Select(Shorten).ToList();
+        for (var i = 0; i < tokens.Count; i++)
+            foreach (var p in byNameOnly ? _banNamePhrases : _banPhrases.Concat(_banNamePhrases))
+            {
+                if (!PhraseStartsAt(tokens, i, p)) continue;
+                var end = i + p.Split(' ').Length;
+                if (end < tokens.Count && _banObjects.Contains(tokens[end])
+                    && !tokens.Skip(end).Take(3).Any(_banPlaces.Contains)) continue;
+                return true;
+            }
+        return false;
+    }
+
     private static bool SaysVerdict(
         List<string> tokens, string joined, string squashed, string[] phrases, HashSet<string> words)
     {

@@ -954,12 +954,12 @@ The bot is more than a scheduler: it answers when spoken to and reacts to the ro
   the level came from, in the same line: she has her own XP system and nobody used it.
   That counts as her answer, so the ordinary jealousy is skipped rather than piling a
   reaction and a mutter on top.
-- **Self-preservation** — threatening to unplug, delete or reboot her gets a reaction,
+- **Self-preservation** — threatening to unplug, delete, reboot or ban her gets a reaction,
   and it's the one behaviour where the owner comes off *worse* than anyone else: from him
   the threat is real and she's frightened; from anyone else it's a bluff and she says so.
   Vague phrasing ("je vais te débrancher") only counts when said *to* her, so ordinary
   talk about restarting a game server is safe — but naming her outright ("redémarrer
-  syncs") reaches her from anywhere, mention or not.
+  syncs", "ban syncs") reaches her from anywhere, mention or not.
 - **Rotating status** — the status line under the bot's name cycles through a large
   pool of one-liners.
 - **Welcome** — she answers Discord's "X joined" message with a welcome that pings the

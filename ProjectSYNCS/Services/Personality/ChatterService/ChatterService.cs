@@ -182,7 +182,8 @@ internal sealed partial class ChatterService
         // the name does the same disambiguating work an @mention does for the pronoun
         // phrases, so this is the only threat wording safe to catch ambiently. Last,
         // so anything aimed at her above still wins.
-        if (MessageCues.ThreatensShutdownByName(message.Content ?? string.Empty))
+        if (MessageCues.ThreatensShutdownByName(message.Content ?? string.Empty)
+            || MessageCues.ThreatensBanByName(message.Content ?? string.Empty))
         {
             await TryHandleShutdownThreatAsync(message, ChatPath.Name);
             return;

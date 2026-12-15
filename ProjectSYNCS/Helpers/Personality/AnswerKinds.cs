@@ -38,6 +38,8 @@ public static class AnswerKinds
     public const string Backbite = "backbite";
     public const string Rescue = "rescue";
     public const string Shutdown = "shutdown";
+    // « je vais te ban »: the shutdown threat's twin (BanThreat*).
+    public const string Ban = "ban";
     public const string Inabot = "inabot";
     public const string Breakdown = "breakdown";
     public const string StreakNudge = "streak:nudge";
