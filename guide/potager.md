@@ -29,7 +29,7 @@ Tu commences avec **un Potager** de 4 m², gratuit. Pour la suite :
 
 - **Acheter une parcelle** (bouton **Acheter une parcelle**) : tu choisis son type. La deuxième parcelle coûte **2 560** cailloux, puis **chaque nouvelle parcelle coûte moitié plus que la précédente** : 3 840, 5 760, 8 640, 12 960, 19 440… quel que soit le terrain. Les premières s'amortissent en quelques semaines, les suivantes de plus en plus lentement.
 - **Agrandir une parcelle** (bouton **Agrandir** sur sa fiche) : elle passe à la taille suivante, jusqu'à la **taille 6**. Chaque taille ajoute la moitié de la surface de départ, et la récolte grandit d'autant : une parcelle de taille 6 produit **3,5 fois** plus qu'à la taille 1. Je te montre le prix et je demande confirmation : **2 560** cailloux pour la taille 2, **10 240** pour la 3, **20 480** pour la 4, **40 960** pour la 5, **81 920** pour la 6, quel que soit le terrain.
-- **Le niveau de potager** monte avec l'XP, **récoltes et coups de main** compris, jusqu'au niveau 20. Chaque niveau ouvre quelque chose : une culture, ou un nouveau type de parcelle.
+- **Le niveau de potager** monte avec l'XP, **récoltes et coups de main** compris, **sans limite**. Jusqu'au niveau 20, chaque niveau ouvre quelque chose : une culture, ou un nouveau type de parcelle. Après, tout est ouvert, mais le niveau continue de grimper : de quoi frimer devant les voisins.
 
 Dès le niveau 1, tu peux acheter un **Potager** ou un **Jardin d'aromates**. Certains terrains ouvrent ensemble : le **Verger** et le **Rucher** au niveau 7, l'**Élevage** et la **Pêcherie** au niveau 10. Le dernier, le **Jardin de simples**, attend le niveau 12.
 

@@ -46,7 +46,7 @@ public partial class DebugModule
 
         [SlashCommand("level", "Mettre un potager au début d'un niveau (son XP est remplacée)")]
         public async Task LevelAsync(
-            [Summary("level", "Le niveau voulu")][MinValue(1), MaxValue(GardenRules.MaxLevel)] int level,
+            [Summary("level", "Le niveau voulu")][MinValue(1), MaxValue(GardenRules.LevelCeiling)] int level,
             [Summary("user", "Le potager de qui (par défaut : le tien)")] IUser? user = null)
         {
             if (!await GateAsync()) return;
@@ -105,7 +105,7 @@ public partial class DebugModule
 
             var p = view.Profile;
             var level = GardenRules.LevelFor(p.Xp);
-            var next = level < GardenRules.MaxLevel ? $", niveau {level + 1} à {GardenRules.XpFor(level + 1)}" : ", niveau max";
+            var next = $", niveau {level + 1} à {GardenRules.XpFor(level + 1)}";
             var sb = new StringBuilder()
                 .AppendLine($"🔧 **Potager de {GardenText.Safe(ownerName)}** · niveau {level} ({p.Xp} XP{next})")
                 .AppendLine($"{p.Harvests} récolte(s) · {p.HelpsGiven} coup(s) de main donné(s) en tout · {cap}");

@@ -253,7 +253,7 @@ public class GardenService
         {
             var profile = await ProfileAsync(guildId, userId);
             var before = profile.Xp;
-            profile.Xp = GardenRules.XpFor(Math.Clamp(level, 1, GardenRules.MaxLevel));
+            profile.Xp = GardenRules.XpFor(Math.Clamp(level, 1, GardenRules.LevelCeiling));
             await _db.SaveChangesAsync();
             return before;
         });

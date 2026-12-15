@@ -38,13 +38,11 @@ public static class GardenText
 
     private static readonly System.Globalization.CultureInfo Fr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
 
-    /// <summary>The XP line of the heading: « Niveau 3 · 48/73 XP », or the top level.</summary>
+    /// <summary>The XP line of the heading: « Niveau 3 · 48/73 XP ». No top level: there is always a next one.</summary>
     public static string LevelLine(long xp)
     {
         var level = GardenRules.LevelFor(xp);
-        return level >= GardenRules.MaxLevel
-            ? $"Niveau {level} (le plus haut) · {LevelCardUi.Xp(xp)} XP"
-            : $"Niveau {level} · {LevelCardUi.Xp(xp)}/{LevelCardUi.Xp(GardenRules.XpFor(level + 1))} XP";
+        return $"Niveau {level} · {LevelCardUi.Xp(xp)}/{LevelCardUi.Xp(GardenRules.XpFor(level + 1))} XP";
     }
 
     // The explanation under a refusal; a private message (answers to a click are never public).

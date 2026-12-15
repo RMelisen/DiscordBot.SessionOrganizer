@@ -4,7 +4,13 @@ namespace ProjectSYNCS.Helpers;
 // play them without a gateway. The numbers are tuned by GardenSimulation: change them there first.
 public static class GardenRules
 {
-    public const int MaxLevel = 20;
+    // The last level that opens a type or a crop. The level is not capped (the owner's call): past
+    // this it keeps counting on the same curve, and opens nothing.
+    public const int LastUnlockLevel = 20;
+
+    // Not a game cap: the highest level the curve computes, so XpFor never overflows a long
+    // (XpFor(LevelCeiling) is about 2.5e16) and LevelFor's search is bounded.
+    public const int LevelCeiling = 1_000_000;
 
     // A neighbour helps once per garden per Paris day; at most this many helps count on one sowing.
     public const int MaxHelps = 3;
@@ -20,7 +26,7 @@ public static class GardenRules
 
     // Cumulative XP to be at `level` (1-based): XpFor(1) == 0.
     public static long XpFor(int level) =>
-        level <= 1 ? 0 : XpMultiplier * (long)Math.Round(XpScale * Math.Pow(Math.Min(level, MaxLevel) - 1, XpExponent));
+        level <= 1 ? 0 : XpMultiplier * (long)Math.Round(XpScale * Math.Pow(Math.Min(level, LevelCeiling) - 1, XpExponent));
 
     // ×10 in 9.1.0 (with harvest and help XP ×5, the owner's call): finer steps, each level twice as
     // slow as before. The multiplier applies after the rounding, so every threshold is exactly ten
@@ -29,11 +35,16 @@ public static class GardenRules
     private const double XpScale = 2.5;
     private const double XpExponent = 2.5;
 
+    // The highest level whose threshold is <= xp, by binary search (no cap, so no linear walk).
     public static int LevelFor(long xp)
     {
-        var level = 1;
-        while (level < MaxLevel && xp >= XpFor(level + 1)) level++;
-        return level;
+        int lo = 1, hi = LevelCeiling;
+        while (lo < hi)
+        {
+            var mid = lo + (hi - lo + 1) / 2;
+            if (XpFor(mid) <= xp) lo = mid; else hi = mid - 1;
+        }
+        return lo;
     }
 
     // Units at sowing: base units × a size factor (+50 % per size step) × the type's YieldFactor when

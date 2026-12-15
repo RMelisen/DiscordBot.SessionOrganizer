@@ -317,7 +317,7 @@ public static class GardenChecks
             Expect(await db.Run(s => s.DebugSetLevelAsync(Guild, owner, 7)) > 0 && GardenRules.LevelFor(db.Profile(owner).Xp) == 7
                    && db.Profile(owner).Xp == GardenRules.XpFor(7), "level: the XP is the start of the level");
             await db.Run(s => s.DebugSetLevelAsync(Guild, owner, 99));
-            Expect(GardenRules.LevelFor(db.Profile(owner).Xp) == GardenRules.MaxLevel, "level: clamped to the top");
+            Expect(GardenRules.LevelFor(db.Profile(owner).Xp) == 99, "level: past the last unlock, no cap");
 
             await db.Do(s => s.SowAsync(Guild, owner, plot, "prod.carotte", t0.AddMinutes(2)));
             Expect((await db.Do(s => s.HelpAsync(Guild, helper, owner, plot, false, false, t0.AddMinutes(3)))).Outcome == GardenOutcome.Done, "a help to forget");
@@ -537,13 +537,14 @@ public static class GardenChecks
         Expect(GardenCatalog.Products.Where(p => p.Types.Contains("potager")).All(p => p.Types.Contains("champ")), "the Champ grows every Potager crop");
         Expect(new[] { "prod.ble", "prod.orge", "prod.lin", "prod.sarrasin", "prod.riz" }.All(k => !GardenCatalog.Product(k)!.Types.Contains("potager")), "never the other way round");
         Expect(GardenCatalog.Products.All(p => p.GrowHours is >= 8 and <= 120), "8 h to 120 h");
-        Expect(Enumerable.Range(2, GardenRules.MaxLevel - 1).All(l => GardenRules.UnlocksAt(l).Count > 0), "every level unlocks something");
+        Expect(Enumerable.Range(2, GardenRules.LastUnlockLevel - 1).All(l => GardenRules.UnlocksAt(l).Count > 0), "every level up to the last unlock opens something");
+        Expect(GardenRules.UnlocksAt(GardenRules.LastUnlockLevel + 1).Count == 0, "LastUnlockLevel is the last level that opens something");
         Expect(GardenCatalog.Products.All(p => p.Price > 0 && p.BaseUnits > 0 && p.Xp > 0), "positive numbers");
         Expect(GardenCatalog.Products.All(p => p.Unit is not null && p.Noun.Length > 0), "every product has a unit and its words");
 
         // Unlocks: types and products by level 15 / 20, a product never before its type.
         Expect(GardenCatalog.Types.All(t => t.UnlockLevel <= 15), "every type open by level 15");
-        Expect(GardenCatalog.Products.All(p => p.UnlockLevel <= GardenRules.MaxLevel), "every product open by level 20");
+        Expect(GardenCatalog.Products.All(p => p.UnlockLevel <= GardenRules.LastUnlockLevel), "every product open by level 20");
         Expect(GardenCatalog.Products.All(p => p.Types.Any(t => GardenCatalog.Type(t)!.UnlockLevel <= p.UnlockLevel)), "no crop before a type that grows it");
         Expect(GardenCatalog.Types.All(t => t.MaxSize >= 2 && t.YieldFactor > 0 && t.AreaOne > 0 && t.AreaUnit.Length > 0), "every type can be enlarged and has an area");
 
@@ -563,16 +564,19 @@ public static class GardenChecks
         Expect(GardenRules.AfterHelp(ready, t0) == t0.AddHours(9), "−10 % of the time left");
         Expect(GardenRules.AfterHelp(ready, ready.AddHours(1)) == ready, "a ready crop is not moved");
         Expect(GardenRules.AfterHelp(ready, ready) == ready, "ready exactly now is not moved");
-        Expect(GardenRules.LevelFor(0) == 1 && GardenRules.LevelFor(GardenRules.XpFor(GardenRules.MaxLevel)) == GardenRules.MaxLevel, "level bounds");
-        Expect(GardenRules.LevelFor(long.MaxValue / 2) == GardenRules.MaxLevel, "capped");
+        Expect(GardenRules.LevelFor(0) == 1 && GardenRules.LevelFor(-5) == 1, "level 1 at the bottom");
+        Expect(GardenRules.LevelFor(GardenRules.XpFor(GardenRules.LastUnlockLevel + 1)) == GardenRules.LastUnlockLevel + 1
+               && GardenRules.LevelFor(GardenRules.XpFor(500)) == 500, "no cap: the level keeps rising past the last unlock");
+        Expect(GardenRules.LevelFor(long.MaxValue) == GardenRules.LevelCeiling && GardenRules.XpFor(GardenRules.LevelCeiling) > 0,
+            "the overflow ceiling: no wrap, no hang");
         Expect(GardenRules.XpFor(1) == 0, "level 1 costs nothing");
         // ScaleGardenXp multiplied stored XP by 10: every threshold must be exactly ten times the 9.0.0 one,
         // or someone sitting on a threshold loses a level.
-        Expect(Enumerable.Range(2, GardenRules.MaxLevel - 1).All(l => GardenRules.XpFor(l) == 10 * (long)Math.Round(2.5 * Math.Pow(l - 1, 2.5))),
+        Expect(Enumerable.Range(2, GardenRules.LastUnlockLevel - 1).All(l => GardenRules.XpFor(l) == 10 * (long)Math.Round(2.5 * Math.Pow(l - 1, 2.5))),
             "every level threshold is ten times the 9.0.0 one (ScaleGardenXp)");
         Expect(GardenRules.HelpXp == 15 && GardenCatalog.Product("prod.carotte")!.Xp == 5, "harvest and help XP are five times the 9.0.0 values");
-        Expect(Enumerable.Range(1, GardenRules.MaxLevel - 1).All(l => GardenRules.XpFor(l + 1) > GardenRules.XpFor(l)), "XP strictly rising");
-        Expect(Enumerable.Range(1, GardenRules.MaxLevel).All(l => GardenRules.LevelFor(GardenRules.XpFor(l)) == l && (l == 1 || GardenRules.LevelFor(GardenRules.XpFor(l) - 1) == l - 1)), "LevelFor inverts XpFor");
+        Expect(Enumerable.Range(1, 999).All(l => GardenRules.XpFor(l + 1) > GardenRules.XpFor(l)), "XP strictly rising");
+        Expect(Enumerable.Range(1, 1000).All(l => GardenRules.LevelFor(GardenRules.XpFor(l)) == l && (l == 1 || GardenRules.LevelFor(GardenRules.XpFor(l) - 1) == l - 1)), "LevelFor inverts XpFor");
         // 9.1.0: each new plot costs half again the one before (the owner chose a rising price over a cap).
         Expect(new[] { 1, 2, 3, 4, 5 }.Select(GardenRules.PlotPrice).SequenceEqual(new[] { 2560L, 3840, 5760, 8640, 12960 }),
             "the second plot costs 2 560, then each new plot half again the last");
@@ -580,7 +584,7 @@ public static class GardenChecks
             "every new plot dearer than the last, in round tens");
         Expect(GardenRules.PlotPrice(0) == 2560 && GardenRules.PlotPrice(10_000) > 0 && GardenRules.PlotPrice(10_000) == GardenRules.PlotPrice(1_000),
             "no overflow however many plots, and none cheaper than the second");
-        Expect(GardenCatalog.Types.All(t => Enumerable.Range(1, t.MaxSize).All(s => GardenRules.Units(GardenCatalog.CropsFor(t.Key, GardenRules.MaxLevel)[0], t, s) >= 1)), "never zero units");
+        Expect(GardenCatalog.Types.All(t => Enumerable.Range(1, t.MaxSize).All(s => GardenRules.Units(GardenCatalog.CropsFor(t.Key, GardenRules.LastUnlockLevel)[0], t, s) >= 1)), "never zero units");
         Expect(GardenCatalog.Types.All(t => Enumerable.Range(2, t.MaxSize - 2).All(s => GardenRules.EnlargePrice(t, s + 1) > GardenRules.EnlargePrice(t, s))), "each enlargement dearer");
         var prices = new[] { 2560L, 10240, 20480, 40960, 81920 };
         Expect(GardenCatalog.Types.All(t => t.MaxSize == 6 && Enumerable.Range(2, 5).All(s => GardenRules.EnlargePrice(t, s) == prices[s - 2])),

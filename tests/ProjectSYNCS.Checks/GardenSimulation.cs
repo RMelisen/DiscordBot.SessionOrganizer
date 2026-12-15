@@ -105,7 +105,7 @@ public static class GardenSimulation
             }
 
             var level = GardenRules.LevelFor(xp);
-            if (level == GardenRules.MaxLevel) maxLevelDay ??= day + 1;
+            if (level >= GardenRules.LastUnlockLevel) maxLevelDay ??= day + 1;
 
             // 2. Buy the best buy while it is affordable.
             while (true)
@@ -212,7 +212,7 @@ public static class GardenSimulation
                     var p = o.Plots[n];
                     Console.WriteLine($"{n + 1,6} | {p.Type.Name,-8} | {p.BoughtDay + 1,10} | {Back(p),16}");
                 }
-                Console.WriteLine($"level at day 30/90/180/365: {string.Join("/", o.LevelAt)}; max level on day {o.MaxLevelDay?.ToString() ?? "-"}; "
+                Console.WriteLine($"level at day 30/90/180/365: {string.Join("/", o.LevelAt)}; level {GardenRules.LastUnlockLevel} (last unlock) on day {o.MaxLevelDay?.ToString() ?? "-"}; "
                     + $"income days 60-90: {o.Income60To90:0.0}/day (half of /work: {halfWork:0.0}); days 335-365: {o.Income335To365:0.0}/day (/work: {work:0.0}); "
                     + $"plots at the end: {o.Plots.Count}");
                 if (o.CapDay is { } cd) Console.WriteLine($"plot count hit the simulation cap of {SimPlotCap} on day {cd}");
@@ -242,7 +242,7 @@ public static class GardenSimulation
         if (regular.Plots.Count < 6) fail($"garden sim: the regular player owns {regular.Plots.Count} plots after a year (6 wanted)");
         if (regular.LevelAt[^1] < 15) fail($"garden sim: the regular player is only level {regular.LevelAt[^1]} on day 365 (15 wanted)");
         if (print && regular.MaxLevelDay is { } maxDay && maxDay < 240)
-            Console.WriteLine($"note: the regular player reaches level {GardenRules.MaxLevel} early, on day {maxDay} (240–365 wanted)");
+            Console.WriteLine($"note: the regular player reaches level {GardenRules.LastUnlockLevel} (the last unlock) early, on day {maxDay} (240–365 wanted)");
 
         // Casual: level 3 by day 30.
         if (casual.LevelAt[0] < 3) fail($"garden sim: the casual player is only level {casual.LevelAt[0]} on day 30 (level 3 wanted)");

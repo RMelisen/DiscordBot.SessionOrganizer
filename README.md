@@ -684,8 +684,8 @@ picked when sowing. Nothing ticks and nothing withers: a ready harvest waits as 
 quantity is fixed at sowing.
 
 - **Plots and levels:** eleven plot types (Potager, Jardin d'aromates, Basse-cour, Champ, Parterre de
-  fleurs, Verger, Rucher, Vigne, Élevage, Pêcherie, Jardin de simples) opened by garden level (1 to 20, from harvest and
-  helping XP); Verger and Rucher open together, as do Élevage and Pêcherie. The Champ also grows the
+  fleurs, Verger, Rucher, Vigne, Élevage, Pêcherie, Jardin de simples) opened by garden level (unlocks from 1 to 20, from harvest and
+  helping XP; the level itself has no cap and keeps climbing past 20); Verger and Rucher open together, as do Élevage and Pêcherie. The Champ also grows the
   Potager's crops, and the Jardin de simples three of the herbs (romarin, thym, sauge). Each type has a real area (m², ares, trees, hives…). Plots are bought with cailloux,
   each half again the last (2,560 for the second, then 3,840, 5,760…), and enlarged up to size 6 for
   bigger harvests (2,560, 10,240, 20,480, 40,960 then 81,920 cailloux, any type; size 6 yields ×3.5).

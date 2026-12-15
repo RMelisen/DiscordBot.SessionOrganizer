@@ -44,6 +44,10 @@ none of the produce: the four garden foods are off its menu).
   `PlynlingFood` names (`food.<name>`, `meal.food.<name>`), the `EconomyLog` metric keys
   (`earn.produce`, `spend.garden`, `act.harvest`, `act.garden_help`, `item.harvested`), the `voisin`
   badge key, and `GardenOutcome` (new members **appended only**: `AlreadyReady`, `Stale` were).
+  The garden level is **not capped** (9.3.0, the owner's call): `LastUnlockLevel` (20) is the last
+  level that opens something, and past it the level keeps climbing the same curve, opening nothing.
+  `LevelCeiling` (1,000,000) only keeps `XpFor` inside a long and bounds `LevelFor`'s binary search;
+  it is not a game cap and no card shows it.
   The garden level is **derived from XP**, never stored, so the curve retunes with no migration —
   unless it is rescaled: 9.1.0 counted XP ten times finer (`XpFor` exactly ×10 after rounding,
   harvest and help XP ×5, each level twice as slow: the owner's call), and the data migration
@@ -136,7 +140,8 @@ or if the casual one is under level 3 on day 30. **Incomes are printed, not fail
 124–142 a day on days 60–90, about 1,300–1,500 on days 335–365, against 97.5 for `/work`). A quantity
 may move by ±25 % at most to meet a band, recorded in the spec's table. The simulation stops buying
 at 100 plots (`SimPlotCap`) and prints when it does: a price that stops rising hung it once. Change a
-number, re-run the simulation, keep every band green; never tune by feel. Every level up to 20 must unlock something.
+number, re-run the simulation, keep every band green; never tune by feel. Every level up to `LastUnlockLevel` (20) must unlock something; a crop or type
+opening past 20 raises `LastUnlockLevel` with it (the checks fail otherwise).
 **The enlargement prices are the owner's figures** (2,560, 10,240, 20,480, 40,960, 81,920 for sizes
 2–6, every type; 5 and 6 added in 9.1.0): a late-game sink, not tuned by the simulation. **So is the
 plot price** (9.1.0, the owner's pick over a plot cap): 2,560 for the second plot, then half again for
