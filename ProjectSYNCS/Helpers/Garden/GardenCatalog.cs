@@ -45,6 +45,7 @@ public static class GardenCatalog
     public static readonly GardenUnit Toison = new("toison", "toisons", "la toison");
     public static readonly GardenUnit Bougie = new("bougie", "bougies", "la bougie");
     public static readonly GardenUnit Gramme = new("g", "g", "le gramme");
+    public static readonly GardenUnit Sachet = new("sachet", "sachets", "le sachet de 50 g");
 
     // Append-only; the buy card sorts by UnlockLevel, so a type added later can open early.
     public static readonly IReadOnlyList<PlotType> Types = new PlotType[]
@@ -59,6 +60,8 @@ public static class GardenCatalog
         new("bassecour", "Basse-cour", "🐓", 3, 1.0, 6, 20, "m²"),
         new("parterre", "Parterre de fleurs", "💐", 5, 1.0, 6, 4, "m²"),
         new("vigne", "Vigne", "🍷", 9, 1.0, 6, 2, "rangs"),
+        // 9.2.0: medicinal plants, the Sauge's trade (docs/village-lore.md, la Maison aux Simples).
+        new("simples", "Jardin de simples", "⚗️", 12, 1.0, 6, 4, "carrés"),
     };
 
     private static readonly string[] PotagerChamp = { "potager", "champ" };
@@ -68,6 +71,9 @@ public static class GardenCatalog
     private static readonly string[] Rucher = { "rucher" };
     private static readonly string[] Pecherie = { "pecherie" };
     private static readonly string[] Aromates = { "aromates" };
+    // Herbs that were remedies before they were seasoning: at home in the aromates, guests in the simples.
+    private static readonly string[] AromatesSimples = { "aromates", "simples" };
+    private static readonly string[] Simples = { "simples" };
     private static readonly string[] BasseCour = { "bassecour" };
     private static readonly string[] Parterre = { "parterre" };
     private static readonly string[] Vigne = { "vigne" };
@@ -136,7 +142,7 @@ public static class GardenCatalog
         new("prod.basilic", "basilic", "🌿", Aromates, 1, 12, 16, 10, 2, Botte, "de basilic"),
         new("prod.persil", "persil", "☘️", Aromates, 1, 24, 12, 15, 1, Botte, "de persil"),
         new("prod.menthe", "menthe", "🍃", Aromates, 2, 24, 10, 15, 2, Botte, "de menthe"),
-        new("prod.thym", "thym", "🪴", Aromates, 4, 72, 20, 40, 2, Botte, "de thym"),
+        new("prod.thym", "thym", "🪴", AromatesSimples, 4, 72, 20, 40, 2, Botte, "de thym"),
         new("prod.gingembre", "gingembre", "🫚", Aromates, 8, 96, 6, 50, 10, Kg, "de gingembre"),
         new("prod.safran", "safran", "💮", Aromates, 15, 120, 4, 60, 30, Gramme, "de safran"),
         // Basse-cour
@@ -157,9 +163,9 @@ public static class GardenCatalog
         new("prod.epinards", "épinards", "🥗", PotagerChamp, 5, 24, 8, 15, 4, Kg, "d'épinards"),
         new("prod.avoine", "avoine", "🥣", Champ, 9, 36, 20, 25, 3, Sac10, "d'avoine"),
         new("prod.ciboulette", "ciboulette", "🌱", Aromates, 1, 24, 12, 15, 1, Botte, "de ciboulette"),
-        new("prod.romarin", "romarin", "🌲", Aromates, 3, 72, 20, 40, 2, Botte, "de romarin"),
+        new("prod.romarin", "romarin", "🌲", AromatesSimples, 3, 72, 20, 40, 2, Botte, "de romarin"),
         new("prod.coriandre", "coriandre", "🍀", Aromates, 5, 24, 12, 15, 2, Botte, "de coriandre"),
-        new("prod.sauge", "sauge", "🍵", Aromates, 7, 48, 16, 30, 2, Botte, "de sauge"),
+        new("prod.sauge", "sauge", "🍵", AromatesSimples, 7, 48, 16, 30, 2, Botte, "de sauge"),
         new("prod.estragon", "estragon", "🎋", Aromates, 10, 48, 10, 30, 3, Botte, "d'estragon"),
         new("prod.oeufs_caille", "œufs de caille", "🍳", BasseCour, 5, 24, 10, 15, 3, Douzaine, "d'œufs de caille"),
         new("prod.pintade", "pintade", "🐓", BasseCour, 11, 96, 8, 50, 15, Piece, "pintades"),
@@ -181,6 +187,17 @@ public static class GardenCatalog
         new("prod.moules", "moules", "🐚", Pecherie, 12, 48, 20, 30, 5, Kg, "de moules"),
         new("prod.anguille", "anguille", "🐍", Pecherie, 16, 96, 8, 50, 25, Kg, "d'anguille"),
         new("prod.saumon", "saumon", "🍣", Pecherie, 17, 72, 15, 40, 16, Kg, "de saumon"),
+        // 9.2.0: Jardin de simples (dried flowers and leaves by the sachet, roots by the kg)
+        new("prod.camomille", "camomille", "🫖", Simples, 12, 48, 20, 30, 5, Sachet, "de camomille"),
+        new("prod.melisse", "mélisse", "💚", Simples, 12, 24, 12, 15, 4, Sachet, "de mélisse"),
+        new("prod.souci", "souci", "🟠", Simples, 13, 48, 24, 30, 4, Sachet, "de fleurs de souci"),
+        new("prod.verveine", "verveine", "🧉", Simples, 14, 72, 24, 40, 6, Sachet, "de verveine"),
+        new("prod.valeriane", "valériane", "🐈", Simples, 15, 96, 6, 50, 40, Kg, "de racine de valériane"),
+        new("prod.guimauve", "guimauve", "🍬", Simples, 16, 72, 5, 40, 35, Kg, "de racine de guimauve"),
+        new("prod.millepertuis", "millepertuis", "⭐", Simples, 17, 72, 20, 40, 9, Sachet, "de millepertuis"),
+        new("prod.arnica", "arnica", "🩹", Simples, 18, 96, 16, 50, 15, Sachet, "d'arnica"),
+        new("prod.angelique", "angélique", "😇", Simples, 19, 120, 8, 60, 35, Kg, "d'angélique"),
+        new("prod.gentiane", "gentiane", "⛰️", Simples, 20, 120, 5, 60, 70, Kg, "de racine de gentiane"),
     };
 
     public static PlotType? Type(string key) => Types.FirstOrDefault(t => t.Key == key);

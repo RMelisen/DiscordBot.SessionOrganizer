@@ -31,7 +31,7 @@ Tu commences avec **un Potager** de 4 m², gratuit. Pour la suite :
 - **Agrandir une parcelle** (bouton **Agrandir** sur sa fiche) : elle passe à la taille suivante, jusqu'à la **taille 6**. Chaque taille ajoute la moitié de la surface de départ, et la récolte grandit d'autant : une parcelle de taille 6 produit **3,5 fois** plus qu'à la taille 1. Je te montre le prix et je demande confirmation : **2 560** cailloux pour la taille 2, **10 240** pour la 3, **20 480** pour la 4, **40 960** pour la 5, **81 920** pour la 6, quel que soit le terrain.
 - **Le niveau de potager** monte avec l'XP, **récoltes et coups de main** compris, jusqu'au niveau 20. Chaque niveau ouvre quelque chose : une culture, ou un nouveau type de parcelle.
 
-Dès le niveau 1, tu peux acheter un **Potager** ou un **Jardin d'aromates**. Certains terrains ouvrent ensemble : le **Verger** et le **Rucher** au niveau 7, l'**Élevage** et la **Pêcherie** au niveau 10.
+Dès le niveau 1, tu peux acheter un **Potager** ou un **Jardin d'aromates**. Certains terrains ouvrent ensemble : le **Verger** et le **Rucher** au niveau 7, l'**Élevage** et la **Pêcherie** au niveau 10. Le dernier, le **Jardin de simples**, attend le niveau 12.
 
 | Type | Niveau | Surface (taille 1) | Ce qu'il produit |
 |---|:-:|---|---|
@@ -45,6 +45,7 @@ Dès le niveau 1, tu peux acheter un **Potager** ou un **Jardin d'aromates**. Ce
 | 🍷 **Vigne** | 9 | 2 rangs | raisin, feuilles de vigne, muscat, raisin noir |
 | 🐄 **Élevage** | 10 | 100 m² d'enclos | lait, lait de brebis, agneau, laine, porc, lait de chèvre, bœuf |
 | 🎣 **Pêcherie** | 10 | 20 m² d'étang | poisson, truite, moules, calamar, anguille, saumon, écrevisses, crevettes, huîtres, crabe |
+| ⚗️ **Jardin de simples** | 12 | 4 carrés | **romarin, thym et sauge** (comme au Jardin d'aromates), plus camomille, mélisse, souci, verveine, valériane, guimauve, millepertuis, arnica, angélique, gentiane |
 
 !!! syncs smug ""
     Oui, il y a de la viande et du poisson. C'est un potager de campagne, pas un refuge. Et le Champ pousse tout ce que pousse le Potager, jamais l'inverse : c'est la logique des champs.
@@ -145,6 +146,16 @@ Le détail de chaque culture. Tout se compte **comme dans la vraie vie** : en ki
 | 🦐 crevettes | Pêcherie | 19 | 24 h | 6 kg de crevettes | 18 cailloux le kg |
 | 🦪 huîtres | Pêcherie | 20 | 96 h | 48 douzaines d'huîtres | 9 cailloux la douzaine |
 | 🦀 crabe | Pêcherie | 20 | 96 h | 10 crabes | 15 cailloux pièce |
+| 🫖 camomille | Jardin de simples | 12 | 48 h | 20 sachets de camomille | 5 cailloux le sachet de 50 g |
+| 💚 mélisse | Jardin de simples | 12 | 24 h | 12 sachets de mélisse | 4 cailloux le sachet de 50 g |
+| 🟠 souci | Jardin de simples | 13 | 48 h | 24 sachets de fleurs de souci | 4 cailloux le sachet de 50 g |
+| 🧉 verveine | Jardin de simples | 14 | 72 h | 24 sachets de verveine | 6 cailloux le sachet de 50 g |
+| 🐈 valériane | Jardin de simples | 15 | 96 h | 6 kg de racine de valériane | 40 cailloux le kg |
+| 🍬 guimauve | Jardin de simples | 16 | 72 h | 5 kg de racine de guimauve | 35 cailloux le kg |
+| ⭐ millepertuis | Jardin de simples | 17 | 72 h | 20 sachets de millepertuis | 9 cailloux le sachet de 50 g |
+| 🩹 arnica | Jardin de simples | 18 | 96 h | 16 sachets d'arnica | 15 cailloux le sachet de 50 g |
+| 😇 angélique | Jardin de simples | 19 | 120 h | 8 kg d'angélique | 35 cailloux le kg |
+| ⛰️ gentiane | Jardin de simples | 20 | 120 h | 5 kg de racine de gentiane | 70 cailloux le kg |
 
 ## Donner un coup de main
 

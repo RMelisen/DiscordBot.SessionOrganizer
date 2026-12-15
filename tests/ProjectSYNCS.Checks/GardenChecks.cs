@@ -515,8 +515,8 @@ public static class GardenChecks
 
     public static void Catalog()
     {
-        Expect(GardenCatalog.Types.Select(t => t.Key).SequenceEqual(new[] { "potager", "champ", "verger", "elevage", "rucher", "pecherie", "aromates", "bassecour", "parterre", "vigne" }), "the ten types, appended");
-        Expect(GardenCatalog.Products.Count == 92, $"92 products ({GardenCatalog.Products.Count})");
+        Expect(GardenCatalog.Types.Select(t => t.Key).SequenceEqual(new[] { "potager", "champ", "verger", "elevage", "rucher", "pecherie", "aromates", "bassecour", "parterre", "vigne", "simples" }), "the eleven types, appended");
+        Expect(GardenCatalog.Products.Count == 102, $"102 products ({GardenCatalog.Products.Count})");
         Expect(GardenCatalog.Products.Take(24).Select(p => p.Key).SequenceEqual(OldKeys), "the 24 old keys keep their order");
         Expect(GardenRules.Units(Get("prod.carotte"), TypeOf("potager"), 1) == 16 && GardenRules.Units(Get("prod.carotte"), TypeOf("champ"), 1) == 24, "16 kg at home, ×1.5 in a Champ");
         Expect(GardenRules.Units(Get("prod.ble"), TypeOf("champ"), 1) == 16, "a Champ crop at home is not multiplied");

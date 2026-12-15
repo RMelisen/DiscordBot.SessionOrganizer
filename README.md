@@ -683,10 +683,10 @@ Everyone starts with a free **Potager** plot; a plot grows one crop at a time, f
 picked when sowing. Nothing ticks and nothing withers: a ready harvest waits as long as it must, and the
 quantity is fixed at sowing.
 
-- **Plots and levels:** ten plot types (Potager, Jardin d'aromates, Basse-cour, Champ, Parterre de
-  fleurs, Verger, Rucher, Vigne, Élevage, Pêcherie) opened by garden level (1 to 20, from harvest and
+- **Plots and levels:** eleven plot types (Potager, Jardin d'aromates, Basse-cour, Champ, Parterre de
+  fleurs, Verger, Rucher, Vigne, Élevage, Pêcherie, Jardin de simples) opened by garden level (1 to 20, from harvest and
   helping XP); Verger and Rucher open together, as do Élevage and Pêcherie. The Champ also grows the
-  Potager's crops. Each type has a real area (m², ares, trees, hives…). Plots are bought with cailloux,
+  Potager's crops, and the Jardin de simples three of the herbs (romarin, thym, sauge). Each type has a real area (m², ares, trees, hives…). Plots are bought with cailloux,
   each half again the last (2,560 for the second, then 3,840, 5,760…), and enlarged up to size 6 for
   bigger harvests (2,560, 10,240, 20,480, 40,960 then 81,920 cailloux, any type; size 6 yields ×3.5).
 - **Neighbours:** from a plot's card on someone else's garden (or a garden card its owner posted, where
@@ -694,7 +694,7 @@ quantity is fixed at sowing.
   Paris day on a growing crop cuts 10 % of its remaining time; a crop takes at most three. A helper's
   first five helps of the day earn garden XP; every help counts for the **Bon voisin** badge
   (5/25/75/200/500).
-- **Produce** (92 crops: vegetables, herbs, poultry, grain, flowers, fruit, honey, grapes, meat and
+- **Produce** (102 crops: vegetables, herbs, medicinal plants, poultry, grain, flowers, fruit, honey, grapes, meat and
   milk, fish) is counted in real units (« 16 kg de carottes », « 20 boîtes d'œufs ») and lands in the
   inventory's « Récoltes » page; it sells at its own price per unit, set per type, and trades like any
   item. Plynlings do not eat it.

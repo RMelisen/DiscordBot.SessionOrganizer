@@ -36,7 +36,10 @@ none of the produce: the four garden foods are off its menu).
   dashboard's « Produits récoltés » (`item.harvested`) adds these units up, kilos, litres and pieces
   alike: a rough volume, ten to twenty-five times the pre-9.1.0 count from the update on. **Types
   open in pairs** where the owner asked (Rucher with Verger, Pêcherie with Élevage), and level 1
-  opens Potager and Jardin d'aromates.
+  opens Potager and Jardin d'aromates. The Jardin de simples (9.2.0, medicinal plants, the Sauge's
+  trade in `village-lore.md`) opens alone at 12, the only type past 10; romarin, thym and sauge are
+  guests there (`AromatesSimples`), at home in the aromates. It earns like the Verger, Rucher and
+  Vigne, under the Pêcherie, so the simulation never buys it: a taste pick, not the best buy.
 - **Append-only keys**: plot-type keys, `prod.*` product keys (stored as items), the four
   `PlynlingFood` names (`food.<name>`, `meal.food.<name>`), the `EconomyLog` metric keys
   (`earn.produce`, `spend.garden`, `act.harvest`, `act.garden_help`, `item.harvested`), the `voisin`
