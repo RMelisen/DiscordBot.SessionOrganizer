@@ -29,6 +29,25 @@ public static class GardenText
         return $"{number} {(n == 1 ? p.Unit.One : p.Unit.Many)} {p.Noun}";
     }
 
+    /// <summary>Time neighbours saved: « 45 min » under an hour, « 7 h » under a day, then « 3 j 4 h » (« 3 j »).</summary>
+    public static string SavedTime(long seconds)
+    {
+        var minutes = Math.Max(0, seconds) / 60;
+        if (minutes < 60) return $"{minutes} min";
+        var hours = minutes / 60;
+        if (hours < 24) return $"{hours} h";
+        var days = LevelCardUi.Xp(hours / 24);
+        return hours % 24 == 0 ? $"{days} j" : $"{days} j {hours % 24} h";
+    }
+
+    /// <summary>A balance in cailloux with its sign: « +1 234 cailloux », « −560 cailloux », « 0 caillou ».</summary>
+    public static string Signed(long cailloux) => cailloux switch
+    {
+        > 0 => "+" + PebbleEconomy.Cailloux(cailloux),
+        < 0 => "−" + PebbleEconomy.Cailloux(-cailloux),
+        _ => PebbleEconomy.Cailloux(0),
+    };
+
     /// <summary>The price of one unit: « 1 caillou le kg », « 12 cailloux pièce ».</summary>
     public static string PriceLabel(Product p) => $"{PebbleEconomy.Cailloux(p.Price)} {p.Unit.Per}";
 

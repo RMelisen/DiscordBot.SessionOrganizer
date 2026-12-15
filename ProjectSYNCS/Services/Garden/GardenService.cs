@@ -89,6 +89,7 @@ public class GardenService
         plot.Sowing++;
         plot.Helps = 0;
         await EconomyLog.AddAsync(_db, guildId, EconomyLog.SpendGarden, price, now);
+        Ledger(guildId, userId, GardenEntryKind.Seed, product.Key, plot.TypeKey, plot.Id, 0, price, now);
         await _db.SaveChangesAsync();
         return new(GardenOutcome.Done, await ViewAsync(guildId, userId), NoHarvest, price, 0);
     }
@@ -129,6 +130,8 @@ public class GardenService
             await InventoryService.AddAsync(_db, guildId, userId, product.Key, plot.Units, now);
             await EconomyLog.AddAsync(_db, guildId, EconomyLog.ActHarvest, 1, now);
             await EconomyLog.AddAsync(_db, guildId, EconomyLog.ItemHarvested, plot.Units, now);
+            Ledger(guildId, userId, GardenEntryKind.Harvest, product.Key, plot.TypeKey, plot.Id, plot.Units,
+                plot.Units * ItemCatalog.UnitSellPrice(ItemCatalog.ByKey(product.Key)!), now);
             plot.CropKey = null;
             plot.SownAt = null;
             plot.ReadyAt = null;
@@ -140,6 +143,23 @@ public class GardenService
         await _db.SaveChangesAsync();
         var after = GardenRules.LevelFor(profile.Xp);
         return new(GardenOutcome.Done, await ViewAsync(guildId, userId), lines, 0, after > before ? after : 0);
+    }
+
+    // ---- Stats ---------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Someone's garden stats (/garden stats): their ledger rows and the helps they gave and received, read
+    /// by ids (SQLite cannot compare DateTimeOffset), computed in memory. Null when they have no garden: no
+    /// profile, or a helper's profile with no plot, which /garden view (PeekAsync) treats as no garden too.
+    /// </summary>
+    public async Task<GardenStatsView?> StatsAsync(ulong guildId, ulong userId)
+    {
+        var profile = await _db.GardenProfiles.AsNoTracking().FirstOrDefaultAsync(p => p.GuildId == guildId && p.UserId == userId);
+        if (profile is null || !await _db.GardenPlots.AnyAsync(p => p.GuildId == guildId && p.UserId == userId)) return null;
+        var entries = await _db.GardenLedger.AsNoTracking().Where(x => x.GuildId == guildId && x.UserId == userId).ToListAsync();
+        var given = await _db.GardenHelps.AsNoTracking().Where(h => h.GuildId == guildId && h.HelperId == userId).ToListAsync();
+        var received = await _db.GardenHelps.AsNoTracking().Where(h => h.GuildId == guildId && h.OwnerId == userId).ToListAsync();
+        return GardenStats.Compute(profile, entries, given, received);
     }
 
     // ---- Buying and enlarging ------------------------------------------------------------------
@@ -165,6 +185,7 @@ public class GardenService
         wallet.Balance -= price;
         _db.GardenPlots.Add(new GardenPlot { GuildId = guildId, UserId = userId, Slot = (slots.Count == 0 ? 0 : slots.Max()) + 1, TypeKey = type.Key, Size = 1 });
         await EconomyLog.AddAsync(_db, guildId, EconomyLog.SpendGarden, price, now);
+        Ledger(guildId, userId, GardenEntryKind.Plot, null, type.Key, null, 0, price, now);
         await _db.SaveChangesAsync();
         return new(GardenOutcome.Done, await ViewAsync(guildId, userId), NoHarvest, price, 0);
     }
@@ -187,6 +208,7 @@ public class GardenService
         wallet.Balance -= price;
         plot.Size++;   // a crop in the ground keeps the units fixed at its sowing
         await EconomyLog.AddAsync(_db, guildId, EconomyLog.SpendGarden, price, now);
+        Ledger(guildId, userId, GardenEntryKind.Enlarge, null, plot.TypeKey, plot.Id, 0, price, now);
         await _db.SaveChangesAsync();
         return new(GardenOutcome.Done, await ViewAsync(guildId, userId), NoHarvest, price, 0);
     }
@@ -281,10 +303,12 @@ public class GardenService
 
     /// <summary>
     /// Wipes a garden: its profile, plots and the helps received, so the next /garden view starts it
-    /// afresh. Harvests already in the inventory, cailloux and the voisin badge stay. Returns the plots removed.
+    /// afresh, and its ledger, so its stats start over. Harvests already in the inventory, cailloux and the
+    /// voisin badge stay. Returns the plots removed.
     /// </summary>
     public async Task<int> DebugResetAsync(ulong guildId, ulong userId)
     {
+        await _db.GardenLedger.Where(x => x.GuildId == guildId && x.UserId == userId).ExecuteDeleteAsync();
         await _db.GardenHelps.Where(h => h.GuildId == guildId && h.OwnerId == userId).ExecuteDeleteAsync();
         var plots = await _db.GardenPlots.Where(p => p.GuildId == guildId && p.UserId == userId).ExecuteDeleteAsync();
         await _db.GardenProfiles.Where(p => p.GuildId == guildId && p.UserId == userId).ExecuteDeleteAsync();
@@ -292,6 +316,16 @@ public class GardenService
     }
 
     // ---- Helpers -------------------------------------------------------------------------------
+
+    // One ledger row, added to the unit of work in progress: it rides the action's single save, so a
+    // refusal or a failed attempt records nothing (a retry starts from a cleared tracker).
+    private void Ledger(ulong guildId, ulong userId, GardenEntryKind kind, string? productKey, string typeKey, int? plotId,
+        int units, long cailloux, DateTimeOffset now) =>
+        _db.GardenLedger.Add(new GardenLedgerEntry
+        {
+            GuildId = guildId, UserId = userId, Kind = kind, ProductKey = productKey, TypeKey = typeKey, PlotId = plotId,
+            Units = units, Cailloux = cailloux, Day = AppTime.DayKey(now), At = now,
+        });
 
     // The person's profile, created (not saved) when missing.
     private async Task<GardenProfile> ProfileAsync(ulong guildId, ulong userId)

@@ -44,6 +44,7 @@ sources in [`guide/`](guide/), linked from `/help`.
 | `/plynling adopt · view · list · journal · relations · play · visit · passion · forage · train · wardrobe · freeze · thaw · abandon · graveyard · help` | Adopt and look after a Plynling (feed and pet it from its card). `/pl` is a shortcut for every one of them | everyone |
 | `/inventory view · collection · shop · cosmetics · give · trade · sell` | Your items: pantry, collection, cosmetics, harvests, swaps | everyone |
 | `/garden view [user]` | Your garden (or someone's): sow, harvest, buy and enlarge plots, give a neighbour a hand | everyone |
+| `/garden stats [user]` | A garden's history: harvests and quantities per crop, value, spending, balance, neighbours | everyone |
 | `/work · /balance · /pay` | Earn cailloux; see your balance (and switch on a DM for when `/work` is ready, or a morning DM for `/daily`); give cailloux to someone (10 % tax) | everyone |
 | `/daily` | A daily reward that grows with each day in a row (up to 100 cailloux, sometimes an item); a missed day starts over | everyone |
 | `/bribe favourite · shame` | Pay her off: 24 h as her favourite, or one `/shame` hit erased (100 cailloux, doubling with each bribe in the same week) | everyone |
@@ -699,6 +700,11 @@ quantity is fixed at sowing.
   milk, fish) is counted in real units (« 16 kg de carottes », « 20 boîtes d'œufs ») and lands in the
   inventory's « Récoltes » page; it sells at its own price per unit, set per type, and trades like any
   item. Plynlings do not eat it.
+- **Stats:** `/garden stats [user]` (or « Statistiques » on the garden card) shows a garden's history:
+  harvests, quantity, value and seeds per crop, crops tried, favourite and most profitable crop,
+  cailloux spent on seeds, plots and enlargements, the balance, and helps given and received with the
+  time they saved and the best neighbour. Per-crop figures and spending are counted from 9.5.0; the
+  harvest count and the helps go back to the start.
 - The garden gives no member XP and no Plynling score. It earns about what `/work` does at first and
   several times more after months; plots getting dearer keep it slow.
 

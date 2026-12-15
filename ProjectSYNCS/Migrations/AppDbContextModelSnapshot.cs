@@ -598,6 +598,50 @@ namespace ProjectSYNCS.Migrations
                     b.ToTable("GardenHelps");
                 });
 
+            modelBuilder.Entity("ProjectSYNCS.Models.GardenLedgerEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Cailloux")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("GuildId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("PlotId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ProductKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("TypeKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Units")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GuildId", "UserId");
+
+                    b.ToTable("GardenLedger");
+                });
+
             modelBuilder.Entity("ProjectSYNCS.Models.GardenPlot", b =>
                 {
                     b.Property<int>("Id")

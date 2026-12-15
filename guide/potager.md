@@ -171,6 +171,21 @@ Les coups de main te valent aussi le succès **🌻 Bon voisin** (voir [Niveaux 
 !!! syncs love ""
     Je note tout, évidemment. Chaque coup de main, chaque voisin. C'est adorable.
 
+## Tes statistiques
+
+`/garden stats` (ou le bouton **Statistiques** sous ton potager) montre **l'histoire de ton potager**. Avec `user`, tu vois celle de quelqu'un d'autre.
+
+- **Résumé** : le nombre de récoltes, ce qu'elles valent au prix du jour de la récolte, les cultures essayées, ta culture préférée et la plus rentable ; ce que tu as dépensé en graines, en parcelles et en agrandissements, et le **bilan** ; les coups de main reçus et donnés, le temps qu'ils ont fait gagner, et ton meilleur voisin.
+- **Cultures** : une ligne par culture, avec ses récoltes, la quantité, sa valeur, ses graines et son bilan.
+- **Retour** te ramène à ton potager.
+
+Le détail par culture et les dépenses sont comptés **depuis l'arrivée des statistiques** : la carte affiche la date. Le nombre de récoltes et les coups de main, eux, remontent au tout début.
+
+Sur une carte postée par quelqu'un d'autre, les statistiques ne s'ouvrent que pour toi.
+
+!!! syncs jenote ""
+    Tout est noté. Chaque carotte, chaque caillou. Ne me demande pas pourquoi je tiens les comptes de ton potager, je suis comme ça.
+
 ## Vendre ou échanger
 
 Ce que tu récoltes est rangé dans ton [inventaire](cailloux.md#inventory-view), sur la page **🧺 Récoltes**.

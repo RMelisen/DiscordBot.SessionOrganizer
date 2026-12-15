@@ -22,10 +22,13 @@ namespace ProjectSYNCS.Commands;
 //   gdn:grow:{ownerId}:{plotId} « Agrandir » on a plot's card → BuildGrow, whose « Agrandir » is gdn:growok:{plotId}:{toSize}
 //   (the step carries the price it showed: the service refuses a stale one, GardenOutcome.Stale)
 //   gdn:help:{ownerId}:{plotId} a neighbour's « Donner un coup de main », on a growing plot's card
-//   gdn:page:{ownerId}:{n} the pagers, and « Retour » from a plot's card or the buy step
+//   gdn:page:{ownerId}:{n} the pagers, and « Retour » from a plot's card, the buy step or the stats card
+//   gdn:stats:{ownerId}:{tab}:{page}:{back} « Statistiques » on the overview (anyone's), and the stats card's tabs → BuildStats;
+//                          back is the overview page it came from, where « Retour » (gdn:page) lands
+//   gdn:statpg:{ownerId}:{tab}:{page}:{back} the stats card's pagers (« Cultures »)
 // Components: an overview page of six plots is 6 × 3 (a section, its text, its button) plus the
 // heading, the footer, the owner's row and the pager — the checks measure it (GardenCardChecks prints the worst).
-public static class GardenCards
+public static partial class GardenCards
 {
     public const int PlotsPerPage = 6;
 
@@ -74,8 +77,12 @@ public static class GardenCards
             var anyPlanted = view.Plots.Any(p => p.CropKey is not null);
             container.AddComponent(new ActionRowBuilder()
                 .WithButton("Tout récolter", $"gdn:harvall:{ownerId}:{page}", ButtonStyle.Success, disabled: !anyPlanted)
-                .WithButton("Acheter une parcelle", $"gdn:buy:{ownerId}", ButtonStyle.Primary));
+                .WithButton("Acheter une parcelle", $"gdn:buy:{ownerId}", ButtonStyle.Primary)
+                .WithButton("Statistiques", $"gdn:stats:{ownerId}:0:0:{page}", ButtonStyle.Primary));
         }
+        else
+            container.AddComponent(new ActionRowBuilder()
+                .WithButton("Statistiques", $"gdn:stats:{ownerId}:0:0:{page}", ButtonStyle.Primary));
 
         var card = new ComponentBuilderV2().AddComponent(container);
         if (pages > 1)

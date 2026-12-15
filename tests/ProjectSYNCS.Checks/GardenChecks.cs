@@ -27,10 +27,11 @@ public static class GardenChecks
         catch (Exception ex) { Expect(false, "service threw: " + ex); }
         GardenCardChecks.Cards(_fail);
         GardenFoodChecks.Run(_fail);
+        GardenStatsChecks.Run(_fail);
     }
 
     // A fresh in-memory database per scenario; the connection keeps it alive.
-    private sealed class Db : IDisposable
+    internal sealed class Db : IDisposable
     {
         private readonly Microsoft.Data.Sqlite.SqliteConnection _conn = new("DataSource=:memory:");
         private readonly DbContextOptions<AppDbContext> _opts;
@@ -115,7 +116,7 @@ public static class GardenChecks
         public void Dispose() => _conn.Dispose();
     }
 
-    private const ulong Guild = 10, A = 1, B = 2, C = 3, D = 4, E = 5;
+    internal const ulong Guild = 10, A = 1, B = 2, C = 3, D = 4, E = 5;
 
     // GardenService against a real in-memory SQLite: start, sow, harvest, the races, buying, enlarging, helping.
     public static async Task Service()

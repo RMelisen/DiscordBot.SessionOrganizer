@@ -1,7 +1,8 @@
 # Garden — `/garden`, plots, produce, neighbours
 
-`/garden view [user]` (`GardenModule`, guild-only, public), `GardenService`, `GardenComponentHandler`
-(`gdn:` verbs), the `prod.*` items, the `voisin` badge. Design and why: `docs/superpowers/specs/
+`/garden view [user]` and `/garden stats [user]` (`GardenModule`, guild-only, public), `GardenService`,
+`GardenComponentHandler` (`gdn:` verbs), the `prod.*` items, the `voisin` badge, the ledger behind the stats.
+The stats (9.5.0): `docs/superpowers/specs/2026-12-15-garden-stats-design.md`. Design and why: `docs/superpowers/specs/
 2026-12-07-garden-design.md`. Read `economy.md` (and `economy/inventory.md`, *Produce*) before touching
 selling or the dashboard, `plynling.md` (*The card and care*) for the retired garden foods, `xp.md` for
 badges. The 9.1.0 rework (units, ten types, paired unlocks, prices per type):
@@ -71,6 +72,17 @@ none of the produce: the four garden foods are off its menu).
   away (`OwnGarden`). The unique-index race is caught by `EconomySave.IsRace`, which retries
   both the unique violation and `DbUpdateConcurrencyException`. `voisin` is incremented by the handler after the service
   accepts (not for refusals).
+- **The ledger** (`GardenLedgerEntry`, 9.5.0): one row per harvest (one per plot collected), seeds
+  of a sowing, plot bought and enlargement, added by `GardenService.Ledger` **in the action's own
+  save**, so a refusal, a `Stale` or a failed attempt writes nothing (a retry clears the tracker).
+  `Kind` (`GardenEntryKind`) is an append-only int. `Cailloux` is always positive: a harvest's value
+  at that day's price (`ItemCatalog.UnitSellPrice`), stored so a price change or a market never
+  rewrites the past, or what was paid. `PlotId` is null for `Plot` (no id before the save); `Day`
+  (`AppTime.DayKey`) lets a window filter in SQL. It is a dated event log on purpose, not totals +
+  buckets: one person's history, read whole by `StatsAsync`, and a future Wrapped reads any window
+  from it and `GardenHelp`. **No backfill**: per-crop figures, value and spending start at 9.5.0
+  (plot prices changed twice, seeds are new), so the card says since when; the harvest count
+  (`GardenProfile.Harvests`) and the helps (`GardenHelp`) are complete since launch.
 - **Every write is an `EconomySave.RetryAsync` unit** that re-reads, re-checks, changes and saves
   once, so a double click or a race ends in one `Done` and one refusal (a harvest is never paid
   twice). `GardenPlot` and `GardenProfile` carry the `Version` token (`AppDbContext.BumpVersions`).
@@ -91,6 +103,17 @@ none of the produce: the four garden foods are off its menu).
   enlargement or a help redraws the plot's card. **No emoji on the titles nor on « Tout récolter »,
   « Acheter une parcelle » and « Récolter », no « next level opens » line on the card, and a level-up
   says the level only** (the owner's call).
+- **The stats card** (`GardenCards.BuildStats`, `GardenStatsCard.cs`; numbers from the pure
+  `GardenStats.Compute`): tabs « Résumé » and « Cultures » (`gdn:stats:{owner}:{tab}:{page}:{back}`),
+  the Cultures pager its own verb (`gdn:statpg:…`), « Retour » to the overview (`gdn:page`) on page
+  `back`, the overview page « Statistiques » was clicked on (0 from `/garden stats`), opened by
+  `/garden stats` or « Statistiques » on the overview (anyone's). Every stats control follows
+  « Ouvrir »'s rule: in place on a message the clicker opened, ephemeral on anyone else's. Ties
+  (favourite, most profitable, best neighbour) go to the latest; « la plus rentable » is only a crop
+  that earned more than its seeds (none shown otherwise). « Cultures » also lists a crop sown and not
+  yet harvested (0 récolte, its seeds as a loss). The lines are in the third person (« Meilleur
+  voisin »): visitors see the card too. A helper's profile with no plot is no garden here, as in
+  `/garden view`. No pressure stats: no streak, no "days missed", no "time a harvest sat ripe".
 - **`gdn:page` checks the clicker against the message's opener** (`InteractionMetadata.User`, the
   clicker if Discord omits it). The card is redrawn for the opener, so a visitor's card stays a
   visitor's whoever clicks; « Retour » is `gdn:page`. **« Ouvrir » is anyone's**: on a message the
@@ -132,7 +155,7 @@ times, helps, and the user's helps today against `HelpXpPerDay`), `ripen` (every
 now), `level` (XP set to the start of a level, to open types and crops), `helps` (forgets the helps a
 person gave today, to retry the once-a-day rule and the XP cap; the plots keep their counts and
 cuts), `reset` (`confirm` required: profile, plots and the helps received deleted; inventory,
-cailloux and the `voisin` badge stay). Owner only, on a server, ephemeral
+cailloux and the `voisin` badge stay; the ledger goes, so the stats start over). Owner only, on a server, ephemeral
 (`DebugModule.Garden.cs`, the `GardenService` debug methods). None is a player action: no
 `EconomyLog` metric, no badge, no XP until a ripened crop is actually harvested.
 
@@ -169,5 +192,6 @@ after a year).
 - **A market**: `UnitSellPrice` turning dynamic from a per-product daily sales table.
 - **A ready DM**, opt-in.
 - A garden leaderboard (from `GardenProfile`), villager orders, produce in cosmetic recipes.
+- **A Wrapped**: the year's ledger rows and `GardenHelp` rows hold everything it needs.
 
 The model has room for all of these: add types and products at the end, never reorder.

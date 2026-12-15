@@ -291,7 +291,7 @@ public static class GardenCardChecks
     }
 
     // The shared caps of one card.
-    private static void Shape(string name, MessageComponent card, ref int worst)
+    internal static void Shape(string name, MessageComponent card, ref int worst)
     {
         var parts = card.Components.Select(EconomySinkChecks.Measure).ToList();
         var (text, count) = (parts.Sum(p => p.Text), parts.Sum(p => p.Count));
@@ -325,12 +325,12 @@ public static class GardenCardChecks
 
     private static IEnumerable<IMessageComponent> Walk(MessageComponent card) => Walk(card.Components);
 
-    private static List<ButtonComponent> Buttons(MessageComponent card) => Walk(card).OfType<ButtonComponent>().ToList();
+    internal static List<ButtonComponent> Buttons(MessageComponent card) => Walk(card).OfType<ButtonComponent>().ToList();
 
     private static List<SelectMenuComponent> Selects(MessageComponent card) => Walk(card).OfType<SelectMenuComponent>().ToList();
 
-    private static List<string> AllIds(MessageComponent card) =>
+    internal static List<string> AllIds(MessageComponent card) =>
         Buttons(card).Select(b => b.CustomId).Concat(Selects(card).Select(s => s.CustomId)).Where(i => i is not null).ToList();
 
-    private static IEnumerable<string> Texts(MessageComponent card) => Walk(card).OfType<TextDisplayComponent>().Select(t => t.Content);
+    internal static IEnumerable<string> Texts(MessageComponent card) => Walk(card).OfType<TextDisplayComponent>().Select(t => t.Content);
 }

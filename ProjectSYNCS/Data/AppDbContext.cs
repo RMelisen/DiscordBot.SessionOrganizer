@@ -88,6 +88,7 @@ public class AppDbContext : DbContext
     public DbSet<GardenProfile> GardenProfiles => Set<GardenProfile>();
     public DbSet<GardenPlot> GardenPlots => Set<GardenPlot>();
     public DbSet<GardenHelp> GardenHelps => Set<GardenHelp>();
+    public DbSet<GardenLedgerEntry> GardenLedger => Set<GardenLedgerEntry>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<CollectionCompletion> CollectionCompletions => Set<CollectionCompletion>();
     public DbSet<CollectionDailyStat> CollectionDailyStats => Set<CollectionDailyStat>();
@@ -535,6 +536,14 @@ public class AppDbContext : DbContext
             e.Property(x => x.HelperId).HasConversion<long>();
             e.HasIndex(x => new { x.GuildId, x.OwnerId, x.HelperId, x.Day }).IsUnique();
             e.HasIndex(x => x.PlotId);
+        });
+
+        // The garden's ledger: one row per harvest, seed, plot and enlargement (the stats, a Wrapped).
+        modelBuilder.Entity<GardenLedgerEntry>(e =>
+        {
+            e.Property(x => x.GuildId).HasConversion<long>();
+            e.Property(x => x.UserId).HasConversion<long>();
+            e.HasIndex(x => new { x.GuildId, x.UserId });
         });
 
         modelBuilder.Entity<InventoryItem>(e =>

@@ -189,6 +189,35 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
         if (result.View is { } view) await Redraw(view, GardenCards.PageOf(view, plotId), now, notice, plotId);
     }
 
+    // ---- Stats -----------------------------------------------------------------------------------
+
+    // « Statistiques » on the overview and the stats card's tabs (gdn:stats), its pagers (gdn:statpg): one
+    // verb per row, one handler. Like « Ouvrir »: on a message the clicker opened it redraws in place; on
+    // anyone else's it answers privately, so nobody takes over a posted card.
+    // The last number is the overview page « Statistiques » was clicked on, where « Retour » lands.
+    [ComponentInteraction("gdn:stats:*:*:*:*", ignoreGroupNames: true)]
+    public Task OnStatsAsync(string ownerStr, string tabStr, string pageStr, string backStr) => ShowStatsAsync(ownerStr, tabStr, pageStr, backStr);
+
+    [ComponentInteraction("gdn:statpg:*:*:*:*", ignoreGroupNames: true)]
+    public Task OnStatsPageAsync(string ownerStr, string tabStr, string pageStr, string backStr) => ShowStatsAsync(ownerStr, tabStr, pageStr, backStr);
+
+    private async Task ShowStatsAsync(string ownerStr, string tabStr, string pageStr, string backStr)
+    {
+        if (!ulong.TryParse(ownerStr, out var ownerId) || !int.TryParse(tabStr, out var tab) || !int.TryParse(pageStr, out var page)
+            || !int.TryParse(backStr, out var back)) return;
+        var inPlace = OpenerId() == Context.User.Id;
+        await DeferAsync();
+        var stats = await _garden.StatsAsync(Context.Guild.Id, ownerId);
+        if (stats is null)
+        {
+            await FollowupAsync(string.Format(GardenText.NoGarden, GardenText.Safe(NameOf(ownerId))), ephemeral: true, allowedMentions: AllowedMentions.None);
+            return;
+        }
+        var card = GardenCards.BuildStats(stats, NameOf(ownerId), tab, page, back);
+        if (inPlace) await Context.Interaction.ModifyCardAsync(card);
+        else await Context.Interaction.FollowupCardAsync(card, ephemeral: true);
+    }
+
     // ---- Paging, and the way back from a plot or a step ------------------------------------------
 
     [ComponentInteraction("gdn:page:*:*", ignoreGroupNames: true)]

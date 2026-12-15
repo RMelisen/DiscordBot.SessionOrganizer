@@ -23,6 +23,9 @@ Totals + daily buckets instances (the rule is in `CLAUDE.md`): `EmoteStat`/`Emot
 `CollectionCompletion.Count`/`CollectionDailyStat`, `MinecraftStat`/`MinecraftDailyStat`,
 `Plynling.Score`/`PlynlingScoreDay` (per Plynling, not per person; see `plynling.md`, *Score*).
 
+Dated event logs, one row per action, on purpose (one person's history read whole, not a ranking):
+`GardenLedgerEntry` and `GardenHelp` (see garden, *The ledger*).
+
 Buckets alone, with no totals, on purpose (see admin): `MemberFlowDailyStat` (joins/leaves),
 `ActivityHourStat`, `ChannelDailyStat`, `CommandDailyStat`, `CommandMemberDailyStat`,
 `IncidentDailyStat` (activity counting).

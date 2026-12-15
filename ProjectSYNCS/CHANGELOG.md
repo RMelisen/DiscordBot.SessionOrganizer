@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.5.0 — 2026-12-15
+
+- New `/garden stats`, also a « Statistiques » button on the garden card: a garden's history, with harvests and quantities per crop, value harvested, cailloux spent on seeds, plots and enlargements, the balance, crops tried, favourite and most profitable crop, and neighbours' helps with the time they saved.
+
 ## 9.4.0 — 2026-12-15
 
 - Sowing in the garden now costs cailloux: each crop has its own seed price, shown in the sow menu, and it grows with the plot's size like the harvest.
