@@ -13,6 +13,9 @@ using ProjectSYNCS.Helpers;
 //  - casual is at least level 3 on day 30;
 //  - incomes are printed, not failed: the garden earns past /work after months, by design.
 //
+// Incomes and paybacks are net of the seeds (9.4.0): sowing pays GardenRules.SeedPrice, and the
+// player starts with StartMoney so the first sowing can be paid.
+//
 // Policy of a look: (1) collect and sell everything ready, XP added; (2) buy whatever is the best
 // buy (a plot of the best-paying open type, or an enlargement: the shortest price / daily gain)
 // while it is affordable, and save for it when it is not; (3) sow every idle plot with the crop that
@@ -34,7 +37,7 @@ public static class GardenSimulation
         public Product? Crop;
         public int Units;
         public DateTimeOffset ReadyAt;
-        public long Sales;
+        public long Sales;      // net: harvests sold less the seeds sown
         public DateTimeOffset? PaidBackAt;
     }
 
@@ -49,6 +52,9 @@ public static class GardenSimulation
     // How long a plot after the second may take to pay back: plots get dearer (9.1.0), so later ones
     // are slower by design, but never past four months.
     private const int LaterPlotDays = 120;
+
+    // A few cailloux from elsewhere (/work) to pay the first seeds: the garden alone starts at zero.
+    private const long StartMoney = 20;
 
     private static readonly int[] MilestoneDays = { 30, 90, 180, 365 };
 
@@ -69,7 +75,8 @@ public static class GardenSimulation
             var at = looks.BinarySearch(i + 1, looks.Count - i - 1, ready, Comparer<DateTimeOffset>.Default);
             if (at < 0) at = ~at;
             var slotHours = at >= looks.Count ? crop.GrowHours : (looks[at] - now).TotalHours;
-            var perDay = GardenRules.Units(crop, type, size) * (double)crop.Price * 24 / slotHours;
+            // Net of the seeds (9.4.0): what the harvest sells for, less what sowing it cost.
+            var perDay = (GardenRules.Units(crop, type, size) * (double)crop.Price - GardenRules.SeedPrice(crop, type, size)) * 24 / slotHours;
             if (perDay > bestRate) { bestRate = perDay; best = crop; }
         }
         return (best, bestRate);
@@ -80,7 +87,7 @@ public static class GardenSimulation
         var looks = Looks(hours);
         var first = looks[0];
         var plots = new List<Plot> { new() { Type = GardenCatalog.Type(GardenCatalog.StarterType)!, BoughtAt = first, BoughtDay = 0 } };
-        long money = 0, xp = 0;
+        long money = StartMoney, xp = 0;
         var dayIncome = new long[Days];
         var levelAt = new int[MilestoneDays.Length];
         int? maxLevelDay = null;
@@ -143,10 +150,15 @@ public static class GardenSimulation
                 }
             }
 
-            // 3. Sow the idle plots.
+            // 3. Sow the idle plots the purse can seed (the seeds are paid now, counted against the plot).
             foreach (var p in plots.Where(p => p.Crop is null))
             {
                 var (crop, _) = Best(p.Type, p.Size, level, looks, i);
+                var seed = GardenRules.SeedPrice(crop!, p.Type, p.Size);
+                if (money < seed) continue;
+                money -= seed;
+                dayIncome[day] -= seed;
+                p.Sales -= seed;
                 p.Crop = crop;
                 p.Units = GardenRules.Units(crop!, p.Type, p.Size);
                 p.ReadyAt = GardenRules.ReadyAt(crop!, now);
@@ -179,12 +191,12 @@ public static class GardenSimulation
             Console.WriteLine($"| {t.Emoji} **{t.Name}** | {t.UnlockLevel} | {GardenText.AreaLabel(t, 1)} | {lead}{string.Join(", ", own)} |");
         }
         Console.WriteLine();
-        Console.WriteLine("| Culture | Parcelle | Niveau | Pousse en | Récolte (taille 1) | Prix |");
-        Console.WriteLine("|---|---|:-:|:-:|---|---|");
+        Console.WriteLine("| Culture | Parcelle | Niveau | Pousse en | Semer (taille 1) | Récolte (taille 1) | Prix |");
+        Console.WriteLine("|---|---|:-:|:-:|---|---|---|");
         foreach (var p in GardenCatalog.Products.OrderBy(p => types.FindIndex(t => t.Key == p.Types[0])).ThenBy(p => p.UnlockLevel).ThenBy(p => p.GrowHours))
         {
             var home = GardenCatalog.Type(p.Types[0])!;
-            Console.WriteLine($"| {p.Emoji} {p.Name.ToLowerInvariant()} | {home.Name} | {p.UnlockLevel} | {p.GrowHours} h | {GardenText.Amount(p, GardenRules.Units(p, home, 1))} | {GardenText.PriceLabel(p)} |");
+            Console.WriteLine($"| {p.Emoji} {p.Name.ToLowerInvariant()} | {home.Name} | {p.UnlockLevel} | {p.GrowHours} h | {PebbleEconomy.Cailloux(GardenRules.SeedPrice(p, home, 1))} | {GardenText.Amount(p, GardenRules.Units(p, home, 1))} | {GardenText.PriceLabel(p)} |");
         }
         Console.WriteLine();
     }

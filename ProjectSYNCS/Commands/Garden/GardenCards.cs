@@ -13,7 +13,8 @@ namespace ProjectSYNCS.Commands;
 //
 // One verb per control, so no id repeats on a message (a disabled button counts):
 //   gdn:plot:{ownerId}:{plotId}  « Ouvrir » on the overview (and « Non » under the enlarge step) → BuildPlot
-//   gdn:sow:{plotId}       select of CropsFor, on an idle plot's card (the owner's)
+//   gdn:seed:{plotId}:{size} select of CropsFor, on an idle plot's card (the owner's); each option's label carries
+//                          the seed price for that size (9.4.0; the older gdn:sow:{plotId} only answers Stale)
 //   gdn:harv:{plotId}      « Récolter », on a ripe plot's card
 //   gdn:harvall:{ownerId}:{n} « Tout récolter » on the overview (n: the page it was clicked on)
 //   gdn:buy:{ownerId}      « Acheter une parcelle » → BuildBuy, whose select is gdn:pick:{ownerId}:{plotsOwned}:{price}
@@ -198,17 +199,17 @@ public static class GardenCards
         return pages > 1 ? $"-# Page {page + 1}/{pages} · {hint}" : $"-# {hint}";
     }
 
-    // What an idle plot can sow at this level, or null when nothing (it cannot happen: a type opens with its first crop).
+    // What an idle plot can sow at this level, each with its seed price for the plot's size, or null when nothing (it cannot happen: a type opens with its first crop).
     private static SelectMenuBuilder? SowSelect(GardenPlot plot, PlotType type, int level)
     {
         var options = GardenCatalog.CropsFor(type.Key, level).Take(25)
             .Select(p => new SelectMenuOptionBuilder(
-                p.Name, p.Key,
+                $"{p.Name} · {PebbleEconomy.Cailloux(GardenRules.SeedPrice(p, type, plot.Size))} pour semer", p.Key,
                 $"{p.GrowHours} h · {GardenText.Amount(p, GardenRules.Units(p, type, plot.Size))} · {GardenText.PriceLabel(p)} · +{p.Xp} XP",
                 new Emoji(p.Emoji)))
             .ToList();
         return options.Count == 0 ? null : new SelectMenuBuilder()
-            .WithCustomId($"gdn:sow:{plot.Id}")
+            .WithCustomId($"gdn:seed:{plot.Id}:{plot.Size}")
             .WithPlaceholder("Semer…")
             .WithOptions(options);
     }

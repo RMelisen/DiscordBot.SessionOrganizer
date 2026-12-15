@@ -23,6 +23,13 @@ none of the produce: the four garden foods are off its menu).
   when `now >= ReadyAt`, compared in memory (SQLite cannot translate `DateTimeOffset` comparisons).
   No `BackgroundService`, no write per pass. A "ready" DM, if it ever comes, is its own loop shaped
   like `WorkReminderService`, with its own interval.
+- **Sowing is paid** (9.4.0, the owner's call: a price per crop, scaled with size). `Product.Seed` is
+  the size-1 price at home; `GardenRules.SeedPrice` multiplies it by the same size and guest factors
+  as the units (never under 1, halves up), charged by `SowAsync` in the same unit as the sowing and
+  logged `spend.garden` with plots and enlargements. A seed price is always under the harvest's
+  value, every type and size (the checks). The sow menu's label carries it, and its id the size it
+  priced: `gdn:seed:{plot}:{size}`; a plot enlarged since, or a pre-9.4.0 `gdn:sow:{plot}` menu
+  (no price shown), is `Stale` and charges nothing.
 - **Units and `ReadyAt` are fixed at sowing.** Enlarging a plot or retuning a number changes the
   *next* sowing only, never one in the ground. `GardenPlot.Sowing` (+1 per sow) separates one
   production from the next: helps and "who helped" read `(PlotId, Sowing)`.
@@ -93,10 +100,10 @@ none of the produce: the four garden foods are off its menu).
 - **« Tout récolter » is live while anything is in the ground**, not only when something was ripe at
   drawing time: a card left open must still harvest once a countdown passes (too early → `NotReady`,
   which redraws).
-- **The plot verbs (`sow`, `harv`, `growok`) don't start the clicker's garden** (`RunAsync(start:
+- **The plot verbs (`seed`, `sow`, `harv`, `growok`) don't start the clicker's garden** (`RunAsync(start:
   false)`): a passer-by clicking a posted card gets `NotOwner`, not a garden of their own.
 - **Owner verbs refuse a non-owner privately before touching the database**; every handler defers
-  first (the Pi's database can outrun 3 s). Each control has its own verb (`plot`, `sow`, `harv`,
+  first (the Pi's database can outrun 3 s). Each control has its own verb (`plot`, `seed` (and the old `sow`), `harv`,
   `harvall`, `buy`, `pick` (and the old `type`), `grow`, `growok`, `help`, `page`); every card stays under 40 components
   (measured at its worst by the checks, 6 plots a page) with no duplicate custom-id.
   **The Champ's sow menu is full** (Potager + Champ crops = 25, Discord's cap, since 9.1.1): one
@@ -142,6 +149,12 @@ may move by ±25 % at most to meet a band, recorded in the spec's table. The sim
 at 100 plots (`SimPlotCap`) and prints when it does: a price that stops rising hung it once. Change a
 number, re-run the simulation, keep every band green; never tune by feel. Every level up to `LastUnlockLevel` (20) must unlock something; a crop or type
 opening past 20 raises `LastUnlockLevel` with it (the checks fail otherwise).
+**Seed prices** (9.4.0) started at a share of each crop's size-1 harvest value, rounded: 10 % for
+annual plants (Potager, Champ, aromates, simples, Parterre), 5 % for the rest (trees, vines, hives,
+animals, fish: restocking, not reseeding). 8 % across the board broke the later-plot band (the
+regular player's plot 7 at 121 days); the split kept it at 117.5. Incomes and paybacks in the
+simulation are net of seeds, and each player starts with `StartMoney` (20) for the first seeds.
+Income on days 60–90 fell from 124–147 to 95–121 a day. Retune a crop's `Seed` like any number.
 **The enlargement prices are the owner's figures** (2,560, 10,240, 20,480, 40,960, 81,920 for sizes
 2–6, every type; 5 and 6 added in 9.1.0): a late-game sink, not tuned by the simulation. **So is the
 plot price** (9.1.0, the owner's pick over a plot cap): 2,560 for the second plot, then half again for

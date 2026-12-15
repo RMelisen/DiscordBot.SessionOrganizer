@@ -680,7 +680,8 @@ Plynling: its owner is pinged in the game channel and answers like any visit.
 `/garden view [user]` opens a personal garden (public, so a posted one invites help): an overview of
 the plots, each with an « Ouvrir » button for its own card (sow, harvest, enlarge, help, who helped).
 Everyone starts with a free **Potager** plot; a plot grows one crop at a time, from 8 hours to 5 days,
-picked when sowing. Nothing ticks and nothing withers: a ready harvest waits as long as it must, and the
+picked when sowing. Sowing costs cailloux: each crop has its own seed price, scaled with the plot's size
+like the harvest (always well under what the harvest sells for). Nothing ticks and nothing withers: a ready harvest waits as long as it must, and the
 quantity is fixed at sowing.
 
 - **Plots and levels:** eleven plot types (Potager, Jardin d'aromates, Basse-cour, Champ, Parterre de

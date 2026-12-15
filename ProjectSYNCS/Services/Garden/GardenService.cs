@@ -60,10 +60,13 @@ public class GardenService
 
     // ---- Sowing and harvesting -----------------------------------------------------------------
 
-    public Task<GardenResult> SowAsync(ulong guildId, ulong userId, int plotId, string productKey, DateTimeOffset now) =>
-        EconomySave.RetryAsync(_db, () => SowOnceAsync(guildId, userId, plotId, productKey, now));
+    // Sowing costs the seed price (GardenRules.SeedPrice), which depends on the plot's size. expectedSize
+    // is the size the sow menu priced (null: the plot's own, as in the checks); a plot enlarged since, or a
+    // menu drawn before seeds were charged (-1), is Stale and charges nothing.
+    public Task<GardenResult> SowAsync(ulong guildId, ulong userId, int plotId, string productKey, DateTimeOffset now, int? expectedSize = null) =>
+        EconomySave.RetryAsync(_db, () => SowOnceAsync(guildId, userId, plotId, productKey, now, expectedSize));
 
-    private async Task<GardenResult> SowOnceAsync(ulong guildId, ulong userId, int plotId, string productKey, DateTimeOffset now)
+    private async Task<GardenResult> SowOnceAsync(ulong guildId, ulong userId, int plotId, string productKey, DateTimeOffset now, int? expectedSize)
     {
         if (await OwnPlotAsync(guildId, userId, plotId) is not { } plot) return await RefusedAsync(GardenOutcome.NotOwner, guildId, userId);
         var profile = await ProfileAsync(guildId, userId);
@@ -71,15 +74,23 @@ public class GardenService
             return await RefusedAsync(GardenOutcome.WrongType, guildId, userId);
         if (product.UnlockLevel > GardenRules.LevelFor(profile.Xp)) return await RefusedAsync(GardenOutcome.Locked, guildId, userId);
         if (plot.CropKey is not null) return await RefusedAsync(GardenOutcome.Busy, guildId, userId);
+        if (expectedSize is { } shown && shown != plot.Size) return await RefusedAsync(GardenOutcome.Stale, guildId, userId);
 
+        var type = GardenCatalog.Type(plot.TypeKey)!;
+        var price = GardenRules.SeedPrice(product, type, plot.Size);
+        var wallet = await PebbleService.GetOrCreateWalletAsync(_db, guildId, userId);
+        if (wallet.Balance < price) return await RefusedAsync(GardenOutcome.TooPoor, guildId, userId);
+
+        wallet.Balance -= price;
         plot.CropKey = product.Key;
         plot.SownAt = now;
         plot.ReadyAt = GardenRules.ReadyAt(product, now);
-        plot.Units = GardenRules.Units(product, GardenCatalog.Type(plot.TypeKey)!, plot.Size);
+        plot.Units = GardenRules.Units(product, type, plot.Size);
         plot.Sowing++;
         plot.Helps = 0;
+        await EconomyLog.AddAsync(_db, guildId, EconomyLog.SpendGarden, price, now);
         await _db.SaveChangesAsync();
-        return new(GardenOutcome.Done, await ViewAsync(guildId, userId), NoHarvest, 0, 0);
+        return new(GardenOutcome.Done, await ViewAsync(guildId, userId), NoHarvest, price, 0);
     }
 
     public Task<GardenResult> HarvestAsync(ulong guildId, ulong userId, int plotId, DateTimeOffset now) =>

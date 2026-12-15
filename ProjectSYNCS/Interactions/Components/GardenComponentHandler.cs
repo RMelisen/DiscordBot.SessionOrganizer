@@ -60,11 +60,19 @@ public class GardenComponentHandler : InteractionModuleBase<SocketInteractionCon
     // ---- The owner's plots -----------------------------------------------------------------------
 
     // Sowing ends what there was to do on the plot: back to the overview, on the plot's page.
+    // The menu priced the seeds for the plot's size, which the id carries: enlarged since, it is Stale.
+    [ComponentInteraction("gdn:seed:*:*", ignoreGroupNames: true)]
+    public Task OnSeedAsync(string plotStr, string sizeStr, string[] selected) =>
+        int.TryParse(sizeStr, out var size) ? SowAsync(plotStr, size, selected) : Task.CompletedTask;
+
+    // A sow menu drawn before 9.4.0 showed no seed price: always Stale, nothing charged.
     [ComponentInteraction("gdn:sow:*", ignoreGroupNames: true)]
-    public async Task OnSowAsync(string plotStr, string[] selected)
+    public Task OnSowAsync(string plotStr, string[] selected) => SowAsync(plotStr, -1, selected);
+
+    private async Task SowAsync(string plotStr, int size, string[] selected)
     {
         if (!int.TryParse(plotStr, out var plotId) || selected.Length == 0) return;
-        var (result, now) = await RunAsync((g, now) => g.SowAsync(Context.Guild.Id, Context.User.Id, plotId, selected[0], now), start: false);
+        var (result, now) = await RunAsync((g, now) => g.SowAsync(Context.Guild.Id, Context.User.Id, plotId, selected[0], now, size), start: false);
         await ShowAsync(result, now, result.View is { } v ? GardenCards.PageOf(v, plotId) : 0, null);
     }
 

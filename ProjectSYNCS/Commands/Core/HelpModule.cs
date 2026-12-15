@@ -196,7 +196,7 @@ public class HelpModule : SyncsModuleBase
                 "**`/inventory trade`** — Propose un échange d'objets (l'offre dure 1 h).\n" +
                 "**`/inventory sell`** — Revends des objets contre des cailloux.")
             .AddField("Commandes — Potager",
-                "**`/garden view`** — Ton potager, ou celui de quelqu'un (`user`) : tu sèmes, tu récoltes, et chez les autres " +
+                "**`/garden view`** — Ton potager, ou celui de quelqu'un (`user`) : tu sèmes (contre quelques cailloux), tu récoltes, et chez les autres " +
                 "tu donnes un coup de main. Les récoltes se vendent avec `/inventory sell`.")
             .WithFooter($"Project S.Y.N.C.S. v{AppInfo.Version}")
             .Build();

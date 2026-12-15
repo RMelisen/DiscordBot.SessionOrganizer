@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.4.0 — 2026-12-15
+
+- Sowing in the garden now costs cailloux: each crop has its own seed price, shown in the sow menu, and it grows with the plot's size like the harvest.
+
 ## 9.3.0 — 2026-12-15
 
 - The garden level has no cap any more: past level 20 (the last one that opens something) it keeps climbing.

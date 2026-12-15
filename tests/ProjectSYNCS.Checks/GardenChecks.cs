@@ -142,6 +142,7 @@ public static class GardenChecks
         {
             var plot = (await db.Start(A, t0)).Plots[0].Id;
             await db.Start(B, t0);
+            db.Fund(A, 1_000);
             Expect((await db.Do(s => s.SowAsync(Guild, A, plot, "prod.ble", t0))).Outcome == GardenOutcome.WrongType, "no wheat in a Potager");
             Expect((await db.Do(s => s.SowAsync(Guild, A, plot, "prod.poireau", t0))).Outcome == GardenOutcome.Locked, "level gate");
             Expect((await db.Do(s => s.SowAsync(Guild, B, plot, "prod.carotte", t0))).Outcome == GardenOutcome.NotOwner, "not your plot");
@@ -170,10 +171,38 @@ public static class GardenChecks
             Expect(d.GetValueOrDefault(EconomyLog.ActHarvest) == 1 && d.GetValueOrDefault(EconomyLog.ItemHarvested) == h.Harvested.Single().Units, "harvest logged");
         }
 
+        // Seeds (9.4.0): sowing costs SeedPrice for the plot's size, refused when too poor or when the menu
+        // priced another size (or none: the pre-9.4.0 gdn:sow), nothing charged then.
+        using (var db = new Db())
+        {
+            var plot = (await db.Start(A, t0)).Plots[0].Id;
+            var seed1 = GardenRules.SeedPrice(carotte, potager, 1);
+            db.Fund(A, seed1 - 1);
+            var poor = await db.Do(s => s.SowAsync(Guild, A, plot, "prod.carotte", t0, 1));
+            Expect(poor.Outcome == GardenOutcome.TooPoor && db.Balance(A) == seed1 - 1 && db.Plot(plot).CropKey is null, "seeds: too poor to sow, nothing charged");
+            db.Fund(A, 1_000_000);
+            Expect((await db.Do(s => s.SowAsync(Guild, A, plot, "prod.carotte", t0, -1))).Outcome == GardenOutcome.Stale && db.Balance(A) == 1_000_000,
+                "seeds: a menu without a price (old gdn:sow) is Stale, nothing charged");
+            Expect((await db.Do(s => s.SowAsync(Guild, A, plot, "prod.carotte", t0, 2))).Outcome == GardenOutcome.Stale && db.Plot(plot).CropKey is null,
+                "seeds: a menu priced for another size is Stale");
+            var sown = await db.Do(s => s.SowAsync(Guild, A, plot, "prod.carotte", t0, 1));
+            Expect(sown.Outcome == GardenOutcome.Done && sown.Spent == seed1 && db.Balance(A) == 1_000_000 - seed1, "seeds: sowing charges the seed price");
+            Expect(db.Dashboard().GetValueOrDefault(EconomyLog.SpendGarden) == seed1, "seeds: logged as garden spending");
+            Expect((await db.Do(s => s.SowAsync(Guild, A, plot, "prod.salade", t0, 1))).Outcome == GardenOutcome.Busy && db.Balance(A) == 1_000_000 - seed1,
+                "seeds: a busy plot charges nothing");
+            await db.Do(s => s.HarvestAsync(Guild, A, plot, ready));
+            await db.Do(s => s.EnlargeAsync(Guild, A, plot, 2, ready));
+            var before = db.Balance(A);
+            var big = await db.Do(s => s.SowAsync(Guild, A, plot, "prod.carotte", ready, 2));
+            Expect(big.Outcome == GardenOutcome.Done && big.Spent == GardenRules.SeedPrice(carotte, potager, 2) && before - db.Balance(A) == big.Spent
+                   && big.Spent > seed1, "seeds: a bigger plot costs more to sow");
+        }
+
         // HarvestTwiceOnce: the second context read the plot before the first one harvested it.
         using (var db = new Db())
         {
             var plot = (await db.Start(A, t0)).Plots[0].Id;
+            db.Fund(A, 1_000);
             await db.Do(s => s.SowAsync(Guild, A, plot, "prod.carotte", t0));
             using var c1 = db.New();
             using var c2 = db.New();
@@ -228,6 +257,7 @@ public static class GardenChecks
         {
             var plot = (await db.Start(A, t0)).Plots[0].Id;
             db.SetXp(A, GardenRules.XpFor(2) - carotte.Xp);
+            db.Fund(A, 1_000);
             await db.Do(s => s.SowAsync(Guild, A, plot, "prod.carotte", t0));
             var h = await db.Do(s => s.HarvestAsync(Guild, A, plot, ready));
             Expect(h.NewLevel == 2, "the harvest that crosses a level says so");
@@ -293,6 +323,7 @@ public static class GardenChecks
             {
                 var owner = helper + (ulong)i;
                 var p = (await db.Start(owner, t0)).Plots[0].Id;
+                db.Fund(owner, 1_000);
                 await db.Do(s => s.SowAsync(Guild, owner, p, "prod.carotte", t0));
                 gardens.Add((owner, p));
             }
@@ -308,6 +339,7 @@ public static class GardenChecks
         {
             const ulong owner = 7100, helper = 7101;
             var plot = (await db.Start(owner, t0)).Plots[0].Id;
+            db.Fund(owner, 1_000);
             Expect(await db.Run(s => s.DebugRipenAsync(Guild, owner, t0)) == 0, "ripen: nothing growing, nothing ripened");
             await db.Do(s => s.SowAsync(Guild, owner, plot, "prod.carotte", t0));
             Expect(await db.Run(s => s.DebugRipenAsync(Guild, owner, t0.AddMinutes(1))) == 1 && GardenRules.IsReady(db.Plot(plot).ReadyAt, t0.AddMinutes(1)),
@@ -343,6 +375,7 @@ public static class GardenChecks
         {
             var plot = (await db.Start(A, t0)).Plots[0].Id;
             var idle = (await db.Start(B, t0)).Plots[0].Id;
+            db.Fund(A, 1_000);
             await db.Do(s => s.SowAsync(Guild, A, plot, "prod.carotte", t0));
             Expect((await db.Do(s => s.HelpAsync(Guild, A, A, plot, false, false, t0))).Outcome == GardenOutcome.OwnGarden, "never your own");
             Expect((await db.Do(s => s.HelpAsync(Guild, B, A, plot, true, false, t0))).Outcome == GardenOutcome.Bot, "no bots");
@@ -378,6 +411,7 @@ public static class GardenChecks
             var late = new DateTimeOffset(2026, 12, 7, 22, 0, 0, TimeSpan.Zero);   // 23:00 in Paris
             db.SetXp(A, GardenRules.XpFor(3));
             var plot = (await db.Start(A, late)).Plots[0].Id;
+            db.Fund(A, 1_000);
             await db.Do(s => s.SowAsync(Guild, A, plot, "prod.tomate", late));
             Expect((await db.Do(s => s.HelpAsync(Guild, B, A, plot, false, false, late.AddMinutes(30)))).Outcome == GardenOutcome.Done, "helped at 23:30 Paris");
             Expect((await db.Do(s => s.HelpAsync(Guild, B, A, plot, false, false, late.AddMinutes(45)))).Outcome == GardenOutcome.AlreadyHelpedToday, "still the same Paris day");
@@ -561,6 +595,23 @@ public static class GardenChecks
     {
         var t0 = new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
         var ready = t0.AddHours(10);
+
+        // Seeds (9.4.0): every crop has a price, every sowing pays at least 1, a bigger plot never pays less,
+        // and no sowing anywhere costs as much as its harvest sells for.
+        foreach (var p in GardenCatalog.Products)
+        {
+            Expect(p.Seed >= 1, $"{p.Key}: a seed price");
+            foreach (var t in p.Types.Select(k => GardenCatalog.Type(k)!))
+                for (var size = 1; size <= t.MaxSize; size++)
+                {
+                    var seed = GardenRules.SeedPrice(p, t, size);
+                    Expect(seed >= 1 && (size == 1 || seed >= GardenRules.SeedPrice(p, t, size - 1)), $"{p.Key} in {t.Key} size {size}: seed {seed} rises with size");
+                    Expect(seed < GardenRules.Units(p, t, size) * p.Price, $"{p.Key} in {t.Key} size {size}: seed {seed} under the harvest's value");
+                }
+        }
+        var carrot = GardenCatalog.Product("prod.carotte")!;
+        Expect(GardenRules.SeedPrice(carrot, GardenCatalog.Type("potager")!, 1) == carrot.Seed, "size 1 at home pays the catalogue seed price");
+
         Expect(GardenRules.AfterHelp(ready, t0) == t0.AddHours(9), "−10 % of the time left");
         Expect(GardenRules.AfterHelp(ready, ready.AddHours(1)) == ready, "a ready crop is not moved");
         Expect(GardenRules.AfterHelp(ready, ready) == ready, "ready exactly now is not moved");

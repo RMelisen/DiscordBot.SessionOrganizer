@@ -57,6 +57,15 @@ public static class GardenRules
         return Math.Max(1, (int)Math.Round(p.BaseUnits * guest * SizeFactor(s)));
     }
 
+    // What sowing this crop costs on this plot: the crop's Seed × the same size factor and guest factor as
+    // its units (more ground sown, more seed), never under 1 caillou; halves round up. Charged at sowing.
+    public static long SeedPrice(Product p, PlotType t, int size)
+    {
+        var s = Math.Clamp(size, 1, t.MaxSize);
+        var guest = p.Types[0] == t.Key ? 1.0 : t.YieldFactor;
+        return Math.Max(1, (long)Math.Round(p.Seed * guest * SizeFactor(s), MidpointRounding.AwayFromZero));
+    }
+
     // The area of a plot of this size, in the type's AreaUnit: it grows with the harvest (+50 % a step).
     public static double Area(PlotType t, int size) => t.AreaOne * SizeFactor(Math.Clamp(size, 1, t.MaxSize));
 
