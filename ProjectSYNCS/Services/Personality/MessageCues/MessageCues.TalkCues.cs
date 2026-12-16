@@ -1,8 +1,3 @@
-using System.Globalization;
-using System.Text;
-using System.Text.RegularExpressions;
-using ProjectSYNCS.Helpers;
-
 namespace ProjectSYNCS.Services;
 
 // The cue lists for intents: talk (love, apologies, greetings, agreement, retorts, requests). What is

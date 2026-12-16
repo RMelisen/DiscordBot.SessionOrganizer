@@ -1,11 +1,4 @@
-using System.Globalization;
-using System.Text;
 using System.Text.Json;
-using Discord;
-using Discord.WebSocket;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Helpers;
 

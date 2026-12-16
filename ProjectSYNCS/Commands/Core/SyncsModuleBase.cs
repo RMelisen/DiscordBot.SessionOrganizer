@@ -134,6 +134,23 @@ public abstract class SyncsModuleBase : InteractionModuleBase<SocketInteractionC
         return true;
     }
 
+    /// <summary>
+    /// The numbers a custom-id carries (« poll:vote:12:3 »: 12 and 3). When one isn't a number, refuses
+    /// with <paramref name="refusal"/> as the first answer and gives null, so a handler opens with
+    /// <c>if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr) is not [var pollId]) return;</c>
+    /// </summary>
+    protected async Task<int[]?> IdsOrRefuseAsync(string refusal, params string[] parts)
+    {
+        var ids = new int[parts.Length];
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (int.TryParse(parts[i], out ids[i])) continue;
+            await RespondAsync(refusal, ephemeral: true);
+            return null;
+        }
+        return ids;
+    }
+
     private const string ModalLost = "Bon, la blague a mangé ton formulaire. Relance la commande, promis je recommence pas (˶ᵔ ᵕ ᵔ˶)";
 
     protected override async Task<IUserMessage> GetOriginalResponseAsync(RequestOptions? options = null) =>

@@ -142,6 +142,8 @@ through `AppCulture.Fr` (`Helpers/Core`), never a fresh `GetCultureInfo("fr-FR")
   `[NoPremiumPrank]` (personality, *Premium easter egg*), or a pranked use breaks.
 - **`[ComponentInteraction]` / `[ModalInteraction]` inside a `[Group]` need
   `ignoreGroupNames: true`**, or the handler silently never fires.
+- **Numbers in a custom-id** are read with `IdsOrRefuseAsync` (`SyncsModuleBase`, which component
+  handlers may derive from too): `if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr) is not [var pollId]) return;`.
 - **Custom-ids are a contract across files** (`PollModule` builds `schedule:finalize:…` for
   `ScheduleModule`; `/vote list` reuses `poll:republish`): grep the project before renaming one.
 - **Every button row needs its own custom-id verb.** A message carrying the same custom-id twice

@@ -1,6 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
-using ProjectSYNCS.Data;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 

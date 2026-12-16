@@ -3,7 +3,6 @@ using Discord.Interactions;
 using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
 using ProjectSYNCS.Helpers;
-using ProjectSYNCS.Models;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Commands;

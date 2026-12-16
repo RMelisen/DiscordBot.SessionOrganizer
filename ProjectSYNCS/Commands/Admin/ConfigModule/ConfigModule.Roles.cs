@@ -1,7 +1,5 @@
 using Discord;
 using Discord.Interactions;
-using Discord.Net;
-using Discord.WebSocket;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Services;

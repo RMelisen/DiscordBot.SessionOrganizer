@@ -1,7 +1,5 @@
 using Discord;
 using Discord.Interactions;
-using Discord.WebSocket;
-using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Commands;

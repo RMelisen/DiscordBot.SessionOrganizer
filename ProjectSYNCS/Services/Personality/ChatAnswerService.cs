@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ProjectSYNCS.Data;
 using ProjectSYNCS.Helpers;
-using ProjectSYNCS.Models;
 
 namespace ProjectSYNCS.Services;
 

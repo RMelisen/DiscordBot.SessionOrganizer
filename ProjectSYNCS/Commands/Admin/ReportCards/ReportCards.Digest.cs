@@ -1,8 +1,5 @@
-using System.Globalization;
 using Discord;
 using ProjectSYNCS.Helpers;
-using ProjectSYNCS.Models;
-using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Commands;
 

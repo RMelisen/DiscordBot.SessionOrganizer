@@ -83,7 +83,7 @@ The one SplitMix64 for every roll that must come out the same whoever computes i
 `PlynlingSickness.Roll` delegates with `purpose + 1` as the third input, bit-identical to before —
 never change that mapping, every stored morning depends on it.
 
-## Events — `Helpers/Plynling/PlynlingEvents`, `PlynlingEventEngine`, `PlynlingService.Events.cs`
+## Events — `Helpers/Plynling/PlynlingEvents`, `PlynlingEventEngine`, `PlynlingService.Events.cs` (applying an option: `PlynlingService.EventEffects.cs`)
 
 - **Catalog:** story files only (`ProjectSYNCS/Stories/`, `docs/agents/plynling-storylines.md`):
   `PlynlingEvents.All` is `StoryCatalog.Compiled`. **There is no C# catalog any more** (since 8.0.0); every

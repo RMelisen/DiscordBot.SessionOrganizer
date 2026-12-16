@@ -42,7 +42,7 @@ public static class TextChart
         return pct == 0 ? "=" : pct > 0 ? $"+{pct} %" : $"−{-pct} %";
     }
 
-    /// <summary><see cref="Delta"/> in brackets after a figure, or nothing when there is no trend.</summary>
+    /// <summary><see cref="Delta(long, long?)"/> in brackets after a figure, or nothing when there is no trend.</summary>
     public static string Trend(long current, long? previous) =>
         Delta(current, previous) is { Length: > 0 } t ? $" ({t})" : "";
 

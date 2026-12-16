@@ -412,11 +412,7 @@ public class PollModule : SyncsModuleBase
     [ComponentInteraction("poll:tosession:*", ignoreGroupNames: true)]
     public async Task OnToSessionAsync(string pollIdStr)
     {
-        if (!int.TryParse(pollIdStr, out int pollId))
-        {
-            await RespondAsync("Sondage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr) is not [var pollId]) return;
 
         // Reads (and, for her poll, the sessions) before the first step can show: defer first.
         await DeferAsync(ephemeral: true);

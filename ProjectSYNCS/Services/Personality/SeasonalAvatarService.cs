@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text.Json;
 using Discord;
 using Discord.WebSocket;
 using Microsoft.Extensions.Configuration;

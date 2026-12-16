@@ -1,4 +1,3 @@
-using System.Globalization;
 using Discord;
 
 namespace ProjectSYNCS.Helpers;

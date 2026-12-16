@@ -1,8 +1,6 @@
-using Discord;
 using Discord.Interactions;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Helpers;
-using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Commands;
 

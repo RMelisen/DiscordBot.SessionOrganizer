@@ -19,7 +19,7 @@ namespace ProjectSYNCS.Interactions.Components;
 //
 // Votes and every change to a poll take its lock (SchedulingLocks) around check → write → reload →
 // redraw: a vote can't land after the close, and two can't redraw the card out of order.
-public class PollComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class PollComponentHandler : SyncsModuleBase
 {
     private readonly PollService _pollService;
     private readonly SchedulingLocks _locks;
@@ -47,22 +47,13 @@ public class PollComponentHandler : InteractionModuleBase<SocketInteractionConte
     [ComponentInteraction("poll:vote:*:*")]
     public async Task OnVoteAsync(string pollIdStr, string optionIdStr)
     {
-        if (!int.TryParse(pollIdStr, out int pollId) || !int.TryParse(optionIdStr, out int optionId))
-        {
-            await RespondAsync("Sondage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr, optionIdStr) is not [var pollId, var optionId]) return;
 
         // A read and a write before the card can change: defer first (root CLAUDE.md, reliability).
         await DeferAsync();
         using (await _locks.Polls.AcquireAsync(pollId))
         {
-            var poll = await _pollService.GetPollWithVotesAsync(pollId);
-            if (poll is null || poll.GuildId != Context.Guild.Id)
-            {
-                await FollowupAsync("Sondage introuvable.", ephemeral: true);
-                return;
-            }
+            if (await LoadHereAsync(pollId) is not { } poll) return;
 
             // Closed, or past its deadline and waiting for the next auto-close pass.
             if (!PollRules.IsOpen(poll, DateTimeOffset.UtcNow))
@@ -98,19 +89,10 @@ public class PollComponentHandler : InteractionModuleBase<SocketInteractionConte
     [ComponentInteraction("poll:mine:*")]
     public async Task OnMineAsync(string pollIdStr)
     {
-        if (!int.TryParse(pollIdStr, out int pollId))
-        {
-            await RespondAsync("Sondage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr) is not [var pollId]) return;
 
         await DeferAsync(ephemeral: true);
-        var poll = await _pollService.GetPollWithVotesAsync(pollId);
-        if (poll is null || poll.GuildId != Context.Guild.Id)
-        {
-            await FollowupAsync("Sondage introuvable.", ephemeral: true);
-            return;
-        }
+        if (await LoadHereAsync(pollId) is not { } poll) return;
 
         var mine = PollRules.Ordered(poll).Where(o => o.Votes.Any(v => v.UserId == Context.User.Id)).ToList();
         var text = mine.Count == 0
@@ -126,19 +108,10 @@ public class PollComponentHandler : InteractionModuleBase<SocketInteractionConte
     [ComponentInteraction("poll:manage:*")]
     public async Task OnManageAsync(string pollIdStr)
     {
-        if (!int.TryParse(pollIdStr, out int pollId))
-        {
-            await RespondAsync("Sondage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr) is not [var pollId]) return;
 
         await DeferAsync(ephemeral: true);
-        var poll = await _pollService.GetPollWithVotesAsync(pollId);
-        if (poll is null || poll.GuildId != Context.Guild.Id)
-        {
-            await FollowupAsync("Sondage introuvable.", ephemeral: true);
-            return;
-        }
+        if (await LoadHereAsync(pollId) is not { } poll) return;
         if (!SessionPermissions.CanManage(Context.User, poll))
         {
             await FollowupAsync($"{Capitalized(What(poll))} n'est pas à toi : seul l'organisateur ou un administrateur peut le gérer.",
@@ -154,11 +127,7 @@ public class PollComponentHandler : InteractionModuleBase<SocketInteractionConte
     [ComponentInteraction("poll:close:*")]
     public async Task OnCloseAsync(string pollIdStr)
     {
-        if (!int.TryParse(pollIdStr, out int pollId))
-        {
-            await RespondAsync("Sondage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr) is not [var pollId]) return;
 
         bool panel = OnEphemeral;
         // A read and a write before the card can change: defer first (root CLAUDE.md, reliability).
@@ -189,11 +158,7 @@ public class PollComponentHandler : InteractionModuleBase<SocketInteractionConte
     [ComponentInteraction("poll:extend:*:*")]
     public async Task OnExtendAsync(string pollIdStr, string hoursStr)
     {
-        if (!int.TryParse(pollIdStr, out int pollId) || !int.TryParse(hoursStr, out int hours))
-        {
-            await RespondAsync("Sondage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr, hoursStr) is not [var pollId, var hours]) return;
 
         await DeferAsync();
         Poll poll;
@@ -219,11 +184,7 @@ public class PollComponentHandler : InteractionModuleBase<SocketInteractionConte
     [ComponentInteraction("poll:repost:*")]
     public async Task OnRepostAsync(string pollIdStr)
     {
-        if (!int.TryParse(pollIdStr, out int pollId))
-        {
-            await RespondAsync("Sondage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr) is not [var pollId]) return;
 
         await DeferAsync();
         if (await LoadManagedAsync(pollId, panel: true) is not { } poll) return;
@@ -236,11 +197,7 @@ public class PollComponentHandler : InteractionModuleBase<SocketInteractionConte
     [ComponentInteraction("poll:rename:*")]
     public async Task OnRenameAsync(string pollIdStr)
     {
-        if (!int.TryParse(pollIdStr, out int pollId))
-        {
-            await RespondAsync("Sondage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr) is not [var pollId]) return;
         // A modal must be the first response: the snapshot's title pre-fills it, no read needed.
         var title = _snapshots.Poll(Context.User.Id, pollId)?.Title;
         await RespondWithModalAsync(new ModalBuilder()
@@ -253,11 +210,7 @@ public class PollComponentHandler : InteractionModuleBase<SocketInteractionConte
     [ModalInteraction("poll:renamemodal:*")]
     public async Task OnRenameSubmittedAsync(string pollIdStr, PollRenameModal modal)
     {
-        if (!int.TryParse(pollIdStr, out int pollId))
-        {
-            await RespondAsync("Sondage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr) is not [var pollId]) return;
 
         await DeferAsync(ephemeral: true);
         var title = modal.PollTitle.Trim();
@@ -287,11 +240,7 @@ public class PollComponentHandler : InteractionModuleBase<SocketInteractionConte
     [ComponentInteraction("poll:addopt:*")]
     public async Task OnAddOptionAsync(string pollIdStr)
     {
-        if (!int.TryParse(pollIdStr, out int pollId))
-        {
-            await RespondAsync("Sondage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr) is not [var pollId]) return;
 
         // Which modal depends on the kind; the snapshot knows it, a read is the fallback.
         var kind = _snapshots.Poll(Context.User.Id, pollId)?.Kind
@@ -312,11 +261,7 @@ public class PollComponentHandler : InteractionModuleBase<SocketInteractionConte
 
     private async Task AddOptionAsync(string pollIdStr, string? slotText, string? label)
     {
-        if (!int.TryParse(pollIdStr, out int pollId))
-        {
-            await RespondAsync("Sondage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr) is not [var pollId]) return;
 
         await DeferAsync(ephemeral: true);
         DateTimeOffset? slot = null;
@@ -367,11 +312,7 @@ public class PollComponentHandler : InteractionModuleBase<SocketInteractionConte
     [ComponentInteraction("poll:rmopt:*")]
     public async Task OnRemoveOptionPickedAsync(string pollIdStr, string[] values)
     {
-        if (!int.TryParse(pollIdStr, out int pollId) || !int.TryParse(values[0], out int optionId))
-        {
-            await RespondAsync("Sondage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr, values[0]) is not [var pollId, var optionId]) return;
 
         await DeferAsync();
         if (await LoadManagedAsync(pollId, panel: true) is not { } poll) return;
@@ -396,11 +337,7 @@ public class PollComponentHandler : InteractionModuleBase<SocketInteractionConte
     [ComponentInteraction("poll:rmoptyes:*:*")]
     public async Task OnRemoveOptionConfirmedAsync(string pollIdStr, string optionIdStr)
     {
-        if (!int.TryParse(pollIdStr, out int pollId) || !int.TryParse(optionIdStr, out int optionId))
-        {
-            await RespondAsync("Sondage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr, optionIdStr) is not [var pollId, var optionId]) return;
         await DeferAsync();
         await RemoveAsync(pollId, optionId);
     }
@@ -408,11 +345,7 @@ public class PollComponentHandler : InteractionModuleBase<SocketInteractionConte
     [ComponentInteraction("poll:rmoptno:*")]
     public async Task OnRemoveOptionDeclinedAsync(string pollIdStr)
     {
-        if (!int.TryParse(pollIdStr, out int pollId))
-        {
-            await RespondAsync("Sondage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr) is not [var pollId]) return;
         await DeferAsync();
         if (await LoadManagedAsync(pollId, panel: true) is { } poll) await PanelAsync(poll, "D'accord, rien n'est retiré.");
     }
@@ -442,6 +375,15 @@ public class PollComponentHandler : InteractionModuleBase<SocketInteractionConte
     }
 
     // ---- Shared -----------------------------------------------------------
+
+    // The poll, when it exists on this server; refuses (a follow-up, after the defer) otherwise.
+    private async Task<Poll?> LoadHereAsync(int pollId)
+    {
+        var poll = await _pollService.GetPollWithVotesAsync(pollId);
+        if (poll is not null && poll.GuildId == Context.Guild.Id) return poll;
+        await FollowupAsync("Sondage introuvable.", ephemeral: true);
+        return null;
+    }
 
     // The poll, when it exists here and the clicker may manage it; refuses otherwise.
     private async Task<Poll?> LoadManagedAsync(int pollId, bool panel)

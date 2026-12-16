@@ -1,12 +1,8 @@
-using System.Globalization;
 using Discord;
 using Discord.Net;
 using Discord.WebSocket;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
-using ProjectSYNCS.Models;
 
 namespace ProjectSYNCS.Services;
 

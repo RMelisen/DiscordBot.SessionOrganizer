@@ -1,6 +1,5 @@
 using Discord;
 using ProjectSYNCS.Helpers;
-using ProjectSYNCS.Models;
 
 namespace ProjectSYNCS.Commands;
 

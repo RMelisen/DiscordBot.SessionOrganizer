@@ -1,8 +1,3 @@
-using System.Globalization;
-using System.Text;
-using System.Text.RegularExpressions;
-using ProjectSYNCS.Helpers;
-
 namespace ProjectSYNCS.Services;
 
 // Verdicts on her (good bot / bad bot) and shutdown threats.

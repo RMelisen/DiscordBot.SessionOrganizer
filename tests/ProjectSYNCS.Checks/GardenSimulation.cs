@@ -180,7 +180,6 @@ public static class GardenSimulation
     private static void PrintGuideTables()
     {
         var types = GardenCatalog.Types.OrderBy(t => t.UnlockLevel).ToList();
-        string Home(Product p) => GardenCatalog.Type(p.Types[0])!.Name;
         Console.WriteLine("| Type | Niveau | Surface (taille 1) | Ce qu'il produit |");
         Console.WriteLine("|---|:-:|---|---|");
         foreach (var t in types)

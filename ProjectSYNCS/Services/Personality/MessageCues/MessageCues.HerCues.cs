@@ -1,8 +1,3 @@
-using System.Globalization;
-using System.Text;
-using System.Text.RegularExpressions;
-using ProjectSYNCS.Helpers;
-
 namespace ProjectSYNCS.Services;
 
 // The cue lists for intents about her: checking she's there, wanting an answer, waking her or calling

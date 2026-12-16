@@ -1,8 +1,6 @@
-using Discord;
 using Discord.Interactions;
 using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
-using ProjectSYNCS.Models;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Interactions.Components;

@@ -1,8 +1,5 @@
 using Discord;
-using Discord.Interactions;
-using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Helpers;
-using ProjectSYNCS.Interactions.Modals;
 using ProjectSYNCS.Models;
 using ProjectSYNCS.Services;
 

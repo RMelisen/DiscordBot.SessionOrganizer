@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using Discord;
 using Discord.Net;
 using Discord.WebSocket;

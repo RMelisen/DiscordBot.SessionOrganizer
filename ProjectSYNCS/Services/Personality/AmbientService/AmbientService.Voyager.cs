@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Discord;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Helpers;

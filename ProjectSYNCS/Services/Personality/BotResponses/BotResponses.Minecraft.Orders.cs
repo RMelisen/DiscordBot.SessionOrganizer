@@ -1,8 +1,3 @@
-using ProjectSYNCS.Helpers;
-using System.Drawing;
-using System.Net;
-using static ProjectSYNCS.Helpers.Sticker;
-
 namespace ProjectSYNCS.Services;
 
 // Pools for one category; the index of every pool is in BotResponses.cs.

@@ -19,7 +19,7 @@ namespace ProjectSYNCS.Interactions.Components;
 // The card carries the answers and « ⚙️ Gérer »; Gérer opens an ephemeral panel (organiser and
 // staff only) with Modifier, Annuler, Republier and the rest. Cards posted before the panel still
 // carry event:edit / event:cancel / event:removenative: the same handlers serve both.
-public class EventComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class EventComponentHandler : SyncsModuleBase
 {
     private readonly EventService _eventService;
     private readonly SessionWaitlist _waitlist;
@@ -62,19 +62,10 @@ public class EventComponentHandler : InteractionModuleBase<SocketInteractionCont
     [ComponentInteraction("event:manage:*")]
     public async Task OnManageAsync(string eventIdStr)
     {
-        if (!int.TryParse(eventIdStr, out int eventId))
-        {
-            await RespondAsync("ID de session invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("ID de session invalide.", eventIdStr) is not [var eventId]) return;
 
         await DeferAsync(ephemeral: true);
-        var session = await _eventService.GetEventWithParticipantsAsync(eventId);
-        if (session is null || session.GuildId != Context.Guild.Id)
-        {
-            await FollowupAsync("Session introuvable.", ephemeral: true);
-            return;
-        }
+        if (await LoadHereAsync(eventId) is not { } session) return;
         if (!SessionPermissions.CanManage(Context.User, session))
         {
             await FollowupAsync($"Cette session est à <@{session.OrganizerId}> : seul l'organisateur ou un administrateur peut la gérer.",
@@ -94,11 +85,7 @@ public class EventComponentHandler : InteractionModuleBase<SocketInteractionCont
     [ComponentInteraction("event:edit:*")]
     public async Task OnEditAsync(string eventIdStr)
     {
-        if (!int.TryParse(eventIdStr, out int eventId))
-        {
-            await RespondAsync("ID de session invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("ID de session invalide.", eventIdStr) is not [var eventId]) return;
 
         // From the panel, the snapshot it took: no read on the Pi before the modal. The submit
         // reads the row again and checks everything there.
@@ -135,11 +122,7 @@ public class EventComponentHandler : InteractionModuleBase<SocketInteractionCont
     [ComponentInteraction("event:cancel:*")]
     public async Task OnCancelAsync(string eventIdStr)
     {
-        if (!int.TryParse(eventIdStr, out int eventId))
-        {
-            await RespondAsync("ID de session invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("ID de session invalide.", eventIdStr) is not [var eventId]) return;
 
         bool panel = OnEphemeral;
         await DeferAsync(ephemeral: true);
@@ -180,11 +163,7 @@ public class EventComponentHandler : InteractionModuleBase<SocketInteractionCont
     [ComponentInteraction("event:cancelyes:*")]
     public async Task OnCancelYesAsync(string eventIdStr)
     {
-        if (!int.TryParse(eventIdStr, out int eventId))
-        {
-            await RespondAsync("ID de session invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("ID de session invalide.", eventIdStr) is not [var eventId]) return;
 
         await DeferAsync();
         SessionEvent? gameEvent;
@@ -226,11 +205,7 @@ public class EventComponentHandler : InteractionModuleBase<SocketInteractionCont
     [ComponentInteraction("event:repost:*")]
     public async Task OnRepostAsync(string eventIdStr)
     {
-        if (!int.TryParse(eventIdStr, out int eventId))
-        {
-            await RespondAsync("ID de session invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("ID de session invalide.", eventIdStr) is not [var eventId]) return;
 
         await DeferAsync();
         var session = await _eventService.GetEventWithParticipantsAsync(eventId);
@@ -246,11 +221,7 @@ public class EventComponentHandler : InteractionModuleBase<SocketInteractionCont
     [ComponentInteraction("event:stopseries:*")]
     public async Task OnStopSeriesAsync(string eventIdStr)
     {
-        if (!int.TryParse(eventIdStr, out int eventId))
-        {
-            await RespondAsync("ID de session invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("ID de session invalide.", eventIdStr) is not [var eventId]) return;
 
         await DeferAsync();
         var session = await _eventService.GetEventWithParticipantsAsync(eventId);
@@ -271,19 +242,10 @@ public class EventComponentHandler : InteractionModuleBase<SocketInteractionCont
     [ComponentInteraction("event:createnative:*")]
     public async Task OnCreateNativeAsync(string eventIdStr)
     {
-        if (!int.TryParse(eventIdStr, out int eventId))
-        {
-            await RespondAsync("ID de session invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("ID de session invalide.", eventIdStr) is not [var eventId]) return;
 
         await DeferAsync();
-        var gameEvent = await _eventService.GetEventWithParticipantsAsync(eventId);
-        if (gameEvent is null || gameEvent.GuildId != Context.Guild.Id)
-        {
-            await FollowupAsync("Session introuvable.", ephemeral: true);
-            return;
-        }
+        if (await LoadHereAsync(eventId) is not { } gameEvent) return;
 
         if (gameEvent.IsCancelled)
         {
@@ -330,20 +292,11 @@ public class EventComponentHandler : InteractionModuleBase<SocketInteractionCont
     [ComponentInteraction("event:removenative:*")]
     public async Task OnRemoveNativeAsync(string eventIdStr)
     {
-        if (!int.TryParse(eventIdStr, out int eventId))
-        {
-            await RespondAsync("ID de session invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("ID de session invalide.", eventIdStr) is not [var eventId]) return;
 
         bool panel = OnEphemeral;
         await DeferAsync();
-        var gameEvent = await _eventService.GetEventWithParticipantsAsync(eventId);
-        if (gameEvent is null || gameEvent.GuildId != Context.Guild.Id)
-        {
-            await FollowupAsync("Session introuvable.", ephemeral: true);
-            return;
-        }
+        if (await LoadHereAsync(eventId) is not { } gameEvent) return;
 
         if (!SessionPermissions.CanManage(Context.User, gameEvent))
         {
@@ -374,11 +327,7 @@ public class EventComponentHandler : InteractionModuleBase<SocketInteractionCont
 
     private async Task HandleButtonAsync(string eventIdStr, ParticipantStatus newStatus)
     {
-        if (!int.TryParse(eventIdStr, out int eventId))
-        {
-            await RespondAsync("ID de session invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("ID de session invalide.", eventIdStr) is not [var eventId]) return;
 
         // The most-clicked buttons of the bot: two reads and a write before the card can change.
         await DeferAsync();
@@ -389,12 +338,7 @@ public class EventComponentHandler : InteractionModuleBase<SocketInteractionCont
         // the last place can't both get it, and the card can't be redrawn out of order.
         using (await _locks.Sessions.AcquireAsync(eventId))
         {
-            var gameEvent = await _eventService.GetEventWithParticipantsAsync(eventId);
-            if (gameEvent is null || gameEvent.GuildId != Context.Guild.Id)
-            {
-                await FollowupAsync("Session introuvable.", ephemeral: true);
-                return;
-            }
+            if (await LoadHereAsync(eventId) is not { } gameEvent) return;
 
             // Cancelled, or started: the lifecycle pass takes the buttons off up to five minutes later.
             if (!SessionSeats.CanRespond(gameEvent, DateTimeOffset.UtcNow, out var refusal))
@@ -459,6 +403,15 @@ public class EventComponentHandler : InteractionModuleBase<SocketInteractionCont
 
     // Redraws the card this button is on. A legacy embed card that refuses the V2 edit is reposted
     // instead (CardUpdater's fallback), so the click is never lost.
+    // The session, when it exists on this server; refuses (a follow-up, after the defer) otherwise.
+    private async Task<SessionEvent?> LoadHereAsync(int eventId)
+    {
+        var session = await _eventService.GetEventWithParticipantsAsync(eventId);
+        if (session is not null && session.GuildId == Context.Guild.Id) return session;
+        await FollowupAsync("Session introuvable.", ephemeral: true);
+        return null;
+    }
+
     private async Task RedrawHereAsync(SessionEvent session)
     {
         try

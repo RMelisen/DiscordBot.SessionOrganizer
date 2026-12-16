@@ -1,8 +1,6 @@
 using System.Text;
-using System.Text.RegularExpressions;
 using Discord;
 using Discord.Interactions;
-using Discord.Net;
 using Discord.WebSocket;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Helpers;

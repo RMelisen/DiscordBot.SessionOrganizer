@@ -57,7 +57,7 @@ public static class SessionCards
     }
 
     /// <summary>
-    /// The card without its buttons (8 components): <see cref="Build"/>'s top, and the session
+    /// The card without its buttons (8 components): <see cref="Build(SessionEvent, IUser?, DateTimeOffset?)"/>'s top, and the session
     /// wizard's preview, which draws a session not saved yet.
     /// </summary>
     public static ContainerBuilder Container(SessionEvent session, IUser? organizer, DateTimeOffset now)

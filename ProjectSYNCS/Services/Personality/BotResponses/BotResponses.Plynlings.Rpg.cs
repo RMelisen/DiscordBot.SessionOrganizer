@@ -1,5 +1,3 @@
-using ProjectSYNCS.Helpers;
-
 namespace ProjectSYNCS.Services;
 
 // Pools for one category; the index of every pool is in BotResponses.cs.

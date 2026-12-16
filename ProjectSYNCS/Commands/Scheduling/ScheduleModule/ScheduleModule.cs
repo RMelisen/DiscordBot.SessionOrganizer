@@ -1,6 +1,5 @@
 using Discord;
 using Discord.Interactions;
-using Discord.Net;
 using Discord.WebSocket;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Helpers;
@@ -8,8 +7,6 @@ using ProjectSYNCS.Interactions.Autocomplete;
 using ProjectSYNCS.Interactions.Modals;
 using ProjectSYNCS.Models;
 using ProjectSYNCS.Services;
-using System.Globalization;
-using System.Text;
 
 namespace ProjectSYNCS.Commands;
 

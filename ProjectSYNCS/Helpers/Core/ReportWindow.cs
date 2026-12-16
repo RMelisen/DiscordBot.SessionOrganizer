@@ -1,4 +1,3 @@
-using System.Globalization;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Helpers;
@@ -17,7 +16,7 @@ public readonly record struct ReportPace(int Days, int PreviousDays);
 /// The days one /report (or the monthly digest) covers: inclusive Paris day keys
 /// (<see cref="AppTime.DayKey"/>), so daily buckets filter <c>Day &gt;= FromDay &amp;&amp; Day &lt;= ToDay</c>
 /// in SQL, and DateTimeOffset rows (sessions, polls, outages) filter in memory through
-/// <see cref="Contains"/>, which SQLite needs anyway.
+/// <see cref="Contains(DateTimeOffset)"/>, which SQLite needs anyway.
 /// </summary>
 /// <remarks>
 /// « Depuis toujours » starts at day 0 and reads the daily buckets, not the totals tables: a report
