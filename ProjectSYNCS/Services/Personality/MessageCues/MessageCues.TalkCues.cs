@@ -21,6 +21,7 @@ internal static partial class MessageCues
         "je te kiffe", "jte kiffe", "je t kiffe", "je craque pour toi",
         "je suis amoureux de toi", "je suis amoureuse de toi", "amoureux de toi", "amoureuse de toi",
         "je suis fou de toi", "je suis folle de toi",
+        "tu veux etre ma copine", "tu veux etre ma meuf", "sois ma copine", "tu veux etre ma valentine",
         "epouse moi", "epouses moi", "tu veux m epouser", "veux tu m epouser", "marie toi avec moi",
         "je veux t epouser", "on se marie", "tu veux te marier avec moi", "marions nous",
         "sors avec moi", "tu veux sortir avec moi", "on sort ensemble",
@@ -40,6 +41,7 @@ internal static partial class MessageCues
         "excuse moi", "excusez moi", "je m excuse", "mes excuses", "toutes mes excuses", "scuse moi",
         "sorry", "sry", "sowwy", "my bad", "my b", "mea culpa",
         "c est ma faute", "c ma faute", "ma faute", "je regrette", "je retire ce que j ai dit", "j ai abuse",
+        "tu me pardonnes", "tu me pardonne", "tu m excuses", "tu m excuse",
         "je voulais pas te vexer", "je voulais pas te blesser", "je voulais pas dire ca",
         "pas fait expres", "c etait pas expres", "c etait pas voulu",
     };
@@ -48,6 +50,19 @@ internal static partial class MessageCues
     // boss. So does « je voulais pas », which is the whole reply at three tokens.
     private static readonly string[] _apologyShortWords = { "oups", "oops", "oupsi", "whoops", "je voulais pas" };
     private const int MaxShortApologyTokens = 3;
+    // Taking back a jab: « je rigolais », « c'était pour rire ». Short only: « je rigolais avec Luca
+    // hier » tells a story.
+    private static readonly string[] _backpedalPhrases =
+    {
+        "je rigolais", "jrigolais", "je plaisantais", "je blaguais", "je deconnais", "jdeconnais", "je retire",
+        "c etait pour rire", "c etait pour de rire", "c etait une blague", "c etait pour plaisanter", "c est pour rire",
+        "je disais ca pour rire", "je dis ca pour rire", "c etait de l humour", "just kidding", "jk",
+    };
+    private static readonly HashSet<string> _backpedalFollowers = new()
+    {
+        "hein", "mdr", "lol", "xd", "ptdr", "syncs", "sync", "quoi", "voyons", "bien", "sur", "tkt", "t", "inquiete",
+    };
+    private const int MaxBackpedalTokens = 6;
 
     // Only with a « ? » in the message: « ça va, merci » is an answer, not a question. And each
     // phrase must close the message or be followed by one of _askingFollowers (IsClosingAsk):
@@ -61,6 +76,7 @@ internal static partial class MessageCues
         "ca baigne", "ca boume", "tu vas mieux", "tu te sens mieux",
         "comment tu te portes", "tu te portes bien", "comment va", "comment allez vous", "vous allez bien",
         "ta journee", "passe une bonne journee", "how are you", "how r u", "hru", "how you doing",
+        "ca va ou quoi", "bien ou quoi ou bien",
     };
 
     // What may follow such a phrase when it asks after her: nothing, a « ? » (IsClosingAsk), or
@@ -88,6 +104,9 @@ internal static partial class MessageCues
         "qui est ton createur", "c est qui ton createur", "qui est ton pere", "c est qui ton pere",
         "qui est ton papa", "c est qui ton papa", "t es quoi comme bot", "t es quel genre de bot", "tu es quel genre de bot",
         "who are you", "what are you",
+        "ton createur c est qui", "ton pere c est qui", "ton papa c est qui", "c est qui ta mere", "c est qui ta maman",
+        "qui est ta mere", "qui est ta maman", "pourquoi tu t appelles", "ton nom veut dire", "ton nom ca veut dire",
+        "ton nom signifie",
     };
 
     private static readonly string[] _whatAreYouDoingPhrases =
@@ -100,6 +119,8 @@ internal static partial class MessageCues
         // « où es-tu ? »: where she is, like « t'es où ». « ou es tu » can't be the « or » of a choice.
         "ou es tu", "ou est tu", "ou tu es", "ou t es",
         "tu t ennuies", "tu t occupes comment", "what are you doing", "wyd", "whatcha doing",
+        "tu faisais quoi", "t etais ou", "tu etais ou", "ou t etais", "ou tu etais", "t etais passee ou",
+        "t as fait quoi aujourd", "tu as fait quoi aujourd", "t as fait quoi de beau", "tu as fait quoi de beau",
         "what s up", "whats up", "wassup",
     };
 
@@ -120,6 +141,8 @@ internal static partial class MessageCues
         "je vais au lit", "je file au lit", "je go au lit", "je vais au pieu", "je vais pioncer", "je vais me pieuter",
         "je vais roupiller", "je m endors", "je tombe de sommeil",
         "dodo", "au dodo", "go dodo", "je vais faire dodo", "je vais dodo", "jvais dodo",
+        "je pars dormir", "jpars dormir", "je pars me coucher", "je file dormir", "jvais au lit", "j vais au lit",
+        "j vais dormir", "au lit", "dodo pour moi", "au lit pour moi",
     };
     private static readonly HashSet<string> _sleepFollowers = new()
     {
@@ -139,6 +162,7 @@ internal static partial class MessageCues
         "tchuss", "tchus", "tschuss", "adios", "sayonara", "hasta la vista", "take care", "prends soin de toi",
         "je file", "je me casse", "je me tire", "je me barre", "je me sauve", "je decolle", "je m en vais", "je vous laisse",
         "je dois y aller", "faut que j y aille", "je vais y aller", "je vais y go", "je deco", "je me deco",
+        "je dois y go", "il faut que j y aille", "je dois te laisser", "je dois vous laisser",
     };
 
     // « dors bien » wishes it; « tu dors bien la nuit ? » asks about it.
@@ -149,6 +173,9 @@ internal static partial class MessageCues
     private static readonly string[] _closingGoodbyePhrases =
     {
         "j y vais", "je go", "je bouge", "allez salut", "bon salut", "allez ciao", "allez bye",
+        "je te laisse", "jte laisse", "je vais te laisser", "je vais vous laisser",
+        // Closing only: « il faut que je parte à 22h » plans, it doesn't leave.
+        "je dois partir", "je dois filer", "faut que je parte", "faut que je file", "il faut que je parte",
     };
 
     // « à plus » and « à toute » are matched apart (IsShortFarewell): « y en a plus », « il a
@@ -165,6 +192,7 @@ internal static partial class MessageCues
         "je sais pas trop", "je sais plus", "bof je sais pas", "mouais peut etre", "j en sais rien", "jen sais rien",
         "chais pas", "chai pas", "chaipas", "chepa", "chais po", "qui sait", "on sait jamais", "si ca se trouve",
         "pas sur", "pas sure", "j hesite", "50 50", "idk", "dunno", "maybe", "perhaps",
+        "bonne question", "va savoir", "allez savoir",
     };
 
     // The same, but a negator before them reverses them: « pas possible », « c'est pas probable ».
@@ -187,6 +215,7 @@ internal static partial class MessageCues
         "y a quelqu un derriere", "c est rodhengard qui", "c est papa qui", "c est un humain qui",
         "es tu un bot", "es tu une ia", "es tu humaine", "es tu reelle", "t es une machine", "tu es une machine",
         "t es un programme", "tu es un programme", "t es un ai", "t es une ai", "t es un llm", "t es chat gpt",
+        "t utilises chatgpt", "tu utilises chatgpt", "t utilises chat gpt", "tu utilises chat gpt", "t es basee sur chatgpt",
         "c est chat gpt", "t es gpt", "t es claude", "t es reel", "t es vraie", "tu existes vraiment",
         "t existes vraiment", "tu as une ame", "t as une ame", "tu as un coeur", "t as un coeur",
         "c est qui qui ecrit", "c est toi qui ecris", "qui ecrit derriere", "qui tape derriere",
@@ -235,6 +264,9 @@ internal static partial class MessageCues
         "tu racontes des betises", "tu racontes des conneries", "n imp", "c est pas ca",
         "jamais de la vie", "que nenni", "dans tes reves",
         "tu te plantes", "tu t es plantee", "tu t es trompe", "you re wrong", "youre wrong",
+        "t as rien compris", "tu as rien compris", "t as tout faux", "tu as tout faux", "t es a cote",
+        "tu es a cote", "t es completement a cote", "t as dit de la merde", "tu dis de la merde",
+        "tu racontes de la merde",
         "ca veut rien dire", "sa veut rien dire", "ca a aucun sens", "ca n a aucun sens", "c est a dire rien", "cest a dire rien",
         "argument non valide", "argument non valable", "argument invalide", "argument refuse", "argument rejete",
         "argument irrecevable", "objection rejetee",
@@ -310,6 +342,7 @@ internal static partial class MessageCues
     private static readonly string[] _youAreWrongShortPhrases =
     {
         "pas du tout", "absolument pas", "pas vraiment", "certainement pas", "surement pas",
+        "carrement pas", "evidemment pas", "clairement pas", "totalement pas",
     };
     private const int MaxShortDisagreementTokens = 4;
 
@@ -381,6 +414,11 @@ internal static partial class MessageCues
         // « tu réponds pas à ma question ? » wants the answer (AnswerMe), « t'es morte de rire » laughs.
         "tu m ignores", "tu m ignore", "pourquoi tu m ignores", "tu reponds plus", "tu reponds pas",
         "tu me reponds plus", "tu me reponds pas", "reponds moi", "t es morte", "tu es morte", "t es mort",
+        // Broken rather than gone: « t'as crash ? », « tu bugs ? ». No « t'as planté » (the garden's
+        // « t'as planté quoi ? »).
+        "t as crash", "t as crashe", "tu as crash", "tu as crashe", "tu crash", "tu crashes", "tu bug", "tu bugs",
+        "tu beug", "tu beugues", "t es buggee", "t es cassee", "tu es cassee", "t es en panne", "tu es en panne",
+        "t es en ligne", "tu es en ligne", "t es connectee", "y a personne", "il y a personne",
     };
     private static readonly HashSet<string> _thereFollowers = new()
     {
@@ -405,6 +443,8 @@ internal static partial class MessageCues
     private static readonly string[] _answerMeClosing =
     {
         "tu esquives", "tu esquive", "tu reponds jamais", "tu me reponds jamais",
+        "tu fuis", "tu reponds", "tu me reponds", "et ma question", "je t ai pose une question", "jt ai pose une question",
+        "j t ai pose une question", "reponds a la question", "reponds a ma question",
     };
     private static readonly HashSet<string> _answerMeFollowers = new()
     {
@@ -531,6 +571,8 @@ internal static partial class MessageCues
         "t aimes bien qui sur le serveur", "tu aimes bien qui sur le serveur", "t aimes qui sur le serveur",
         "tu aimes qui sur le serveur", "tu kiffes qui sur le serveur", "t as quelqu un en vue", "tu as quelqu un en vue",
         "qui te fait craquer",
+        "t as un petit ami", "tu as un petit ami", "t as un petit copain", "tu as un petit copain", "t as une petite amie",
+        "tu as une petite amie", "t as une petite copine", "tu as une petite copine", "tu as une copine",
     };
 
     // The same asked short, closing the message or before _crushFollowers (IsClosingAsk): « tu kiffes
@@ -559,6 +601,8 @@ internal static partial class MessageCues
         "je suis ton prefere", "je suis ta preferee", "c est moi ton prefere", "c est moi ta preferee",
         "je suis ton humain prefere", "je suis ta personne preferee", "je suis ton chouchou", "je suis ta chouchoute",
         "do you love me", "do you hate me",
+        "on est amis", "on est amies", "on est potes", "on est copains", "on est copines", "on est bff",
+        "tu veux etre mon ami", "tu veux etre mon amie", "tu veux etre ma pote", "tu veux etre mon pote",
     };
     private static readonly HashSet<string> _lovesMeFollowers = new()
     {
@@ -580,6 +624,7 @@ internal static partial class MessageCues
         "mon prenom c est quoi", "mon pseudo c est quoi", "tu connais mon nom", "tu connais mon prenom",
         "tu connais mon pseudo", "tu sais mon nom", "tu sais mon prenom", "tu m as oublie", "tu m as oubliee",
         "tu m as deja oublie", "tu m as deja oubliee", "tu m oublies", "do you remember me",
+        "je m appelle comment", "jm appelle comment", "mon nom c est comment", "mon prenom c est comment",
     };
 
     // The same, only asked: « tu me connais, je suis toujours en retard » says "you know me",
@@ -607,6 +652,8 @@ internal static partial class MessageCues
         "t es triste", "tu es triste", "t es pas triste", "t es jalouse", "t es jaloux", "tu es jalouse",
         "t es pas jalouse", "t es pas jaloux", "t es de mauvaise humeur", "t es blessee", "tu es blessee",
         "t es deg", "t es degoutee", "t es degoute",
+        "t es venere", "t es vener", "tu es venere", "t es en rogne", "tu es en rogne", "t es pas contente",
+        "tu es pas contente", "t es grognon", "t es de mauvais poil", "t es saoulee",
     };
     private static readonly HashSet<string> _upsetFollowers = new()
     {

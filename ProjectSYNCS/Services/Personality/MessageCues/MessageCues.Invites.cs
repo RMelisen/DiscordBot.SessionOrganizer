@@ -44,6 +44,7 @@ internal static partial class MessageCues
         "viens en vocal", "viens en voc", "viens dans le vocal", "viens dans le voc",
         "tu veux venir", "venir jouer", "tu veux jouer avec nous", "tu viens jouer", "tu viens avec nous",
         "viens je t attends", "viens on t attend", "viens manger",
+        "tu joues avec nous", "tu joues avec moi", "joue avec nous", "joue avec moi", "viens on joue",
     };
 
     // The phrases above that turn into an uninvitation when negated.

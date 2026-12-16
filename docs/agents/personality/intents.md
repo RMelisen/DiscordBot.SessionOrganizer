@@ -60,7 +60,9 @@ else tagged. « @Luca, discute avec Syncs quand tu peux » is said to Luca and g
 line. A tag inside an `Opinion` or `Ship` subject doesn't count: « Syncs, tu penses quoi de @Luca ? »
 asks her about Luca, and gets the verdict. A `Relay` opened or closed by her name is said to her
 whatever it tags (`ChatterService.TryHandleTalkedAboutAsync` reads it before `AddressesHer`). A mean message reads no intent on any path
-(a `Relay` excepted: the words are someone else's, and she refuses an insult herself). A reply that is only a Discord sticker has no
+(a `Relay` excepted: the words are someone else's, and she refuses an insult herself; and
+`ChatterService.IsMean` lets `Disbelief`, a `Down` said to nobody, `DoYouLoveMe` and `RateMe` through,
+`intents/conversation.md`). A reply that is only a Discord sticker has no
 text to read; it is answered as `LowEffort`, like an emote alone.
 
 ### Reading a message — every intent

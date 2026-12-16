@@ -21,16 +21,19 @@ internal static partial class MessageCues
         // Elongation is squashed so "nuuuul" still matches "nul", while the fact
         // that it *was* elongated survives as an emphasis signal below.
         var tokens = TokenizeOrdered(content).Select(Shorten).ToList();
+        var (youAreNice, youAreMean) = YouAreScore(tokens);
 
         var nice = ScoreWords(tokens, _niceCueSet)
                  + ScorePhrases(tokens, _nicePhrases)
                  + ScoreSymbols(content, _niceSymbols, NiceSymbolWeight)
                  + ScoreEmoteIds(content, _niceEmoteIds, NiceSymbolWeight)
-                 + PraiseOpenerScore(tokens);
+                 + PraiseOpenerScore(tokens)
+                 + youAreNice;
 
         var mean = ScoreWords(tokens, _meanCueSet)
                  + ScorePhrases(tokens, _meanPhrases)
-                 + ScoreSymbols(content, _meanSymbols, MeanSymbolWeight);
+                 + ScoreSymbols(content, _meanSymbols, MeanSymbolWeight)
+                 + youAreMean;
 
         var emphasis = Emphasis(content);
         if (nice > 0) nice += emphasis;
@@ -40,7 +43,8 @@ internal static partial class MessageCues
         // emotion the message carries. Callers that want the old "a mean word
         // cancels the greeting" behaviour check the emotion themselves.
         var greeting = ScoreWords(tokens, _greetingCueSet) > 0
-                       || content.Contains(GreetingEmoteId);
+                       || content.Contains(GreetingEmoteId)
+                       || IsShortGreeting(tokens);
 
         if (mean >= Threshold && mean >= nice) return new MessageMood(EmotionKind.Mean, greeting);
         if (nice >= Threshold) return new MessageMood(EmotionKind.Nice, greeting);
@@ -94,14 +98,14 @@ internal static partial class MessageCues
     {
         var from = Math.Max(0, i - NegationWindow);
         for (int j = from; j < i; j++)
-            if (IsNegator(tokens[j])) return true;
+            if (IsNegatorAt(tokens, j)) return true;
 
         if (!_verbCues.Contains(tokens[i]) && !_verbCues.Contains(Squash(tokens[i])))
             return false;
 
         var to = Math.Min(tokens.Count - 1, i + ForwardNegationWindow);
         for (int j = i + 1; j <= to; j++)
-            if (IsNegator(tokens[j])) return true;
+            if (IsNegatorAt(tokens, j)) return true;
 
         return false;
     }
@@ -112,18 +116,214 @@ internal static partial class MessageCues
     private static bool IsNegator(string token) =>
         _negators.Contains(token) || _negators.Contains(Squash(token));
 
+    // « la plus belle », « le plus fort », « en plus t'es nulle », « de plus en plus nul »: « plus »
+    // after an article or « en »/« de » is a superlative or an addition, not « ne… plus ». Without
+    // this, « tu es la plus belle » read as negated praise.
+    private static readonly HashSet<string> _plusNotNegatingAfter = new()
+    {
+        "au", "aux", "beaucoup", "bien", "de", "des", "du", "en", "encore", "l", "la", "le", "les",
+    };
+
+    private static bool IsNegatorAt(List<string> tokens, int j) =>
+        IsNegator(tokens[j])
+        && !(j > 0 && Squash(tokens[j]) == "plus" && _plusNotNegatingAfter.Contains(tokens[j - 1]));
+
+    // What cancels a phrase: a bare negator right before it — « pas trop bien », « pas bien joué »,
+    // « c'est pas n'importe quoi ». Not « non » (« non de rien » thanks) nor « sans » (« sans souci »
+    // is itself a phrase), and nothing after it: phrases are idiomatic enough to skip the rest.
+    private static readonly HashSet<string> _phraseNegators = new() { "jamais", "pas", "plus" };
+
+    // Each phrase scores once, when it occurs somewhere not cancelled. Matched on whole tokens, as
+    // written or with every repeat squashed on both sides, so "taaa gueule" lands on "ta gueule".
     private static double ScorePhrases(List<string> tokens, string[] phrases)
     {
         if (tokens.Count < 2) return 0;
+        return phrases.Count(p => HasUncancelledPhrase(tokens, p)) * PhraseWeight;
+    }
 
-        // Padded so a phrase can only match on whole-token boundaries. Compared
-        // twice: once as written, once with every repeat squashed on both sides, so
-        // "taaa gueule" still lands on "ta gueule".
-        var joined = " " + string.Join(' ', tokens) + " ";
-        var squashed = " " + string.Join(' ', tokens.Select(Squash)) + " ";
+    private static bool HasUncancelledPhrase(List<string> tokens, string phrase)
+    {
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            if (!PhraseStartsAt(tokens, i, phrase)) continue;
+            var cancelled = i > 0
+                            && (_phraseNegators.Contains(tokens[i - 1]) || _phraseNegators.Contains(Squash(tokens[i - 1])))
+                            && IsNegatorAt(tokens, i - 1);
+            if (!cancelled) return true;
+        }
 
-        return phrases.Count(p => joined.Contains(" " + p + " ")
-                                  || squashed.Contains(" " + Squash(p) + " ")) * PhraseWeight;
+        return false;
+    }
+
+    // ---- Said to the listener ---------------------------------------------------
+    // « t'es trop forte », « tu es la plus belle », « t'es une star », « t'es conne », « t'es une
+    // merde »: describing the listener, a weak adjective is no longer ambiguous (« forte » is not a
+    // boss, « conne » not a pity), and some nouns that are nothing alone become praise or an insult.
+    // A weak cue there counts in full (the missing StrongWeight − WeakWeight is added), a frame word
+    // counts StrongWeight, a strong cue already did. Once per side per message.
+
+    // What opens the description. « tes » is also the possessive (« tes réponses »), harmless: a noun
+    // that is no cue ends the run with nothing found.
+    private static readonly string[] _youAreLeads =
+    {
+        "t es", "tu es", "tes", "t etais", "tu etais", "vous etes", "c est toi", "t as l air", "tu as l air",
+        "je te trouve", "j te trouve", "jte trouve", "syncs est", "sync est",
+        "you are", "you re", "youre", "ur", "u r",
+    };
+
+    // What may sit between the lead and the word: intensifiers, determiners, the « bot » in « t'es mon
+    // bot préféré ». « plus » only as a superlative (IsNegatorAt): « t'es plus drôle » is negation.
+    private static readonly HashSet<string> _youAreFillers = new()
+    {
+        "a", "an", "absolument", "assez", "bien", "bot", "carrement", "completement", "deja", "fille", "franchement",
+        "grave", "gros", "grosse", "hyper", "ia", "juste", "l", "la", "le", "ma", "meme", "meuf", "mon", "petit",
+        "petite", "plus", "quand", "really", "robot", "sacre", "sacree", "sale", "si", "so", "such", "the", "tellement",
+        "totalement", "toujours", "tres", "trop", "ultra", "un", "une", "very", "vieille", "vieux", "vrai", "vraie",
+        "vraiment", "vrmt",
+    };
+    private const int MaxYouAreRun = 5;
+
+    // Nothing alone, praise said of her.
+    private static readonly HashSet<string> _youAreNiceWords = new()
+    {
+        "amour", "ange", "attachant", "attachante", "bijou", "boss", "canon", "chef", "cheffe", "crack", "creme",
+        "crush", "fraiche", "idole", "merveille", "modele", "prefere", "preferee", "soleil", "star",
+    };
+
+    // Nothing alone (or not mean alone), an insult said of her.
+    private static readonly HashSet<string> _youAreMeanWords = new()
+    {
+        "blague", "bug", "buse", "cauchemar", "catastrophe", "cinglee", "dechet", "derangee", "echec", "erreur",
+        "gamine", "homophobe", "honte", "lent", "lente", "moisi", "moisie", "peste", "pire", "plaie", "poubelle",
+        "quiche", "raciste", "sexiste", "sorciere", "tanche", "taree", "vipere",
+    };
+
+    // Cues that stay as they are said of her: her own state (« t'es contente ? » asks), astonishment
+    // (« t'es ouf ou quoi »), and the playful (« t'es chelou », « t'es zinzin »).
+    private static readonly HashSet<string> _youAreKeepAsIs = new()
+    {
+        "chelou", "content", "contente", "courage", "dingue", "fier", "fiere", "heureuse", "heureux", "ouah",
+        "ouf", "ravi", "ravie", "trash", "waw", "wow", "zinzin",
+    };
+
+    private static (double Nice, double Mean) YouAreScore(List<string> tokens)
+    {
+        double nice = 0, mean = 0;
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            var lead = _youAreLeads.FirstOrDefault(l => PhraseStartsAt(tokens, i, l));
+            if (lead is null) continue;
+
+            var (n, m) = ReadYouAreRun(tokens, i + lead.Split(' ').Length);
+            nice = Math.Max(nice, n);
+            mean = Math.Max(mean, m);
+        }
+
+        return (nice, mean);
+    }
+
+    // The last describing word of the run is the one that counts: « t'es super conne » is « conne ».
+    // Negated, it turns: « t'es pas drôle » is a dig, « t'es pas si nulle » a compliment, both in
+    // full since ScoreWords gave the negated word nothing.
+    private static (double Nice, double Mean) ReadYouAreRun(List<string> tokens, int start)
+    {
+        var last = -1;
+        var negated = false;
+        var byPlus = false;
+        for (var k = start; k < tokens.Count && k < start + MaxYouAreRun; k++)
+        {
+            if (IsNegatorAt(tokens, k))
+            {
+                if (last >= 0) break;
+                negated = true;
+                byPlus = Squash(tokens[k]) == "plus";
+                continue;
+            }
+
+            var w = tokens[k];
+            if (Matches(w, _youAreKeepAsIs)) return (0, 0);
+            if (IsDescribing(w))
+            {
+                last = k;
+                continue;
+            }
+
+            if (!Matches(w, _youAreFillers)) break;
+        }
+
+        if (last < 0) return (0, 0);
+
+        var word = tokens[last];
+        var praise = Matches(word, _youAreNiceWords) || (!Matches(word, _youAreMeanWords) && Matches(word, _niceCueSet));
+        // « t'es plus sympa que l'autre bot »: a comparison, not « ne… plus ». The word was negated in
+        // ScoreWords, so it counts in full here.
+        if (negated && byPlus && last + 1 < tokens.Count && tokens[last + 1] is "que" or "qu")
+            return praise ? (StrongWeight, 0) : (0, StrongWeight);
+        if (negated) return praise ? (0, StrongWeight) : (StrongWeight, 0);
+        if (IsNegated(tokens, last)) return (0, 0);
+
+        if (Matches(word, _youAreNiceWords)) return (StrongWeight, 0);
+        if (Matches(word, _youAreMeanWords)) return (0, StrongWeight);
+        if (!IsWeak(word)) return (0, 0);
+
+        const double upgrade = StrongWeight - WeakWeight;
+        return praise ? (upgrade, 0) : (0, upgrade);
+    }
+
+    private static bool IsDescribing(string w) =>
+        Matches(w, _niceCueSet) || Matches(w, _meanCueSet) || Matches(w, _youAreNiceWords) || Matches(w, _youAreMeanWords);
+
+    /// <summary>
+    /// Whether the whole message is one word of praise with nothing but an intensifier or her name
+    /// around it: « stylé », « trop stylé », « super syncs », « la classe », « pas mal ». Not a mood
+    /// (the bare word scores weak, so general chat's « stylé » under a screenshot stays neutral),
+    /// but said to her, under a line of hers that asked nothing, it praises that line.
+    /// </summary>
+    public static bool IsBarePraise(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content)) return false;
+
+        var tokens = TokenizeOrdered(content).Select(Shorten).ToList();
+        if (tokens.Count is 0 or > MaxBarePraiseTokens) return false;
+
+        var joined = string.Join(' ', tokens);
+        if (_barePraisePhrases.Contains(joined) || _barePraisePhrases.Contains(Squash(joined))) return true;
+
+        var praise = tokens.Count(t => Matches(t, _barePraiseWords));
+        return praise == 1
+               && tokens.All(t => Matches(t, _barePraiseWords) || Matches(t, _praiseOpenerLead) || Matches(t, _barePraiseFillers));
+    }
+
+    // « ok cool », « ah c'est stylé », « ça c'est top ».
+    private static readonly HashSet<string> _barePraiseFillers = new() { "c", "ca", "carrement", "est", "franchement", "ok", "okay", "oui", "ouais" };
+
+    private const int MaxBarePraiseTokens = 4;
+    private static readonly HashSet<string> _barePraiseWords = new()
+    {
+        "badass", "beau", "belle", "classe", "clean", "cool", "impressionnant", "impressionnante", "insane", "joli",
+        "jolie", "nice", "ouah", "propre", "solide", "style", "stylee", "super", "top", "waouh", "waw", "whoa", "woah",
+        "wouah", "wow",
+    };
+    private static readonly HashSet<string> _barePraisePhrases = new()
+    {
+        "la classe", "quelle classe", "pas mal", "trop la classe", "grave la classe", "pas mal du tout",
+        "pas mal syncs", "la classe syncs",
+    };
+
+    // « wesh », « wsh syncs », « revoilà »: greetings only as the whole message, give or take a name.
+    // Not inside a sentence or before « alors » (« wesh alors », « wsh t'es sérieux ») where they are
+    // an interjection.
+    private static readonly HashSet<string> _shortGreetingCues = new() { "revoila", "wech", "wesh", "wsh" };
+    private static readonly HashSet<string> _notShortGreetingAfter = new() { "alors", "quoi", "serieux", "frere", "frero" };
+    private const int MaxShortGreetingTokens = 3;
+
+    private static bool IsShortGreeting(List<string> tokens)
+    {
+        // « me revoilà », « nous revoilà ».
+        var from = tokens.Count > 1 && tokens[0] is "me" or "nous" ? 1 : 0;
+        return tokens.Count - from is > 0 and <= MaxShortGreetingTokens
+               && Matches(tokens[from], _shortGreetingCues)
+               && !tokens.Skip(from + 1).Any(t => Matches(t, _notShortGreetingAfter));
     }
 
     // Distinct symbols present, capped at two so a wall of hearts doesn't

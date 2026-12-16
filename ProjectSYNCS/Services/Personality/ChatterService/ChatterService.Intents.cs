@@ -196,11 +196,13 @@ internal sealed partial class ChatterService
     // at the day, not at her, while « j'en ai marre de toi » stays an insult.
     // A relay is never mean in itself: the words are someone else's, and TryRelay refuses to carry an
     // insult rather than roasting the one who asked.
+    // Asking whether she hates them, or whether they are ugly, is a worry, not an insult: « tu me
+    // hais ? », « je suis moche ? » get their intent's answer, not a roast.
     private static bool IsMean(MessageMood mood, string content)
     {
         if (mood.Emotion != EmotionKind.Mean) return false;
         var intent = MessageCues.ReadIntent(content);
-        return intent is not (ChatIntent.Disbelief or ChatIntent.Relay)
+        return intent is not (ChatIntent.Disbelief or ChatIntent.Relay or ChatIntent.DoYouLoveMe or ChatIntent.RateMe)
                && !(intent == ChatIntent.Down && !MessageCues.SpeaksToSomeone(content));
     }
 

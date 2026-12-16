@@ -10,12 +10,17 @@ first. Greetings and goodbyes, and the readings that catch what nothing more pre
   `IsClosingAsk`: « ça va être long ? », « comment tu vas faire ? », « ça va ce soir ? » and
   « ça va pour demain ? » (does a plan work) are about something else. « cv », « tranquille »,
   « bien », « forme » count only opening a reply of three words at most, followers only after them
-  (« tranquille et toi ? »; « on fait une partie tranquille ? » is about the game).
+  (« tranquille et toi ? »; « on fait une partie tranquille ? » is about the game). A hello opening the
+  message is skipped first (`SkipHello`: « slt cv ? », « wesh bien ? »), and once greeted a short one
+  needs no `?` (« wsh cv », « salut ça va »; not « salut ça va bien merci »), nor one ending « ou
+  quoi » (« ça va ou quoi »).
 - **Farewells are short** (8 tokens at most), and « à plus » / « à toute » / « à tte » count only
   opening or closing the message, never after « y », « en », « il »… (« y en a plus », « il a toute
   la nuit »). « a+ » and « @+ » are read as « à plus » before tokenizing. `_closingGoodbyePhrases`
   count only closing the message: « bon, j'y vais » leaves, « j'y vais aussi samedi » doesn't, and
-  « allez salut » leaves while « salut » alone is a hello. No « je te laisse » (« je te laisse gagner »).
+  « allez salut » leaves while « salut » alone is a hello. « je te laisse », « je dois partir », « il faut
+  que je parte » close only (« je te laisse gagner », « il faut que je parte à 22h »). « nuit » alone is
+  goodnight.
   Going to sleep (`_sleepPhrases`: « je vais dormir », « dodo »…) closes the message or a sentence
   (`SentenceBreaks`), or comes before `_sleepFollowers`: « je vais dormir, à demain » goes to bed,
   « je vais dormir chez Luca demain » and « je m'endors devant le film » don't. Wishing it
@@ -50,7 +55,8 @@ first. Greetings and goodbyes, and the readings that catch what nothing more pre
   so « bah » stays `LowEffort`), « hoho », 😂🤣😆😹💀😄😁🤭, the `GigaLaugh` emote (by id), or a phrase saying she was funny
   (« t'es trop drôle », « je suis pliée »), which that pool answers better than a plain compliment.
   No bare « je pleure »: it cries as often as it laughs.
-- `Question` is a `?` with two words or more, or an unmarked question of three words or more opening
+- `Question` is a `?` with two words or more (or one that is no low-effort word: « pourquoi ? »,
+  « vraiment ? »; « ok ? » stays `LowEffort`), or an unmarked question of three words or more opening
   on « pourquoi », « comment », « combien », « qui », « où », « est-ce », « c'est quand », « quelle
   heure », « tu sais si »… (`_questionOpenerPhrases`) — never a bare « quel » (« quel plaisir »), a bare
   « quand » (« quand tu veux ») or « ou alors » / « ou bien ».
@@ -69,7 +75,9 @@ first. Greetings and goodbyes, and the readings that catch what nothing more pre
   `listening.md`, *Under her cards*). She is interested half the time (`IntentLines[Sharing]`) and « euh… ok ? » the other
   half (`SharingShrugLines`, `SharingInterestChance`); Papa always gets interest. Not read on her name.
 - `LowEffort` is no letters at all (emotes, « ? », « ... ») or up to three words all from a short list
-  (« ok », « ah bon », « bah oui », « d'accord »). It is not read on mentions: a bare tag is
-  `Interrogations`' job.
+  (« ok », « ah bon », « bah oui », « d'accord »), or the whole message an acknowledgement past an « ah »
+  or an « ok » (`_lowEffortPhrases`: « vu », « noté », « je vois », « tant pis », « c'est ouf »). Not
+  an agreement (« ça marche », « comme tu veux »: that answers what she proposed) nor praise (« cool »:
+  `IsBarePraise`, `cues.md`). It is not read on mentions: a bare tag is `Interrogations`' job.
 - **« ça va ? » quotes her real temperature** half the time on the Pi (`HowAreYouTempLines`, `{2}` =
   `PiHealth.Celsius`), only below `PiHealth.HotMilli`: those lines call the number fine.

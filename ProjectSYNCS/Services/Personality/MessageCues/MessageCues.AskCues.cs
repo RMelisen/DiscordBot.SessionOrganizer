@@ -23,7 +23,10 @@ internal static partial class MessageCues
         "sais pas comment t utiliser", "sais pas comment on t utilise", "sais pas comment je t utilise",
         "help", "aide moi", "aidez moi", "a l aide", "j ai besoin d aide", "besoin d aide", "tu peux m aider",
         "tu pourrais m aider",
+        "comment tu marches", "comment tu fonctionnes",
     };
+    // Only as the whole message: « merci pour ton aide » thanks, « au secours ce lag » despairs.
+    private static readonly HashSet<string> _helpAlone = new() { "aide", "sos", "au secours", "aide stp", "aide svp", "aide moi stp" };
     // Only closing the message: « je suis perdu dans le donjon » is the game, « comment on fait pour
     // battre ce boss » and « je comprends rien à ce boss » ask about it.
     // In a short message only: « … qu'il m'a dit, je comprends rien » is about someone else.
@@ -60,6 +63,7 @@ internal static partial class MessageCues
         "je sais pas quoi faire", "jsp quoi faire", "j sais pas quoi faire",
         "c est mort ici", "c est calme ici", "personne joue",
         "i m bored", "im bored", "so bored", "boring", "ennui", "l ennui",
+        "en train de m ennuyer", "occupe moi", "divertis moi", "distrais moi", "amuse moi",
     };
     private static readonly HashSet<string> _missingWords = new() { "de", "d", "du", "des" };
 
@@ -97,6 +101,7 @@ internal static partial class MessageCues
         "abattu", "abattue", "demoralise", "demoralisee", "desespere", "desesperee", "malheureux", "malheureuse",
         "seul", "seule", "stresse", "stressee", "angoisse", "angoissee", "anxieux", "anxieuse", "vide", "nul", "nulle",
         "blase", "blasee", "bout", "plat", "mal",
+        "epuise", "epuisee", "depressif", "depressive", "malade",
     };
     // Anywhere in the message; a negator before cancels (« j'ai jamais le cafard »).
     private static readonly string[] _downPhrases =
@@ -106,6 +111,11 @@ internal static partial class MessageCues
         "jen ai marre", "j en ai ras le bol", "ras le bol", "rien ne va", "plus rien ne va", "tout va mal", "ma vie est nulle",
         "envie de pleurer", "je deprime", "je vais mal", "j ai le seum", "jai le seum",
         "personne m aime", "i m sad", "im sad", "i feel bad",
+        // Added after the December 2026 probe. The wish to die gets her gentle lines, not « euh… ok ? »;
+        // laughing (« j'ai envie de mourir 😂 ») never reaches here (IsDown).
+        "au fond du trou", "gros seum", "la vie est nulle", "la vie est dure", "ma vie est dure", "moral a zero",
+        "le moral a zero", "je suis une merde", "envie de mourir", "envie de disparaitre", "je veux mourir",
+        "je veux disparaitre",
     };
     // About their day, not a question: « sale journée » closes nothing, but « t'as passé une sale
     // journée ? » asks her.
@@ -123,7 +133,18 @@ internal static partial class MessageCues
         "ca va pas", "ca va pas fort", "ca va pas trop", "ca va pas du tout", "sa va pas", "pas la forme",
         "pas trop la forme", "je craque", "je vais craquer", "je suis a bout", "je suis au bout",
         "ca va pas en ce moment", "ca va pas fort en ce moment", "ca va pas trop en ce moment", "pas la forme en ce moment",
+        // Closing only: « je suis pas bien placé » is not about the mood.
+        "je suis pas bien", "jsuis pas bien", "chui pas bien", "je vais pas bien", "je me sens pas bien",
+        "jme sens pas bien", "je suis pas tres bien", "je vais pas tres bien", "je vais pas trop bien",
+        "je me sens pas tres bien", "ca va mal",
     };
+    // The whole message, past a « bof » or a « bah »: the answer to her « et toi, ça va ? ». Not « pas
+    // ouf » or « pas top », which also judge one of her lines.
+    private static readonly HashSet<string> _downAnswers = new()
+    {
+        "pas bien", "pas trop bien", "pas tres bien", "tres mal", "pas la joie",
+    };
+    private static readonly HashSet<string> _downAnswerFillers = new() { "bof", "bah", "ben", "euh", "mouais" };
     // No « ce », « la », « en », « du »: « ça va pas ce soir », « … la tête », « … du tout ce patch ».
     private static readonly HashSet<string> _downFollowers = new()
     {
@@ -159,6 +180,8 @@ internal static partial class MessageCues
         "raconter une blague", "raconter des blagues", "me faire rire", "nous faire rire",
         "fais moi rire", "fais nous rire", "fait moi rire", "dis un truc drole", "dis moi un truc drole",
         "dis quelque chose de drole", "raconte un truc drole", "tell me a joke", "say something funny",
+        "sors une blague", "sors nous une blague", "sors moi une blague", "balance une blague", "balance nous une blague",
+        "balance moi une blague", "envoie une blague", "envoie nous une blague", "envoie moi une blague",
     };
     // « une blague ? », « une blague stp »: the whole message.
     private static readonly HashSet<string> _jokeAlone = new() { "une blague", "blague", "une blague stp", "une blague svp" };
@@ -224,6 +247,7 @@ internal static partial class MessageCues
         "laisse nous tranquille", "laisse moi tranquille", "fiche nous la paix", "fous nous la paix", "laisse nous parler",
         "on t a rien demande", "personne t a demande", "personne t a sonnee", "on t a pas sonnee", "shut up",
         "mets toi en sourdine", "mode silencieux", "baisse d un ton", "ferme ta bouche", "arrete de causer",
+        "fous moi la paix", "fiche moi la paix", "laisse moi en paix", "lache moi la grappe", "va t en", "vas t en",
         "arrete de jacasser", "arrete de bavarder", "mute toi", "mets la en veilleuse", "mets la sourdine",
         "un peu de silence", "moins de bruit", "personne t a sonne", "on t a pas sonne",
     };
@@ -242,7 +266,8 @@ internal static partial class MessageCues
     // Compared squashed, both sides: « chuuut » is « chut », « shhh » is « sh », « laisse » is « laise ».
     private static readonly HashSet<string> _shutUpAlone = SquashAll(
         "chut", "silence", "la ferme", "ferme la", "ferme", "stop", "chut chut", "sh", "silence radio", "boucle la",
-        "la boucle", "laisse nous", "laisse moi", "stfu");
+        "la boucle", "laisse nous", "laisse moi", "stfu", "arrete", "arretes", "arrete ca", "arrete toi", "lache moi",
+        "calme toi");
     private static readonly HashSet<string> _shutUpFillers = new()
     {
         "syncs", "sync", "stp", "svp", "toi", "un", "peu", "maintenant", "la", "deja", "bon", "allez", "oh", "eh", "mais",
@@ -273,6 +298,8 @@ internal static partial class MessageCues
         "mele toi de tes affaires", "mele toi de tes oignons", "occupe toi de tes affaires", "occupe toi de tes oignons",
         "de quoi je me mele", "de quoi tu te meles", "t es pas concernee", "tu es pas concernee", "t es pas concerne",
         "tu n es pas concernee",
+        "personne t a parle", "personne ne t a parle", "personne te parle", "personne ne te parle",
+        "reste en dehors de ca", "reste en dehors de tout ca",
     };
     // Only closing the message: « ça te regarde pas », but not « ça te regarde pas trop, ce jeu ? ».
     private static readonly string[] _notConcernedClosing =
@@ -403,7 +430,7 @@ internal static partial class MessageCues
         "je te remercie", "jte remercie", "je vous remercie", "cimer", "thanks", "thank you", "thank u", "tysm",
         "c est gentil", "c est trop gentil",
     };
-    private static readonly string[] _thanksShortWords = { "ty", "thx", "mrc", "mci", "merki" };
+    private static readonly string[] _thanksShortWords = { "ty", "thx", "mrc", "mci", "merki", "mrci" };
 
     // Not buying what she said: « fais genre », « mon œil », « avoue ». Teasing more than
     // contradicting, so it gets its own pool — typically after one of her denials. In a reply of
@@ -487,6 +514,8 @@ internal static partial class MessageCues
     private static readonly string[] _laughterPhrases =
     {
         "mort de rire", "morte de rire", "je suis mort", "je suis morte", "jsuis mort", "jsuis morte", "je meurs",
+        "j suis mort", "j suis morte", "chui mort", "chui morte", "chuis mort", "chuis morte", "pete de rire",
+        "petee de rire", "explose de rire", "explosee de rire",
         "je suis plie", "je suis pliee", "jsuis plie", "jsuis pliee", "plie de rire", "pliee de rire",
         "je pleure de rire", "j en pleure", "tu me tues", "tu m as tue", "ca m a tue",
         "trop drole", "t es drole", "t es trop drole", "c est drole", "tu es drole", "trop marrant",

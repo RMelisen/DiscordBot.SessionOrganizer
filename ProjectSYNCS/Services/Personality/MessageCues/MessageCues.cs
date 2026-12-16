@@ -258,13 +258,17 @@ internal static partial class MessageCues
         "talentueuse", "talentueux", "thanks", "thx", "top", "tresor", "trognon", "tuerie", "ty",
         "utile",
         "waw", "wonderful", "wow", "wp",
+
+        // Added after the December 2026 probe. « badass », « impressionnant » and « smart » are weak
+        // (a boss, a build), and count in full said to the listener (YouAreScore): « t'es trop smart ».
+        "badass", "impressionnant", "impressionnante", "kawaii", "masterclass", "mimi", "smart",
     };
 
     // Emoji/symbol cues for a kind message.
     private static readonly string[] _niceSymbols =
     {
         "❤", "♡", "🥰", "😍", "💖", "😊", "💕", "💗", "💞", "💘", "💝",
-        "🫶", "🫂", "😘", "🥹", "😻", "😽", "🤗", "🥳",
+        "🫶", "🫂", "😘", "🥹", "😻", "😽", "🤗", "🥳", "<3",
     };
 
     // Emoji/symbol cues for a hostile message. All weak: every one of these gets
@@ -320,6 +324,15 @@ internal static partial class MessageCues
         "useless",
         "vantard", "vantarde", "vilain", "vilaine",
         "zero", "zinzin",
+
+        // The crude ones the notes always listed and the code never had, plus slang the December 2026
+        // probe met. The « con » family, « gênant », « honteux » and « méchant » are weak (« c'est
+        // con », « c'est gênant », « méchant boss ») and count in full said to the listener
+        // (YouAreScore): « t'es conne ».
+        "cheum", "con", "conne", "connes", "connard", "connarde", "connards", "connasse", "connasses", "cons",
+        "encule", "enculee", "enculees", "encules", "fdp", "genant", "genante", "guez", "honteuse", "honteux", "immature",
+        "mechant", "mechante", "nase", "nases", "ntm", "pute", "putes", "salope", "salopes", "tg",
+        "dumb", "stupid",
     };
 
     // Cues that carry WeakWeight instead of StrongWeight, because they are at
@@ -368,21 +381,22 @@ internal static partial class MessageCues
         // Added with the vocabulary expansion. "c'est lourd" is a weight, and "clean",
         // "efficace", "malin" and "utile" describe a build or a route as often as they
         // compliment a person.
-        //
-        // The "con" family is deliberately absent from both this set and _meanCues:
-        // listing it here alone weakened nothing, since a weak cue only lowers the
-        // weight of a cue that exists. Re-adding it means adding it to _meanCues in the
-        // same edit — the harness fails otherwise, which is how the dead entries were
-        // found.
         "lourd", "lourde", "clean", "efficace", "malin", "maligne", "utile",
+
+        // Added after the December 2026 probe, each in its cue list too (a weak cue only
+        // lowers the weight of a cue that exists). « c'est con » is a pity, « c'est un peu
+        // pute » an unfair boss, « méchant boss » a hard one; « t'es conne » is the insult,
+        // which YouAreScore counts in full.
+        "con", "conne", "connes", "cons", "genant", "genante", "honteuse", "honteux", "mechant", "mechante", "pute", "putes",
+        "badass", "impressionnant", "impressionnante", "smart",
     };
 
     // Multi-word cues, written as normalised tokens joined by single spaces —
     // apostrophes tokenize to separators, so "va t'faire" is "va t faire".
     // Every phrase here is one no *strong* single cue already covers, which is the
     // whole reason it needs a phrase: a HashSet of single words can never see it.
-    // Phrases skip negation handling; they are idiomatic enough that a preceding
-    // "pas" almost never reverses them.
+    // A bare negator right before a phrase cancels it (« pas trop bien », « c'est pas
+    // n'importe quoi »: ScorePhrases); nothing else does, they are idiomatic enough.
     //
     // Note there is deliberately no "ferme la" / "la ferme" here. Both collide with
     // ordinary sentences ("ferme la porte", "à la ferme"), and "ta gueule" already
@@ -390,14 +404,25 @@ internal static partial class MessageCues
     private static readonly string[] _meanPhrases =
     {
         "aucun interet",
+        "bot de merde",
         "casse toi", "claque au sol",
-        "n importe quoi",
+        "espece de con", "espece de conne",
+        "faire la maligne", "faire ta maligne", "fais la maligne", "fais pas la maligne", "fais pas ta maligne", "fais ta maligne",
+        "fils de pute", "fuck off", "fuck you",
+        "gros con", "grosse conne",
+        "ia de merde",
+        "n importe quoi", "nique ta mere", "nique ta race", "nique toi",
         "on s en fout",
-        "pauvre type",
+        "pauvre con", "pauvre conne", "pauvre type", "personne ne t aime", "personne t aime",
+        "qi d huitre", "qi de bulot", "qi de moule", "qi de poisson",
         "rien a foutre",
-        "sale type", "sers a rien",
-        "tu fais pitie", "tu me gonfles", "tu me soules",
-        "va chier", "va crever", "va t faire", "va te faire",
+        "sale bot", "sale con", "sale conne", "sale ia", "sale type", "sers a rien", "sers strictement a rien", "sers vraiment a rien",
+        "ta gueule", "te la pete", "te la peter", "te la petes",
+        "tu fais pitie", "tu m agace", "tu m agaces", "tu m enerve", "tu m enerves", "tu m insupportes", "tu me casse les",
+        "tu me casses les", "tu me fais chier", "tu me fatigues", "tu me gave", "tu me gaves", "tu me gonfles",
+        "tu me les brises", "tu me saoule", "tu me saoules", "tu me soule", "tu me soules", "tu pues",
+        "va chier", "va crever", "va mourir", "va t faire", "va te faire", "vos gueules",
+        "you suck",
     };
 
     private static readonly string[] _nicePhrases =
@@ -417,6 +442,13 @@ internal static partial class MessageCues
         "pas de souci",
         "sans souci",
         "tant mieux", "tiens bon", "trop bien", "trop cool", "trop fort", "tu gere", "tu geres",
+        // Added after the December 2026 probe: praise that is a verb or a pride, said to her. The pride
+        // only with its speaker or an intensifier: « t'es fière de toi ? » is sarcasm.
+        "es au top", "c est au top", "c etait au top", "best bot", "bot prefere", "fan de toi", "ma preferee", "mon prefere", "proud of you", "rayon de soleil",
+        "chui fier de toi", "chui fiere de toi", "jsuis fier de toi", "jsuis fiere de toi", "suis fier de toi",
+        "suis fiere de toi", "si fier de toi", "si fiere de toi", "tellement fier de toi", "tellement fiere de toi",
+        "trop fier de toi", "trop fiere de toi",
+        "t as assure", "t as gere", "tu as assure", "tu as gere", "tu assures", "tu dechires", "tu me fais rire",
     };
 
     // Weak nice adjectives that are praise when they open the message right before a

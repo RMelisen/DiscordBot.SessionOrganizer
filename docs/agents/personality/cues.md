@@ -21,18 +21,41 @@ scored over the whole message.
 4. **Every cue must survive `TokenizeOrdered` unchanged** or it is unreachable (`"3.0"` tokenizes
    to `["3","0"]`). Cues are stored lowercase and accent-stripped. Mood-carrying custom emotes are
    matched by **id** (`_niceEmoteIds`, `GreetingEmoteId`), never by name.
+5. **Said to the listener, a word counts in full** (`YouAreScore`, `MessageCues.Mood.cs`). After a
+   lead (« t'es », « tu es », « je te trouve », « c'est toi », « you are »…) and up to five
+   `_youAreFillers` (« trop », « la », « mon », « bot »…), the last describing word of the run is a
+   strong cue: a weak one is topped up (« t'es trop forte », « t'es conne »), `_youAreNiceWords` /
+   `_youAreMeanWords` count only there (« t'es une star », « t'es une poubelle », « t'es la pire »),
+   a negated compliment is a dig and a negated insult a compliment (« t'es pas drôle », « t'es pas si
+   nulle »), and « plus … que » compares (« t'es bien plus sympa que l'autre bot »). Her own state,
+   astonishment and the playful stay as scored (`_youAreKeepAsIs`: « t'es contente ? », « t'es ouf »,
+   « t'es chelou »). One count per side per message.
+6. **« plus » is no negator after an article, « en », « de », « bien », « encore », « beaucoup »**
+   (« la plus belle », « en plus t'es nulle », « de plus en plus nul »). A bare `pas` / `plus` /
+   `jamais` right before a **phrase** cancels it (« pas trop bien », « pas bien joué »); nothing else
+   does.
+7. **« wesh », « wsh », « revoilà » greet only as the whole message** (`IsShortGreeting`: three words
+   at most, « wsh syncs », « me revoilà »), never before « alors », « quoi », « sérieux » (« wesh
+   alors » is an interjection).
+8. **`IsBarePraise` is not a mood**: one praise word as the whole message (« stylé », « trop cool »,
+   « la classe », « pas mal », « ok cool ») stays `None` for reactions and `/shame`, but said to her
+   each path takes it as kind (below).
 
 `IsMistakenIdentity` is an identity check, not a mood, and stays a plain `bool`.
 
 ### Vocabulary rules
 
-- **Crude insults are in the pools** (`connard`, `salope`, `enfoiré`, `ordure`, `pute`,
-  `menteur`, `ta gueule`, `vos gueules`, `pauvre type`, `nique ta mere`). The harness pins that
-  they **fire** — they're the most common French insults and missing them was the larger error.
+- **Crude insults are in the pools** (`connard`, `connasse`, `salope`, `enfoiré`, `ordure`, `fdp`,
+  `tg`, `menteur`, and the phrases `ta gueule`, `vos gueules`, `pauvre type`, `nique ta mere`, `fils
+  de pute`, `bot de merde`). Checks section 79 pins that they **fire** — they're the most common
+  French insults and missing them was the larger error (until December 2026 half of them were only
+  in this note).
 - **Expand the mean side with phrases, not bare words.** A phrase scores 1.2 and is nearly always
   person-directed; a bare word misfires on game content, and since untargeted hostility scores on
   `/shame`, every bare cue is also a false positive there. `con`, `cons`, `conne`, `lourd`,
-  `lourde` are **weak**; `putain` is in no pool (punctuation, not an insult).
+  `lourde`, `pute` (« c'est un peu pute ce boss »), `mechant`, `genant`, `honteux` are **weak**;
+  `lent`, `pire`, `grosse` are in no pool (« connexion lente », « le pire c'est que »), only said to
+  her (`_youAreMeanWords`); `putain` is in no pool (punctuation, not an insult).
 - Nice side: `clean`, `efficace`, `malin`, `utile` are weak (they describe builds and routes).
 - **Short warm replies are nice; short agreements are not.** `avec plaisir`, `de rien`, `pas de
   souci`, `tant mieux`, `trop cool`, `bien dit`, `bonne idee`, `beau travail`, `bon courage`,
@@ -64,15 +87,18 @@ Everything aimed at her returns before the two ambient branches are reached.
 
 **Inside the reply path** (`HandleReplyToBotAsync`), first match wins: Inabot → shutdown threat →
 **hush gate** (`ChatHush`, see `ShutUp`) → **under her cards** (`CardReplyService`) → breakdown roll → **streak gate** (the sulk, the nudge, the ending; `listening.md`) → Papa mean (`OwnerMeanReplies`) → **specific intent** → Papa's
-pet name → **reply context** → nice → greeting → **question / low effort** → **open answer** → reference roll → Tata warmth → fallback
+pet name → **reply context** → nice → greeting → **question / low effort** → **open answer** → bare praise (`NiceReplies`) → reference roll → Tata warmth → fallback
 (`OwnerComebacks` for Papa; otherwise a fact line, or `Comebacks`). A mean reply
 from anyone else skips intents and context and is roasted, as it always was. **The mention path**
-runs the same streak gate, then specific intent → greeting → Tata warmth → question → her tag used as her
+runs the same streak gate, then specific intent → **mean, roasted** like a reply (`Comebacks`) → greeting →
+Tata warmth → question → **kind** (`Nice` or bare praise: `NiceReplies`) → her tag used as her
 name (talked about, `people.md`) → fallback (`Interrogations`, or a fact line), with a command written as a
 message read first of all, below the threat and the rescue; Papa's mentions try his intent twin, then his pet
 name, before `OwnerGreetings`. **The talked-about path** answers a specific intent too (« syncs, ça va ? »
 addresses her), before the greeting, and a question put to her by name after it (`AsksHerByName`,
-`intents.md`). Answering the content outranks Tata's warmth roll.
+`intents.md`), then a compliment said to her by name (`AddressesHer`, `Nice` or bare praise:
+`NiceReplies`; « j'ai adoré la session, syncs était là » is not to her). Answering the content outranks
+Tata's warmth roll.
 
 **Secret member badges ride on her answers** (see `xp.md`): `tron`, `quoicoubeh`, `hush` and the
 shutdown threat award only once the reply is actually sent (`ReplyWithTypingAsync` non-null), and a

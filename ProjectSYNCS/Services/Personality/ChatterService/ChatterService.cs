@@ -325,6 +325,13 @@ internal sealed partial class ChatterService
             what = "named question";
             pick = IntentPick.Of(BotResponses.IntentLines[ChatIntent.Question], AnswerKinds.Intent(ChatIntent.Question));
         }
+        // « syncs t'es trop forte », « stylé syncs »: a compliment said to her by name, thanked as a reply's
+        // is. Said to her only: « j'ai adoré la session, syncs était là » is about the session.
+        else if (addressed && (mood.Emotion == EmotionKind.Nice || MessageCues.IsBarePraise(content)))
+        {
+            what = "named compliment";
+            pick = IntentPick.Of(BotResponses.NiceReplies, AnswerKinds.Nice);
+        }
         else
         {
             what = "talked-about line";
@@ -546,17 +553,19 @@ internal sealed partial class ChatterService
         }
 
         // What the mention says comes first: a specific intent, then a greeting (greeted back, a
-        // second entry point beside replying), Tata's warmth, a real question. A mean reading
-        // cancels all of them. Otherwise the bot just answers with a confused one-liner — no
-        // low-effort reading here: a bare tag *is* her « tagged for nothing » pool.
+        // second entry point beside replying), Tata's warmth, a real question, a kind word. A mean
+        // reading cancels all of them and is roasted, as a reply's is. Otherwise the bot just answers
+        // with a confused one-liner — no low-effort reading here: a bare tag *is* her « tagged for
+        // nothing » pool.
         var mood = MessageCues.Analyze(content);
         var mean = IsMean(mood, content);
+        var kind = !mean && (mood.Emotion == EmotionKind.Nice || MessageCues.IsBarePraise(content));
         var chouchou = !mean && await IsChouchouAsync(message);
         var intent = mean ? ChatIntent.None : MessageCues.ReadIntent(content);
 
         // Only an insult or a message with nothing in it wears her patience (ConversationStreak.Wears).
         if (await StreakGateAsync(message, ChatPath.Mention, name, weekday,
-                ConversationStreak.Wears(mean, intent, answeredAnyway: mood.IsGreeting)))
+                ConversationStreak.Wears(mean, intent, answeredAnyway: mood.IsGreeting || kind)))
             return;
 
         IntentPick pick;
@@ -566,7 +575,15 @@ internal sealed partial class ChatterService
             if (TryAnswerFromRecords(intent, message, ChatPath.Mention, intentPick, name, weekday)) return;
             (pick, what) = (intentPick, $"mention intent ({intent})");
         }
-        else if (mood.IsGreeting && !mean)
+        else if (mean)
+        {
+            // « @SYNCS t'es nulle »: roasted like a reply, not « tagged for nothing ».
+            _logger.LogInformation("{Name} mentioned the bot, meanly.", name);
+            await SendFallbackAsync(message, ChatPath.Mention, AnswerKinds.Comeback, RoastPoolFor(message), name, weekday,
+                "mention roast");
+            return;
+        }
+        else if (mood.IsGreeting)
             pick = await GreetingPickAsync(message, isOwner: false);
         else if (RollTataWarmth(message.Author.Id, mood))
             // Family doesn't get « tagged for nothing » for tagging her. TataGreetings, not
@@ -581,9 +598,12 @@ internal sealed partial class ChatterService
         else if (intent == ChatIntent.Question)
             (pick, what) = (IntentPick.Of(BotResponses.IntentLines[ChatIntent.Question], AnswerKinds.Intent(ChatIntent.Question)),
                 "mention question");
+        // « @SYNCS t'es trop forte », « stylé @SYNCS »: a compliment, thanked as a reply's is.
+        else if (kind)
+            (pick, what) = (IntentPick.Of(BotResponses.NiceReplies, AnswerKinds.Nice), "mention compliment");
         // The tag used as her name, mid-sentence (« ni à @SYNCS », « @SYNCS a refusé… »): talked about, not
         // called. What is said about her, or her puzzled line; never the backbite, the tag is to her face.
-        else if (!mean && MessageCues.TagAsName(content, _client.CurrentUser.Id) is var asName
+        else if (MessageCues.TagAsName(content, _client.CurrentUser.Id) is var asName
                  && !MessageCues.AddressesHer(asName, _client.CurrentUser.Id))
             (pick, what) = (NameTalkPick(MessageCues.ReadNameTalk(asName), isOwner: false)
                             ?? IntentPick.Of(BotResponses.TalkedAboutLines, AnswerKinds.TalkedAbout), "tag as her name");
@@ -681,7 +701,8 @@ internal sealed partial class ChatterService
 
         // Five insults or empty replies and she ends it; while ended, only a reaction. Never Papa. What
         // she has something to say to costs nothing (ConversationStreak.Wears).
-        var answeredAnyway = nice || greeting || context is not null
+        var barePraise = !mean && intent == ChatIntent.None && MessageCues.IsBarePraise(content);
+        var answeredAnyway = nice || greeting || barePraise || context is not null
                              || (AskedSomething(message.ReferencedMessage) && MessageCues.ReadShortAnswer(content) is not null);
         if (await StreakGateAsync(message, ChatPath.Reply, name, weekday, ConversationStreak.Wears(mean, intent, answeredAnyway)))
             return;
@@ -761,6 +782,12 @@ internal sealed partial class ChatterService
             (pick, what) = (new IntentPick(BotResponses.OpenAnswerLines, Discord.Format.Sanitize(said), string.Empty,
                 QuotedMentions, AnswerKinds.OpenAnswer), "answer to her question");
         }
+        else if (barePraise)
+        {
+            // « stylé », « trop cool », « pas mal » under a line of hers that asked nothing: praise for
+            // that line (under a question it was the answer, just above), not a reason to roast.
+            (pick, what) = (IntentPick.Of(BotResponses.NiceReplies, AnswerKinds.Nice), "bare praise");
+        }
         else if (!mean && LateReplyPick(message, isOwner) is { } latePick)
         {
             // Answering something she said hours or days ago: now and then she notices, instead of
@@ -788,11 +815,7 @@ internal sealed partial class ChatterService
         }
         else
         {
-            var pool = BotResponses.Comebacks;
-            // Fold in this person's custom lines twice, so each has double weight.
-            if (BotResponses.PersonalComebacksFor(message.Author.Id, GuildIdOf(message)) is { } personal)
-                pool = pool.Concat(personal).Concat(personal).ToArray();
-            await SendFallbackAsync(message, ChatPath.Reply, AnswerKinds.Comeback, pool, name, weekday, what);
+            await SendFallbackAsync(message, ChatPath.Reply, AnswerKinds.Comeback, RoastPoolFor(message), name, weekday, what);
             return;
         }
 
@@ -891,6 +914,15 @@ internal sealed partial class ChatterService
     // insult from Tata bounces back like anyone else's — and her PersonalComebacks
     // lines are still folded into that roast pool. Unlike Papa, who is exempt from
     // teasing outright, Tata is merely favoured.
+    // Her roasts, with this person's custom lines folded in twice so each has double weight.
+    private static string[] RoastPoolFor(SocketUserMessage message)
+    {
+        var pool = BotResponses.Comebacks;
+        if (BotResponses.PersonalComebacksFor(message.Author.Id, GuildIdOf(message)) is { } personal)
+            pool = pool.Concat(personal).Concat(personal).ToArray();
+        return pool;
+    }
+
     private static bool RollTataWarmth(ulong authorId, MessageMood mood) =>
         authorId == BotResponses.TataId
         && mood.Emotion != EmotionKind.Mean

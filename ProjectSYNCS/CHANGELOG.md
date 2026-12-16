@@ -3,6 +3,14 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.6.0 — 2026-12-16
+
+- She understands far more of what is said to her: compliments such as « t'es trop forte », « tu es la plus belle » or « t'es mon bot préféré » are thanked instead of roasted, and insults she used to miss (« t'es la pire », « t'es pas drôle », the common crude ones) get a comeback.
+- Tagging her with an insult now gets a comeback instead of her « tagged for nothing » line, and a compliment said with her tag or her name gets a thank-you.
+- A one-word compliment under one of her messages (« stylé », « la classe », « pas mal ») is taken as praise for it.
+- Many more everyday replies are understood: « wsh cv », « je dois partir », « nuit », « je rigolais », « t'as crash ? », « on est amis ? », « preuve ? », « vu », « noté », « pourquoi ? » and more.
+- Saying you feel bad (« je me sens pas bien », « bof, pas trop bien ») now gets her gentle lines.
+
 ## 9.5.2 — 2026-12-16
 
 - She now hears « Stylé le glitch », « Joli le combo » and the like as compliments instead of answering with a roast.

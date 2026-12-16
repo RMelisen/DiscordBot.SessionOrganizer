@@ -7,8 +7,10 @@ first. Intents about the exchange itself: what is said to her, and how she takes
 - **`DemandApology`** (« excuse-toi », « dis pardon », « tu me dois des excuses », « des excuses ? »): she
   refuses (`IntentLines`); Papa gets her apology (his twin). Never right after « je », « lui », « il »,
   « a »… (`_notDemandAfter`): « je lui dis pardon », « il m'a demandé pardon » stay `Apology`.
+  Taking a jab back is `Apology` too, closing a message of six words at most (`_backpedalPhrases`:
+  « je rigolais », « c'était pour rire mdr »; not « je rigolais avec Luca hier »).
 - **`ShutUp`** (« chut », « tais-toi », « silence », « la ferme », « ferme ta bouche »): in six words at
-  most; « chut », « silence », « boucle-la », « laisse-nous » only as the whole message (compared
+  most; « chut », « silence », « boucle-la », « laisse-nous », « arrête », « lâche-moi », « calme-toi » only as the whole message (compared
   squashed), except « chut » then what she is called, in ten words at most (`_chutAddress`: « chut vil
   amas de chrome », not « chut, il dort »); « tu parles trop » only closing (« … trop vite » is something else). A « non » opening the
   message refuses what she said and doesn't cancel the hush (« non, tais-toi »). She answers once, then keeps quiet in that channel for
@@ -38,7 +40,9 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   « ok » stays `LowEffort` and her post's context line still wins; never Papa, never a mean reply.
   Counted `open-answer`. Like the yes-or-no pools, every line must suit a rhetorical question.
 - **`DoYouLoveMe`** (« tu m'aimes ? », « tu me détestes ? », « tu m'en veux ? », « je suis ta préférée ? »),
-  closing or before `_lovesMeFollowers`, with or without a `?`. **`RememberMe`** (« tu te souviens de
+  closing or before `_lovesMeFollowers`, with or without a `?`; « on est amis ? » too. « tu me hais ? »
+  scores mean, but `ChatterService.IsMean` lets it (and `RateMe`'s « je suis moche ? ») through: a
+  worry, not an insult. **`RememberMe`** (« tu te souviens de
   moi ? », « comment je m'appelle ? », « c'est quoi mon pseudo ? »; « tu me connais », « je suis qui »
   only asked: « tu me connais, je suis toujours en retard » says "you know me"). Both are **answered
   from her records** in a guild (`ChatterService.TryAnswerFromRecords`, off the gateway handler, like
@@ -82,7 +86,10 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   (« j'en peux plus mdr »); « je pleure » is left out, being mostly laughter in chat; the day phrases and
   « ça va pas » only when said, not asked (« t'as passé une sale journée ? »); « ça va pas » closing only
   (« … la tête », « … ce soir » are something else); « seul », « mal », « vide » closing only (« je suis
-  seul en vocal », « je suis mal placé »). A sad message often swears (« journée de merde »), so
+  seul en vocal », « je suis mal placé »); « je suis pas bien », « ça va mal » closing only; the whole
+  answer to her « et toi ? » past a « bof » (`_downAnswers`: « pas bien », « bof pas trop bien »; not
+  « pas ouf », which also judges her line). Wanting to die (« j'ai envie de mourir ») gets this comfort
+  rather than `Sharing`'s « euh… ok ? ». A sad message often swears (« journée de merde »), so
   `ChatterService.IsMean` lets `Down` through the mean check like `Disbelief` — unless it speaks to
   someone (`MessageCues.SpeaksToSomeone`): « j'en ai marre de toi » stays an insult.
 - **Missing her** (« tu m'as manqué », « tu me manques ») is `Love`, from the same pool.
@@ -91,7 +98,9 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   « t'es la meilleure » is a compliment); « réveille-toi » in a short message; called back (« syncs reviens », « reviens parmi nous stp »),
   as the whole message give or take a « stp » (`_comeBackAlone`: not « je reviens », « reviens demain »); her name alone with a
   `?` (« syncs ? »); « allô » opening a message with nothing but `_alloFollowers` after it (not « nan
-  mais allô » or « allô quoi », the meme). Her silence noticed, closing too: « tu m'ignores ? », « tu réponds plus ? », « t'es
+  mais allô » or « allô quoi », the meme); « youhou » alone, « hello ? » alone asked. Broken rather than
+  gone, closing too: « t'as crash ? », « tu bugs ? », « t'es cassée ? » (no « t'as planté », the
+  garden's « t'as planté quoi ? »). Her silence noticed, closing too: « tu m'ignores ? », « tu réponds plus ? », « t'es
   morte ? » (not « … à ma question ? », which is `AnswerMe`, not « t'es morte de rire »). No « tu
   m'entends » / « tu me reçois »: voice-chat checks. « t'es où ? » and « où es-tu ? » ask where she is:
   `WhatAreYouDoing`, not this.
@@ -116,7 +125,8 @@ first. Intents about the exchange itself: what is said to her, and how she takes
 - **`Disbelief`**: « fais genre », « mon œil », « mais oui c'est ça », « avoue », « t'es grillée »,
   « tu rougis » — typically right after one of her denials (a `Crush` line, a robot-heart answer).
   Six words at most, never after « il », « elle », « on » (« il fait genre il sait jouer ») or « j' »
-  (« j'avoue » means « true »: `YouAreRight`). No « oui bien sûr », which is meant. Doubt asked counts:
+  (« j'avoue » means « true »: `YouAreRight`). No « oui bien sûr », which is meant. Asking for proof
+  as the whole message counts (`_disbeliefAlone`: « preuve ? », « sources ? », « prouve-le »). Doubt asked counts:
   « t'es sûre ? » closing with a `?` (« t'es sûre que tu viens ? » is a plan), « sérieux ? » opening the
   message (« il est sérieux ? » is about him), « ça m'étonnerait », « j'en doute » closing a sentence
   (« ça m'étonnerait pas » agrees, « … qu'il vienne » is about him), and so do « j'y crois pas », « j'y
@@ -139,7 +149,9 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   qu'un tas… », « espèce de tas… »): a mech is one too. A bot and
   proud; never human, never the loop (`docs/syncs-voice.md`, rules 5 and 6).
 - **`YouAreRight` / `YouAreWrong`**: phrases (« t'as raison », « bien vu », « t'as tort », « c'est
-  faux », « argument non validé », « argument irrecevable »…), and single words (« exactement », « faux », « objection ») only as a reply of three words at most.
+  faux », « argument non validé », « argument irrecevable »…), and single words (« exactement », « faux », « objection ») only as a reply of three words at most,
+  never with a « pas » (« absolument pas » is `YouAreWrong`); « tellement », « same », « bien sûr » only
+  as the whole message (`_agreeAlone`).
   « c'est vrai ? », « c'est clair ? » and « vrai ? » are questions. Both are read in replies of
   eight words at most (« j'ai bien vu le film hier… » agrees with nobody, « c'est un faux compte »
   is not a contradiction), and « pas du tout », « pas vraiment »… only in four (« je m'ennuie pas du

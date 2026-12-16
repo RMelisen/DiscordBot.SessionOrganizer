@@ -174,5 +174,8 @@ GardenChecks.Run(Fail);
 // 78. Le potager's economy, simulated over a year: GardenSimulation.cs (`-- garden-sim` prints its table).
 GardenSimulation.Run(Fail, args);
 
+// 79. What is said to her: the December 2026 probe's misfires (moods, intents, bare praise). ChatProbeChecks.cs.
+ChatProbeChecks.Run();
+
 Console.WriteLine(Failures == 0 ? "ALL CHECKS PASSED" : $"{Failures} FAILURE(S)");
 return Failures == 0 ? 0 : 1;
