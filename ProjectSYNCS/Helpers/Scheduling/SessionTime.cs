@@ -20,8 +20,6 @@ public static partial class SessionTime
     /// <summary>The most slots a date poll holds (two rows of five buttons).</summary>
     public const int MaxSlots = 10;
 
-    private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
-
     private static readonly TimeSpan RelativeStep = TimeSpan.FromMinutes(5);
 
     /// <summary>
@@ -58,7 +56,7 @@ public static partial class SessionTime
     public static string Preview(DateTimeOffset at)
     {
         var zoned = AppTime.ToZoned(at);
-        return $"{zoned.ToString("ddd d MMM", Fr)} à {zoned:HH:mm}";
+        return $"{zoned.ToString("ddd d MMM", AppCulture.Fr)} à {zoned:HH:mm}";
     }
 
     /// <summary>The most one-click times the session picker offers: a row of five, « Autre… » last.</summary>
@@ -90,7 +88,7 @@ public static partial class SessionTime
             if (at <= nowUtc) continue;
             var name = day == today ? (minuteOfDay >= 18 * 60 ? "Ce soir" : "Aujourd'hui")
                 : day == today.AddDays(1) ? "Demain"
-                : Fr.TextInfo.ToTitleCase(Recurrence.DayName(day.DayOfWeek));
+                : AppCulture.Fr.TextInfo.ToTitleCase(Recurrence.DayName(day.DayOfWeek));
             slots.Add(($"{name} {time}", at));
             if (slots.Count == MaxQuickSlots) break;
         }

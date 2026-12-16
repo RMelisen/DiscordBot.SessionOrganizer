@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using Discord;
 using Discord.Interactions;
+using ProjectSYNCS.Helpers;
+using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Commands;
 
@@ -111,6 +113,25 @@ public abstract class SyncsModuleBase : InteractionModuleBase<SocketInteractionC
             return;
         }
         await base.FollowupAsync(ModalLost, ephemeral: true);
+    }
+
+    /// <summary>
+    /// Refuses anyone but the owner, as the first answer: true when refused (the caller returns).
+    /// The check stays the plain <c>OwnerId</c> comparison (CLAUDE.md, Authorization).
+    /// </summary>
+    protected async Task<bool> RefuseUnlessOwnerAsync()
+    {
+        if (Context.User.Id == AvailabilityService.OwnerId) return false;
+        await RespondAsync(SessionPermissions.OwnerOnlyText, ephemeral: true);
+        return true;
+    }
+
+    /// <summary>Refuses anyone not <see cref="SessionPermissions.IsStaff"/>, as the first answer: true when refused.</summary>
+    protected async Task<bool> RefuseUnlessStaffAsync()
+    {
+        if (SessionPermissions.IsStaff(Context.User)) return false;
+        await RespondAsync(SessionPermissions.StaffOnlyText, ephemeral: true);
+        return true;
     }
 
     private const string ModalLost = "Bon, la blague a mangé ton formulaire. Relance la commande, promis je recommence pas (˶ᵔ ᵕ ᵔ˶)";

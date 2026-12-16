@@ -31,7 +31,7 @@ internal sealed class SeasonalAvatarService : BackgroundService
 
     private readonly DiscordSocketClient _client;
     private readonly ILogger<SeasonalAvatarService> _logger;
-    private readonly string _statePath;
+    private readonly StateFile _state;
     // Ready and the loop can both check at once; only one may upload.
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -40,9 +40,7 @@ internal sealed class SeasonalAvatarService : BackgroundService
         _client = client;
         _logger = logger;
 
-        // Next to the database, so it lives under /data in production and survives updates.
-        var dbPath = Path.GetFullPath(config["Database:Path"] ?? "ProjectSYNCS.db");
-        _statePath = Path.Combine(Path.GetDirectoryName(dbPath) ?? ".", "avatar-state.json");
+        _state = new StateFile(config, "avatar-state.json", logger);
     }
 
     private static string AvatarDirectory => Path.Combine(AppContext.BaseDirectory, "Assets", "Avatars");
@@ -145,30 +143,9 @@ internal sealed class SeasonalAvatarService : BackgroundService
     // What a restart must not forget: which picture is already up.
     private sealed record AvatarState(string? Applied);
 
-    private AvatarState LoadState()
-    {
-        try
-        {
-            if (File.Exists(_statePath))
-                return JsonSerializer.Deserialize<AvatarState>(File.ReadAllText(_statePath))
-                       ?? new AvatarState(null);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Seasonal avatar: could not read {Path}; uploading again.", _statePath);
-        }
-        return new AvatarState(null);
-    }
+    private AvatarState LoadState() =>
+        _state.ReadJson<AvatarState>("uploading again.") ?? new AvatarState(null);
 
-    private void SaveState(AvatarState state)
-    {
-        try
-        {
-            File.WriteAllText(_statePath, JsonSerializer.Serialize(state));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Seasonal avatar: could not write {Path}.", _statePath);
-        }
-    }
+    private void SaveState(AvatarState state) =>
+        _state.WriteJson(state, "the picture may be uploaded again after a restart.");
 }

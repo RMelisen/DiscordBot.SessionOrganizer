@@ -26,8 +26,6 @@ public readonly record struct ReportPace(int Days, int PreviousDays);
 /// </remarks>
 public sealed record ReportWindow(int FromDay, int ToDay, string Label, StatsPeriod? Period)
 {
-    private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
-
     public bool IsAllTime => FromDay == 0;
 
     /// <summary>How long the window is, in days; 0 for « depuis toujours », which has no first day.</summary>
@@ -66,7 +64,7 @@ public sealed record ReportWindow(int FromDay, int ToDay, string Label, StatsPer
     {
         var first = new DateOnly(year, month, 1);
         var last = first.AddMonths(1).AddDays(-1);
-        return new(Key(first), Key(last), $"{French.DateTimeFormat.GetMonthName(month)} {year}", null);
+        return new(Key(first), Key(last), $"{AppCulture.Fr.DateTimeFormat.GetMonthName(month)} {year}", null);
     }
 
     /// <summary>

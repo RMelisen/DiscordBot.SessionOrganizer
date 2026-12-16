@@ -27,11 +27,7 @@ public partial class DebugModule
             [Summary("message", "Lien du message à supprimer (clic droit → Copier le lien du message)")]
             string message)
         {
-            if (Context.User.Id != AvailabilityService.OwnerId)
-            {
-                await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-                return;
-            }
+            if (await RefuseUnlessOwnerAsync()) return;
 
             await DeferAsync(ephemeral: true);
 
@@ -74,11 +70,7 @@ public partial class DebugModule
             [Summary("remove", "Retirer ma réaction au lieu de l'ajouter")]
             bool remove = false)
         {
-            if (Context.User.Id != AvailabilityService.OwnerId)
-            {
-                await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-                return;
-            }
+            if (await RefuseUnlessOwnerAsync()) return;
 
             var reaction = EmoteMarkup.Parse(emoji.Trim());
             if (reaction is null)

@@ -132,7 +132,8 @@ pinned for the process lifetime. All in-memory state resets on restart **by desi
 (`Europe/Paris`, DST-aware via `TryParseWallClock`). Store UTC `DateTimeOffset`, show Discord
 `<t:unix:…>`. **Globalization stays on** (`InvariantGlobalization` false, `libicu72` in the
 Dockerfile). **A `/` or `:` in a date format is the culture's separator**, and the bot sets no
-culture: without `Fr` or `InvariantCulture`, quote it (`{d:dd'/'MM}`).
+culture: without `Fr` or `InvariantCulture`, quote it (`{d:dd'/'MM}`). French formatting goes
+through `AppCulture.Fr` (`Helpers/Core`), never a fresh `GetCultureInfo("fr-FR")`.
 
 ### Interactions and custom-ids
 
@@ -241,7 +242,10 @@ The one exception is the visit's « 💌 », green among blurple options because
 - `SessionPermissions.IsStaff` — Administrator / ManageGuild **or** the owner (`/admin`, `/config`,
   staff Plynling actions). Those two carry **no `[DefaultMemberPermissions]`** (no bit can say
   "plus the owner"): the handler's `IsStaff` check is the only gate.
-- Owner-only — `Context.User.Id == AvailabilityService.OwnerId`, inline (`/debug`).
+- Owner-only — `Context.User.Id == AvailabilityService.OwnerId`, in each handler (`/debug`).
+
+A module's handler opens with `if (await RefuseUnlessStaffAsync()) return;` (or `…Owner…`,
+`SyncsModuleBase`); elsewhere, refuse with `SessionPermissions.StaffOnlyText` / `OwnerOnlyText`.
 
 ### Where she speaks
 

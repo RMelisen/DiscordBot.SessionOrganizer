@@ -157,7 +157,7 @@ public class MinecraftModule : SyncsModuleBase
             .ToList();
         embed.AddField($"Ordres reçus : {Get(McStats.Orders)}",
             orders.Count == 0 ? "Personne ne lui a encore rien demandé." : string.Join("\n", orders));
-        return embed.WithFooter($"Project S.Y.N.C.S. v{AppInfo.Version}").Build();
+        return embed.WithFooter(AppInfo.Footer).Build();
     }
 
     private Task Reply(string text) => FollowupAsync(text, ephemeral: true, allowedMentions: AllowedMentions.None);
@@ -195,7 +195,7 @@ public class MinecraftModule : SyncsModuleBase
             .WithTitle($"SYNCS sur Minecraft — ce qu'elle comprend ({page + 1}/{HelpPages})")
             .WithDescription("Écris-lui dans le chat du jeu. Ces phrases ne sont que des exemples : elle comprend aussi les variantes.")
             .WithColor(Color.Green)
-            .WithFooter($"Project S.Y.N.C.S. v{AppInfo.Version}");
+            .WithFooter(AppInfo.Footer);
         foreach (var s in sections)
             embed.AddField(s.Title, s.Blurb + "\n" + string.Join("\n", s.Examples.Select(e => $"• `{e.Text}`")));
         return embed.Build();

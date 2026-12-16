@@ -592,7 +592,7 @@ public class PollModule : SyncsModuleBase
 
     private static SelectMenuBuilder BuildDaySelect()
     {
-        var fr = CultureInfo.GetCultureInfo("fr-FR");
+        var fr = AppCulture.Fr;
         var menu = new SelectMenuBuilder()
             .WithCustomId("poll:day")
             .WithPlaceholder("Choisis le jour");

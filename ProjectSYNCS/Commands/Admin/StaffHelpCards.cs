@@ -50,7 +50,7 @@ public static class StaffHelpCards
             .AddField("Et chaque mois",
                 "Le 1er du mois, Papa et Tata reçoivent en DM un résumé du mois écoulé, avec ce qui mérite un coup d'œil, " +
                 "suivi des rapports qui les concernent.")
-            .WithFooter($"Project S.Y.N.C.S. v{AppInfo.Version}")
+            .WithFooter(AppInfo.Footer)
             .Build();
 
     public static Embed BuildDebugHelp() =>
@@ -92,6 +92,6 @@ public static class StaffHelpCards
                 "**`sweep`** — Lance tout de suite le passage horaire des Plynlings.\n" +
                 "**`garden show`** · **`ripen`** · **`level`** · **`helps`** · **`reset`** — Le potager : ses chiffres bruts, tout mûrir " +
                 "maintenant, choisir un niveau, oublier les coups de main du jour, ou l'effacer.")
-            .WithFooter($"Project S.Y.N.C.S. v{AppInfo.Version}")
+            .WithFooter(AppInfo.Footer)
             .Build();
 }

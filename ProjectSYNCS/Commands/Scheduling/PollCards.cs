@@ -20,8 +20,6 @@ public static class PollCards
     // Options named in a closed card's tie line.
     private const int MaxTieNamed = 3;
 
-    private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
-
     /// <summary>
     /// The card in its current state. <paramref name="sessionLink"/> is the card of the session made
     /// from it, when the caller has it; a linked poll drawn without it gets a disabled button.
@@ -124,7 +122,7 @@ public static class PollCards
     public static string ShortLabel(DateTimeOffset slot)
     {
         var zoned = AppTime.ToZoned(slot);
-        return Fr.TextInfo.ToTitleCase(zoned.ToString("ddd dd/MM HH:mm", Fr));
+        return AppCulture.Fr.TextInfo.ToTitleCase(zoned.ToString("ddd dd/MM HH:mm", AppCulture.Fr));
     }
 
     public static string ButtonLabel(Poll poll, PollOption option)

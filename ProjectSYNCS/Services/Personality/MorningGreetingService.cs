@@ -51,7 +51,7 @@ public sealed class MorningGreetingService : BackgroundService
     private readonly ILogger<MorningGreetingService> _logger;
     private readonly SilenceService _silence;
     private readonly IServiceProvider _services;
-    private readonly string _statePath;
+    private readonly StateFile _state;
 
     // One server's morning. Guarded by _gate, like the dictionary holding them.
     private sealed class GuildMorning
@@ -86,21 +86,15 @@ public sealed class MorningGreetingService : BackgroundService
         _config = config;
         _logger = logger;
 
-        // Next to the database, so it lives under /data in production and survives updates.
-        var dbPath = Path.GetFullPath(configuration["Database:Path"] ?? "ProjectSYNCS.db");
-        _statePath = Path.Combine(Path.GetDirectoryName(dbPath) ?? ".", "morning-state.json");
+        _state = new StateFile(configuration, "morning-state.json", logger);
         foreach (var (guildId, day) in LoadState())
             _mornings[guildId] = new GuildMorning { LastDay = day };
     }
 
     /// <summary>
     /// Her main channel on a server: the configured one, else the default on the home server, else
-    /// none (0). Shared with AmbientService, which lives in the same channel. Cheap enough for every
-    /// message: GuildConfigService answers from its cache.
+    /// none (0). Shared with AmbientService, which lives in the same channel.
     /// </summary>
-    internal static async Task<ulong> MainChannelIdAsync(GuildConfigService config, ulong guildId) =>
-        MainChannelOf(await config.GetAsync(guildId), guildId);
-
     internal static ulong MainChannelOf(GuildConfig config, ulong guildId) =>
         config.MainChannelId != 0 ? config.MainChannelId : HomeGuild.Is(guildId) ? DefaultChannelId : 0;
 
@@ -378,33 +372,15 @@ public sealed class MorningGreetingService : BackgroundService
         }
     }
 
-    private IReadOnlyDictionary<ulong, int> LoadState()
-    {
-        try
-        {
-            if (File.Exists(_statePath))
-                return MorningStateFile.Parse(File.ReadAllText(_statePath), HomeGuild.Id);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Morning greeting: could not read {Path}; starting fresh.", _statePath);
-        }
-        return new Dictionary<ulong, int>();
-    }
+    private IReadOnlyDictionary<ulong, int> LoadState() =>
+        _state.Read(json => MorningStateFile.Parse(json, HomeGuild.Id), "starting fresh.")
+        ?? new Dictionary<ulong, int>();
 
     // Under _gate.
-    private void SaveStateLocked()
-    {
-        try
-        {
-            File.WriteAllText(_statePath,
-                MorningStateFile.Write(_mornings.Where(m => m.Value.LastDay != 0).ToDictionary(m => m.Key, m => m.Value.LastDay)));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Morning greeting: could not write {Path}.", _statePath);
-        }
-    }
+    private void SaveStateLocked() =>
+        _state.Write(
+            MorningStateFile.Write(_mornings.Where(m => m.Value.LastDay != 0).ToDictionary(m => m.Key, m => m.Value.LastDay)),
+            "a restart may greet twice today.");
 }
 
 /// <summary>

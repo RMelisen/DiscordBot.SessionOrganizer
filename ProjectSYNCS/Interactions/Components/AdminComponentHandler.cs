@@ -23,7 +23,7 @@ public class AdminComponentHandler : InteractionModuleBase<SocketInteractionCont
     {
         if (!SessionPermissions.IsStaff(Context.User))
         {
-            await RespondAsync("Cette commande est réservée aux administrateurs et aux modérateurs. Bien tenté (˶ᵔ ᵕ ᵔ˶)", ephemeral: true);
+            await RespondAsync(SessionPermissions.StaffOnlyText, ephemeral: true);
             return;
         }
         if (!Enum.TryParse<DashboardWindow>(windowStr, out var window)) window = DashboardWindow.Week;
@@ -46,7 +46,7 @@ public class AdminComponentHandler : InteractionModuleBase<SocketInteractionCont
     {
         if (!SessionPermissions.IsStaff(Context.User))
         {
-            await RespondAsync("Cette commande est réservée aux administrateurs et aux modérateurs. Bien tenté (˶ᵔ ᵕ ᵔ˶)", ephemeral: true);
+            await RespondAsync(SessionPermissions.StaffOnlyText, ephemeral: true);
             return;
         }
         if (!ulong.TryParse(userIdStr, out var userId)) return;

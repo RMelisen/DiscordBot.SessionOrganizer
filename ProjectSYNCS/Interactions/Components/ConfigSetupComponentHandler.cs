@@ -168,7 +168,7 @@ public class ConfigSetupComponentHandler : InteractionModuleBase<SocketInteracti
         if (Context.Guild is null) return false;
         if (!SessionPermissions.IsStaff(Context.User))
         {
-            await RespondAsync(ConfigModule.Denied, ephemeral: true);
+            await RespondAsync(SessionPermissions.StaffOnlyText, ephemeral: true);
             return false;
         }
         await DeferAsync();

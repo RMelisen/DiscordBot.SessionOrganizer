@@ -84,11 +84,7 @@ public partial class DebugModule
 
         private async Task<bool> GateAsync()
         {
-            if (Context.User.Id != AvailabilityService.OwnerId)
-            {
-                await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-                return false;
-            }
+            if (await RefuseUnlessOwnerAsync()) return false;
             if (Context.Guild is null)
             {
                 await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);

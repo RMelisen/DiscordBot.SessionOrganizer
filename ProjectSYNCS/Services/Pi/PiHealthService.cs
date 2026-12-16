@@ -55,7 +55,7 @@ public sealed class PiHealthService : BackgroundService
     private readonly SilenceService _silence;
     private readonly ActivityCounter _activity;
     private readonly string _dbPath;
-    private readonly string _statePath;
+    private readonly StateFile _stateFile;
     private readonly CooldownGate<ulong> _healthChecks = new(HealthCooldown, forget: TimeSpan.FromMinutes(10));
 
     // Guards everything below.
@@ -99,9 +99,8 @@ public sealed class PiHealthService : BackgroundService
         _herMessages = herMessages;
         _logger = logger;
 
-        // Next to the database, so it lives under /data in production and survives updates.
         _dbPath = Path.GetFullPath(config["Database:Path"] ?? "ProjectSYNCS.db");
-        _statePath = Path.Combine(Path.GetDirectoryName(_dbPath) ?? ".", "health-state.json");
+        _stateFile = new StateFile(config, "health-state.json", logger);
     }
 
     /// <summary>How the previous run ended. Settled on first use, before the file is overwritten.</summary>
@@ -267,7 +266,7 @@ public sealed class PiHealthService : BackgroundService
                 events.OrderByDescending(e => e.StartedAt).Take(RecentOutages).ToList(),
                 month.GroupBy(e => e.Kind).ToDictionary(g => g.Key, g => g.Count()),
                 TimeSpan.FromTicks(month.Sum(e => Math.Max(0, (e.EndedAt - e.StartedAt).Ticks)))),
-            _statePath);
+            _stateFile.Path);
     }
 
     // The database, its write-ahead log, and the disk they live on. Each read on its own: a
@@ -605,29 +604,7 @@ public sealed class PiHealthService : BackgroundService
         }
     }
 
-    private HealthState? LoadState()
-    {
-        try
-        {
-            if (File.Exists(_statePath))
-                return JsonSerializer.Deserialize<HealthState>(File.ReadAllText(_statePath));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Pi health: could not read {Path}; treating the last stop as unknown.", _statePath);
-        }
-        return null;
-    }
+    private HealthState? LoadState() => _stateFile.ReadJson<HealthState>("treating the last stop as unknown.");
 
-    private void SaveState(HealthState state)
-    {
-        try
-        {
-            File.WriteAllText(_statePath, JsonSerializer.Serialize(state));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Pi health: could not write {Path}.", _statePath);
-        }
-    }
+    private void SaveState(HealthState state) => _stateFile.WriteJson(state, "the next start may misread how this one ended.");
 }

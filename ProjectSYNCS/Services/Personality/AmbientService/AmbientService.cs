@@ -69,7 +69,7 @@ internal sealed partial class AmbientService : BackgroundService
     private readonly PlynlingAnnouncer _announcer;
     private readonly ILogger<AmbientService> _logger;
     private readonly SilenceService _silence;
-    private readonly string _statePath;
+    private readonly StateFile _state;
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
 
     // One server's ambient life. Every field is guarded by _gate.
@@ -138,9 +138,7 @@ internal sealed partial class AmbientService : BackgroundService
         _herMessages = herMessages;
         _logger = logger;
 
-        // Next to the database, so it lives under /data in production and survives updates.
-        var dbPath = Path.GetFullPath(config["Database:Path"] ?? "ProjectSYNCS.db");
-        _statePath = Path.Combine(Path.GetDirectoryName(dbPath) ?? ".", "ambient-state.json");
+        _state = new StateFile(config, "ambient-state.json", logger);
     }
 
     public override Task StartAsync(CancellationToken cancellationToken)

@@ -20,8 +20,6 @@ namespace ProjectSYNCS.Commands;
 /// </remarks>
 public static partial class ReportCards
 {
-    private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
-
     // Under 1024 per field; eight fields at most per embed keeps each one far below 6000.
     private const int MaxFieldLength = 900;
 
@@ -224,7 +222,7 @@ public static partial class ReportCards
             ? "Aucune panne."
             : string.Join('\n', d.Outages.Select(o => $"{OutageLabel(o.Kind, o.Count)} : **{o.Count}**"));
         outages += $"\nHors ligne : **{Duration((long)d.Downtime.TotalMinutes)}**" +
-                   (d.Uptime is { } up ? $" · disponibilité **{(up * 100).ToString("0.0", Fr)} %**{UptimeSpan(d, w)}" : "");
+                   (d.Uptime is { } up ? $" · disponibilité **{(up * 100).ToString("0.0", AppCulture.Fr)} %**{UptimeSpan(d, w)}" : "");
         embed.AddField("Pannes", outages);
 
         if (d.Body is { } b)
@@ -374,7 +372,7 @@ public static partial class ReportCards
             AddPeople(embed, "Les meilleurs", d.Winners, t => $"{t.Count} {Plural(t.Count, "victoire", "victoires")}", nameOf);
             if (d.Fastest is { } f)
                 embed.AddField("Le plus rapide", $"{Who(f.UserId, nameOf)} — " +
-                    (f.Count < 60_000 ? $"{(f.Count / 1000.0).ToString("0.0", Fr)} s" : Seconds(f.Count / 1000)), inline: true);
+                    (f.Count < 60_000 ? $"{(f.Count / 1000.0).ToString("0.0", AppCulture.Fr)} s" : Seconds(f.Count / 1000)), inline: true);
         }
         return embed.WithFooter(Footer(w)).Build();
     }
@@ -633,7 +631,7 @@ public static partial class ReportCards
     private static string Category(SessionCategory category) => SessionCategories.Label(category);
 
     // DayOfWeek numbering: Sunday is 0.
-    private static string Weekday(int dayOfWeek) => Capitalise(Fr.DateTimeFormat.GetDayName((DayOfWeek)dayOfWeek));
+    private static string Weekday(int dayOfWeek) => Capitalise(AppCulture.Fr.DateTimeFormat.GetDayName((DayOfWeek)dayOfWeek));
 
     private static string OutageLabel(UptimeEventKind kind, int count) => kind switch
     {
@@ -642,16 +640,16 @@ public static partial class ReportCards
         _ => Plural(count, "Coupure réseau (le routeur)", "Coupures réseau (le routeur)"),
     };
 
-    private static string Temp(int milli) => $"{(milli / 1000.0).ToString("0.0", Fr)} °C";
+    private static string Temp(int milli) => $"{(milli / 1000.0).ToString("0.0", AppCulture.Fr)} °C";
 
     private static string Duration(long minutes) =>
         minutes < 60 ? $"{minutes} min" : $"{minutes / 60} h {minutes % 60:00}";
 
-    private static string Num(double value) => value.ToString("0.#", Fr);
+    private static string Num(double value) => value.ToString("0.#", AppCulture.Fr);
 
     private static string Plural(long n, string one, string many) => n is 0 or 1 ? one : many;
 
-    private static string Capitalise(string s) => s.Length == 0 ? s : char.ToUpper(s[0], Fr) + s[1..];
+    private static string Capitalise(string s) => s.Length == 0 ? s : char.ToUpper(s[0], AppCulture.Fr) + s[1..];
 
     // Cut on a line break when there is one, so no row is shown half.
     private static string Cap(string text)

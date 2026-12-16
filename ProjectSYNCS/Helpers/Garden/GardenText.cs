@@ -53,9 +53,7 @@ public static class GardenText
 
     /// <summary>A plot's area at this size: « 4 m² », « 1,5 m² », « 7 arbres ».</summary>
     public static string AreaLabel(PlotType type, int size) =>
-        $"{GardenRules.Area(type, size).ToString("0.#", Fr)} {type.AreaUnit}";
-
-    private static readonly System.Globalization.CultureInfo Fr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+        $"{GardenRules.Area(type, size).ToString("0.#", AppCulture.Fr)} {type.AreaUnit}";
 
     /// <summary>The XP line of the heading: « Niveau 3 · 48/73 XP ». No top level: there is always a next one.</summary>
     public static string LevelLine(long xp)

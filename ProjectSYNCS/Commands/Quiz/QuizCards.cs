@@ -82,7 +82,7 @@ public static class QuizCards
         if (round.WinnerId == 0) return "⌛ **Personne n'a trouvé.**";
 
         var seconds = round.WonAt is { } won
-            ? (won - round.PostedAt).TotalSeconds.ToString("0.0", CultureInfo.GetCultureInfo("fr-FR"))
+            ? (won - round.PostedAt).TotalSeconds.ToString("0.0", AppCulture.Fr)
             : null;
         return $"🏆 <@{round.WinnerId}> a trouvé"
                + (seconds is null ? "" : $" en {seconds} s")
@@ -141,7 +141,7 @@ public static class QuizCards
     private static string Row(QuizTally tally, int rank, StatsPeriod period)
     {
         var line = $"{LevelCardUi.RankMarker(rank)} <@{tally.UserId}> — **{tally.Wins}** {(tally.Wins == 1 ? "victoire" : "victoires")}";
-        var fr = CultureInfo.GetCultureInfo("fr-FR");
+        var fr = AppCulture.Fr;
         if (period == StatsPeriod.AllTime && tally.BestMs > 0)
             line += $" · record {(tally.BestMs / 1000.0).ToString("0.0", fr)} s";
         if (tally.AvgMs > 0)

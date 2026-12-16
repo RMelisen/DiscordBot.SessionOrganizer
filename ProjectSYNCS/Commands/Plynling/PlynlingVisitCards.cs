@@ -35,8 +35,6 @@ public static class PlynlingVisitCards
     private const ButtonStyle ChoiceStyle = ButtonStyle.Primary;
     private const ButtonStyle ConfessStyle = ButtonStyle.Success;
 
-    private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
-
     // A scene's text with both names, bold (TextDisplay).
     private static string Say(string template, Plynling visitor, Plynling host) =>
         PlynlingVisitStory.Expand(PlynlingVisitStory.Untag(template).Text, PlynlingCardUi.SafeName(visitor.Name), visitor.Gender,
@@ -90,7 +88,7 @@ public static class PlynlingVisitCards
         var a = PlynlingCardUi.SafeName(visitor.Name);
         var b = PlynlingCardUi.SafeName(host.Name);
         var chose = Say(option.Label, visitor, host);
-        if (chose.Length > 0 && char.IsLetter(chose[0])) chose = char.ToLower(chose[0], Fr) + chose[1..];
+        if (chose.Length > 0 && char.IsLetter(chose[0])) chose = char.ToLower(chose[0], AppCulture.Fr) + chose[1..];
         var at = expires.ToUnixTimeSeconds();
         var row = new ActionRowBuilder();
         foreach (var r in scene.Reactions)

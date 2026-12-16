@@ -35,7 +35,7 @@ public sealed class MonthlyDigestService : BackgroundService
     private readonly DiscordSocketClient _client;
     private readonly IServiceProvider _services;
     private readonly ILogger<MonthlyDigestService> _logger;
-    private readonly string _statePath;
+    private readonly StateFile _state;
 
     public MonthlyDigestService(DiscordSocketClient client, IServiceProvider services, IConfiguration config,
         ILogger<MonthlyDigestService> logger)
@@ -44,8 +44,7 @@ public sealed class MonthlyDigestService : BackgroundService
         _services = services;
         _logger = logger;
 
-        var dbPath = Path.GetFullPath(config["Database:Path"] ?? "ProjectSYNCS.db");
-        _statePath = Path.Combine(Path.GetDirectoryName(dbPath) ?? ".", "report-state.json");
+        _state = new StateFile(config, "report-state.json", logger);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -199,29 +198,7 @@ public sealed class MonthlyDigestService : BackgroundService
     // (LastMonth, the field's name from before Tata had one) and to Tata (null until first set).
     private sealed record DigestState(int LastMonth, int? TataLastMonth = null);
 
-    private DigestState? LoadState()
-    {
-        try
-        {
-            if (File.Exists(_statePath))
-                return JsonSerializer.Deserialize<DigestState>(File.ReadAllText(_statePath));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Monthly digest: could not read {Path}.", _statePath);
-        }
-        return null;
-    }
+    private DigestState? LoadState() => _state.ReadJson<DigestState>("a digest may go out twice.");
 
-    private void SaveState(DigestState state)
-    {
-        try
-        {
-            File.WriteAllText(_statePath, JsonSerializer.Serialize(state));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Monthly digest: could not write {Path}.", _statePath);
-        }
-    }
+    private void SaveState(DigestState state) => _state.WriteJson(state, "a digest may go out twice.");
 }

@@ -34,7 +34,7 @@ public sealed class SteamFreeGamesService : BackgroundService
     private readonly ResponsePicker _picker;
     private readonly SilenceService _silence;
     private readonly ILogger<SteamFreeGamesService> _logger;
-    private readonly string _statePath;
+    private readonly StateFile _state;
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
     private readonly Dictionary<uint, DateTimeOffset> _announced;
@@ -53,8 +53,7 @@ public sealed class SteamFreeGamesService : BackgroundService
         _logger = logger;
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("ProjectSYNCS (Discord bot)");
 
-        var dbPath = Path.GetFullPath(configuration["Database:Path"] ?? "ProjectSYNCS.db");
-        _statePath = Path.Combine(Path.GetDirectoryName(dbPath) ?? ".", "freegames-state.json");
+        _state = new StateFile(configuration, "freegames-state.json", logger);
         _announced = LoadState();
     }
 
@@ -187,32 +186,11 @@ public sealed class SteamFreeGamesService : BackgroundService
         SaveState();
     }
 
-    private Dictionary<uint, DateTimeOffset> LoadState()
-    {
-        try
-        {
-            if (File.Exists(_statePath)
-                && JsonSerializer.Deserialize<State>(File.ReadAllText(_statePath)) is { Announced: { } announced })
-                return announced;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Could not read {Path}; starting with no announced games.", _statePath);
-        }
-        return new Dictionary<uint, DateTimeOffset>();
-    }
+    private Dictionary<uint, DateTimeOffset> LoadState() =>
+        _state.ReadJson<State>("starting with no announced games.")?.Announced ?? new Dictionary<uint, DateTimeOffset>();
 
-    private void SaveState()
-    {
-        try
-        {
-            File.WriteAllText(_statePath, JsonSerializer.Serialize(new State(_announced)));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Could not write {Path}; a restart may announce a game twice.", _statePath);
-        }
-    }
+    private void SaveState() =>
+        _state.WriteJson(new State(_announced), "a restart may announce a game twice.");
 
     public override void Dispose()
     {

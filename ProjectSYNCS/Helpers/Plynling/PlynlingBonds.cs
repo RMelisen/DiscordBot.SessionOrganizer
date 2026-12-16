@@ -164,9 +164,6 @@ public static class PlynlingBonds
         _ => 0.20,
     };
 
-    // The grief bonds: losing one of these (death, abandonment) hurts.
-    public static bool IsClose(PlynlingBond bond) => bond is PlynlingBond.BestFriends or PlynlingBond.Lovers;
-
     // The bonds a hostile event (TargetKind.Hostile) is with.
     public static bool IsHostile(PlynlingBond bond) => bond is PlynlingBond.Rivals or PlynlingBond.Enemies;
 

@@ -20,8 +20,6 @@ public enum MyStatsTopic
 /// </summary>
 public static class MyStats
 {
-    private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
-
     /// <returns>{2} and {3}; null when the topic has nothing to show.</returns>
     public static (string A, string B)? Describe(RecapStats s, MyStatsTopic topic) => topic switch
     {
@@ -51,7 +49,7 @@ public static class MyStats
     {
         0 => "zéro caillou",
         1 => "1 caillou",
-        _ => $"{balance.ToString("N0", French)} cailloux",
+        _ => $"{balance.ToString("N0", AppCulture.Fr)} cailloux",
     };
 
     private static string Age(TimeSpan? age) => age?.TotalDays switch

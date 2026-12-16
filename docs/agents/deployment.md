@@ -25,7 +25,9 @@ written next to it:
 | `silence-state.json` | `SilenceService` |
 | `freegames-state.json` | `SteamFreeGamesService` |
 
-A new state file goes next to the database too, and gets a row here.
+A new state file goes next to the database too, through `Helpers/Core/StateFile` (path beside the
+database, reads and writes that log instead of throwing, writes swapped in from a temp file so a power
+cut never leaves a truncated one), and gets a row here.
 
 The database runs in **WAL mode** (`PRAGMA journal_mode=WAL` after `MigrateAsync()` in `Program.cs`), so
 `ProjectSYNCS.db-wal` and `ProjectSYNCS.db-shm` sit beside it. They are part of the database: while

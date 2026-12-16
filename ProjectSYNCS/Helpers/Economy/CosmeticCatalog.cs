@@ -190,7 +190,7 @@ public static class CosmeticCatalog
         return name;
     }
 
-    private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpper(s[0], CultureInfo.GetCultureInfo("fr-FR")) + s[1..];
+    private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpper(s[0], AppCulture.Fr) + s[1..];
 
     // ---- the weekly shop ----------------------------------------------------------------------
 

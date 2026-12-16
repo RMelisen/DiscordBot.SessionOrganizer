@@ -89,7 +89,7 @@ public static class McBodyReport
 
     private static string Num(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number
-            ? Math.Round(v.GetDouble(), 1).ToString(CultureInfo.GetCultureInfo("fr-FR")) : "?";
+            ? Math.Round(v.GetDouble(), 1).ToString(AppCulture.Fr) : "?";
 
     private static bool Bool(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;

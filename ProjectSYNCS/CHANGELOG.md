@@ -3,6 +3,11 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.6.1 — 2026-12-16
+
+- Her saved state (silence, morning hello, free-game announcements, Minecraft places and the rest) is written safely, so a power cut mid-save no longer wipes it.
+- The level-up card shows your server avatar when you have one.
+
 ## 9.6.0 — 2026-12-16
 
 - She understands far more of what is said to her: compliments such as « t'es trop forte », « tu es la plus belle » or « t'es mon bot préféré » are thanked instead of roasted, and insults she used to miss (« t'es la pire », « t'es pas drôle », the common crude ones) get a comeback.

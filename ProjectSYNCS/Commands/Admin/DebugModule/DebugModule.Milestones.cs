@@ -11,11 +11,7 @@ public partial class DebugModule
     [SlashCommand("milestones", "Les paliers de messages de ce salon, et qui les a atteints")]
     public async Task MilestonesAsync()
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
         if (Context.Channel is not SocketGuildChannel channel)
         {
             await RespondAsync("À utiliser dans un salon du serveur.", ephemeral: true);

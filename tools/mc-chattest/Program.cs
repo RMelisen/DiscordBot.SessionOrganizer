@@ -61,7 +61,7 @@ await using (var scope = services.CreateAsyncScope())
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
 
 using var logs = LoggerFactory.Create(b => b.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; }));
-var service = new MinecraftBodyService(new DiscordSocketClient(), new ResponsePicker(), health, services, config,
+var service = new MinecraftBodyService(new ResponsePicker(), health, services, config,
     logs.CreateLogger<MinecraftBodyService>());
 
 using var stop = new CancellationTokenSource();

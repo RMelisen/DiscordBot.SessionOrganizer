@@ -51,7 +51,7 @@ public sealed class InventoryItemAutocompleteHandler : AutocompleteHandler
             .Select(i => (Row: i, Info: ItemCatalog.ByKey(i.Key)))
             .Where(x => x.Info is not null)
             .Where(x => typed.Length == 0 || x.Info!.Name.Contains(typed, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(x => x.Info!.Kind).ThenBy(x => x.Info!.Name, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("fr-FR"), true))
+            .OrderBy(x => x.Info!.Kind).ThenBy(x => x.Info!.Name, StringComparer.Create(AppCulture.Fr, true))
             .Take(MaxSuggestions)
             .Select(x =>
             {

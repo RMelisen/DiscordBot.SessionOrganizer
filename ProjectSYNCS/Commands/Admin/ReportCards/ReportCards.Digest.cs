@@ -40,7 +40,7 @@ public static partial class ReportCards
         var outages = s.Outages.Sum(o => o.Count);
         embed.AddField("Le Pi", s.DaysMeasured == 0
             ? "Aucune mesure ce mois-ci."
-            : (s.Uptime is { } up ? $"Disponibilité **{(up * 100).ToString("0.0", Fr)} %**{UptimeSpan(s, w)}" : "Disponibilité —") +
+            : (s.Uptime is { } up ? $"Disponibilité **{(up * 100).ToString("0.0", AppCulture.Fr)} %**{UptimeSpan(s, w)}" : "Disponibilité —") +
               $" · {Plural(outages, "panne", "pannes")} : **{outages}**" +
               (s.MaxMilli is { } max ? $"\nTempérature max : **{Temp(max)}** · {s.HotMinutes} min à {Temp(PiHealth.ThrottleMilli)} ou plus" : "") +
               (s.Body is { Database: { } database } body ? $"\nBase : **{HealthCards.Bytes(database)}**" +

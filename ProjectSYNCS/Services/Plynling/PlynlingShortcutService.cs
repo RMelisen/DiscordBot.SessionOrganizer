@@ -111,7 +111,7 @@ public sealed class PlynlingShortcutService
                 await ViewAsync(message, plynlings, guild.Id, shortcut.UserId ?? authorId, now);
                 return;
             case ShortcutKind.Visit:
-                await VisitAsync(message, scope.ServiceProvider, plynlings, guild, shortcut.UserId, now);
+                await VisitAsync(message, plynlings, guild, shortcut.UserId, now);
                 return;
             default:
                 await RefuseAsync(message, PlynlingShortcut.Usage);
@@ -133,7 +133,7 @@ public sealed class PlynlingShortcutService
         await message.Channel.SendCardAsync(card, ReplyTo(message));
     }
 
-    private async Task VisitAsync(SocketUserMessage message, IServiceProvider services, PlynlingService plynlings,
+    private async Task VisitAsync(SocketUserMessage message, PlynlingService plynlings,
         SocketGuild guild, ulong? hostId, DateTimeOffset now)
     {
         if (hostId is not { } id)

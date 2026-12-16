@@ -11,8 +11,6 @@ public static class ChannelMilestones
 {
     private const long Step = 100_000;
 
-    private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
-
     /// <summary>Whether reaching <paramref name="count"/> messages is a milestone.</summary>
     public static bool IsMilestone(long count) =>
         count is 1_000 or 10_000 || (count >= Step && count % Step == 0);
@@ -37,5 +35,5 @@ public static class ChannelMilestones
     }
 
     /// <summary>The number written the French way, digits grouped by thousands (« 10 000 »).</summary>
-    public static string Format(long n) => n.ToString("N0", Fr);
+    public static string Format(long n) => n.ToString("N0", AppCulture.Fr);
 }

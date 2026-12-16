@@ -14,8 +14,6 @@ namespace ProjectSYNCS.Commands;
 [CommandContextType(InteractionContextType.Guild)]
 public class ShoutoutModule : SyncsModuleBase
 {
-    private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
-
     // A dedication rides the morning hello: where there is none, there is nothing to bid on.
     public const string NoHello = "Les dédicaces, c'est dans mon bonjour du matin, et ici je ne dis pas bonjour le matin. "
                                   + "Le staff peut l'allumer avec `/config feature enable`.";
@@ -111,7 +109,7 @@ public class ShoutoutModule : SyncsModuleBase
         return $"{head}\n-# Clôture {Close(status.ForDay)}.{queued}";
     }
 
-    private static string Day(int dayKey) => AppTime.FromDayKey(dayKey).ToString("dddd d MMMM", French);
+    private static string Day(int dayKey) => AppTime.FromDayKey(dayKey).ToString("dddd d MMMM", AppCulture.Fr);
 
     private static string Close(int forDay)
     {

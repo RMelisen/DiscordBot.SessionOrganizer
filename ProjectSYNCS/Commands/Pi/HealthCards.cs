@@ -15,7 +15,6 @@ namespace ProjectSYNCS.Commands;
 // AllowedMentions.None, like every V2 card.
 public static class HealthCards
 {
-    private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
     private const string Unreadable = "*illisible*";
 
     /// <param name="headline">Her line, already picked.</param>
@@ -154,13 +153,13 @@ public static class HealthCards
         (_, true) => "pertes de réseau",
     };
 
-    private static string Day(int dayKey) => AppTime.FromDayKey(dayKey).ToString("d MMMM", Fr);
+    private static string Day(int dayKey) => AppTime.FromDayKey(dayKey).ToString("d MMMM", AppCulture.Fr);
 
     private static string Plural(int n, string noun) => $"{n} {noun}{(n > 1 ? "s" : "")}";
 
-    private static string Decimal(double value, string format) => value.ToString(format, Fr);
+    private static string Decimal(double value, string format) => value.ToString(format, AppCulture.Fr);
 
-    private static string Capitalise(string text) => char.ToUpper(text[0], Fr) + text[1..];
+    private static string Capitalise(string text) => char.ToUpper(text[0], AppCulture.Fr) + text[1..];
 
     // French units: Mo up to a gigabyte, Go beyond, one decimal under ten.
     public static string Bytes(long bytes)

@@ -26,8 +26,6 @@ public sealed record DuelLine(string Label, string A, string B, int Winner);
 /// </summary>
 public static class PlynlingStatsUi
 {
-    private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
-
     public static string TabLabel(StatsTab tab) => tab switch
     {
         StatsTab.Life => "Vie",
@@ -37,7 +35,7 @@ public static class PlynlingStatsUi
         _ => "Collection",
     };
 
-    public static string N(long n) => n.ToString("N0", Fr);
+    public static string N(long n) => n.ToString("N0", AppCulture.Fr);
     public static string Percent(long part, long whole) => whole <= 0 ? "—" : $"{Math.Round(100.0 * part / whole):0} %";
     private static string Days(long n) => n == 1 ? "1 jour" : $"{N(n)} jours";
     private static string Date(DateTimeOffset at) => $"<t:{at.ToUnixTimeSeconds()}:D>";
@@ -120,7 +118,7 @@ public static class PlynlingStatsUi
         s.Partial && Build(s, tab).Any(l => l.SinceRelease) ? SinceNote : null;
 
     public static string SinceNote =>
-        $"-# * compté depuis le {AppTime.ToZoned(PlynlingCounters.Since).ToString("dd'/'MM", Fr)}";
+        $"-# * compté depuis le {AppTime.ToZoned(PlynlingCounters.Since).ToString("dd'/'MM", AppCulture.Fr)}";
 
     // ---- The duel ------------------------------------------------------------------------------------------
 
@@ -225,7 +223,7 @@ public static class PlynlingStatsUi
         // Past freezes, plus the one still running (it is counted for good when it ends).
         var running = p.FrozenAt is { } since && s.Now > since ? (s.Now - since).TotalSeconds : 0;
         var frozenDays = (s.Count(PlynlingCounters.FrozenSeconds) + running) / 86_400.0;
-        yield return new SheetLine("frozendays", "Jours au frais", frozenDays.ToString("0.#", Fr), frozenDays, Better.None, true);
+        yield return new SheetLine("frozendays", "Jours au frais", frozenDays.ToString("0.#", AppCulture.Fr), frozenDays, Better.None, true);
     }
 
     private static IEnumerable<SheetLine> CareLines(PlynlingStatSheet s)

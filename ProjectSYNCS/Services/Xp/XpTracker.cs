@@ -324,7 +324,7 @@ internal sealed class XpTracker
         var embed = new EmbedBuilder()
             .WithTitle(BuildLevelUpTitle(oldLevel, newLevel))
             .WithDescription(MessageFormat.KeepKaomojiTogether(description))
-            .WithThumbnailUrl(user.GetAvatarUrl() ?? user.GetDefaultAvatarUrl())
+            .WithThumbnailUrl(user.GetDisplayAvatarUrl())
             .WithColor(Color.Purple)
             .Build();
 

@@ -24,10 +24,9 @@ public static class LevelCardUi
 
     // The culture is already loaded and load-bearing here (see AppTime), so grouping
     // costs nothing. Raw "12400" reads as an id; "12 400" reads as a quantity.
-    private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
 
     /// <summary>An XP amount with French thousands grouping — 3400 becomes "3 400".</summary>
-    public static string Xp(long amount) => amount.ToString("N0", Fr);
+    public static string Xp(long amount) => amount.ToString("N0", AppCulture.Fr);
 
     /// <summary>
     /// The rank marker: a medal for the podium, a plain number below it. Bounded to the

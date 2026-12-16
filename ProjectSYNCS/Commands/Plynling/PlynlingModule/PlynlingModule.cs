@@ -31,15 +31,13 @@ public abstract partial class PlynlingModule : SyncsModuleBase
     private readonly ShameService _shame;
     private readonly PlynlingPlayService _play;
     private readonly CosmeticService _cosmetics;
-    private readonly PlynlingVisitRunner _visits;
     private readonly ILogger<PlynlingModule> _logger;
 
     protected PlynlingModule(PlynlingService plynlings, ResponsePicker picker,
         PlynlingAnnouncer announcer, PlynlingCooldowns cooldowns, ShameService shame, PlynlingPlayService play,
-        CosmeticService cosmetics, PlynlingVisitRunner visits, PlynlingRoleService roles, ILogger<PlynlingModule> logger)
+        CosmeticService cosmetics, PlynlingRoleService roles, ILogger<PlynlingModule> logger)
     {
         _roles = roles;
-        _visits = visits;
         _play = play;
         _cosmetics = cosmetics;
         _plynlings = plynlings;

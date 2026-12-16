@@ -26,7 +26,7 @@ public sealed class TradeWantAutocompleteHandler : AutocompleteHandler
         if (context.Guild is null) return AutocompletionResult.FromSuccess();
         var typed = interaction.Data.Current.Value as string ?? string.Empty;
         bool Matches(ItemInfo i) => typed.Length == 0 || i.Name.Contains(typed, StringComparison.OrdinalIgnoreCase);
-        var french = StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("fr-FR"), true);
+        var french = StringComparer.Create(AppCulture.Fr, true);
 
         await using var scope = services.CreateAsyncScope();
         var inventory = scope.ServiceProvider.GetRequiredService<InventoryService>();

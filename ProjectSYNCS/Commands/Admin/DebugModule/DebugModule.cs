@@ -13,7 +13,7 @@ namespace ProjectSYNCS.Commands;
 
 // /debug — the owner's own tools, grouped so everyone else sees one entry in the command picker
 // instead of three (there is no Discord permission for "this one user", so they stay visible).
-// Every handler compares Context.User.Id with AvailabilityService.OwnerId itself.
+// Every handler opens with RefuseUnlessOwnerAsync (SyncsModuleBase).
 //
 // /debug tell and /debug dm let the owner speak through the bot on his own initiative — as
 // opposed to ChatterService's relay, which answers a mention he received while absent. tell
@@ -148,7 +148,7 @@ public partial class DebugModule : SyncsModuleBase
     [SlashCommand("help", "Ce que fait chacun de ces outils")]
     public Task HelpAsync() => Context.User.Id == AvailabilityService.OwnerId
         ? RespondAsync(embed: StaffHelpCards.BuildDebugHelp(), ephemeral: true)
-        : RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
+        : RespondAsync(SessionPermissions.OwnerOnlyText, ephemeral: true);
 
     [SlashCommand("tell", "Faire dire un message au bot")]
     public async Task SpeakAsync(
@@ -166,11 +166,7 @@ public partial class DebugModule : SyncsModuleBase
         [Summary("respond_to", "Lien du message auquel répondre (clic droit → Copier le lien du message)")]
         string? respond_to = null)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
 
         // Resolving the link and posting are several round-trips; defer so the
         // interaction can't time out. Every answer below is a followup.
@@ -211,11 +207,7 @@ public partial class DebugModule : SyncsModuleBase
         [MinValue(1)]
         int numero)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
 
         await DeferAsync(ephemeral: true);
 
@@ -316,11 +308,7 @@ public partial class DebugModule : SyncsModuleBase
         [Summary("announce", "Faire une annonce")]
         bool announce = false)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
 
         await DeferAsync(ephemeral: true);
 

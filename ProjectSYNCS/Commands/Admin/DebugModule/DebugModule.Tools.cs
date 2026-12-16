@@ -21,11 +21,7 @@ public partial class DebugModule : SyncsModuleBase
         [Summary("hygiene", "Hygiène en %")] [MinValue(0)] [MaxValue(100)] int hygiene = -1,
         [Summary("sick", "Malade ou non")] SickState sick = SickState.Unchanged)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
         if (Context.Guild is null)
         {
             await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
@@ -48,11 +44,7 @@ public partial class DebugModule : SyncsModuleBase
     [SlashCommand("heal", "Soigner complètement un Plynling : besoins au max, guéri, sans stress (tests)")]
     public async Task HealAsync([Summary("user", "À qui est le Plynling (par défaut : toi)")] IUser? user = null)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
         if (Context.Guild is null)
         {
             await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
@@ -77,11 +69,7 @@ public partial class DebugModule : SyncsModuleBase
         [Summary("mode", "Quand le décider")] EventMode mode = EventMode.Pending,
         [Summary("target", "Le propriétaire de l'autre Plynling")] IUser? target = null)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
         if (Context.Guild is null)
         {
             await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
@@ -143,11 +131,7 @@ public partial class DebugModule : SyncsModuleBase
     [SlashCommand("sweep", "Lancer tout de suite le passage horaire des Plynlings (tests)")]
     public async Task SweepAsync()
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
         // A pass reads and writes every Plynling: far past Discord's 3 s on the Pi.
         await DeferAsync(ephemeral: true);
         var count = await _sweep.RunPassAsync(wait: false);
@@ -162,11 +146,7 @@ public partial class DebugModule : SyncsModuleBase
     [SlashCommand("quokka", "Faire venir Quokka tout de suite dans le salon des bots (tests)")]
     public async Task QuokkaAsync()
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
         if (Context.Guild is null)
         {
             await RespondAsync("Sur un serveur, s'il te plaît : Quokka n'entre pas dans les DM.", ephemeral: true);
@@ -186,11 +166,7 @@ public partial class DebugModule : SyncsModuleBase
         [Summary("user", "Qui reçoit le rôle")] IUser user,
         [Summary("role", "Le rôle à donner")] IRole role)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
         if (Context.Guild is null)
         {
             await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
@@ -237,11 +213,7 @@ public partial class DebugModule : SyncsModuleBase
         [Summary("mood", "L'humeur de l'image")]
         [Autocomplete(typeof(StickerMoodAutocompleteHandler))] string mood)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
         if (!Sticker.AllStrips.Contains(mood))
         {
             await RespondAsync($"Humeur inconnue : {Format.Sanitize(mood)}.", ephemeral: true);
@@ -263,11 +235,7 @@ public partial class DebugModule : SyncsModuleBase
     public async Task VoyagerAsync(
         [Summary("post", "Une ligne à poster ici")] VoyagerPost post = VoyagerPost.None)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
 
         var now = DateTimeOffset.UtcNow;
         var next = AppTime.DayNumber(now);
@@ -309,11 +277,7 @@ public partial class DebugModule : SyncsModuleBase
         [Summary("key", "Clé de la question (par défaut : la suivante de la rotation)")]
         [Autocomplete(typeof(QuizKeyAutocompleteHandler))] string? key = null)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
         if (Context.Guild is null)
         {
             await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
@@ -335,11 +299,7 @@ public partial class DebugModule : SyncsModuleBase
     [SlashCommand("stress", "Régler le stress de ton propre Plynling (tests)")]
     public async Task StressAsync([Summary("value", "0 à 400")] [MinValue(0)] [MaxValue(400)] int value)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
         if (Context.Guild is null)
         {
             await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
@@ -353,11 +313,7 @@ public partial class DebugModule : SyncsModuleBase
     [SlashCommand("modifier", "Ajouter ou retirer un modificateur sur ton propre Plynling (tests)")]
     public async Task ModifierAsync([Summary("key", "Clé du modificateur")] string key, [Summary("remove", "Le retirer")] bool remove = false)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
         if (Context.Guild is null)
         {
             await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
@@ -380,11 +336,7 @@ public partial class DebugModule : SyncsModuleBase
     [SlashCommand("emotes", "Générer le code des émotes du serveur absentes d'Emotes.cs")]
     public async Task EmotesAsync()
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
         if (Context.Guild is null)
         {
             await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
@@ -420,11 +372,7 @@ public partial class DebugModule : SyncsModuleBase
         [Summary("period", "La période comptée")] AnswersPeriod period = AnswersPeriod.Week,
         [Summary("view", "Les comptes, ou les messages eux-mêmes")] AnswersView view = AnswersView.Types)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
         if (Context.Guild is null)
         {
             await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
@@ -471,11 +419,7 @@ public partial class DebugModule : SyncsModuleBase
     public async Task DigestAsync(
         [Summary("version", "Ta version, ou un aperçu de celle de Tata")] DigestRecipient version = DigestRecipient.Owner)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
 
         // Several reports read the database: well past Discord's 3 s on the Pi.
         await DeferAsync(ephemeral: true);
@@ -493,11 +437,7 @@ public partial class DebugModule : SyncsModuleBase
     public async Task MinecraftAsync(
         [Summary("action", "Voir l'état ou l'inventaire, la faire rejoindre ou partir")] MinecraftAction action = MinecraftAction.Status)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
 
         // The body answers through the game's event loop, up to 3 s: past Discord's own 3 s.
         if (action == MinecraftAction.Body)
@@ -523,11 +463,7 @@ public partial class DebugModule : SyncsModuleBase
     public async Task SetAbsenceAsync(
         [Summary("state", "Activer ou désactiver le mode absent")] AbsenceState state)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
 
         bool absent = state == AbsenceState.On;
         _availability.SetOwnerAbsent(absent);
@@ -547,11 +483,7 @@ public partial class DebugModule : SyncsModuleBase
         [Summary("server", "Le serveur (par défaut : celui-ci)"), Autocomplete(typeof(GuildAutocompleteHandler))]
         string? server = null)
     {
-        if (Context.User.Id != AvailabilityService.OwnerId)
-        {
-            await RespondAsync("Seul Rodhengard peut utiliser cette commande.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync()) return;
 
         var client = (DiscordSocketClient)Context.Client;
         SocketGuild? guild = server is null

@@ -8,6 +8,13 @@ namespace ProjectSYNCS.Helpers;
 
 public static class SessionPermissions
 {
+    /// <summary>The refusal for a staff command (<see cref="IsStaff"/>).</summary>
+    public const string StaffOnlyText =
+        "Cette commande est réservée aux administrateurs et aux modérateurs. Bien tenté (˶ᵔ ᵕ ᵔ˶)";
+
+    /// <summary>The refusal for an owner-only command (<c>/debug</c>).</summary>
+    public const string OwnerOnlyText = "Seul Rodhengard peut utiliser cette commande.";
+
     /// <summary>
     /// The organizer, or any guild admin / manager, may cancel or edit a session.
     /// </summary>

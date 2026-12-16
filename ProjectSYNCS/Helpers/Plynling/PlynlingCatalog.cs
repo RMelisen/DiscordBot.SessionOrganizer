@@ -99,8 +99,6 @@ public static class PlynlingCatalog
 
     public static IEnumerable<SpeciesInfo> InFamily(PlynlingFamily family) => Species.Where(s => s.Family == family);
 
-    public static PlynlingFamily FamilyOf(PlynlingSpecies species) => Info(species).Family;
-
     // Pure given the roll, so the odds are checkable without randomness. Only the family's
     // own species take part: a sunflower adoption can never land on a mushroom.
     public static PlynlingSpecies PickSpecies(PlynlingFamily family, int roll) => InFamily(family).ElementAt(roll).Species;

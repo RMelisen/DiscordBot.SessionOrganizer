@@ -71,24 +71,30 @@ namespace ProjectSYNCS.Services;
 //     WeekGreetingLines · WeekGoodbyeLines .......... keyed by WeekMoment: Monday morning, Friday evening…
 //     OwnerWeekGreetingLines · OwnerWeekGoodbyeLines  his twins
 //
-//   [Replies.Requests] Answering what she was told: requests, questions, asks
-//     HowAreYouTempLines ....... « ça va ? » with her real temperature, on the Pi
+//   [Replies.Requests] Answering what she was told: requests, help, questions about her
 //     RequestLines ............. keyed by RequestTopic: pointing at the command that does it
 //     RequestCommands .......... each topic's command, as Papa's {2}
-//     OpinionLines · PreferLines « t'en penses quoi de X ? » / « tu préfères X ou Y ? » (/rate's verdict)
+//     OpenAnswerLines .......... a word or two answering one of her open questions
+//     SharingShrugLines ........ « j'ai mangé de la soupe » — « euh… ok ? », half the time
+//     DoYouLoveMeGrudgeLines · DoYouLoveMeTreasureLines « tu m'aimes ? »: more bad bots, or more good bots
+//     RememberMeOpeners ........ « tu te souviens de moi ? »: their name, before one of their ChatFactLines
 //     HelpLines · HelpCommands « comment ça marche ? », pointing at /help or the topic's command
 //     AboutHerLines ............ keyed by HerTopic: her age (in days), birthday, home, favourites, version
+//
+//   [Replies.Asks] Asks she answers with a verdict or a figure
 //     ShipChatLines ............ « ship X et Y » in chat, around /ship's own answer
+//     ShipBestMatchLines · ShipWorstMatchLines « c'est qui mon âme sœur ? »: the server-wide search
+//     OpinionLines · PreferLines « t'en penses quoi de X ? » / « tu préfères X ou Y ? » (/rate's verdict)
+//     ChoiceLines · TakeSidesLines · RateMeLines  « je fais quoi ? », « qui a raison ? », « tu me notes ? »
+//     SessionNextLines · SessionRunningLines · NoSessionLines  « c'est quand la prochaine session ? »
+//     MyStatsLines · MyLevelEmptyLines · MyPlynlingEmptyLines  their own numbers, asked in chat
+//     HowAreYouTempLines ....... « ça va ? » with her real temperature, on the Pi
 //
 //   [Replies.RequestActions] Requests she acts on (ChatterService.Requests)
 //     RequestActionLines ....... keyed by RequestTopic (Session, Tonight, Poll): her offer, {2} what she read
 //     OwnerRequestActionLines .. his twin, any topic
 //     RequestNotYoursLines ..... someone else pressing the asker's button (private, untagged)
 //     TeamsNoVoiceLines ........ « fais des équipes » from someone in no voice channel
-//     ShipBestMatchLines · ShipWorstMatchLines « c'est qui mon âme sœur ? »: the server-wide search
-//     SharingShrugLines ........ « j'ai mangé de la soupe » — « euh… ok ? », half the time
-//     DoYouLoveMeGrudgeLines · DoYouLoveMeTreasureLines « tu m'aimes ? »: more bad bots, or more good bots
-//     RememberMeOpeners ........ « tu te souviens de moi ? »: their name, before one of their ChatFactLines
 //
 //   [Replies.Conversation] Answering one of her own posts (HerMessages)
 //     ReplyContextLines ........ keyed by ReplyContext: the welcome, the late call, the poll…

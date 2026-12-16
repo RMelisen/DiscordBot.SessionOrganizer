@@ -60,7 +60,7 @@ public abstract partial class PlynlingModule : SyncsModuleBase
                 "baissent, et il **craque** : un événement spécial, qui peut lui laisser une manie pour faire face.\n" +
                 "Certains choix lui donnent une **humeur** pour quelques jours (💡, 🌧️…) : stats, appétit, bonheur. " +
                 "Le stress ne vient **que** de tes choix : un Plynling qui décide seul n'en prend jamais.")
-            .WithFooter($"Project S.Y.N.C.S. v{AppInfo.Version}")
+            .WithFooter(AppInfo.Footer)
             .Build();
 
     private static Embed BuildCareHelp() =>
@@ -144,6 +144,6 @@ public abstract partial class PlynlingModule : SyncsModuleBase
                 "**`/plynling freeze user:`** · **`/plynling thaw user:`** — Sur n'importe quel Plynling.\n" +
                 "**`/admin plynling rename user: name:`** · **`/admin plynling resurrect user:`** · " +
                 "**`/admin plynling passion-reset user:`** · **`/admin plynling cure user:`**")
-            .WithFooter($"Project S.Y.N.C.S. v{AppInfo.Version}")
+            .WithFooter(AppInfo.Footer)
             .Build();
 }

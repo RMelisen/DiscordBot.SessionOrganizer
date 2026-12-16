@@ -9,8 +9,6 @@ namespace ProjectSYNCS.Helpers;
 /// </summary>
 public static class Recurrence
 {
-    private static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
-
     /// <summary>The first « <paramref name="day"/> at <paramref name="minuteOfDay"/> » strictly after <paramref name="afterUtc"/>, in UTC.</summary>
     public static DateTimeOffset NextOccurrence(DayOfWeek day, int minuteOfDay, DateTimeOffset afterUtc)
     {
@@ -39,7 +37,7 @@ public static class Recurrence
     }
 
     /// <summary>« jeudi ».</summary>
-    public static string DayName(DayOfWeek day) => Fr.DateTimeFormat.GetDayName(day);
+    public static string DayName(DayOfWeek day) => AppCulture.Fr.DateTimeFormat.GetDayName(day);
 
     /// <summary>« 🔁 chaque jeudi », on the card.</summary>
     public static string Badge(DateTimeOffset at) => $"🔁 chaque {DayName(AppTime.ToZoned(at).DayOfWeek)}";

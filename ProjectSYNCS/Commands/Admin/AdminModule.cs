@@ -46,11 +46,7 @@ public class AdminModule : SyncsModuleBase
     [SlashCommand("stats", "Les statistiques de l'économie du serveur (cailloux, Plynlings, collections)")]
     public async Task StatsAsync()
     {
-        if (!SessionPermissions.IsStaff(Context.User))
-        {
-            await RespondAsync("Cette commande est réservée aux administrateurs et aux modérateurs. Bien tenté (˶ᵔ ᵕ ᵔ˶)", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessStaffAsync()) return;
         await DeferAsync(ephemeral: true);
         var stats = await _stats.GetAsync(Context.Guild.Id, DateTimeOffset.UtcNow);
         await FollowupAsync(embed: AdminCards.BuildStats(stats), ephemeral: true, allowedMentions: AllowedMentions.None);
@@ -61,11 +57,7 @@ public class AdminModule : SyncsModuleBase
     [SlashCommand("dashboard", "L'économie jour après jour : flux de cailloux, activité, objets")]
     public async Task DashboardAsync()
     {
-        if (!SessionPermissions.IsStaff(Context.User))
-        {
-            await RespondAsync("Cette commande est réservée aux administrateurs et aux modérateurs. Bien tenté (˶ᵔ ᵕ ᵔ˶)", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessStaffAsync()) return;
         await DeferAsync(ephemeral: true);
         var data = await _dashboard.GetAsync(Context.Guild.Id, DashboardWindow.Week, DateTimeOffset.UtcNow);
         var (embed, components) = AdminCards.BuildDashboard(data);
@@ -84,11 +76,7 @@ public class AdminModule : SyncsModuleBase
         [MinValue(1)] [MaxValue(MaxMuteMinutes)] int minutes = 5,
         [Summary("reason", "Pourquoi (visible dans le journal d'audit)")] [MaxLength(InputCaps.MuteReason)] string? reason = null)
     {
-        if (!SessionPermissions.IsStaff(Context.User))
-        {
-            await RespondAsync("Cette commande est réservée aux administrateurs et aux modérateurs. Bien tenté (˶ᵔ ᵕ ᵔ˶)", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessStaffAsync()) return;
         var target = Context.Guild.GetUser(user.Id);
         if (MuteBlock(Context.Guild, Context.User, target, user) is { } refusal)
         {
@@ -137,11 +125,7 @@ public class AdminModule : SyncsModuleBase
         [Summary("member", "Qui libérer")] IUser user,
         [Summary("reason", "Pourquoi (visible dans le journal d'audit)")] [MaxLength(InputCaps.MuteReason)] string? reason = null)
     {
-        if (!SessionPermissions.IsStaff(Context.User))
-        {
-            await RespondAsync("Cette commande est réservée aux administrateurs et aux modérateurs. Bien tenté (˶ᵔ ᵕ ᵔ˶)", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessStaffAsync()) return;
         var target = Context.Guild.GetUser(user.Id);
         if (MuteRefusal(Context.Guild, Context.User, target, user) is { } refusal)
         {
@@ -225,11 +209,7 @@ public class AdminModule : SyncsModuleBase
         [Summary("member", "Qui avertir")] IUser user,
         [Summary("reason", "Pourquoi (la personne le lira)")] [MaxLength(InputCaps.WarnReason)] string reason)
     {
-        if (!SessionPermissions.IsStaff(Context.User))
-        {
-            await RespondAsync("Cette commande est réservée aux administrateurs et aux modérateurs. Bien tenté (˶ᵔ ᵕ ᵔ˶)", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessStaffAsync()) return;
         reason = reason.Trim();
         if (reason.Length == 0)
         {
@@ -257,11 +237,7 @@ public class AdminModule : SyncsModuleBase
     [SlashCommand("warnings", "Voir les avertissements de quelqu'un")]
     public async Task WarningsAsync([Summary("member", "De qui")] IUser user)
     {
-        if (!SessionPermissions.IsStaff(Context.User))
-        {
-            await RespondAsync("Cette commande est réservée aux administrateurs et aux modérateurs. Bien tenté (˶ᵔ ᵕ ᵔ˶)", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessStaffAsync()) return;
         await DeferAsync(ephemeral: true);
         var history = await _warnings.HistoryAsync(Context.Guild.Id, user.Id);
         if (history.Count == 0)
@@ -279,11 +255,7 @@ public class AdminModule : SyncsModuleBase
     public async Task UnwarnAsync(
         [Summary("number", "Son numéro, le #… affiché par /admin warnings")] [MinValue(1)] int number)
     {
-        if (!SessionPermissions.IsStaff(Context.User))
-        {
-            await RespondAsync("Cette commande est réservée aux administrateurs et aux modérateurs. Bien tenté (˶ᵔ ᵕ ᵔ˶)", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessStaffAsync()) return;
         await DeferAsync(ephemeral: true);
         var (outcome, warning) = await _warnings.RevokeAsync(Context.Guild.Id, number, Context.User.Id, DateTimeOffset.UtcNow);
         await FollowupAsync(outcome switch
@@ -346,9 +318,6 @@ public class AdminModule : SyncsModuleBase
         // instead of quietly making someone level 400.
         private const int MaxAdjustment = 1_000_000;
 
-        private const string Denied =
-            "Cette commande est réservée aux administrateurs et aux modérateurs. Bien tenté (˶ᵔ ᵕ ᵔ˶)";
-
         private readonly XpService _xp;
         private readonly LevelRoleService _levelRoles;
 
@@ -378,7 +347,7 @@ public class AdminModule : SyncsModuleBase
 
             if (!SessionPermissions.IsStaff(Context.User))
             {
-                await FollowupAsync(Denied, ephemeral: true);
+                await FollowupAsync(SessionPermissions.StaffOnlyText, ephemeral: true);
                 return;
             }
 
@@ -419,9 +388,6 @@ public class AdminModule : SyncsModuleBase
     {
         private const int MaxAdjustment = 1_000_000;
 
-        private const string Denied =
-            "Cette commande est réservée aux administrateurs et aux modérateurs. Bien tenté (˶ᵔ ᵕ ᵔ˶)";
-
         private readonly PebbleService _pebbles;
 
         public PebbleAdminModule(PebbleService pebbles)
@@ -443,11 +409,7 @@ public class AdminModule : SyncsModuleBase
 
         private async Task AdjustAsync(IUser target, long delta)
         {
-            if (!SessionPermissions.IsStaff(Context.User))
-            {
-                await RespondAsync(Denied, ephemeral: true);
-                return;
-            }
+            if (await RefuseUnlessStaffAsync()) return;
             if (target.IsBot)
             {
                 await RespondAsync("Les bots n'ont pas de portefeuille.", ephemeral: true);

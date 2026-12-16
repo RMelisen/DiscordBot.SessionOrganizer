@@ -55,15 +55,6 @@ public static class VoiceXpCurve
     /// </remarks>
     public const long TrickleRate = 1;
 
-    /// <summary>The rate paid during the first tier, before any taper applies.</summary>
-    public static long FullRate => Tiers[0].XpPerMinute;
-
-    /// <summary>Minutes paid at the full rate each day.</summary>
-    public static long FullRateMinutes => Tiers[0].UpToMinute;
-
-    /// <summary>The minute past which only <see cref="TrickleRate"/> applies.</summary>
-    public static long TaperEndsAtMinute => Tiers[^1].UpToMinute;
-
     /// <summary>
     /// Total XP the first <paramref name="minutes"/> minutes of a day are worth.
     /// </summary>
@@ -103,12 +94,4 @@ public static class VoiceXpCurve
         var before = Math.Max(0, minutesAlreadyEarnedToday);
         return TotalForMinutes(before + minutes) - TotalForMinutes(before);
     }
-
-    /// <summary>
-    /// What the *next* minute is worth to someone who has already earned
-    /// <paramref name="minutesEarnedToday"/> today. For display and explanation;
-    /// granting goes through <see cref="XpForSpan"/>. Defined as the difference above
-    /// rather than by looking the tier up separately, so the two can never disagree.
-    /// </summary>
-    public static long RateAt(long minutesEarnedToday) => XpForSpan(minutesEarnedToday, 1);
 }

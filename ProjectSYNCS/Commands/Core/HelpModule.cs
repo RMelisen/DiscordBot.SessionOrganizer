@@ -155,7 +155,7 @@ public class HelpModule : SyncsModuleBase
                 "**`/config level-roles`** — Des rôles donnés selon le niveau.\n" +
                 "**`/health`** — Mon bilan de santé : température, mémoire, connexion, pannes.\n" +
                 "**`/help`** — Affiche ce message.")
-            .WithFooter($"Project S.Y.N.C.S. v{AppInfo.Version}")
+            .WithFooter(AppInfo.Footer)
             .Build();
 
     // Cailloux and everything they buy: /work, /balance, /inventory.
@@ -199,7 +199,7 @@ public class HelpModule : SyncsModuleBase
                 "**`/garden view`** — Ton potager, ou celui de quelqu'un (`user`) : tu sèmes (contre quelques cailloux), tu récoltes, et chez les autres " +
                 "tu donnes un coup de main. Les récoltes se vendent avec `/inventory sell`.\n" +
                 "**`/garden stats`** — L'histoire d'un potager : récoltes, dépenses, voisins.")
-            .WithFooter($"Project S.Y.N.C.S. v{AppInfo.Version}")
+            .WithFooter(AppInfo.Footer)
             .Build();
 
     // How things work: XP, the session wizard and its buttons, polls, the small print.
@@ -250,6 +250,6 @@ public class HelpModule : SyncsModuleBase
                 "inscrits pas encore en vocal, puis je fais le bilan.\n" +
                 "Chaque **mercredi soir**, je lance un sondage pour le weekend : qui a voté pour le soir " +
                 "retenu peut en faire une session.")
-            .WithFooter($"Project S.Y.N.C.S. v{AppInfo.Version}")
+            .WithFooter(AppInfo.Footer)
             .Build();
 }

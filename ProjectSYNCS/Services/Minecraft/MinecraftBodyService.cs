@@ -123,7 +123,6 @@ public sealed partial class MinecraftBodyService : BackgroundService
     // A worn or broken tool, or something she lacks: once every 10 minutes per thing.
     private readonly CooldownGate<string> _needGate = new(TimeSpan.FromMinutes(10));
 
-    private readonly DiscordSocketClient _client;
     private readonly ResponsePicker _picker;
     private readonly PiHealthService _health;
     private readonly IServiceProvider _services;
@@ -137,7 +136,7 @@ public sealed partial class MinecraftBodyService : BackgroundService
     private readonly string _tata;
     private readonly string _node;
     private readonly string? _script;
-    private readonly string _statePath;
+    private readonly StateFile _state;
 
     private readonly object _gate = new();
     // Whether the owner allows her on the server at all. Persisted, and off until allowed.
@@ -205,11 +204,10 @@ public sealed partial class MinecraftBodyService : BackgroundService
     private (DateTimeOffset At, bool Planned, string? Reason)? _lastExit;
     private string? _lastEnd;
 
-    public MinecraftBodyService(DiscordSocketClient client, ResponsePicker picker, PiHealthService health, IServiceProvider services,
+    public MinecraftBodyService(ResponsePicker picker, PiHealthService health, IServiceProvider services,
         IConfiguration configuration,
         ILogger<MinecraftBodyService> logger)
     {
-        _client = client;
         _picker = picker;
         _health = health;
         _services = services;
@@ -223,8 +221,7 @@ public sealed partial class MinecraftBodyService : BackgroundService
         _node = configuration["Minecraft:Node"] is { Length: > 0 } node ? node : "node";
         _script = ResolveScript(configuration["Minecraft:BodyScript"]);
 
-        var dbPath = Path.GetFullPath(configuration["Database:Path"] ?? "ProjectSYNCS.db");
-        _statePath = Path.Combine(Path.GetDirectoryName(dbPath) ?? ".", "minecraft-state.json");
+        _state = new StateFile(configuration, "minecraft-state.json", logger);
         var state = LoadState();
         _allowed = state?.Allowed ?? false;
         _camp = state?.Camp;
@@ -258,31 +255,9 @@ public sealed partial class MinecraftBodyService : BackgroundService
             PlacesByPlayer: _places.Where(p => p.Value.Count > 0).ToDictionary(p => p.Key, p => new Dictionary<string, McPlace>(p.Value)),
             Camp: _camp);
 
-    private MinecraftState? LoadState()
-    {
-        try
-        {
-            if (File.Exists(_statePath))
-                return JsonSerializer.Deserialize<MinecraftState>(File.ReadAllText(_statePath));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Minecraft: could not read {Path}.", _statePath);
-        }
-        return null;
-    }
+    private MinecraftState? LoadState() => _state.ReadJson<MinecraftState>("starting barred, with nothing remembered.");
 
-    private void SaveState(MinecraftState state)
-    {
-        try
-        {
-            File.WriteAllText(_statePath, JsonSerializer.Serialize(state));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Minecraft: could not write {Path}.", _statePath);
-        }
-    }
+    private void SaveState(MinecraftState state) => _state.WriteJson(state, "this change holds until the next restart only.");
 
     public bool Enabled => _host.Length > 0;
 

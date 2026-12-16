@@ -30,8 +30,8 @@ public static class PlynlingEventStakes
         if (cost > 0)
             parts.Add($"😣 +{cost} stress ({string.Join(", ", o.StressCosts.Keys.Where(ctx.Has).Select(k => PlynlingTraits.ByKey(k)!.Name(g)))})");
 
-        var win = o.Mystery ? new List<string> { MysteryText } : Gains(o.OnSuccess, o, ctx, g);
-        var lose = o.Mystery ? [] : Gains(o.OnFailure, o, ctx, g);
+        var win = o.Mystery ? new List<string> { MysteryText } : Gains(o.OnSuccess, g);
+        var lose = o.Mystery ? [] : Gains(o.OnFailure, g);
         if (o.Challenge is { } c)
         {
             var odds = $"🎲 {PlynlingStats.Name(c.Stat)} {PlynlingEventEngine.Chance(c, ctx)} %{(c.VsTarget && otherName is not null ? $" contre **{otherName}**" : "")}";
@@ -46,7 +46,7 @@ public static class PlynlingEventStakes
 
     // What an effect list gives, in the order it is written. Marks show only with their ending
     // (they ride behind its EndStory), once per kind.
-    private static List<string> Gains(IReadOnlyList<EventEffect> effects, EventOption o, EventContext ctx, PlynlingGender g)
+    private static List<string> Gains(IReadOnlyList<EventEffect> effects, PlynlingGender g)
     {
         var gains = new List<string>();
         var ends = effects.OfType<EndStory>().Any();
@@ -90,7 +90,7 @@ public static class PlynlingEventStakes
             return PlynlingEvents.Expand(gate.LockText, self, g, otherName ?? "quelqu'un", otherGender).Replace("**", "");
         // Only what is still missing; every need if (oddly) none is.
         var missing = gate.Needs.Where(c => !StoryConditions.Holds(c, ctx)).ToList();
-        return string.Join(", ", (missing.Count > 0 ? missing : gate.Needs).Select(c => Need(c, ctx, g, otherGender)));
+        return string.Join(", ", (missing.Count > 0 ? missing : gate.Needs).Select(c => Need(c, g, otherGender)));
     }
 
     /// <summary>« de » before a name or byname, contracted with its article: « le Fou » → « du Fou », « les X » → « des X »,
@@ -103,7 +103,7 @@ public static class PlynlingEventStakes
     }
 
     // One need in words. Flags and the like are the story's own business: said vaguely.
-    private static string Need(StoryCondition c, EventContext ctx, PlynlingGender g, PlynlingGender otherGender)
+    private static string Need(StoryCondition c, PlynlingGender g, PlynlingGender otherGender)
     {
         var no = c.Negated;
         string Word(string positive, string negative) => no ? negative : positive;

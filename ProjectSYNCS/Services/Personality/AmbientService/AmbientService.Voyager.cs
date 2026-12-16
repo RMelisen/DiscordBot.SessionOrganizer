@@ -83,30 +83,9 @@ internal sealed partial class AmbientService
         string? LastVersion, int LastWakeDay,
         int LastLetterDay = 0, int LastAnswerDay = 0, bool CrossingDone = false);
 
-    private AmbientState LoadState()
-    {
-        try
-        {
-            if (File.Exists(_statePath))
-                return JsonSerializer.Deserialize<AmbientState>(File.ReadAllText(_statePath))
-                       ?? new AmbientState(null, 0);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Ambient: could not read {Path}; starting fresh.", _statePath);
-        }
-        return new AmbientState(null, 0);
-    }
+    private AmbientState LoadState() =>
+        _state.ReadJson<AmbientState>("starting fresh.") ?? new AmbientState(null, 0);
 
-    private void SaveState(AmbientState state)
-    {
-        try
-        {
-            File.WriteAllText(_statePath, JsonSerializer.Serialize(state));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Ambient: could not write {Path}.", _statePath);
-        }
-    }
+    private void SaveState(AmbientState state) =>
+        _state.WriteJson(state, "the wake line or a letter may repeat after a restart.");
 }

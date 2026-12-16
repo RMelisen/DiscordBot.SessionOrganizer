@@ -19,7 +19,7 @@ namespace ProjectSYNCS.Services;
 /// server silenced (<see cref="SilenceStateFile"/>).</remarks>
 public sealed class SilenceService
 {
-    private readonly string _statePath;
+    private readonly StateFile _state;
     private readonly ILogger<SilenceService> _logger;
     private readonly object _lock = new();
 
@@ -29,18 +29,9 @@ public sealed class SilenceService
     public SilenceService(IConfiguration config, ILogger<SilenceService> logger)
     {
         _logger = logger;
-        var dbPath = Path.GetFullPath(config["Database:Path"] ?? "ProjectSYNCS.db");
-        _statePath = Path.Combine(Path.GetDirectoryName(dbPath) ?? ".", "silence-state.json");
-
-        try
-        {
-            if (File.Exists(_statePath))
-                _silenced = SilenceStateFile.Parse(File.ReadAllText(_statePath), HomeGuild.Id);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Could not read {Path}; starting with her voice on.", _statePath);
-        }
+        _state = new StateFile(config, "silence-state.json", logger);
+        _silenced = _state.Read(json => SilenceStateFile.Parse(json, HomeGuild.Id), "starting with her voice on.")
+            ?? _silenced;
     }
 
     /// <summary>Whether she is silenced on this server.</summary>
@@ -66,14 +57,7 @@ public sealed class SilenceService
             if (silent) next[guildId] = DateTimeOffset.UtcNow;
             else next.Remove(guildId);
             _silenced = next;
-            try
-            {
-                File.WriteAllText(_statePath, SilenceStateFile.Write(next));
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not write {Path}; silence holds until the next restart only.", _statePath);
-            }
+            _state.Write(SilenceStateFile.Write(next), "silence holds until the next restart only.");
             _logger.LogInformation("Silence mode {State} in guild {GuildId}.", silent ? "on" : "off", guildId);
         }
     }

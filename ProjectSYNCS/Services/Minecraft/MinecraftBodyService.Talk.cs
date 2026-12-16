@@ -35,7 +35,7 @@ public sealed partial class MinecraftBodyService
             TellDoing(player, whispered);
             return true;
         }
-        var weekday = AppTime.Now.ToString("dddd", CultureInfo.GetCultureInfo("fr-FR"));
+        var weekday = AppTime.Now.ToString("dddd", AppCulture.Fr);
 
         if (talk.Remark)
         {

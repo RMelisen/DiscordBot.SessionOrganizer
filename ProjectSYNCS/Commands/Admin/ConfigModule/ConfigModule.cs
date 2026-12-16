@@ -48,9 +48,6 @@ namespace ProjectSYNCS.Commands;
 [Group("config", "Configurer le bot pour ce serveur (admins/modérateurs)")]
 public partial class ConfigModule : SyncsModuleBase
 {
-    internal const string Denied =
-        "Cette commande est réservée aux administrateurs et aux modérateurs. Bien tenté (˶ᵔ ᵕ ᵔ˶)";
-
     private readonly GuildConfigService _config;
 
     public ConfigModule(GuildConfigService config)
@@ -213,7 +210,7 @@ public partial class ConfigModule : SyncsModuleBase
     {
         if (!SessionPermissions.IsStaff(context.User))
         {
-            await context.Interaction.RespondAsync(Denied, ephemeral: true);
+            await context.Interaction.RespondAsync(SessionPermissions.StaffOnlyText, ephemeral: true);
             return false;
         }
 

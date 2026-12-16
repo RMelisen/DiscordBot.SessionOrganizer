@@ -17,9 +17,6 @@ public static class PartyCards
 
     private static string Cailloux(long n) => PebbleEconomy.Cailloux(n);
 
-    // The bot sets no culture (prod is invariant): a decimal shown to players says « 1,4 » explicitly.
-    private static readonly System.Globalization.CultureInfo French = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
-
     // ---- Race -------------------------------------------------------------------------------------
 
     public static Embed RaceLobby(RaceGame r)
@@ -175,7 +172,7 @@ public static class PartyCards
             .WithTitle("🔢 Plus ou moins")
             .WithDescription(text.ToString())
             .WithFooter(g.Stake > 0
-                ? $"Mise : {Cailloux(g.Stake)} · trouvé en {NumberGuess.Tries} essais, je paie ×{NumberGuess.Payout.ToString("0.#", French)}"
+                ? $"Mise : {Cailloux(g.Stake)} · trouvé en {NumberGuess.Tries} essais, je paie ×{NumberGuess.Payout.ToString("0.#", AppCulture.Fr)}"
                 : $"Pour le plaisir : {NumberGuess.Tries} essais, rien en jeu")
             .WithColor(result is null ? Party : Color.DarkGrey)
             .Build();

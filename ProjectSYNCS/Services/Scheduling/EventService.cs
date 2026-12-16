@@ -346,9 +346,6 @@ public class EventService
         return series;
     }
 
-    public async Task<RecurringSession?> GetSeriesAsync(int seriesId) =>
-        await _db_context.RecurringSessions.FindAsync(seriesId);
-
     /// <summary>Active series, of one guild or (0) of all.</summary>
     public async Task<List<RecurringSession>> GetActiveSeriesAsync(ulong guildId = 0) =>
         await _db_context.RecurringSessions

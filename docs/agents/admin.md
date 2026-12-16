@@ -141,8 +141,8 @@ section has to be a short line, with its detail in a command of its own (`level-
   moderator roles and another tier's, and `plynling-role` / `quiz-role set` (and the setup's role
   pick) refuse a tier's role (`ConfigModule.LevelTierOwning`).
 
-**Main and idle channels are per server.** `MorningGreetingService.MainChannelIdAsync` /
-`MainChannelOf(config, guildId)` is the one resolver (morning, ambient, weekend poll, welcome's
+**Main and idle channels are per server.** `MorningGreetingService.MainChannelOf(config,
+guildId)` is the one resolver (morning, ambient, weekend poll, welcome's
 new-bot line, PiHealth's lines): the configured channel, else `DefaultChannelId` **on home only**,
 else 0 — the feature can't post there, and `/config show` warns « Sans salon principal : … ne font
 rien ». The main channel always counts as an idle channel wherever it is set.
@@ -192,8 +192,9 @@ the affinity it draws toward — the numbers players never see, `DebugModule.Aff
 clamp, bands and margin apply, a couple only breaks up, never forms; a bond change is journalled but
 `scored: false` — no score, no badge, the bond's `ScoredBonds` bit left unset; `affinity` is a group
 because `/debug` is at Discord's 25 — a new tool goes in a group, existing or new, and the checks
-count every top-level command's entries), each comparing `Context.User.Id` to
-`AvailabilityService.OwnerId` inline and replying ephemerally — except `answers`, which posts its
+count every top-level command's entries), each opening with
+`RefuseUnlessOwnerAsync()` (`SyncsModuleBase`: `Context.User.Id` against `AvailabilityService.OwnerId`,
+refused ephemerally) — except `answers`, which posts its
 result in the open. `DebugModule` carries no
 `[CommandContextType]` (it never reads `Context.Guild`); `/debug plynling` checks for a DM itself.
 
