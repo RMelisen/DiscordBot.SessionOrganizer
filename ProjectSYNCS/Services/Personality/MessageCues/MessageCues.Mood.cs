@@ -25,7 +25,8 @@ internal static partial class MessageCues
         var nice = ScoreWords(tokens, _niceCueSet)
                  + ScorePhrases(tokens, _nicePhrases)
                  + ScoreSymbols(content, _niceSymbols, NiceSymbolWeight)
-                 + ScoreEmoteIds(content, _niceEmoteIds, NiceSymbolWeight);
+                 + ScoreEmoteIds(content, _niceEmoteIds, NiceSymbolWeight)
+                 + PraiseOpenerScore(tokens);
 
         var mean = ScoreWords(tokens, _meanCueSet)
                  + ScorePhrases(tokens, _meanPhrases)
@@ -45,6 +46,21 @@ internal static partial class MessageCues
         if (nice >= Threshold) return new MessageMood(EmotionKind.Nice, greeting);
 
         return new MessageMood(EmotionKind.None, greeting);
+    }
+
+    // « Stylé le glitch »: a praise adjective opening the message, right before a
+    // determiner, is the exclamative compliment. The adjective already scored weak in
+    // ScoreWords; this adds the other weak half, so the pattern alone reaches the
+    // threshold while « c'est pas mon style le soir » stays below it.
+    private static double PraiseOpenerScore(List<string> tokens)
+    {
+        var i = 0;
+        while (i < tokens.Count && Matches(tokens[i], _praiseOpenerLead)) i++;
+        if (i + 1 >= tokens.Count) return 0;
+
+        return Matches(tokens[i], _praiseOpeners) && _praiseOpenerDeterminers.Contains(tokens[i + 1])
+            ? WeakWeight
+            : 0;
     }
 
     // Sums the weight of every un-negated cue in the message.

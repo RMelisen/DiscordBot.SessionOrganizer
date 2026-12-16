@@ -419,6 +419,28 @@ internal static partial class MessageCues
         "tant mieux", "tiens bon", "trop bien", "trop cool", "trop fort", "tu gere", "tu geres",
     };
 
+    // Weak nice adjectives that are praise when they open the message right before a
+    // determiner — the exclamative « Stylé le glitch », « Joli le combo », « Propre la
+    // clutch » (see PraiseOpenerScore). Weak alone because « style » is also the noun
+    // (« pas mon style de jeu »). Not « fort », « dingue », « ouf »: « Fort le boss »,
+    // « Ouf le lag » describe the enemy or the lag, not something done well.
+    private static readonly HashSet<string> _praiseOpeners = new()
+    {
+        "beau", "belle", "carre", "classe", "clean", "cool", "joli", "jolie", "nice", "propre", "style", "stylee", "top",
+    };
+
+    private static readonly HashSet<string> _praiseOpenerDeterminers = new()
+    {
+        "ce", "ces", "cet", "cette", "l", "la", "le", "les", "ta", "tes", "ton", "vos", "votre",
+    };
+
+    // What may come before the adjective without breaking the pattern: her name, an
+    // interjection, an intensifier (« oh trop stylé le glitch », « syncs, joli le combo »).
+    private static readonly HashSet<string> _praiseOpenerLead = new()
+    {
+        "ah", "assez", "bah", "ben", "eh", "grave", "hyper", "oh", "plutot", "sync", "syncs", "tres", "trop", "ultra", "vraiment",
+    };
+
     // Verdicts on the bot herself. The "good bot" meme is English even in French
     // servers, so both languages are listed. Matched anywhere in the message, so
     // "good bot 👍" and "ah bah good bot alors" both land.

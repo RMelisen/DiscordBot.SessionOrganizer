@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.5.2 — 2026-12-16
+
+- She now hears « Stylé le glitch », « Joli le combo » and the like as compliments instead of answering with a roast.
+
 ## 9.5.1 — 2026-12-15
 
 - She now takes threats to ban or kick her as seriously as threats to switch her off: terrified from her creator, bargaining from family, furious from anyone else.

@@ -175,6 +175,12 @@ public static class ChatPoolChecks
         foreach (var (text, expected) in new[]
         {
             ("Je te fais un compliment", "Nice"), ("c'était un compliment", "Nice"), ("c'est pas un compliment", "None"),
+            // The exclamative opener is praise (« Stylé le glitch » got a roast); the adjective alone, the noun
+            // « style », and an opener describing the enemy are not.
+            ("Stylé le glitch", "Nice"), ("oh trop stylée ta tenue", "Nice"), ("syncs, joli le combo", "Nice"),
+            ("Classe la nouvelle pp", "Nice"), ("propre le clutch", "Nice"),
+            ("stylé", "None"), ("pas du tout mon style de jeu", "None"), ("le style le plus joué", "None"),
+            ("Fort le boss", "None"), ("Ouf le lag", "None"),
         })
         {
             var mood = analyzeClaim.Invoke(null, new object[] { text })!;
