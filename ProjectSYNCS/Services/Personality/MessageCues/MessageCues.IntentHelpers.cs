@@ -198,19 +198,22 @@ internal static partial class MessageCues
     internal static bool IsReminderForSomeone(string content, List<string> tokens) =>
         ReminderLead(tokens) && ChatRequest.RemindsSomeoneLater(content);
 
-    // The words that may come before a reminder verb in an ask: her name, politeness, the asking,
-    // « n'oublie pas de », « pense à ». The verb found past only these opens the message.
+    // The words that may come before a reminder verb in an ask: her name, politeness, the asking
+    // (« tu pourras », « vous pouvez », « j'aimerais que tu »), « n'oublie pas de », « pense à », and
+    // the noun's verb (« mets un petit rappel »). The verb found past only these opens the message.
     private static readonly HashSet<string> _reminderLeadWords = new()
     {
         "syncs", "sync", "stp", "svp", "please", "plz", "tu", "peux", "pourrais", "peut", "veux", "voudrais", "bien",
         "est", "ce", "que", "me", "m", "moi", "hey", "eh", "yo", "allez", "bon", "alors", "ok", "oui", "dis", "n", "ne",
         "oublie", "oublies", "pas", "de", "d", "pense", "penses", "a", "et", "aussi", "fais", "fait", "s", "il", "te",
-        "plait", "plais", "sinon",
+        "plait", "plais", "sinon", "pourras", "pourrez", "pourriez", "pouvez", "vous", "voudras", "voudriez", "voulez",
+        "faudrait", "faudra", "faut", "j", "aimerais", "voudrais", "merci", "vouloir", "mets", "met", "programme",
+        "cree", "ajoute", "pose", "lance", "un", "le", "petit",
     };
     private static readonly HashSet<string> _reminderLeadVerbs = new()
     {
         "rappelle", "rappelles", "rappeler", "rappelez", "rappel", "previens", "prevenir", "previent", "penser",
-        "remind", "remindme", "reveille", "reveiller",
+        "remind", "remindme", "reveille", "reveiller", "reveillez",
     };
 
     private static bool ReminderLead(List<string> tokens)

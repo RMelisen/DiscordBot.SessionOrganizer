@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.7.1 — 2026-12-17
+
+- More ways to ask her to remind someone: « mets un rappel pour @Luca à 18h : sortir le chien », « réveille @Luca demain 8h », « rappelle demain 9h à Luca de… », « rappelle à @Luca et moi de… » (you're reminded too), a name typed as « @luca » without picking the tag, and « tu pourras… » / « j'aimerais que tu… ».
+
 ## 9.7.0 — 2026-12-17
 
 - Ask her in chat to remind someone else: « syncs, rappelle à @Luca de sortir le chien à 18h ». At that time she pings them in the same channel, saying who asked. It counts toward the asker's 15 pending reminders, and either of them can cancel it from `/reminders`.

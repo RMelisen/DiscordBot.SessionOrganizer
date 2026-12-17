@@ -198,6 +198,8 @@ internal sealed partial class ChatterService
             }
             targets.Add(found[0]);
         }
+        // « à @Luca et moi »: the asker too, as their own reminder.
+        if (ask.WithAsker) targets.Add(message.Author.Id);
         targets = targets.Distinct().ToList();
 
         await using var scope = _services.CreateAsyncScope();
@@ -223,6 +225,7 @@ internal sealed partial class ChatterService
             ? _picker.Pick(BotResponses.ReminderSetLines)
             : string.Format(_picker.Pick(BotResponses.ReminderForSetLines),
                 others.Count == 1 ? others[0] : string.Join(", ", others.Take(others.Count - 1)) + " et " + others[^1]);
+        if (others.Count > 0 && targets.Contains(message.Author.Id)) head += " Toi aussi, au passage.";
         var line = $"{head}\n<t:{unix}:F> (<t:{unix}:R>)\n" + MessageFormat.Quote(text, InputCaps.Reminder);
         var components = new ComponentBuilder()
             .WithButton("Annuler", $"chatreq:remundo:{string.Join('.', ids)}:{message.Author.Id}", ButtonStyle.Danger)

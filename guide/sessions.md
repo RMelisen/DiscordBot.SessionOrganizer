@@ -199,7 +199,7 @@ Pour dire qui :
 - **son nom**, même raccourci (« rappelle à Luca… », « à Rodh… » pour Rodhengard) : je cherche parmi les pseudos, les noms affichés et les noms d'utilisateur. Si plusieurs membres correspondent, ou aucun, je te demande un tag. Je ne tire pas au sort ;
 - **« lui »**, en répondant à son message : « syncs, rappelle-lui de rendre le jeu demain 9h ».
 
-« préviens @Luca à 21h que… » et « fais penser à Léa de voter ce soir » marchent aussi, et l'heure peut venir où tu veux dans la phrase.
+« préviens @Luca à 21h que… », « fais penser à Léa de voter ce soir », « mets un rappel pour @Luca à 18h : sortir le chien » et « réveille @Luca demain 8h » marchent aussi. L'heure peut venir où tu veux dans la phrase, et « rappelle à @Luca et moi de… » vous rappelle tous les deux.
 
 | Tu écris | Ce que je fais |
 |---|---|

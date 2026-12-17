@@ -917,7 +917,8 @@ The bot is more than a scheduler: it answers when spoken to and reacts to the ro
   « rappelle-moi demain 9h de sortir les poubelles » is saved at once, with an « Annuler » button (so is
   « rappelle à @Luca de sortir le chien à 18h »: Luca is pinged in that channel at 18:00, with who
   asked. Up to five tags, a typed name even cut short when only one member fits (« à Rodh »), or
-  « rappelle-lui » in a reply; « préviens @Luca à 21h que… » and « fais penser à Léa de… » work too.
+  « rappelle-lui » in a reply; « préviens @Luca à 21h que… », « fais penser à Léa de… », « mets un
+  rappel pour @Luca à 18h : … », « réveille @Luca demain 8h » and « à @Luca et moi » work too.
   Either of them can cancel it from `/reminders`), and
   « fais 3 équipes équilibrées » deals the teams in your voice channel. Giveaways, the quiz and
   moderation still get pointed at their command. A reply to one of her own posts (a welcome, the late call, the weekend poll, a

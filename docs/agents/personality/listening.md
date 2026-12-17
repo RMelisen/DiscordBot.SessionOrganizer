@@ -286,10 +286,15 @@ A `Request` for a session, a `/tonight` call, a vote, a reminder or teams (`pers
 - **A reminder for someone else** (`Helpers/Personality/ChatRequest/ChatRequest.ReminderFor.cs`,
   checks section 50) **with a time**, said anywhere (« à 18h, rappelle à @Luca de… »). Verbs: « rappelle
   à X », « rappelle X de… » (without « à », only with a link straight after: « rappelle Paul demain »
-  is calling Paul back), « préviens X », « fais penser à X de… », behind « n'oublie pas de » / « pense
-  à ». X is one of: up to five tags (« à @A, @B et @C », one reminder each, one « Annuler » for all,
+  is calling Paul back), « préviens X », « réveille X », « fais penser à X de… », the noun (« mets /
+  programme / fais un (petit) rappel pour X »: a typed name then needs what to remind, or « un rappel
+  pour acheter du pain » is the asker's), behind « n'oublie pas de », « pense à », « tu pourras »,
+  « j'aimerais que tu ». A time may also sit between the verb and X (« rappelle demain 9h à Luca
+  de… »); a colon is a link (« à 18h : sortir le chien »); « et moi » / « moi et » adds the asker,
+  as their own reminder. X is one of: up to five tags (« à @A, @B et @C », one reminder each, one « Annuler » for all,
   `chatreq:remundo:{id.id…}:{asker}`); « lui » / « -le » / « -la » in a reply, the replied message's
-  author; or one to three typed words, cut at a link, a time, « et » or politeness, and then followed
+  author; or one to three typed words (a plain « @luca » typed without picking the tag counts),
+  cut at a link, a time, « et » or politeness, and then followed
   by what to remind. Without a time it stays a relay (`Relay.Read` hands the timed shape over), and
   so does a « que » straight after X (« rappelle à @Luca que la game est à 21h » passes a message on
   now). Nobody: a pronoun, determiner, « tout le monde » or a time after the verb, or the asker

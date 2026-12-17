@@ -138,6 +138,20 @@ public static class ChatRequestChecks
                 ("rappelle lui demain 9h de rendre le jeu", [], "", true, "rendre le jeu", Paris(11, 18, 9)),
                 ("préviens-la à 20h que c'est prêt", [], "", true, "c'est prêt", Paris(11, 17, 20)),
                 ("fais-lui penser à voter dans 2h", [], "", true, "voter", crNow.AddHours(2)),
+                // Round two: a time between the verb and the person, a name typed after a plain « @ »,
+                // the noun (« mets un rappel pour »), a colon as the link, « réveille », more ways of asking.
+                ("rappelle demain 9h à <@555> de rendre le jeu", [555], "", false, "rendre le jeu", Paris(11, 18, 9)),
+                ("syncs rappelle à 18h à Luca de sortir le chien", [], "Luca", false, "sortir le chien", Paris(11, 17, 18)),
+                ("rappelle à @luca de sortir le chien à 18h", [], "luca", false, "sortir le chien", Paris(11, 17, 18)),
+                ("mets un rappel pour <@555> à 18h : sortir le chien", [555], "", false, "sortir le chien", Paris(11, 17, 18)),
+                ("syncs programme un rappel pour Luca demain 9h pour appeler le garage", [], "Luca", false, "appeler le garage", Paris(11, 18, 9)),
+                ("fais un petit rappel à <@555> dans 1h de boire de l'eau", [555], "", false, "boire de l'eau", crNow.AddHours(1)),
+                ("rappelle à <@555> à 18h : sortir le chien", [555], "", false, "sortir le chien", Paris(11, 17, 18)),
+                ("rappelle à Luca à 18h : sortir le chien", [], "Luca", false, "sortir le chien", Paris(11, 17, 18)),
+                ("réveille <@555> demain 8h", [555], "", false, "", Paris(11, 18, 8)),
+                ("syncs réveille Luca demain à 8h stp", [], "Luca", false, "", Paris(11, 18, 8)),
+                ("tu pourras rappeler à <@555> de sortir le chien à 18h ?", [555], "", false, "sortir le chien", Paris(11, 17, 18)),
+                ("j'aimerais que tu rappelles à Léa de voter ce soir", [], "Léa", false, "voter", Paris(11, 17, 20)),
             })
             {
                 var got = ChatRequest.ReadReminderFor(text, crNow);
@@ -145,6 +159,16 @@ public static class ChatRequestChecks
                     || got.Text != what || got.Due != due)
                     Fail($"ReadReminderFor(« {text} ») = {(got is null ? "null" : $"([{string.Join(", ", got.TargetIds)}], « {got.TargetName} », {got.Replied}, « {got.Text} », {got.Due})")}, expected ([{string.Join(", ", tags)}], « {name} », {replied}, « {what} », {due})");
             }
+            // « et moi »: the asker reminded too.
+            foreach (var (text, tags, name) in new (string, ulong[], string)[]
+            {
+                ("rappelle à <@555> et moi de rentrer à 18h", [555], ""), ("rappelle à moi et <@555> de rentrer à 18h", [555], ""),
+                ("rappelle à Luca et moi de rentrer à 18h", [], "Luca"),
+            })
+                if (ChatRequest.ReadReminderFor(text, crNow) is not { WithAsker: true, Due: not null } got
+                    || !got.TargetIds.SequenceEqual(tags) || got.TargetName != name || got.Text != "rentrer")
+                    Fail($"ReadReminderFor(« {text} »): expected the asker too, with « rentrer » at 18h, for [{string.Join(", ", tags)}] « {name} », got {ChatRequest.ReadReminderFor(text, crNow)}");
+
             foreach (var text in new[]
             {
                 "rappelle-moi à 18h de sortir le chien", "rappelle à 18h de sortir le chien", "rappelle à tout le monde de voter",
@@ -152,7 +176,8 @@ public static class ChatRequestChecks
                 "rappelle <@555> demain", "rappelle Paul demain 10h", "rappelle-moi de rappeler à Léa de venir à 21h",
                 "tu me rappelles quelqu'un", "tu te rappelles de moi ?", "préviens-moi dans 5 min", "préviens moi à 18h",
                 "rappelle à Luca et Léa de venir à 21h", "rappelle à Luca sortir le chien à 18h", "fais penser à acheter du pain à 18h",
-                "rappelle-le demain",
+                "rappelle-le demain", "réveille-toi syncs", "réveille-moi demain 8h", "mets un rappel pour demain 9h",
+                "mets un rappel pour acheter du pain à 18h", "rappelle à @everyone de voter ce soir", "rappelle demain de sortir le chien",
                 "rappelle à <@1>, <@2>, <@3>, <@4>, <@5> et <@6> de venir à 21h",
             })
                 if (ChatRequest.ReadReminderFor(text, crNow) is { } got)
@@ -248,6 +273,8 @@ public static class ChatRequestChecks
                 ("syncs rappelle à <@555> de sortir le chien à 18h", "Request"), ("syncs, rappelle à Luca demain 9h d'appeler sa mère", "Request"),
                 ("n'oublie pas de rappeler à <@555> de manger à midi", "Request"), ("syncs rappelle-lui de sortir le chien à 18h", "Request"),
                 ("je vais rappeler à <@555> de venir à 21h", "Sharing"), ("tu me rappelles quelqu'un", "None"),
+                ("mets un rappel pour <@555> à 18h : sortir le chien", "Request"), ("syncs réveille <@555> demain 8h", "Request"),
+                ("tu pourras rappeler à <@555> de sortir le chien à 18h ?", "Request"),
                 ("Syncs, crée un sondage pour savoir qui voudrait participer au défi créatif", "Request"),
             })
             {
