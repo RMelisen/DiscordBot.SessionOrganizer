@@ -11,8 +11,9 @@ namespace ProjectSYNCS.Interactions.Components;
 // The buttons under her answers to chat requests (ChatterService.Requests, .Actions) that aren't a
 // wizard's: « Lancer l'appel » posts the /tonight card, « Annuler » takes back a reminder she saved,
 // « Décaler » / « Annuler la session » change a session (its rights checked again here),
-// « Lancer le giveaway » (staff, again) and « Poser une question » (QuizMasterService's own limits).
-// Only the asker may press them. The session and vote buttons live in ScheduleModule and VoteModule, whose
+// « Lancer le giveaway » (staff, again) and « Poser une question » (QuizMasterService's own limits),
+// « Donner » (/pay's rules, at the click) and « Lancer le sondage » (a /when, published here).
+// Only the asker may press them. The /arcade games' « Lancer la partie » lives in ArcadeModule. The session and vote buttons live in ScheduleModule and VoteModule, whose
 // drafts are theirs.
 [CommandContextType(InteractionContextType.Guild)]
 public class ChatRequestComponentHandler : SyncsModuleBase
@@ -24,12 +25,14 @@ public class ChatRequestComponentHandler : SyncsModuleBase
     private readonly SessionAnswers _answers;
     private readonly GiveawayService _giveaways;
     private readonly QuizMasterService _quiz;
+    private readonly PebbleService _pebbles;
+    private readonly PollService _polls;
     private readonly ResponsePicker _picker;
     private readonly ILogger<ChatRequestComponentHandler> _logger;
 
     public ChatRequestComponentHandler(ChatOffers offers, TonightService tonight, PersonalReminderStore reminders,
         EventService events, SessionAnswers answers, GiveawayService giveaways, QuizMasterService quiz,
-        ResponsePicker picker, ILogger<ChatRequestComponentHandler> logger)
+        PebbleService pebbles, PollService polls, ResponsePicker picker, ILogger<ChatRequestComponentHandler> logger)
     {
         _offers = offers;
         _tonight = tonight;
@@ -38,6 +41,8 @@ public class ChatRequestComponentHandler : SyncsModuleBase
         _answers = answers;
         _giveaways = giveaways;
         _quiz = quiz;
+        _pebbles = pebbles;
+        _polls = polls;
         _picker = picker;
         _logger = logger;
     }
@@ -222,6 +227,62 @@ public class ChatRequestComponentHandler : SyncsModuleBase
             return;
         }
         await DisableAsync("Question posée");
+    }
+
+    // « Donner »: /pay's own rules now (balance, tax, today's cap). Done, the gift is public like
+    // /pay's; refused, it stays private and the offer stays, so they can click again once they can.
+    [ComponentInteraction("chatreq:pay:*")]
+    public async Task OnPayAsync(string idText)
+    {
+        if (await TakeOfferAsync(idText, "`/pay`", "C'est déjà donné.") is not { } offer) return;
+        await DeferAsync();
+        if (Context.Guild.GetUser(offer.TargetId) is not { IsBot: false })
+        {
+            await FollowupAsync("Je ne trouve plus cette personne sur le serveur.", ephemeral: true);
+            return;
+        }
+        var result = await _pebbles.PayAsync(Context.Guild.Id, Context.User.Id, offer.TargetId, offer.Amount, DateTimeOffset.UtcNow);
+        var (text, refused) = EconomyModule.PayReply(result, Context.User.Id, offer.TargetId);
+        if (refused)
+        {
+            _offers.PutBack(int.Parse(idText), offer);
+            await FollowupAsync(text, ephemeral: true, allowedMentions: AllowedMentions.None);
+            return;
+        }
+        await FollowupAsync(text, allowedMentions: AllowedMentions.None);
+        await DisableAsync("Cailloux donnés");
+    }
+
+    // « Lancer le sondage »: the /when she read, published here with /when's defaults (two days,
+    // several choices). Slots gone past since are dropped; fewer than two left, nothing is posted.
+    [ComponentInteraction("chatreq:when:*")]
+    public async Task OnWhenAsync(string idText)
+    {
+        if (await TakeOfferAsync(idText, "`/when create`", "C'est déjà lancé.") is not { } offer) return;
+        await DeferAsync();
+        var now = DateTimeOffset.UtcNow;
+        var slots = (offer.Slots ?? Array.Empty<DateTimeOffset>()).Where(s => s > now).ToList();
+        if (slots.Count < 2)
+        {
+            await FollowupAsync("Ces créneaux sont presque tous passés. Redemande-moi, ou passe par `/when create`.", ephemeral: true);
+            return;
+        }
+        var poll = await _polls.CreatePollAsync(Context.Guild.Id, Context.Channel.Id, Context.User.Id, offer.Title, slots,
+            PollSettings.Default);
+        var full = (await _polls.GetPollWithVotesAsync(poll.Id))!;
+        try
+        {
+            var card = await PollCards.SendAsync(Context.Channel, full);
+            await _polls.SetMessageIdAsync(poll.Id, card.Id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not post the card of poll {PollId} from chat; removing it.", poll.Id);
+            await _polls.DeletePollAsync(poll.Id);
+            await FollowupAsync(CardPostFailure.Explain(Context.Guild, Context.Channel, "le sondage"), ephemeral: true);
+            return;
+        }
+        await DisableAsync("Sondage lancé");
     }
 
     // Her answer keeps its line; its one button turns grey with what happened.

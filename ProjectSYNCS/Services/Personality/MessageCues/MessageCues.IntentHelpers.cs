@@ -197,6 +197,12 @@ internal static partial class MessageCues
     {
         ChatActionKind.Join or ChatActionKind.Maybe or ChatActionKind.Decline => RequestTopic.Signup,
         ChatActionKind.Quiz => RequestTopic.Quiz,
+        ChatActionKind.Undo => RequestTopic.Undo,
+        ChatActionKind.Daily => RequestTopic.Daily,
+        ChatActionKind.Vote => RequestTopic.Vote,
+        ChatActionKind.FindSlot => RequestTopic.Slots,
+        ChatActionKind.Pay => RequestTopic.Pay,
+        ChatActionKind.Challenge => RequestTopic.Arcade,
         ChatActionKind.ListReminders or ChatActionKind.CancelReminder or ChatActionKind.MoveReminder => RequestTopic.Reminders,
         _ => RequestTopic.SessionChange,
     };

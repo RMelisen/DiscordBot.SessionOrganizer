@@ -20,12 +20,14 @@ public partial class ArcadeModule : SyncsModuleBase
     private readonly ArcadeService _arcade;
     private readonly ResponsePicker _picker;
     private readonly PlynlingService _plynlings;
+    private readonly ChatOffers _offers;
     // XpTracker is internal and a module's constructor is public: resolved when needed instead.
     private readonly IServiceProvider _services;
 
     public ArcadeModule(ArcadeTables tables, ArcadeRunner runner, ArcadeService arcade, ResponsePicker picker,
-        PlynlingService plynlings, IServiceProvider services)
+        PlynlingService plynlings, ChatOffers offers, IServiceProvider services)
     {
+        _offers = offers;
         _tables = tables;
         _runner = runner;
         _arcade = arcade;

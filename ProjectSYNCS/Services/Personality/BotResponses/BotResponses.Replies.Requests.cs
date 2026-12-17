@@ -95,6 +95,36 @@ internal static partial class BotResponses
                 "Je trouve pas cette session dans celles que tu organises. **⚙️ Gérer**, sur sa carte." + Sticker.Confused,
                 "Pour changer une session, c'est **⚙️ Gérer** sur sa carte. Je te laisse les commandes. Enfin, le bouton." + Sticker.Smug,
             ],
+            [RequestTopic.Undo] =
+            [
+                "Je ne sais pas ce que tu veux annuler. Dis-moi quoi : un rappel, une session…" + Sticker.Confused,
+                "Annuler quoi ? Précise, j'ai plein de choses en mémoire." + Sticker.Bored,
+            ],
+            [RequestTopic.Daily] =
+            [
+                "Ta récompense du jour, c'est `/daily`. Elle t'attend." + Sticker.Smug,
+                "`/daily`, et tu repars avec tes cailloux du jour." + Sticker.Happy,
+            ],
+            [RequestTopic.Vote] =
+            [
+                "Pour voter, clique sur la carte du vote. Ou dis-moi « je vote X », avec une option qui existe." + Sticker.Smug,
+                "Je trouve pas ce vote-là. Les votes ouverts sont dans `/vote list` et `/when list`." + Sticker.Confused,
+            ],
+            [RequestTopic.Slots] =
+            [
+                "Pour trouver un créneau, `/when create`. Ou dis-moi les jours, je fais le reste." + Sticker.Smug,
+                "Un sondage de dates ? `/when create`, ou « vendredi ou samedi à 21h » et je m'en occupe." + Sticker.Cool,
+            ],
+            [RequestTopic.Pay] =
+            [
+                "Pour donner des cailloux, `/pay`. Ou dis-moi combien et à qui." + Sticker.Smug,
+                "Combien, et à qui ? « donne 50 cailloux à @quelqu'un », et je prépare tout. Sinon : `/pay`." + Sticker.Confused,
+            ],
+            [RequestTopic.Arcade] =
+            [
+                "Mes jeux sont dans `/arcade`. Choisis, je t'attends." + Sticker.Smug,
+                "Un défi ? `/arcade`, et que le meilleur gagne. Spoiler : c'est moi." + Sticker.Menace,
+            ],
             [RequestTopic.Moderation] =
             [
                 "Mute quelqu'un ? J'aimerais bien. Zulana m'a jamais donné les droits." + Sticker.Sulk,
@@ -129,6 +159,12 @@ internal static partial class BotResponses
             [RequestTopic.Signup] = "`/schedule list`",
             [RequestTopic.Reminders] = "`/reminders`",
             [RequestTopic.SessionChange] = "`/schedule edit`",
+            [RequestTopic.Undo] = "`/reminders`",
+            [RequestTopic.Daily] = "`/daily`",
+            [RequestTopic.Vote] = "`/vote list`",
+            [RequestTopic.Slots] = "`/when create`",
+            [RequestTopic.Pay] = "`/pay`",
+            [RequestTopic.Arcade] = "`/arcade`",
             [RequestTopic.Moderation] = "`/admin`",
             [RequestTopic.Other] = "`/help`",
         };
@@ -271,6 +307,12 @@ internal static partial class BotResponses
             [RequestTopic.Signup] = "`/schedule list`",
             [RequestTopic.Reminders] = "`/reminders`",
             [RequestTopic.SessionChange] = "`/schedule edit`",
+            [RequestTopic.Undo] = "`/reminders`",
+            [RequestTopic.Daily] = "`/daily`",
+            [RequestTopic.Vote] = "`/vote list`",
+            [RequestTopic.Slots] = "`/when create`",
+            [RequestTopic.Pay] = "`/pay`",
+            [RequestTopic.Arcade] = "`/arcade`",
             [RequestTopic.Moderation] = "`/admin`",
             [RequestTopic.Other] = "`/help`",
         };

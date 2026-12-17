@@ -142,6 +142,21 @@ public class PollService
         return await GetPollWithVotesAsync(pollId);
     }
 
+    // Someone's votes on a poll set to exactly these options (a vote from chat taken back). The
+    // caller holds the poll's lock, like ToggleVoteAsync.
+    public async Task<Poll?> SetVotesAsync(int pollId, ulong userId, string username, IReadOnlyCollection<int> optionIds)
+    {
+        var options = await _db_context.PollOptions.Where(o => o.PollId == pollId).Select(o => o.Id).ToListAsync();
+        if (options.Count == 0) return null;
+        var mine = await _db_context.PollVotes.Where(v => v.UserId == userId && v.Option.PollId == pollId).ToListAsync();
+        _db_context.PollVotes.RemoveRange(mine.Where(v => !optionIds.Contains(v.PollOptionId)));
+        foreach (var id in optionIds.Where(id => options.Contains(id) && mine.All(v => v.PollOptionId != id)))
+            _db_context.PollVotes.Add(new PollVote { PollOptionId = id, UserId = userId, Username = username });
+        await _db_context.SaveChangesAsync();
+        _db_context.ChangeTracker.Clear();
+        return await GetPollWithVotesAsync(pollId);
+    }
+
     public async Task ClosePollAsync(int pollId)
     {
         var poll = await _db_context.Polls.FindAsync(pollId);

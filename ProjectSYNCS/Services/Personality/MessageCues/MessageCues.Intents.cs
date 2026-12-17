@@ -28,6 +28,9 @@ internal static partial class MessageCues
         // « choisis entre Valo, LoL et CS », « tire au sort entre @A et @B »: a pick, before « tirage au
         // sort » reads as a giveaway and the tags are dropped.
         if (ChoiceList.Read(content) is not null) return ChatIntent.ShouldI;
+        // « qui est premier ? », « qui a le plus d'xp ? »: the leaderboard's top, answered with the
+        // person's own numbers (MyStats), before « qui » reads as anything else.
+        if (ChatActions.ReadTop(content) is not null) return ChatIntent.MyStats;
 
         // Reported speech is someone else's words (« il a écrit « je t'aime » à sa copine »): quotes are
         // dropped when something is said outside them. A message that is only a quote keeps it.

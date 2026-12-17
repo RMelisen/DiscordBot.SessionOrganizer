@@ -71,6 +71,9 @@ first. Intents answered from her records, her commands or a message passed on.
   `Helpers/Personality/MyStats` (`MyStatsLines[topic]`; no XP or no Plynling has its own pool). Asked only:
   a `?`, or a question word in the phrase; « mon niveau ? » only short and closing. « j'ai gagné 200
   cailloux » and « mon plynling a faim » tell (`Sharing`). Same read path and fallback as `NextSession`.
+  The leaderboard's top is `MyStats` too (« qui est premier ? », « qui a le plus d'xp ? », « le top 3 ? »,
+  `ChatActions.ReadTop`, read in `ReadIntent` before the other asks): three medals instead of their own
+  numbers (`personality/requests.md`).
 - **`Roll`** (« lance un dé », « 1d20 », « un jet de d20 », « jette deux dés à 20 faces », « un nombre
   entre 1 et 100 », « random entre 1 et 100 »):
   `Helpers/Personality/Dice`, the same for everyone and in game. « d20 » only rolled or nearly alone
@@ -133,14 +136,15 @@ first. Intents answered from her records, her commands or a message passed on.
   Minecraft ? », « ta version des faits » are something else.
 - **`Request`**: a marker (« tu peux », « stp »…, not followed by a negator) or an imperative
   opening the message (« organise », « lance »…), then `MessageCues.ReadRequestTopic` names what for
-  (`RequestTopic`: session, tonight, poll, reminder, teams, giveaway, quiz, moderation, other).
+  (`RequestTopic`: session, tonight, poll, reminder, teams, giveaway, quiz, moderation, other, and the
+  actions: signup, reminders, session change, undo, daily, vote, slots, pay, arcade).
   **Without a topic word**, a session verb (`_sessionVerbs`: « organise », « lance », « programme »…,
   never « fais ») with a day or a time is a Session (« lance un valo samedi »), and so is a proposal said
   to her (`_sessionProposals`: « on se fait », « ça vous dit »…) with one, except for tonight (« on lance
   une game ce soir ? » is an invitation, a Question), with « quoi » (« on fait quoi samedi ? ») or with
   « ou » (a choice). « Une date » is `ChatRequest.HasWhen`: the same readers as `/schedule create`.
-  « fais-moi penser à » is a Reminder. **Session, Tonight, Poll, Reminder and Teams are acted on**
-  (`personality/listening.md`, *Requests she acts on*); the others get
+  « fais-moi penser à » is a Reminder. **Session, Tonight, Poll, Reminder, Teams and the actions are acted on**
+  (`personality/requests.md`, *Requests she acts on*); the others get
   `RequestLines[topic]`, which points at the command, and so does an action that can't be done (no
   readable reminder time, too late for tonight); « ce soir » wins over « session » (`/tonight`'s job);
   moderation is her mute-rights grievance. Papa gets `OwnerRequestLines` with the command as `{2}`

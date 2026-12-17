@@ -181,5 +181,9 @@ ChatProbeChecks.Run();
 // giveaway, a pick among several): ChatActionChecks.cs.
 ChatActionChecks.Run();
 
+// 81. More asked in chat: undo, /daily, /pay, an /arcade game, a vote, a /when poll, the top three:
+// ChatActionAskChecks.cs.
+ChatActionAskChecks.Run();
+
 Console.WriteLine(Failures == 0 ? "ALL CHECKS PASSED" : $"{Failures} FAILURE(S)");
 return Failures == 0 ? 0 : 1;

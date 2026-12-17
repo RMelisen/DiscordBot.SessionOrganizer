@@ -927,7 +927,12 @@ The bot is more than a scheduler: it answers when spoken to and reacts to the ro
   soir » get a button for the organiser. Reply « dans 10 min » or « plus tard » to one of her
   reminders and she reminds you again. Staff can ask « lance un giveaway : un jeu Steam, 24h, 2
   gagnants », anyone « lance un quiz » (within the quiz's own daily limits), both behind a button;
-  « choisis entre Valo, LoL et CS » or « tire au sort entre @A, @B et @C » picks one. Moderation
+  « choisis entre Valo, LoL et CS » or « tire au sort entre @A, @B et @C » picks one. « syncs, mon
+  daily » claims it; « syncs je vote pizza » (or « samedi pour moi » replied under the poll) votes;
+  « annule ça » takes back her last action for you within ten minutes (a sign-up, a reminder, a
+  vote). « trouve un créneau pour un valo ce week-end » prepares a `/when`, « donne 50 cailloux à
+  @Luca » a payment with its tax, « je te défie au morpion » or « lance un qui a dit ça » a game, each
+  behind a button; « qui est premier ? » gives the leaderboard's top three. Moderation
   still gets pointed at its command. A reply to one of her own posts (a welcome, the late call, the weekend poll, a
   level-up, a poll or session card, a command result…) is answered about that post.
 - **Her records** — now and then, instead of the usual roast, she quotes what she actually

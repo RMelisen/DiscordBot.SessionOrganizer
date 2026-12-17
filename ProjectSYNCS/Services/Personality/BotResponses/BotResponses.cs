@@ -106,6 +106,13 @@ namespace ProjectSYNCS.Services;
 //     SessionMoveOfferLines · SessionCancelOfferLines · SessionMoveWhenLines  to its organiser
 //     GiveawayOfferLines · GiveawayWhatLines  « lance un giveaway : … » (staff)
 //     QuizOfferLines ........... « lance un quiz »
+//     UndoneLines · NothingToUndoLines  « annule ça »: her last action taken back, or nothing to
+//     NoOpenVoteLines · VoteNoMatchLines · VoteWhichLines · VoteAlreadyLines · VoteCastLines  « je vote pizza »
+//     UnvoteLines · NoVoteToRemoveLines  « retire mon vote (pour pizza) »
+//     SlotsOfferLines · SlotsWhenLines  « trouve un créneau… » (a /when)
+//     PayOfferLines ............ « donne 50 cailloux à @Luca »
+//     ChallengeOfferLines · ChallengeHerOfferLines · QuoteOfferLines  « je défie @Luca au morpion »
+//     TopLines · TopEmptyLines . « qui est premier ? »
 //
 //   [Replies.Conversation] Answering one of her own posts (HerMessages)
 //     ReplyContextLines ........ keyed by ReplyContext: the welcome, the late call, the poll…

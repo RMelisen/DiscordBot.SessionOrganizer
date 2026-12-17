@@ -214,6 +214,10 @@ destination.
 
 ## Shared ranking vocabulary — `/emotestats`, `/goodbot`, `/leaderboard`, `/shame`
 
+« syncs qui est premier ? » in chat reads `XpService.GetRankingAsync` like `/leaderboard` (XP,
+voice or reactions, the window said) and answers with the top three (personality,
+`personality/requests.md`).
+
 `StatsPeriod` (`Services/Core/StatsPeriod.cs`) and `Helpers/Core/StatsPeriodUi` own the windows, their French
 labels and the three-button filter row, so commands can't label the same window differently. Each
 caller passes its prefix and gets `{prefix}:{period}:0` ids — changing the window resets to page 0.

@@ -38,6 +38,12 @@ save together under `Balance`'s token; it blunts funnelling from alt accounts. C
 OverCap → TooPoor. Self and bots are refused before the service runs. Logged as `spend.tax`; the
 amount moved is not an economy flow and logs nothing.
 
+**Asked in chat** (« syncs donne 50 cailloux à @Luca », « syncs mon daily »; personality,
+`personality/requests.md`): the daily is claimed at once through the same `ClaimDailyAsync` and
+`EconomyModule.DailyReply`; a payment is offered with its tax and total, and its button
+(`chatreq:pay:*`, `ChatRequestComponentHandler`) runs `PayAsync` and posts `EconomyModule.PayReply`.
+Both replies are the commands' own, so a change to them shows in chat too. Neither can be undone.
+
 **`/bribe favourite` and `/bribe shame category`** (`BribeService`, `BribeModule`): one price for both,
 `Bribes.Price`: 100, doubled by every bribe the same person paid this Paris ISO week
 (`CosmeticCatalog.WeekKey`; `BribeWeek` + `BribesThisWeek` on the wallet, like `PayDay`). Logged

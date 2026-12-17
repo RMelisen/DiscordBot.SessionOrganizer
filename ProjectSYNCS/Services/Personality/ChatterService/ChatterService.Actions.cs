@@ -39,9 +39,17 @@ internal sealed partial class ChatterService
     private async Task<bool> ReplyActionAsync(SocketUserMessage message, ChatPath path, RequestTopic topic, string line,
         string what)
     {
-        Count(message, path, AnswerKinds.Request(topic));
-        await ReplyWithTypingAsync(message, line, what, RequestMentions);
+        await ReplyActionSentAsync(message, path, topic, line, what);
         return true;
+    }
+
+    // The same, returning her answer (null when the send failed): an action that can be taken back
+    // records it (ChatUndo), so « annule » under it is about it.
+    private async Task<IUserMessage?> ReplyActionSentAsync(SocketUserMessage message, ChatPath path, RequestTopic topic,
+        string line, string what)
+    {
+        Count(message, path, AnswerKinds.Request(topic));
+        return await ReplyWithTypingAsync(message, line, what, RequestMentions);
     }
 
     // Upcoming sessions of this server, not started: what an answer or a change can still touch.
@@ -78,6 +86,7 @@ internal sealed partial class ChatterService
         };
         var answers = scope.ServiceProvider.GetRequiredService<SessionAnswers>();
         var cards = scope.ServiceProvider.GetRequiredService<CardUpdater>();
+        var previous = sessions.First(s => s.Id == ids[0]).Participants.FirstOrDefault(p => p.UserId == message.Author.Id)?.Status;
         var result = await answers.AnswerAsync(guild.Id, ids[0], message.Author, status, s => cards.RedrawSessionAsync(guild, s));
 
         var session = result.Session ?? sessions.First(s => s.Id == ids[0]);
@@ -88,7 +97,10 @@ internal sealed partial class ChatterService
             _ => BotResponses.SignupDeclineLines,
         }), SessionLabel(session));
         if (SessionLink(session) is { Length: > 0 } link) line += $"\n-# {link}";
-        await ReplyActionAsync(message, path, RequestTopic.Signup, line, "a session answer from chat");
+        var sent = await ReplyActionSentAsync(message, path, RequestTopic.Signup, line, "a session answer from chat");
+        if (result.Refusal is null)
+            _undo.Record(message.Author.Id, new UndoSessionAnswer(DateTimeOffset.UtcNow, sent?.Id ?? 0, guild.Id, session.Id, previous,
+                session.Title));
         await answers.AfterAsync(guild, result);
         return true;
     }
@@ -111,11 +123,14 @@ internal sealed partial class ChatterService
 
         if (ask.Kind == ChatActionKind.CancelReminder && ask.All)
         {
-            var cancelled = 0;
+            var cancelled = new List<PersonalReminder>();
             foreach (var r in pending)
-                if (await store.CancelAsync(r.Id, message.Author.Id)) cancelled++;
-            return await ReplyActionAsync(message, path, RequestTopic.Reminders,
-                string.Format(_picker.Pick(BotResponses.RemindersAllCancelledLines), cancelled), "all reminders cancelled");
+                if (await store.CancelAsync(r.Id, message.Author.Id)) cancelled.Add(r);
+            var sentAll = await ReplyActionSentAsync(message, path, RequestTopic.Reminders,
+                string.Format(_picker.Pick(BotResponses.RemindersAllCancelledLines), cancelled.Count), "all reminders cancelled");
+            if (cancelled.Count > 0)
+                _undo.Record(message.Author.Id, new UndoRemindersCancelled(DateTimeOffset.UtcNow, sentAll?.Id ?? 0, cancelled));
+            return true;
         }
 
         var choices = pending.Select(r => new ChatActions.PendingReminder(r.Id, r.Text, r.DueAt, r.CreatedAt)).ToList();
@@ -129,8 +144,10 @@ internal sealed partial class ChatterService
         if (ask.Kind == ChatActionKind.CancelReminder)
         {
             if (!await store.CancelAsync(id, message.Author.Id)) return false;
-            return await ReplyActionAsync(message, path, RequestTopic.Reminders,
+            var sentOne = await ReplyActionSentAsync(message, path, RequestTopic.Reminders,
                 _picker.Pick(BotResponses.ReminderCancelledLines) + "\n" + quote, "a reminder cancelled from chat");
+            _undo.Record(message.Author.Id, new UndoRemindersCancelled(DateTimeOffset.UtcNow, sentOne?.Id ?? 0, new[] { reminder }));
+            return true;
         }
 
         // A move: « à 19h » keeps its day, « de 10 min » shifts it, « à demain 9h » sets it.
@@ -140,8 +157,10 @@ internal sealed partial class ChatterService
                 "a reminder move with no time");
         if (!await store.MoveAsync(id, message.Author.Id, at)) return false;
         var unix = at.ToUnixTimeSeconds();
-        return await ReplyActionAsync(message, path, RequestTopic.Reminders,
+        var sentMove = await ReplyActionSentAsync(message, path, RequestTopic.Reminders,
             $"{_picker.Pick(BotResponses.ReminderMovedLines)}\n<t:{unix}:F> (<t:{unix}:R>)\n{quote}", "a reminder moved from chat");
+        _undo.Record(message.Author.Id, new UndoReminderMoved(DateTimeOffset.UtcNow, sentMove?.Id ?? 0, id, reminder.DueAt));
+        return true;
     }
 
     // Their list, by DM (it's theirs), with /reminders' menu to cancel one. Asked in a DM, it comes there.
@@ -287,7 +306,8 @@ internal sealed partial class ChatterService
                        + MessageFormat.Quote(text, InputCaps.Reminder);
             var components = new ComponentBuilder()
                 .WithButton("Annuler", $"chatreq:remundo:{reminder.Id}:{message.Author.Id}", ButtonStyle.Danger).Build();
-            await SendActionAsync(message, ChatPath.Reply, RequestTopic.Reminder, line, components);
+            var sent = await SendActionSentAsync(message, ChatPath.Reply, RequestTopic.Reminder, line, components);
+            _undo.Record(message.Author.Id, new UndoRemindersSet(DateTimeOffset.UtcNow, sent?.Id ?? 0, new[] { reminder.Id }));
         }
         catch (Exception ex)
         {

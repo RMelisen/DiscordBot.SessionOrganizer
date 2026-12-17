@@ -31,6 +31,8 @@ Les deux ont les mêmes options en plus :
 
 Les créneaux se tapent comme une date de session (« ven 21h », « demain 20h30 », « 25/12 21h »…), dans les 90 jours, **10 au maximum**. Si un morceau n'est pas compris, je publie le reste et je te dis lequel j'ai laissé de côté. Avec des `slots` mais sans `title`, un petit formulaire te demande juste le titre.
 
+**Me le demander** : « syncs, trouve un créneau pour un valo ce week-end », « syncs, trouve une date pour le film : vendredi 20h ou samedi 21h », « syncs, lance un sondage de dates pour la semaine prochaine ». Je prépare les créneaux (21h si tu ne dis pas d'heure ; vendredi à dimanche pour « ce week-end » ; les 7 prochains jours si tu ne dis rien) et je te les montre avec un bouton **Lancer le sondage**, qui n'obéit qu'à toi pendant une heure.
+
 **Pas à pas** : sans `slots`, je te demande le titre (si tu ne l'as pas donné), puis tu ajoutes les créneaux un par un : le jour dans un menu (ou **Autre date…** pour le taper toi-même), l'heure, puis les minutes (00, 15, 30 ou 45). Tu peux retirer un créneau, en ajouter d'autres, puis cliquer **Terminer** pour publier.
 
 ## `/vote create` : choisir entre des options
@@ -55,6 +57,17 @@ Sur la carte, chaque choix a son bouton. Clique pour voter, **clique à nouveau 
 🗳️ **Mes votes** te rappelle, en privé, ce que tu as voté.
 
 La carte affiche aussi l'heure de fin et l'**ID** du sondage, en bas.
+
+### Voter sans cliquer
+
+| Tu écris | Ce que je fais |
+|---|---|
+| `samedi pour moi` · `je vote pizza` · `plutôt dimanche`, **en réponse à la carte** | Je vote pour toi sur ce sondage, comme si tu avais cliqué. |
+| `syncs, je vote pizza` · `syncs, vote LoL pour moi` | Je cherche l'option parmi les sondages ouverts du serveur et je vote. |
+| `syncs, je vote sushi et burger` | Plusieurs choix d'un coup, si le sondage le permet. |
+| `syncs, retire mon vote` · `annule mon vote pour pizza` | Je retire ton vote (ou juste cette option). Si tu as voté dans plusieurs sondages, je te demande lequel. |
+
+Le nom de l'option peut être raccourci (« valo » pour Valorant), et un créneau se dit par son jour et/ou son heure (« samedi », « dimanche 18h »). Si l'option existe dans plusieurs sondages, je te demande lequel ; si je ne la trouve pas, je te le dis. Sans mon nom et hors réponse à la carte, un « je vote non » reste une phrase comme une autre.
 
 Un `/when` en cours, tel que je l'affiche. Je compte en direct, évidemment.
 

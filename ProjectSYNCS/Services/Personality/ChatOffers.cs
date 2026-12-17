@@ -7,10 +7,13 @@ namespace ProjectSYNCS.Services;
 /// a vote, read from their message (ChatRequest). <see cref="Options"/> is the vote's, empty otherwise;
 /// <see cref="Session"/> is the whole session read (places, length, weekly, kind), null otherwise.
 /// A session move carries <see cref="SessionId"/> and its new time in <see cref="At"/>; a giveaway its
-/// prize in <see cref="Title"/>, its length in <see cref="Minutes"/> and <see cref="Winners"/>.
+/// prize in <see cref="Title"/>, its length in <see cref="Minutes"/> and <see cref="Winners"/>. A /when
+/// carries its title and <see cref="Slots"/>; a payment who gets it (<see cref="TargetId"/>) and
+/// <see cref="Amount"/>; an /arcade game its kind (<see cref="Game"/>), the opponent (0: her) and the stake.
 /// </summary>
 public sealed record ChatOffer(ulong AskerId, string Title, DateTimeOffset? At, IReadOnlyList<string> Options,
-    SessionAsk? Session = null, int SessionId = 0, int Minutes = 0, int Winners = 0);
+    SessionAsk? Session = null, int SessionId = 0, int Minutes = 0, int Winners = 0,
+    IReadOnlyList<DateTimeOffset>? Slots = null, ulong TargetId = 0, long Amount = 0, ChallengeGame Game = ChallengeGame.Duel);
 
 /// <summary>What a click on a forgotten offer is told: it expired (or she restarted), and the command that does it.</summary>
 public static class ChatOfferText

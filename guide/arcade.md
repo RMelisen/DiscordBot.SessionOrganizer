@@ -13,6 +13,7 @@ Mes jeux, mes règles, et des [cailloux](cailloux.md) en jeu. Tout passe par `/a
 - **La mise est vérifiée quand tu entres, et payée à la fin.** Rien n'est bloqué pendant la partie. Si, au moment de régler, quelqu'un n'a plus de quoi couvrir sa mise, il est écarté du règlement ; dans un jeu à deux, la partie est alors annulée et personne ne paie.
 - **Si je redémarre en pleine partie**, elle disparaît et aucun caillou ne bouge. Ses boutons répondent alors que la partie n'existe plus. (Seule exception : [la loterie](#la-loterie-arcade-lottery), où le ticket est payé tout de suite.)
 - **La maison prend sa part.** Dans la plupart des jeux, une commission de 10 % s'évapore au passage. C'est moi l'arbitre, il faut bien que je vive.
+- **Tu peux me demander une partie dans le salon** : « syncs, je te défie au morpion », « syncs, je défie @Luca au puissance 4 pour 50 », « syncs, duel contre @Luca pour 100 cailloux », « syncs, lance un qui a dit ça », ou juste « syncs, morpion ? ». Je prépare la partie avec un bouton **Lancer la partie** ; les règles et les mises sont celles des commandes. Sans adversaire, c'est contre moi.
 - Chaque partie gagnée fait avancer ton badge 🕹️ **Pilier d'arcade** (voir [Niveaux et classements](niveaux.md)).
 
 | Jeu | Commande | Joueurs | Mise |

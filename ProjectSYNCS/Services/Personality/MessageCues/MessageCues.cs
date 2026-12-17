@@ -153,6 +153,14 @@ internal enum RequestTopic
     Signup,
     Reminders,
     SessionChange,
+    // Appended too (ChatActions): taking back her last action, /daily, a vote on an open poll, a
+    // /when poll, /pay, an /arcade game.
+    Undo,
+    Daily,
+    Vote,
+    Slots,
+    Pay,
+    Arcade,
 }
 
 // Lightweight intent detection over message text: is this a compliment, a

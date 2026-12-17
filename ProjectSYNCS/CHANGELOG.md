@@ -3,6 +3,16 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.9.0 — 2026-12-17
+
+- « syncs, annule ça » takes back the last thing she did for you in the past ten minutes: a sign-up, a reminder set, cancelled or moved, a vote.
+- Claim your daily from chat: « syncs, mon daily ».
+- Vote from chat: « syncs, je vote pizza », or « samedi pour moi » in reply to the poll's card. « syncs, retire mon vote » takes it back.
+- « syncs, trouve un créneau pour un valo ce week-end » prepares a date poll, launched with one click.
+- « syncs, donne 50 cailloux à @quelqu'un » prepares a payment showing the tax and the total; nothing moves until you click.
+- Ask for a game: « syncs, je te défie au morpion », « je défie @quelqu'un au puissance 4 pour 50 », « lance un qui a dit ça ». Same rules and stakes as the commands.
+- « syncs, qui est premier ? » gives the leaderboard's top three (XP, voice or reactions, all-time, this week or this month).
+
 ## 9.8.0 — 2026-12-17
 
 - Sign up for a session from chat: « syncs, inscris-moi à la session de samedi », « syncs, je viens pas ce soir », « mets-moi en peut-être pour le valo ». She finds the session by its day or its name and updates the card.

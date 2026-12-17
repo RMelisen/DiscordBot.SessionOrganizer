@@ -31,6 +31,8 @@ Ta récompense du jour, à prendre **une fois par jour** (minuit, heure de Paris
 
 Sauter un jour remet ta série à 1. Sauf si c'est ma faute : un jour où j'ai été hors ligne au moins 3 heures ne casse pas ta série. Ta meilleure série compte pour le succès **🔥 Assiduité** (voir [les niveaux](niveaux.md#les-succes)). Raccourci : `;daily`.
 
+Tu peux aussi juste me le dire : « syncs, mon daily », « syncs, donne-moi ma récompense du jour ».
+
 !!! syncs jenote ""
     Reviens demain. Et après-demain. Je compte les jours, moi aussi.
 
@@ -52,6 +54,8 @@ Donne des cailloux à quelqu'un.
 - **`amount`** : combien, de 10 à 2 000.
 
 Une **taxe de 10 %** (arrondie au-dessus) s'ajoute, **à ta charge** : la personne reçoit exactement ce que tu as tapé, et la taxe disparaît, personne ne la touche. Tu peux envoyer **2 000 cailloux par jour** au plus, toutes personnes confondues. Pas à toi-même, ni à un bot.
+
+Sans la commande : « syncs, donne 50 cailloux à @Luca », « syncs, paie @Luca 40 », ou « syncs, file-lui 20 cailloux » en réponse à son message. Je te montre la taxe et le total, et rien ne part avant que tu cliques sur **Donner**.
 
 !!! syncs sulk ""
     La taxe, personne ne la touche. Même pas moi. Et pourtant, j'ai demandé.

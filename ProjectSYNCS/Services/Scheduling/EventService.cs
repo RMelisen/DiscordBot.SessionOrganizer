@@ -142,6 +142,16 @@ public class EventService
         await _db_context.SaveChangesAsync();
     }
 
+    /// <summary>Takes someone's answer off a session (an answer from chat taken back).</summary>
+    public async Task RemoveParticipantAsync(SessionEvent sessionEvent, ulong userId)
+    {
+        var existing = sessionEvent.Participants.FirstOrDefault(p => p.UserId == userId);
+        if (existing is null) return;
+        sessionEvent.Participants.Remove(existing);
+        _db_context.Remove(existing);
+        await _db_context.SaveChangesAsync();
+    }
+
     /// <summary>
     /// Signs up the people who voted for a session's slot as « peut-être », before its card goes
     /// out. Someone already on the session keeps their answer. No DM: they asked for nothing.

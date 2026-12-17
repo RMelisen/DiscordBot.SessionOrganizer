@@ -287,7 +287,11 @@ A reply under a poll, vote, session, `/tonight` or giveaway card is answered abo
 « remonte-le »): see `personality/listening.md`, *Under her cards*. It recognises a card by its buttons'
 custom-ids, so **the `poll:vote|close|tosession|manage|mine`, `event:*`, `tonight:*` and
 `giveaway:enter|leave` prefixes, each with the row id third, are a contract** with
-`Helpers/Scheduling/CardRefs`.
+`Helpers/Scheduling/CardRefs`. A vote typed under a poll card that names its options (« samedi pour
+moi ») is cast instead (`ChatterService.Polls`, `PollService.SetVotesAsync` under the poll lock, then
+the card redrawn), as is « syncs je vote pizza » anywhere against the open polls
+(`Helpers/Scheduling/PollPick`); « syncs trouve un créneau ce week-end » offers a `/when` with
+`PollSettings.Default` (`chatreq:when:*`). Details: `personality/requests.md`.
 
 **`CardRepost` is the one way a card moves**: the `/… list` republish menus, « Republier » in the
 panel, « remonte-le » and `CardUpdater`'s fallback all go through it (delete the old card, redraw through the static builders, store the new location,

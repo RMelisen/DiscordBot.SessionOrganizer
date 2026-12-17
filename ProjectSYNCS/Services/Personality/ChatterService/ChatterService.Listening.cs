@@ -190,7 +190,10 @@ internal sealed partial class ChatterService
 
         var selfId = _client.CurrentUser.Id;
         var tagsSomeone = message.MentionedUsers.Any(u => !u.IsBot && u.Id != message.Author.Id && u.Id != selfId);
-        return _cards.TryAnswer(message, card, MessageCues.ReadCardReply(content, tagsSomeone), name, CurrentWeekday());
+        var weekday = CurrentWeekday();
+        bool AsCardReply() => _cards.TryAnswer(message, card, MessageCues.ReadCardReply(content, tagsSomeone), name, weekday);
+        // « samedi pour moi » under a poll: a vote, when it names that poll's options (ChatterService.Polls).
+        return TryCardVote(message, card, AsCardReply) || AsCardReply();
     }
 
     // « syncs remonte le sondage », « @SYNCS remets la session en bas »: a repost asked with no card
@@ -366,6 +369,9 @@ internal sealed partial class ChatterService
                     .GetTallyAsync(guildId, message.Author.Id, StatsPeriod.Month), name, weekday),
                 ChatIntent.NextSession => NextSessionLine(await sp.GetRequiredService<EventService>()
                     .GetUpcomingOrRunningAsync(guildId), guildId, name, weekday),
+                ChatIntent.MyStats when ChatActions.ReadTop(message.Content ?? string.Empty) is { } top =>
+                    TopLine(await sp.GetRequiredService<XpService>().GetRankingAsync(guildId, top.View, top.Period), top,
+                        message.Author.Id, name, weekday),
                 ChatIntent.MyStats => MyStatsLine(await sp.GetRequiredService<RecapService>()
                     .GetAsync(guildId, message.Author.Id, StatsPeriod.AllTime), message.Content ?? string.Empty, name, weekday),
                 _ => RemembersLine(await sp.GetRequiredService<RecapService>()

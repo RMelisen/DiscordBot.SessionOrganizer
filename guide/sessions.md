@@ -236,4 +236,6 @@ Ces rappels comptent dans tes 15 en attente. Toi comme la personne concernée, v
 
 Si tu en as plusieurs et que je ne sais pas lequel, je t'envoie la liste.
 
+**Oups.** Dans les 10 minutes, « syncs, annule ça » ou « syncs, c'est pas ce que je voulais » défait la dernière chose que j'ai faite pour toi : une inscription, un rappel posé, annulé ou décalé, un vote. En réponse à ma réponse, je défais celle-là précisément. Les cailloux donnés et les parties lancées, eux, ne reviennent pas.
+
 **Le snooze.** Quand je te rappelle quelque chose, réponds à mon message « dans 10 min », « dans une demi-heure », « demain 9h » ou juste « plus tard » (10 minutes) : je te le redis à ce moment-là. Ça marche aussi en message privé.

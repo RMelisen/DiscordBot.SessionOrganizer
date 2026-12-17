@@ -56,6 +56,12 @@ gloating (`LotteryGloatLines`), both rotated weekly with `DailyRotation`; it ign
 like a giveaway draw. A week nobody played draws nothing and says nothing. Unlike the other games
 the command defers: buying writes the database before it can answer.
 
+**Asked in chat** (« syncs je te défie au morpion », « lance un qui a dit ça », personality,
+`personality/requests.md`): her offer's button `chatreq:arcade:{offer}` is handled in
+`ArcadeModule.Chat.cs` and calls the commands' own code (`DuelAsync`, `StartBoardAsync`,
+`QuoteAsync`), so a game started there obeys every rule here. A new game reachable from chat gets a
+`ChallengeGame` value (appended) and a case there.
+
 ## Duel
 
 - The challenge pings the opponent only (`AllowedMentions` narrowed to them). Accepting pings the

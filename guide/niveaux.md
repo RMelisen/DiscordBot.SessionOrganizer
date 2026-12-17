@@ -204,6 +204,8 @@ Six vues, chacune un bouton :
 
 Trois filtres : **Depuis toujours** (par défaut), **30 jours**, **7 jours**. Un niveau n'a de sens que depuis toujours : sur 30 ou 7 jours, je montre l'XP gagnée pendant la période. Changer de vue ou de période revient à la première page ; les flèches ◀ ▶ tournent les pages.
 
+Pour le podium sans ouvrir la commande : « syncs, qui est premier ? », « syncs, qui a le plus d'XP cette semaine ? », « syncs, qui traîne le plus en vocal ce mois ? ». Je donne les trois premiers, et ta place si tu n'y es pas.
+
 En bas, ta propre place dans la vue affichée. Dans la vue **Plynlings**, c'est la place de ton meilleur Plynling ; les Plynlings disparus restent au classement, avec une 🕯️.
 
 !!! note

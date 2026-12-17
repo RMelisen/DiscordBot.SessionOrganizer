@@ -87,6 +87,38 @@ public sealed class SessionAnswers
     }
 
     /// <summary>
+    /// An answer from chat taken back (« annule ça »): the person's answer set back to
+    /// <paramref name="previous"/>, or taken off when they had none. Same lock and state rules as an
+    /// answer; <see cref="AfterAsync"/> follows the same way.
+    /// </summary>
+    public async Task<SessionAnswerResult> RestoreAsync(ulong guildId, int eventId, IUser user, ParticipantStatus? previous,
+        Func<SessionEvent, Task> redraw)
+    {
+        using (await _locks.Sessions.AcquireAsync(eventId))
+        {
+            var session = await _events.GetEventWithParticipantsAsync(eventId);
+            if (session is null || session.GuildId != guildId) return new("Session introuvable.", null, 0);
+            if (!SessionSeats.CanRespond(session, DateTimeOffset.UtcNow, out var refusal))
+                return new(refusal, session, 0);
+
+            var joinedBefore = session.Participants.Count(p => p.Status == ParticipantStatus.Joined);
+            if (previous is { } status)
+            {
+                // Back to « Rejoindre » on a session filled since: the place is gone.
+                if (status == ParticipantStatus.Joined && session.MaxPlayers != 0 && joinedBefore >= session.MaxPlayers
+                    && session.Participants.FirstOrDefault(p => p.UserId == user.Id)?.Status != ParticipantStatus.Joined)
+                    return new($"La session s'est remplie entre-temps ({session.MaxPlayers}/{session.MaxPlayers}).", session, joinedBefore);
+                await _events.UpsertParticipantAsync(session, userId: user.Id, username: user.Username, status: status);
+            }
+            else await _events.RemoveParticipantAsync(session, user.Id);
+
+            var updated = (await _events.GetEventWithParticipantsAsync(eventId))!;
+            await redraw(updated);
+            return new(null, updated, joinedBefore);
+        }
+    }
+
+    /// <summary>
     /// After a written answer, off the lock: the linked native event's list, and the waiting list
     /// when someone left a full session. Never before the card, so the answer is never kept waiting.
     /// </summary>

@@ -27,11 +27,12 @@ internal sealed partial class ChatterService
         var read = MessageCues.ReadRequestTopic(content);
         if (read is not (RequestTopic.Session or RequestTopic.Tonight or RequestTopic.Poll or RequestTopic.Reminder
             or RequestTopic.Teams or RequestTopic.Signup or RequestTopic.Reminders or RequestTopic.SessionChange
-            or RequestTopic.Giveaway or RequestTopic.Quiz))
+            or RequestTopic.Giveaway or RequestTopic.Quiz or RequestTopic.Undo or RequestTopic.Daily or RequestTopic.Vote
+            or RequestTopic.Slots or RequestTopic.Pay or RequestTopic.Arcade))
             return false;
         var topic = read.Value;
-        // Their own reminders are theirs anywhere; the rest is a server's.
-        if (message.Channel is not SocketGuildChannel && topic != RequestTopic.Reminders) return false;
+        // Their own reminders, and taking back what she did for them, are theirs anywhere; the rest is a server's.
+        if (message.Channel is not SocketGuildChannel && topic is not (RequestTopic.Reminders or RequestTopic.Undo)) return false;
         _ = Task.Run(() => ActOnRequestAsync(topic, message, path, plain, name, weekday));
         return true;
     }
@@ -51,6 +52,12 @@ internal sealed partial class ChatterService
                 RequestTopic.Teams => await DealTeamsAsync(message, path, name, weekday),
                 RequestTopic.Giveaway => await OfferGiveawayAsync(message, path),
                 RequestTopic.Quiz => await OfferQuizAsync(message, path),
+                RequestTopic.Undo => await UndoAsync(message, path),
+                RequestTopic.Daily => await ClaimDailyAsync(message, path),
+                RequestTopic.Vote => await VoteAsync(message, path),
+                RequestTopic.Slots => await OfferSlotsAsync(message, path),
+                RequestTopic.Pay => await OfferPayAsync(message, path),
+                RequestTopic.Arcade => await OfferChallengeAsync(message, path),
                 _ => ChatActions.Read(message.Content ?? string.Empty) is { } act && await (topic switch
                 {
                     RequestTopic.Signup => AnswerSessionAsync(message, path, act),
@@ -162,7 +169,9 @@ internal sealed partial class ChatterService
         var components = new ComponentBuilder()
             .WithButton("Annuler", $"chatreq:remundo:{reminder.Id}:{message.Author.Id}", ButtonStyle.Danger)
             .Build();
-        return await SendActionAsync(message, path, RequestTopic.Reminder, line, components);
+        var sent = await SendActionSentAsync(message, path, RequestTopic.Reminder, line, components);
+        _undo.Record(message.Author.Id, new UndoRemindersSet(DateTimeOffset.UtcNow, sent?.Id ?? 0, new[] { reminder.Id }));
+        return true;
     }
 
     // A reminder for someone else: pinged in this channel when it's due, naming who asked
@@ -243,7 +252,9 @@ internal sealed partial class ChatterService
         var components = new ComponentBuilder()
             .WithButton("Annuler", $"chatreq:remundo:{string.Join('.', ids)}:{message.Author.Id}", ButtonStyle.Danger)
             .Build();
-        return await SendActionAsync(message, path, RequestTopic.Reminder, line, components);
+        var sent = await SendActionSentAsync(message, path, RequestTopic.Reminder, line, components);
+        _undo.Record(message.Author.Id, new UndoRemindersSet(DateTimeOffset.UtcNow, sent?.Id ?? 0, ids));
+        return true;
     }
 
     // The member a typed name means (MemberName), among the server's humans. « Max Power » is tried
@@ -298,10 +309,17 @@ internal sealed partial class ChatterService
     private async Task<bool> SendActionAsync(SocketUserMessage message, ChatPath path, RequestTopic topic, string line,
         MessageComponent components)
     {
+        await SendActionSentAsync(message, path, topic, line, components);
+        return true;
+    }
+
+    // The same, returning her answer (null when the send failed), for ChatUndo.
+    private async Task<IUserMessage?> SendActionSentAsync(SocketUserMessage message, ChatPath path, RequestTopic topic,
+        string line, MessageComponent components)
+    {
         Count(message, path, AnswerKinds.Request(topic));
         _listening.Answered(message.Channel.Id, message.Author.Id, DateTimeOffset.UtcNow);
-        await BotChat.PostWithTypingAsync(message.Channel, line, _logger, $"{topic} request answered",
+        return await BotChat.PostWithTypingAsync(message.Channel, line, _logger, $"{topic} request answered",
             RequestMentions, new MessageReference(message.Id), components);
-        return true;
     }
 }

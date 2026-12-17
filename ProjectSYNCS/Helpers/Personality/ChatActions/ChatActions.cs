@@ -18,6 +18,18 @@ public enum ChatActionKind
     CancelSession,
     // « quiz ! », « pose-nous une question de quiz »: counted and answered under RequestTopic.Quiz.
     Quiz,
+    // « annule ça », « reviens en arrière »: her last chat action for them, taken back (ChatActions.Undo).
+    Undo,
+    // « mon daily », « je récupère mes cailloux du jour »: /daily, claimed at once.
+    Daily,
+    // « je vote pizza », « mon vote : samedi »: a vote on an open poll (ReadVote).
+    Vote,
+    // « trouve un créneau pour un valo cette semaine »: a /when poll, offered (ReadSlots).
+    FindSlot,
+    // « donne 50 cailloux à @Luca »: /pay, offered (ReadPay).
+    Pay,
+    // « je défie @Luca au morpion », « lance un qui a dit ça »: an /arcade game, offered (ReadChallenge).
+    Challenge,
 }
 
 /// <summary>
@@ -31,7 +43,9 @@ public sealed record ChatActionAsk(ChatActionKind Kind, bool Last = false, bool 
 
 /// <summary>
 /// Things asked of her in chat that act on what already exists, pure: a session answer, the asker's
-/// reminders, a session they organise. Read on the folded text (<see cref="Rating.Normalize"/>: no
+/// reminders, a session they organise; and, in the other files of this folder, taking back her last
+/// action (Undo), the cailloux (Economy: /daily, /pay), polls (Polls: a vote, a /when) and games
+/// (Games: an /arcade challenge, the leaderboard asked). Read on the folded text (<see cref="Rating.Normalize"/>: no
 /// accents, no case, « inscris-moi » is « inscris moi »), tags dropped. Statements need something
 /// that names a session (a session word or a day): « je viens » alone, « je viens de manger » are
 /// nothing. The caller checks it was said to her.
@@ -39,6 +53,7 @@ public sealed record ChatActionAsk(ChatActionKind Kind, bool Last = false, bool 
 public static partial class ChatActions
 {
     public const int MaxLength = 300;
+
 
     [GeneratedRegex(@"<(?:@[!&]?|#|a?:\w+:)\d+>", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex MarkupRegex();
@@ -58,7 +73,7 @@ public static partial class ChatActions
     private static partial Regex MaybeRegex();
 
     // Asks by themselves: « désinscris-moi », « je me désinscris », « tu peux me désinscrire ».
-    [GeneratedRegex(@"\b(?:(?:desinscris|desinscrit|desinscrire|desinscrivez)\s+moi|(?:je\s+)?me\s+desinscri(?:s|t|re)|m\s+enlever\s+(?=de|du|des))\b",
+    [GeneratedRegex(@"\b(?:(?:desinscris|desinscrit|desinscrire|desinscrivez)\s+moi|(?:je\s+)?me\s+desinscri(?:s|t|re)|m\s+enlever\s+(?=de|du|des)|(?:annule|annuler|retire|retirer|enleve|enlever|supprime)\s+mon\s+inscription|j\s+annule\s+mon\s+inscription)\b",
         RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex DeclineExplicitRegex();
 
@@ -297,6 +312,29 @@ public static partial class ChatActions
     public static string Fold(string content) =>
         AddressRegex().Replace(Rating.Normalize(MarkupRegex().Replace(content, " ")), " ").Trim();
 
+    [GeneratedRegex(@"<@!?(\d+)>", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex UserTagRegex();
+
+    [GeneratedRegex(@"^(?:tag\d+\s*)+", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex LeadingTagsRegex();
+
+    /// <summary>
+    /// Like <see cref="Fold"/>, but a user tag stays as the word « tag{id} », so a reader can say who
+    /// (« donne 50 cailloux à @Luca »). Tags opening the message are an address (« @SYNCS donne… »)
+    /// and go, like her name.
+    /// </summary>
+    public static string FoldTags(string content)
+    {
+        var tagged = UserTagRegex().Replace(content, " tag$1 ");
+        var folded = LeadingTagsRegex().Replace(Rating.Normalize(MarkupRegex().Replace(tagged, " ")), "");
+        folded = AddressRegex().Replace(folded, " ").Trim();
+        return LeadingTagsRegex().Replace(folded, "").Trim();
+    }
+
+    /// <summary>The id in a « tag{id} » word of <see cref="FoldTags"/>, else null.</summary>
+    public static ulong? TagId(string word) =>
+        word.StartsWith("tag", StringComparison.Ordinal) && ulong.TryParse(word.AsSpan(3), out var id) ? id : null;
+
     /// <summary>The action asked, or null.</summary>
     public static ChatActionAsk? Read(string content)
     {
@@ -315,6 +353,13 @@ public static partial class ChatActions
             if (MoveReminderRegex().Match(text) is { Success: true } move)
                 return new ChatActionAsk(ChatActionKind.MoveReminder, move.Groups["last"].Success);
             if (QuizRegex().IsMatch(text)) return new ChatActionAsk(ChatActionKind.Quiz);
+            // Before the session readers: « je vote samedi », « un créneau samedi ou dimanche » name days.
+            if (IsUndo(text)) return new ChatActionAsk(ChatActionKind.Undo);
+            if (DailyRegex().IsMatch(text)) return new ChatActionAsk(ChatActionKind.Daily);
+            if (ReadPay(content) is not null) return new ChatActionAsk(ChatActionKind.Pay);
+            if (ReadChallenge(content) is not null) return new ChatActionAsk(ChatActionKind.Challenge);
+            if (IsSlotAsk(text)) return new ChatActionAsk(ChatActionKind.FindSlot);
+            if (ReadVote(content) is not null || ReadUnvote(content) is not null) return new ChatActionAsk(ChatActionKind.Vote);
 
             var names = SessionMentionRegex().IsMatch(text);
 
