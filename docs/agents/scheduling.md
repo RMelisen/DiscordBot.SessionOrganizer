@@ -61,6 +61,13 @@ same goes for the giveaway buttons and the « publish » steps. Keep it that way
 cancelled or has started; the lifecycle pass removes the buttons up to five minutes later, and this
 closes the gap. Clicking the status you already have says so instead of rewriting it.
 
+**One path for an answer: `SessionAnswers`** (transient). The card's Rejoindre / Peut-être / Refuser
+(`EventComponentHandler`) and chat (« inscris-moi samedi », `personality/listening.md`) both call
+`AnswerAsync` (lock, `CanRespond`, same-status, cap, upsert, reload, redraw — the caller passes the
+redraw: in place for a button, `CardUpdater` from chat), then `AfterAsync` off the lock (native event
+sync, waiting list). A rule about answering goes there, once. `MoveAsync` is the chat move
+(« décale la session à 22h », behind `chatreq:smove`): the edit form's checks, the time only.
+
 **One rule for places**: `SessionSeats.TryParseCap` (empty or 0 unlimited, otherwise 2–67) at
 creation and at edit, and an edit below the number already joined is refused (`CapBelowJoined`):
 nobody is ever kicked out.
@@ -383,3 +390,9 @@ one for every misread found in the wild.
   her, so it is never a quiet DM from someone else. It counts against the **asker's** 15
   (`CountPendingAsync`), not the target's — one per person when several are tagged, all of them
   checked before any is saved; `/reminders` lists it for both, and either may cancel it.
+- **Managed from chat** too (« mes rappels ? », « annule / décale mon rappel »): the list goes by DM
+  (`RemindModule.BuildListAsync`), a move is `PersonalReminderStore.MoveAsync` (same rights as a
+  cancel). **A snooze** is a reply under the reminder itself (« dans 10 min », « plus tard »,
+  `ReminderSnooze`): it reads the message she sent, so **the delivered body's shape is a contract** —
+  the leading `<@id>` in a channel, the `> ` quote, the `-# Demandé <t:` footer. Change it in
+  `PersonalReminderService` and `ReminderSnooze` together.

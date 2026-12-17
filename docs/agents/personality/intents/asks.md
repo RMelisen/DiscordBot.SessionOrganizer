@@ -91,7 +91,15 @@ first. Intents answered from her records, her commands or a message passed on.
   « je joue ou je dors ? », « pile ou face ») flips between the sides, quoted as written, in
   `ChoiceLines`. Each side is one to four words; not « … ou pas / quoi ? », not a side opening on « tu »
   or a question word (« tu dors ou quoi », « c'est vrai ou faux ? »). « tu préfères X ou Y ? » stays an
-  `Opinion`, read first.
+  `Opinion`, read first. A pick among more (`Helpers/Personality/ChoiceList`, read early in
+  `ReadIntent` so tags survive and « tirage au sort » isn't a giveaway): « choisis / tire au sort /
+  pioche / désigne entre X, Y et Z » (two options are enough after the verb, tags allowed:
+  « tire au sort entre @A et @B »; « tu choisis quoi entre X et Y ? »), a list after a colon whose
+  head picks or asks which (« choisis : X, Y ou Z », « on joue à quoi : X, Y ou Z ? », never with a
+  vote word: « fais un sondage : … » is a vote), or a bare « X, Y ou Z ? » (three or more). Options of up to five
+  words, none repeated, none opening on a pronoun, none holding a question word, never « moi » /
+  « toi » (that's `TakeSides`); « tranche / départage entre » stays `TakeSides`. Answered with
+  `ChoiceManyLines` ({3} the others, already quoted).
 - **`Joke`** (« raconte une blague », « fais-moi rire », « une blague ? ») → `IntentLines[Joke]`, the
   same for everyone; never a bare « blague » (« c'est une blague ? », « sans blague »). **`FunFact`**
   (« un fun fact ? », « apprends-moi un truc », « dis-moi un truc » closing) → `MorningFunFacts`.

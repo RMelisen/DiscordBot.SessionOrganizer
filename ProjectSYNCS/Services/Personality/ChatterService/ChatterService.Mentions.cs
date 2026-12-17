@@ -197,6 +197,9 @@ internal sealed partial class ChatterService
         // About one of her cards (« votez ! », « j'ai voté », « remonte-le »): answered about the card.
         if (TryCardReply(message, name)) return;
 
+        // « dans 10 min » under one of her reminders: the same reminder, later (ChatterService.Actions).
+        if (TrySnooze(message)) return;
+
         // Read the message text (requires the MessageContent intent) to detect
         // kind words or a greeting and answer in kind. A mean reading outweighs the
         // nice/greeting treatment — we roast instead.

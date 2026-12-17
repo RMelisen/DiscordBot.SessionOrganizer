@@ -177,6 +177,13 @@ public static partial class ChatRequest
         return new TonightAsk(Rest(text, words, when, TonightStrip, InputCaps.TonightGame), at);
     }
 
+    /// <summary>The day and time a message names, as a session reads it (« samedi », « ce soir 21h »), or null.</summary>
+    public static DateTimeOffset? ReadSessionWhen(string content, DateTimeOffset nowUtc)
+    {
+        var (text, words) = Words(content);
+        return FindWhen(text, words, w => SessionTime.Parse(w, nowUtc))?.At;
+    }
+
     public static ReminderAsk ReadReminder(string content, DateTimeOffset nowUtc)
     {
         var (text, words) = Words(content);

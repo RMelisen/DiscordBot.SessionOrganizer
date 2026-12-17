@@ -62,6 +62,7 @@ var host = Host.CreateDefaultBuilder(args)
             ServiceLifetime.Transient);
 
         services.AddTransient<EventService>();
+        services.AddTransient<SessionAnswers>();
         services.AddTransient<PollService>();
         services.AddTransient<EmoteStatsService>();
         services.AddTransient<BotFeedbackService>();

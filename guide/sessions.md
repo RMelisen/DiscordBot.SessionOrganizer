@@ -94,6 +94,21 @@ Tu peux changer d'avis autant que tu veux **jusqu'au début de la session** : en
 !!! syncs grumpy ""
     D'habitude, « peut-être », ça veut dire non. Tout le monde le sait. Sur une session complète, c'est une vraie file d'attente, alors pour une fois, je le prends au sérieux.
 
+### Me le dire dans le salon
+
+Pas besoin de chercher la carte : dis-le-moi.
+
+| Tu écris | Ce que je fais |
+|---|---|
+| `syncs, inscris-moi à la session de samedi` | Je t'inscris, comme **Rejoindre**. |
+| `syncs, je viens ce soir` · `ajoute-moi au valo` | Pareil, si tu me nommes. |
+| `syncs, mets-moi en peut-être pour le valo` | Je te mets en **Peut-être**. |
+| `syncs, je viens pas samedi` · `je peux pas ce soir` · `désinscris-moi` | Je te note comme **Refuser**. |
+| `syncs, décale la session de samedi à 22h` · `décale le valo d'une heure` | Je te propose un bouton pour la déplacer. Organisateur et administrateurs seulement. |
+| `syncs, annule la session de ce soir` | Je te propose d'annuler, avec la même confirmation que sur la carte. Organisateur et administrateurs seulement. |
+
+Je reconnais la session à son jour, à son nom (même raccourci : « valo » pour Valorant), ou parce qu'il n'y en a qu'une. S'il y en a plusieurs qui collent, je te demande laquelle. Un « je viens » glissé dans une conversation, sans mon nom, je ne le prends pas pour une inscription.
+
 ### Le panneau « Gérer »
 
 Réservé à l'organisateur et aux administrateurs (droit Administrateur ou Gérer le serveur) :
@@ -209,3 +224,16 @@ Pour dire qui :
 | `syncs, rappelle à @Luca que la game est à 21h` | Un « que » juste après le nom, c'est un message à passer maintenant. |
 
 Ces rappels comptent dans tes 15 en attente. Toi comme la personne concernée, vous les voyez dans `/reminders`, et l'un comme l'autre peut les annuler.
+
+### Gérer tes rappels sans commande
+
+| Tu écris | Ce que je fais |
+|---|---|
+| `syncs, mes rappels ?` | Je t'envoie la liste en privé, avec le menu pour en annuler un. |
+| `syncs, annule mon rappel pour le pain` | J'annule celui qui parle de pain. « mon dernier rappel » et « le rappel de 18h » marchent aussi. |
+| `syncs, annule tous mes rappels` | Je les annule tous. |
+| `syncs, décale mon rappel à 19h` | « à 19h » garde le même jour, « de 10 min » le repousse, « à demain 9h » le déplace. |
+
+Si tu en as plusieurs et que je ne sais pas lequel, je t'envoie la liste.
+
+**Le snooze.** Quand je te rappelle quelque chose, réponds à mon message « dans 10 min », « dans une demi-heure », « demain 9h » ou juste « plus tard » (10 minutes) : je te le redis à ce moment-là. Ça marche aussi en message privé.

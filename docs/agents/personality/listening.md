@@ -230,7 +230,8 @@ The fallback of both paths (a roast, or `Interrogations`), in a guild and never 
 ### Requests she acts on — `ChatterService.Requests`, `ChatRequest`, `ChatOffers`
 
 A `Request` for a session, a `/tonight` call, a vote, a reminder or teams (`personality/intents/asks.md`,
-*Request*) is answered with the thing, not a pointer to the command. It hooks into
+*Request*), or one acting on what exists (a session answer, their reminders, a session they
+organise), a giveaway or a quiz question, is answered with the thing, not a pointer to the command. It hooks into
 `TryAnswerFromRecords`, so all three paths (reply, mention, name) get it, off the gateway handler.
 
 - **`Helpers/Personality/ChatRequest` reads the details, pure** (checks section 50). The time is the
@@ -314,6 +315,60 @@ A `Request` for a session, a `/tonight` call, a vote, a reminder or teams (`pers
   - Another bot gets `ReminderForBotLines`; her or the asker makes it the asker's own. Stored with
     `PersonalReminder.AskedById` (see scheduling), confirmed with `ReminderForSetLines` ({0} the
     people, muted) and « Annuler ».
+- **Acting on what exists** (`ChatterService.Actions`, `Helpers/Personality/ChatActions`,
+  `Helpers/Scheduling/SessionPick`, checks section 80), read in `ReadIntent` right after the
+  reminder-for-someone test and counted under three appended `RequestTopic`s:
+  - **`Signup`**: « inscris-moi (samedi) », « tu peux m'inscrire », « je m'inscris »,
+    « désinscris-moi », « je me désinscris » are asks alone; « mets-moi en peut-être », « ajoute-moi
+    à… », « retire-moi de… », « compte pas sur moi » need a session named; a statement (« je viens ce
+    soir », « je viens pas samedi », « je peux pas ce soir », « je passe mon tour », « je serai de la
+    partie ») needs that **and her name, and no « ? »**: under one of her posts about something
+    else, or in passing, it's news, not an ask. « compte sur moi » needs a day or a session noun
+    (« pour le gâteau » is none). A session is named by its noun, a day, an hour, « ce soir », or by
+    a title after the verb (« ajoute-moi au valo », « je viens pas au valo »): then the read is
+    `ByTitle` and the caller acts only if `SessionPick.Match` reports a title word matched (never
+    the only-session fallback; « au groupe » names nothing). Pronouns and a few nouns (« pour toi »,
+    « sur steam ») are never titles. Done at once through
+    **`SessionAnswers`** (the card buttons' own rules, shared with `EventComponentHandler`), the card
+    redrawn by `CardUpdater`, her line linking it.
+  - **`Reminders`** (their own and the ones they asked for someone): « mes rappels ? » sends
+    `RemindModule.BuildListAsync` by DM; « annule / décale mon (dernier) rappel » picks it
+    (`ChatActions.PickReminder`: the last set, the one sharing the most words, or the only one;
+    then the one at the time or on the day the message names, « celui de 18h »; otherwise the list
+    by DM); « annule tous mes rappels » cancels them all; « laisse tomber / plus besoin du rappel »,
+    « t'as des rappels pour moi ? », « quels rappels j'ai ? » read too. A move reads
+    `SessionPick.ReadMove` on the reminder's time (« à 19h » keeps its day, « de 10 min » shifts it),
+    then any time `ReadReminder` finds. The only topic that also works in DMs.
+  - **`SessionChange`**: « décale / avance / repousse la session (de samedi) à 22h | d'une heure »,
+    « annule la session de ce soir », among the sessions the asker `CanManage`; by title too
+    (« décale le valo de samedi à 22h »; a cancel by title needs a day: « annule le valo » could be
+    anything), `ByTitle` as above, never a vote, a reminder or the like (`NotSession`).
+  - **An infinitive is hers only when asked of her** (« tu peux décaler la session… », « tu peux
+    annuler mon rappel ? ») or straight after her name: « on peut décaler la session à dimanche »
+    is said to the others, « je vais annuler mon rappel » is news. Offered, never done:
+    `chatreq:smove:{offer}` applies `SessionAnswers.MoveAsync` (the edit form's rules, time only;
+    rights and state checked again at the click); `chatreq:scancel:{id}:{asker}` opens the card's own
+    confirmation (`event:cancelyes`).
+  - Which session (`SessionPick.Match`): the day the message names (Paris), then a title word said
+    whole or by its first four letters (« valo »), else the only one coming. Several → « Laquelle ? »
+    with up to five links; none → the topic's pointer line.
+- **A giveaway and a quiz question are offered** (`ChatterService.Actions`): « lance un giveaway : un
+  jeu Steam, 24h, 2 gagnants » from staff only (`ChatActions.ReadGiveaway`: the prize after « : » or
+  « pour / de », the length rounded to `/giveaway create`'s nearest choice, an hour and one winner
+  unsaid) → `chatreq:giveaway:{offer}`, staff checked again, the card posted where it was asked.
+  « lance un quiz », « quiz ! », « une question de quiz ? », « on peut avoir un quiz ? » from anyone
+  (`ChatActionKind.Quiz`, read with the actions so its phrasings are one list; never « comment
+  faire un quiz ? », a `Help`) → `QuizMasterService.PostOnRequestAsync` checked first (no open
+  round, not past the day's end or cap, two hours since the last) and again at the click
+  (`chatreq:quiz:{asker}`); a question asked for takes one of the day's slots, so it can't farm
+  rewards.
+- **Snoozing one of her reminders** (`Helpers/Scheduling/ReminderSnooze`, hooked in
+  `HandleReplyToBotAsync` after the card replies): a reply under her reminder (known by its
+  « -# Demandé <t: » footer, the contract with `PersonalReminderService`) from the person it reminded
+  (its leading tag; in a DM, whoever replies) that is only a time (« dans 10 min », « demain 9h »)
+  (spelled ones too: « dans une demi-heure », « dans cinq minutes », and « dans 5 » as minutes) or a
+  bare « plus tard » / « encore » / « snooze » (+10 min) saves the quoted text again as their own
+  reminder, with « Annuler ». Stateless: it survives a restart.
 - **Anything she can't do falls back to the pointer line** (`RequestLines`): no time she can read for a
   reminder, one out of range, too late for tonight, or a read that throws.
 - These answers don't go through her reply watch (an edit of the request would strike through a line

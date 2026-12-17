@@ -14,6 +14,8 @@ Tu hésites ? Pose-moi une question fermée, je réponds oui ou non. C'est un pi
 
 Marche aussi en message privé avec moi.
 
+Dans le salon, demande-moi directement : « syncs, Valo ou LoL ? ». Avec plus de choix aussi : « syncs, choisis entre Valo, LoL et CS », « Valo, LoL ou CS ? », « on joue à quoi : Valo, LoL ou CS ? », ou « syncs, tire au sort entre @Luca, @Léa et @Max » pour désigner quelqu'un.
+
 ## `/rate` : je note sur 10
 
 Donne-moi n'importe quoi : un jeu, un plat, une ville, quelqu'un (une mention marche aussi). Je le note sur 10.

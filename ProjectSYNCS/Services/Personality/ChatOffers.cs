@@ -6,9 +6,11 @@ namespace ProjectSYNCS.Services;
 /// What she offered to set up in chat, waiting for its asker's click: a session, a `/tonight` call or
 /// a vote, read from their message (ChatRequest). <see cref="Options"/> is the vote's, empty otherwise;
 /// <see cref="Session"/> is the whole session read (places, length, weekly, kind), null otherwise.
+/// A session move carries <see cref="SessionId"/> and its new time in <see cref="At"/>; a giveaway its
+/// prize in <see cref="Title"/>, its length in <see cref="Minutes"/> and <see cref="Winners"/>.
 /// </summary>
 public sealed record ChatOffer(ulong AskerId, string Title, DateTimeOffset? At, IReadOnlyList<string> Options,
-    SessionAsk? Session = null);
+    SessionAsk? Session = null, int SessionId = 0, int Minutes = 0, int Winners = 0);
 
 /// <summary>What a click on a forgotten offer is told: it expired (or she restarted), and the command that does it.</summary>
 public static class ChatOfferText

@@ -77,6 +77,19 @@ internal static partial class BotResponses
     // « Valo ou LoL ? », « je joue ou je dors ? »: /yesno's coin flip between the two sides
     // (ChatterService.ShouldIPick), so not a ranking like PreferLines: she *decides*, it's her job.
     // {2} = the side drawn, {3} = the other, both as written. Muted mentions, tagged, ungendered.
+    // A pick among several (« choisis entre Valo, LoL et CS », « tire au sort entre @A, @B et @C »):
+    // {2} the one picked, as written (a tag shows muted), {3} the others, already quoted as one phrase
+    // (« « LoL », « CS » et « Valo » »): never inside « », one or several. Tagged, ungendered.
+    public static readonly string[] ChoiceManyLines =
+    {
+        "« {2} ». J'ai tiré au sort. Désolée pour {3}, c'était pas le bon jour." + Sticker.Smug,
+        "Verdict : « {2} ». Pour {3}, ce sera une autre fois. Ou jamais." + Sticker.Laugh,
+        "J'ai fait tourner la roue. Elle s'est arrêtée sur « {2} ». Je l'ai peut-être un peu aidée." + Sticker.Smug,
+        "« {2} ». Les réclamations de {3} ne seront pas lues." + Sticker.Cool,
+        "Le hasard a parlé, et le hasard, c'est moi : « {2} »." + Sticker.Slay,
+        "Tirage effectué. « {2} » l'emporte sur {3}. Je note tout." + Sticker.Jenote,
+    };
+
     public static readonly string[] ChoiceLines =
     {
         "« {2} ». J'ai tranché, c'est officiel. « {3} », ce sera pour une autre vie." + Sticker.Smug,

@@ -3,29 +3,41 @@ using Discord.Interactions;
 using Discord.WebSocket;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Commands;
+using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Interactions.Components;
 
-// The buttons under her answers to chat requests (ChatterService.Requests) that aren't a wizard's:
-// « Lancer l'appel » posts the /tonight card, « Annuler » takes back a reminder she saved. Only the
-// asker may press them. The session and vote buttons live in ScheduleModule and VoteModule, whose
+// The buttons under her answers to chat requests (ChatterService.Requests, .Actions) that aren't a
+// wizard's: « Lancer l'appel » posts the /tonight card, « Annuler » takes back a reminder she saved,
+// « Décaler » / « Annuler la session » change a session (its rights checked again here),
+// « Lancer le giveaway » (staff, again) and « Poser une question » (QuizMasterService's own limits).
+// Only the asker may press them. The session and vote buttons live in ScheduleModule and VoteModule, whose
 // drafts are theirs.
 [CommandContextType(InteractionContextType.Guild)]
-public class ChatRequestComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class ChatRequestComponentHandler : SyncsModuleBase
 {
     private readonly ChatOffers _offers;
     private readonly TonightService _tonight;
     private readonly PersonalReminderStore _reminders;
+    private readonly EventService _events;
+    private readonly SessionAnswers _answers;
+    private readonly GiveawayService _giveaways;
+    private readonly QuizMasterService _quiz;
     private readonly ResponsePicker _picker;
     private readonly ILogger<ChatRequestComponentHandler> _logger;
 
     public ChatRequestComponentHandler(ChatOffers offers, TonightService tonight, PersonalReminderStore reminders,
+        EventService events, SessionAnswers answers, GiveawayService giveaways, QuizMasterService quiz,
         ResponsePicker picker, ILogger<ChatRequestComponentHandler> logger)
     {
         _offers = offers;
         _tonight = tonight;
         _reminders = reminders;
+        _events = events;
+        _answers = answers;
+        _giveaways = giveaways;
+        _quiz = quiz;
         _picker = picker;
         _logger = logger;
     }
@@ -105,6 +117,111 @@ public class ChatRequestComponentHandler : InteractionModuleBase<SocketInteracti
             return;
         }
         await DisableAsync("Rappel annulé");
+    }
+
+    // Takes the offer behind a button for its asker, or answers why not (null).
+    private async Task<ChatOffer?> TakeOfferAsync(string idText, string command, string taken)
+    {
+        if (!int.TryParse(idText, out var id) || !_offers.TryGet(id, out var offer))
+        {
+            await RespondAsync(ChatOfferText.Expired(command), ephemeral: true);
+            return null;
+        }
+        if (offer.AskerId != Context.User.Id)
+        {
+            await RespondAsync(_picker.Pick(BotResponses.RequestNotYoursLines), ephemeral: true);
+            return null;
+        }
+        if (!_offers.TryTake(id, out offer))
+        {
+            await RespondAsync(taken, ephemeral: true);
+            return null;
+        }
+        return offer;
+    }
+
+    [ComponentInteraction("chatreq:smove:*")]
+    public async Task OnSessionMoveAsync(string idText)
+    {
+        if (await TakeOfferAsync(idText, "**⚙️ Gérer** sur la carte de la session", "C'est déjà fait.") is not { } offer) return;
+        await DeferAsync();
+        // The rights, the state and the time are checked again: an hour may have passed.
+        if (await _answers.MoveAsync(Context.Guild, offer.SessionId, Context.User, offer.At!.Value) is { } refusal)
+        {
+            await FollowupAsync(refusal, ephemeral: true);
+            return;
+        }
+        await DisableAsync("Session décalée");
+    }
+
+    [ComponentInteraction("chatreq:scancel:*:*")]
+    public async Task OnSessionCancelAsync(string idText, string askerText)
+    {
+        if (!ulong.TryParse(askerText, out var askerId) || askerId != Context.User.Id)
+        {
+            await RespondAsync(_picker.Pick(BotResponses.RequestNotYoursLines), ephemeral: true);
+            return;
+        }
+        if (await IdsOrRefuseAsync("Session invalide.", idText) is not [var eventId]) return;
+        await DeferAsync(ephemeral: true);
+        var session = await _events.GetEventWithParticipantsAsync(eventId);
+        if (session is null || session.GuildId != Context.Guild.Id || session.IsCancelled)
+        {
+            await FollowupAsync("Cette session n'existe plus, ou elle est déjà annulée.", ephemeral: true);
+            return;
+        }
+        if (!SessionPermissions.CanManage(Context.User, session))
+        {
+            await FollowupAsync("Seul l'organisateur ou un administrateur peut annuler cette session.", ephemeral: true);
+            return;
+        }
+        // The card's own confirmation (event:cancelyes), so a cancel is said and undone one way only.
+        await FollowupAsync(SessionManage.CancelPrompt(session), components: SessionManage.CancelConfirm(eventId),
+            ephemeral: true);
+    }
+
+    [ComponentInteraction("chatreq:giveaway:*")]
+    public async Task OnGiveawayAsync(string idText)
+    {
+        if (await TakeOfferAsync(idText, "`/giveaway create`", "C'est déjà lancé.") is not { } offer) return;
+        if (!SessionPermissions.IsStaff(Context.User))
+        {
+            await RespondAsync(SessionPermissions.StaffOnlyText, ephemeral: true);
+            return;
+        }
+        await DeferAsync();
+        var giveaway = await _giveaways.CreateAsync(Context.Guild.Id, Context.Channel.Id, Context.User.Id, offer.Title.Trim(),
+            string.Empty, offer.Winners, DateTimeOffset.UtcNow.AddMinutes(offer.Minutes));
+        try
+        {
+            var card = await Context.Channel.SendMessageAsync(embed: GiveawayModule.BuildEmbed(giveaway),
+                components: GiveawayModule.BuildComponents(giveaway), allowedMentions: AllowedMentions.None);
+            await _giveaways.SetMessageLocationAsync(giveaway.Id, Context.Channel.Id, card.Id);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not post giveaway {GiveawayId} from chat.", giveaway.Id);
+            await FollowupAsync("Je n'ai pas pu poster le tirage ici. Passe par `/giveaway create`.", ephemeral: true);
+            return;
+        }
+        await DisableAsync("Giveaway lancé");
+    }
+
+    [ComponentInteraction("chatreq:quiz:*")]
+    public async Task OnQuizAsync(string askerText)
+    {
+        if (!ulong.TryParse(askerText, out var askerId) || askerId != Context.User.Id)
+        {
+            await RespondAsync(_picker.Pick(BotResponses.RequestNotYoursLines), ephemeral: true);
+            return;
+        }
+        await DeferAsync();
+        if (await _quiz.PostOnRequestAsync(Context.Guild.Id) is { } refusal)
+        {
+            await FollowupAsync(refusal, ephemeral: true);
+            return;
+        }
+        await DisableAsync("Question posée");
     }
 
     // Her answer keeps its line; its one button turns grey with what happened.

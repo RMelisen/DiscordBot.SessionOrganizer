@@ -237,10 +237,17 @@ internal sealed partial class ChatterService
 
     // « je devrais y aller ? »: /yesno's coin flip and its pools, so chat and the command agree.
     // « Valo ou LoL ? », « je joue ou je dors ? »: the same flip between the two sides, quoted as
-    // written (ChoiceLines, {2} chosen, {3} not).
+    // written (ChoiceLines, {2} chosen, {3} not). Among more (ChoiceList): ChoiceManyLines.
     private static IntentPick ShouldIPick(SocketUserMessage message)
     {
         var kind = AnswerKinds.Intent(ChatIntent.ShouldI);
+        // « choisis entre Valo, LoL et CS », « tire au sort entre @A, @B et @C »: one of them.
+        if (ChoiceList.Read(message.Content ?? string.Empty) is { } options)
+        {
+            var picked = Random.Shared.Next(options.Count);
+            return new IntentPick(BotResponses.ChoiceManyLines, options[picked], ChoiceList.Others(options, picked),
+                QuotedMentions, kind);
+        }
         var yes = Random.Shared.Next(2) == 0;
         if (MessageCues.ReadChoice(message.Content ?? string.Empty) is { } choice)
         {

@@ -920,8 +920,15 @@ The bot is more than a scheduler: it answers when spoken to and reacts to the ro
   « rappelle-lui » in a reply; « préviens @Luca à 21h que… », « fais penser à Léa de… », « mets un
   rappel pour @Luca à 18h : … », « réveille @Luca demain 8h » and « à @Luca et moi » work too.
   Either of them can cancel it from `/reminders`), and
-  « fais 3 équipes équilibrées » deals the teams in your voice channel. Giveaways, the quiz and
-  moderation still get pointed at their command. A reply to one of her own posts (a welcome, the late call, the weekend poll, a
+  « fais 3 équipes équilibrées » deals the teams in your voice channel. She acts on what already
+  exists too: « inscris-moi à la session de samedi », « syncs je viens pas ce soir » answer the card
+  for you; « mes rappels ? » sends your list by DM, « annule mon rappel pour le pain » and « décale
+  mon rappel à 19h » do it; « décale la session de samedi à 22h » and « annule la session de ce
+  soir » get a button for the organiser. Reply « dans 10 min » or « plus tard » to one of her
+  reminders and she reminds you again. Staff can ask « lance un giveaway : un jeu Steam, 24h, 2
+  gagnants », anyone « lance un quiz » (within the quiz's own daily limits), both behind a button;
+  « choisis entre Valo, LoL et CS » or « tire au sort entre @A, @B et @C » picks one. Moderation
+  still gets pointed at its command. A reply to one of her own posts (a welcome, the late call, the weekend poll, a
   level-up, a poll or session card, a command result…) is answered about that post.
 - **Her records** — now and then, instead of the usual roast, she quotes what she actually
   knows about you: sessions you said yes to and missed, time spent in voice with her, your

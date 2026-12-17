@@ -148,6 +148,11 @@ internal enum RequestTopic
     Giveaway,
     Quiz,
     Moderation,
+    // Acting on what exists (Helpers/Personality/ChatActions): a session answer, the asker's
+    // reminders, a session they organise. Appended: the names are counted under `request:{topic}`.
+    Signup,
+    Reminders,
+    SessionChange,
 }
 
 // Lightweight intent detection over message text: is this a compliment, a

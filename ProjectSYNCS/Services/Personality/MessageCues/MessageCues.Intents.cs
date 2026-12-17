@@ -22,6 +22,12 @@ internal static partial class MessageCues
         // for someone else, before any word in what to remind is read as something else.
         if (IsReminderForSomeone(content, TokenizeOrdered(StripAddress(_mentionMarkup.Replace(content, " ")))))
             return ChatIntent.Request;
+        // « inscris-moi samedi », « mes rappels ? », « annule la session de ce soir »: acting on what exists
+        // (ChatActions), before any word in it is read as something else.
+        if (ChatActions.Read(content) is not null) return ChatIntent.Request;
+        // « choisis entre Valo, LoL et CS », « tire au sort entre @A et @B »: a pick, before « tirage au
+        // sort » reads as a giveaway and the tags are dropped.
+        if (ChoiceList.Read(content) is not null) return ChatIntent.ShouldI;
 
         // Reported speech is someone else's words (« il a écrit « je t'aime » à sa copine »): quotes are
         // dropped when something is said outside them. A message that is only a quote keeps it.

@@ -329,6 +329,46 @@ public sealed class QuizMasterService : BackgroundService
         return error ?? $"🔧 Quiz posté dans <#{channel.Id}>.";
     }
 
+    /// <summary>
+    /// A question asked for in chat (« syncs, lance un quiz »): her own rules, not /debug's. Never a
+    /// second round, never past the day's last hour or its <see cref="QuizSchedule.MaxPerDay"/>
+    /// (a question asked for is one of the day's, so asking can't farm rewards), never within
+    /// <see cref="QuizSchedule.MinGap"/> of the last. The quiet clock is skipped: someone is here.
+    /// Takes one of today's drawn slots if one is left. Null when posted, else why not (in her voice).
+    /// <paramref name="checkOnly"/>: the same answer without posting, before she offers the button.
+    /// </summary>
+    public async Task<string?> PostOnRequestAsync(ulong guildId, bool checkOnly = false)
+    {
+        await EnsureLoadedAsync();
+        var now = DateTimeOffset.UtcNow;
+
+        var config = await _config.GetAsync(guildId);
+        if (config.QuizChannelId == 0 || _client.GetGuild(guildId)?.GetTextChannel(config.QuizChannelId) is not { } channel)
+            return "Y a pas de salon de quiz ici. Le staff peut en choisir un avec `/config`.";
+        if (Breakdown.IsActive(channel.Id)) return "Pas maintenant. Vraiment pas maintenant.";
+        if (IsRoundOpen(guildId)) return $"Il y a déjà une question en cours dans <#{channel.Id}>. Réponds d'abord à celle-là.";
+
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var quiz = scope.ServiceProvider.GetRequiredService<QuizService>();
+            var (today, lastPosted) = await quiz.GetRecentAsync(guildId, AppTime.DayKey(now));
+            if (QuizSchedule.DayIsOver(now, today))
+                return "C'est fini pour aujourd'hui, les quiz. Reviens demain, révisé.";
+            if (lastPosted is { } last && now - last < QuizSchedule.MinGap)
+                return $"La dernière question date de <t:{last.ToUnixTimeSeconds()}:R>. Laisse-moi souffler, la prochaine viendra.";
+        }
+        if (checkOnly) return null;
+
+        // One of today's slots goes, so the day still holds its count.
+        lock (_gate)
+        {
+            var slots = PlanFor(guildId, now).Slots;
+            if (slots.Count > 0) slots.RemoveAt(0);
+        }
+        var error = await PostRoundAsync(guildId, channel, forced: null, now);
+        return error is null ? null : "J'ai pas réussi à poster la question. Réessaie plus tard.";
+    }
+
     /// <summary>/debug quiz close: ends the guild's open round now, as the hour running out would.</summary>
     public async Task<string> CloseNowAsync(ulong guildId)
     {

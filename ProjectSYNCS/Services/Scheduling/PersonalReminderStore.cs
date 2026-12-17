@@ -57,6 +57,12 @@ public class PersonalReminderStore
             .Where(r => r.Id == id && (r.UserId == userId || r.AskedById == userId) && !r.Sent)
             .ExecuteDeleteAsync() == 1;
 
+    // A new time for a pending reminder, by the person reminded or who asked (« décale mon rappel »).
+    public async Task<bool> MoveAsync(int id, ulong userId, DateTimeOffset dueAt) =>
+        await _db_context.PersonalReminders
+            .Where(r => r.Id == id && (r.UserId == userId || r.AskedById == userId) && !r.Sent)
+            .ExecuteUpdateAsync(u => u.SetProperty(r => r.DueAt, dueAt)) == 1;
+
     public async Task<List<PersonalReminder>> GetDueAsync(DateTimeOffset now)
     {
         var rows = await _db_context.PersonalReminders.AsNoTracking()

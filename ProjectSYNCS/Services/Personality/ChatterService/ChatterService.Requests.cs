@@ -14,19 +14,24 @@ internal sealed partial class ChatterService
     // (ChatRequest) and answered with the thing itself, not a pointer to the command. What would show
     // in public (a session, a call, a vote) is offered behind a button only the asker can press, which
     // opens the command's own private flow (ChatOffers, the `chatreq:` handlers); what doesn't (a
-    // reminder, even one for someone else, teams) is done at once. Giveaways, the quiz and moderation keep their pointer line.
+    // reminder, even one for someone else, teams) is done at once. Acting on what exists (a session
+    // answer, their reminders, a session they organise), a giveaway and a quiz question:
+    // ChatterService.Actions. Moderation keeps its pointer line.
     // Off the gateway handler (the reads and writes), like her answers from the records.
 
     private static readonly AllowedMentions RequestMentions = new(AllowedMentionTypes.None) { MentionRepliedUser = true };
 
     private bool TryActOnRequest(SocketUserMessage message, ChatPath path, IntentPick plain, string name, string weekday)
     {
-        if (message.Channel is not SocketGuildChannel) return false;
         var content = message.Content ?? string.Empty;
         var read = MessageCues.ReadRequestTopic(content);
-        if (read is not (RequestTopic.Session or RequestTopic.Tonight or RequestTopic.Poll or RequestTopic.Reminder or RequestTopic.Teams))
+        if (read is not (RequestTopic.Session or RequestTopic.Tonight or RequestTopic.Poll or RequestTopic.Reminder
+            or RequestTopic.Teams or RequestTopic.Signup or RequestTopic.Reminders or RequestTopic.SessionChange
+            or RequestTopic.Giveaway or RequestTopic.Quiz))
             return false;
         var topic = read.Value;
+        // Their own reminders are theirs anywhere; the rest is a server's.
+        if (message.Channel is not SocketGuildChannel && topic != RequestTopic.Reminders) return false;
         _ = Task.Run(() => ActOnRequestAsync(topic, message, path, plain, name, weekday));
         return true;
     }
@@ -43,7 +48,15 @@ internal sealed partial class ChatterService
                 RequestTopic.Tonight => await OfferTonightAsync(message, path, name, weekday),
                 RequestTopic.Poll => await OfferVoteAsync(message, path, name, weekday),
                 RequestTopic.Reminder => await SetReminderAsync(message, path),
-                _ => await DealTeamsAsync(message, path, name, weekday),
+                RequestTopic.Teams => await DealTeamsAsync(message, path, name, weekday),
+                RequestTopic.Giveaway => await OfferGiveawayAsync(message, path),
+                RequestTopic.Quiz => await OfferQuizAsync(message, path),
+                _ => ChatActions.Read(message.Content ?? string.Empty) is { } act && await (topic switch
+                {
+                    RequestTopic.Signup => AnswerSessionAsync(message, path, act),
+                    RequestTopic.Reminders => ManageRemindersAsync(message, path, act),
+                    _ => ChangeSessionAsync(message, path, act),
+                }),
             };
             if (done) return;
         }

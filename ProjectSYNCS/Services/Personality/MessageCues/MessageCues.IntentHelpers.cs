@@ -188,8 +188,18 @@ internal static partial class MessageCues
         text = StripAddress(text);
         var tokens = TokenizeOrdered(text);
         if (IsReminderForSomeone(content, tokens)) return RequestTopic.Reminder;
+        if (ChatActions.Read(content) is { } act) return ActionTopic(act.Kind);
         return ReadRequestTopic(tokens, text);
     }
+
+    /// <summary>The request topic a chat action is counted and answered under.</summary>
+    public static RequestTopic ActionTopic(ChatActionKind kind) => kind switch
+    {
+        ChatActionKind.Join or ChatActionKind.Maybe or ChatActionKind.Decline => RequestTopic.Signup,
+        ChatActionKind.Quiz => RequestTopic.Quiz,
+        ChatActionKind.ListReminders or ChatActionKind.CancelReminder or ChatActionKind.MoveReminder => RequestTopic.Reminders,
+        _ => RequestTopic.SessionChange,
+    };
 
     // « syncs, rappelle à @Luca de voter ce soir », « n'oublie pas de rappeler à Léa de… à 18h »: a
     // reminder for someone else at a time (ChatRequest.ReadReminderFor) asked of her, whatever else it

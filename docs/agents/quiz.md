@@ -153,6 +153,14 @@ the whole week and `QuizCrown.Purse` (150) cailloux, and she announces it in the
 - `QuizMasterService.TickAsync` calls it per guild in **its own `try`**, so a crown failure neither
   reads as a scheduling failure nor skips the next guild's quiz.
 
+## Asked for in chat
+
+« syncs, lance un quiz » (anyone, `personality/listening.md`) goes through
+`QuizMasterService.PostOnRequestAsync`, checked once before she offers the button and again at the
+click: a quiz channel, no breakdown, no open round, the day not over (`DayIsOver`: the cap and
+`DayEnd`), `MinGap` since the last. The quiet clock is skipped (someone is here). It **takes one of
+today's slots** and counts toward `MaxPerDay`, so asking can't add rounds or farm the purse.
+
 ## `/debug quiz`
 
 Owner-only: `action:Post` posts now (the next question, or `key`, with autocomplete),

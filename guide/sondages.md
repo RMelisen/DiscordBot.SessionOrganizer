@@ -136,6 +136,8 @@ Chaque **mercredi soir**, je poste moi-même un sondage dans le salon principal 
 | `description` | Détails, conditions… (facultatif). |
 | `winners` | Combien de gagnants, de 1 (par défaut) à 10. |
 
+Le staff peut aussi me le demander dans le salon : « syncs, lance un giveaway : un jeu Steam, 24h, 2 gagnants ». Je lis le lot, la durée (arrondie au choix le plus proche, 1 h si tu ne dis rien) et le nombre de gagnants (1 par défaut), et je te propose un bouton **Lancer le giveaway**.
+
 ### Participer
 
 Sur la carte : 🎉 **Participer** t'inscrit, ✖️ **Ne plus participer** te retire. La carte montre l'heure de fin et la liste des participants.

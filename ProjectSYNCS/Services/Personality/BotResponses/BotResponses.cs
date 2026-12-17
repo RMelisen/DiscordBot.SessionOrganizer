@@ -86,6 +86,7 @@ namespace ProjectSYNCS.Services;
 //     ShipBestMatchLines · ShipWorstMatchLines « c'est qui mon âme sœur ? »: the server-wide search
 //     OpinionLines · PreferLines « t'en penses quoi de X ? » / « tu préfères X ou Y ? » (/rate's verdict)
 //     ChoiceLines · TakeSidesLines · RateMeLines  « je fais quoi ? », « qui a raison ? », « tu me notes ? »
+//     ChoiceManyLines .......... « choisis entre Valo, LoL et CS », « tire au sort entre @A, @B et @C »
 //     SessionNextLines · SessionRunningLines · NoSessionLines  « c'est quand la prochaine session ? »
 //     MyStatsLines · MyLevelEmptyLines · MyPlynlingEmptyLines  their own numbers, asked in chat
 //     HowAreYouTempLines ....... « ça va ? » with her real temperature, on the Pi
@@ -95,6 +96,16 @@ namespace ProjectSYNCS.Services;
 //     OwnerRequestActionLines .. his twin, any topic
 //     RequestNotYoursLines ..... someone else pressing the asker's button (private, untagged)
 //     TeamsNoVoiceLines ........ « fais des équipes » from someone in no voice channel
+//
+//   [Replies.ChatActions] Acting on what exists, asked in chat (ChatterService.Actions)
+//     SnoozeLines .............. « dans 10 min » replied to one of her reminders
+//     SignupJoinLines · SignupMaybeLines · SignupDeclineLines  « inscris-moi samedi », « je viens pas »
+//     SessionWhichLines · NoSessionComingLines  a session that could be several, or none
+//     ReminderCancelledLines · RemindersAllCancelledLines · ReminderMovedLines · ReminderMoveWhenLines
+//     RemindersSentLines · NoRemindersLines · ReminderWhichLines  « mes rappels ? », by DM
+//     SessionMoveOfferLines · SessionCancelOfferLines · SessionMoveWhenLines  to its organiser
+//     GiveawayOfferLines · GiveawayWhatLines  « lance un giveaway : … » (staff)
+//     QuizOfferLines ........... « lance un quiz »
 //
 //   [Replies.Conversation] Answering one of her own posts (HerMessages)
 //     ReplyContextLines ........ keyed by ReplyContext: the welcome, the late call, the poll…

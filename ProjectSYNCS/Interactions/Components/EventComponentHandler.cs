@@ -22,18 +22,19 @@ namespace ProjectSYNCS.Interactions.Components;
 public class EventComponentHandler : SyncsModuleBase
 {
     private readonly EventService _eventService;
-    private readonly SessionWaitlist _waitlist;
+    private readonly SessionAnswers _answers;
     private readonly SchedulingLocks _locks;
     private readonly ManageSnapshots _snapshots;
     private readonly CardUpdater _cards;
     private readonly CardRepost _repost;
     private readonly ILogger<EventComponentHandler> _logger;
 
-    public EventComponentHandler(EventService eventService, SessionWaitlist waitlist, SchedulingLocks locks,
-        ManageSnapshots snapshots, CardUpdater cards, CardRepost repost, ILogger<EventComponentHandler> logger)
+    public EventComponentHandler(EventService eventService, SessionAnswers answers,
+        SchedulingLocks locks, ManageSnapshots snapshots, CardUpdater cards, CardRepost repost,
+        ILogger<EventComponentHandler> logger)
     {
         _eventService = eventService;
-        _waitlist = waitlist;
+        _answers = answers;
         _locks = locks;
         _snapshots = snapshots;
         _cards = cards;
@@ -332,73 +333,17 @@ public class EventComponentHandler : SyncsModuleBase
         // The most-clicked buttons of the bot: two reads and a write before the card can change.
         await DeferAsync();
 
-        SessionEvent updatedEvent;
-        int joinedBefore;
-        // Check capacity → write → reload → redraw, one click at a time per session: two people on
-        // the last place can't both get it, and the card can't be redrawn out of order.
-        using (await _locks.Sessions.AcquireAsync(eventId))
+        // The rules are SessionAnswers', shared with chat (« inscris-moi samedi »). The button lives
+        // on the session message, so the card is redrawn in place: no confirmation message.
+        var result = await _answers.AnswerAsync(Context.Guild.Id, eventId, Context.User, newStatus, RedrawHereAsync);
+        if (result.Refusal is { } refusal)
         {
-            if (await LoadHereAsync(eventId) is not { } gameEvent) return;
-
-            // Cancelled, or started: the lifecycle pass takes the buttons off up to five minutes later.
-            if (!SessionSeats.CanRespond(gameEvent, DateTimeOffset.UtcNow, out var refusal))
-            {
-                await FollowupAsync(refusal, ephemeral: true);
-                return;
-            }
-
-            joinedBefore = gameEvent.Participants.Count(p => p.Status == ParticipantStatus.Joined);
-            var mine = gameEvent.Participants.FirstOrDefault(p => p.UserId == Context.User.Id);
-            if (mine?.Status == newStatus)
-            {
-                await FollowupAsync(newStatus switch
-                {
-                    ParticipantStatus.Joined => "Ton inscription est déjà notée ✅",
-                    ParticipantStatus.Maybe => "Tu es déjà en « peut-être ».",
-                    _ => "C'est déjà noté : tu ne viens pas.",
-                }, ephemeral: true);
-                return;
-            }
-
-            if (newStatus == ParticipantStatus.Joined
-                && gameEvent.MaxPlayers != 0 && joinedBefore >= gameEvent.MaxPlayers)
-            {
-                await FollowupAsync(
-                    $"Cette session est complète ({gameEvent.MaxPlayers}/{gameEvent.MaxPlayers}). " +
-                    "Clique **Peut-être** : je préviens les « peut-être » par DM dès qu'une place se libère.",
-                    ephemeral: true);
-                return;
-            }
-
-            try
-            {
-                await _eventService.UpsertParticipantAsync(
-                    gameEvent,
-                    userId: Context.User.Id,
-                    username: Context.User.Username,
-                    status: newStatus);
-            }
-            catch (DbUpdateException ex)
-            {
-                // The unique index on (session, person): a click that raced another. Already done.
-                _logger.LogInformation(ex, "Duplicate answer on session {EventId} by {UserId}.", eventId, Context.User.Id);
-                await FollowupAsync("C'est déjà noté.", ephemeral: true);
-                return;
-            }
-
-            updatedEvent = (await _eventService.GetEventWithParticipantsAsync(eventId))!;
-            // The button lives on the session message, so redraw it in place: no confirmation message.
-            await RedrawHereAsync(updatedEvent);
+            await FollowupAsync(refusal, ephemeral: true);
+            return;
         }
 
-        // Reflect the updated participant list in the linked native event, if any.
-        // Done after the card update so it never delays the interaction response.
-        await SessionEventSync.UpdateAsync(Context.Guild, updatedEvent, _logger);
-
-        // Someone left a full session: the « peut-être » are its waiting list.
-        int joinedAfter = updatedEvent.Participants.Count(p => p.Status == ParticipantStatus.Joined);
-        if (SessionSeats.PlaceOpened(updatedEvent.MaxPlayers, joinedBefore, joinedAfter))
-            await _waitlist.NotifyPlaceOpenedAsync(updatedEvent);
+        // The native event's list and the waiting list, after the card so neither delays the click.
+        await _answers.AfterAsync(Context.Guild, result);
     }
 
     // Redraws the card this button is on. A legacy embed card that refuses the V2 edit is reposted

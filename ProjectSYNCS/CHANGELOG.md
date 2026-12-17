@@ -3,6 +3,16 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.8.0 — 2026-12-17
+
+- Sign up for a session from chat: « syncs, inscris-moi à la session de samedi », « syncs, je viens pas ce soir », « mets-moi en peut-être pour le valo ». She finds the session by its day or its name and updates the card.
+- Organisers can ask « décale la session de samedi à 22h » or « annule la session de ce soir »: she offers a button that only they can use. Cancelling still asks for confirmation.
+- Manage your reminders from chat: « mes rappels ? » (the list comes by DM), « annule mon rappel pour le pain », « annule tous mes rappels », « décale mon rappel à 19h ».
+- Snooze: reply « dans 10 min », « demain 9h » or « plus tard » to one of her reminders and she reminds you again.
+- Staff can ask « lance un giveaway : un jeu Steam, 24h, 2 gagnants », and anyone can ask « lance un quiz ». Both come with a button. A quiz question asked this way counts toward the day's four.
+- « choisis entre Valo, LoL et CS », « Valo, LoL ou CS ? » and « tire au sort entre @A, @B et @C »: she picks one of them.
+- She understands many more ways of asking all of the above: « tu peux m'inscrire ? », « je m'inscris », « ajoute-moi au valo » (a session named by its game), « je peux pas ce soir », « décale le valo de samedi à 22h », « annule le rappel de 18h », « t'as des rappels pour moi ? », « quiz ! », a snooze of « dans une demi-heure », « on joue à quoi : Valo, LoL ou CS ? ». A move or cancel only counts when it's asked of her, not when it's suggested to the others.
+
 ## 9.7.1 — 2026-12-17
 
 - More ways to ask her to remind someone: « mets un rappel pour @Luca à 18h : sortir le chien », « réveille @Luca demain 8h », « rappelle demain 9h à Luca de… », « rappelle à @Luca et moi de… » (you're reminded too), a name typed as « @luca » without picking the tag, and « tu pourras… » / « j'aimerais que tu… ».

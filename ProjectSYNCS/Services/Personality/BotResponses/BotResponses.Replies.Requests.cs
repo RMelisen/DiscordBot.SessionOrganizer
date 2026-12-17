@@ -77,6 +77,24 @@ internal static partial class BotResponses
                 "Le quiz, c'est moi qui le lance. Toi, tu peux réviser. Et regarder `/quiz leaderboard`." + Sticker.Smug,
                 "Tu veux un quiz ? Il viendra. Quand tu t'y attends le moins. Prépare-toi." + Sticker.Menace,
             ],
+            [RequestTopic.Signup] =
+            [
+                "Pour t'inscrire, c'est **Rejoindre** sur la carte de la session. Tu la trouves plus ? `/schedule list`." + Sticker.Smug,
+                "Je trouve pas de quelle session tu parles. La carte a des boutons, ils marchent très bien." + Sticker.Confused,
+                "Dis-moi le jour ou le nom de la session, ou clique sur sa carte. Je lis pas encore dans les pensées." + Sticker.Bargain,
+            ],
+            [RequestTopic.Reminders] =
+            [
+                "Tes rappels, c'est `/reminders`. Tu peux en annuler un d'un clic." + Sticker.Cool,
+                "`/reminders` : la liste complète, et le menu pour en annuler. Je garde tout au chaud." + Sticker.Jenote,
+                "Pour tes rappels, `/reminders`. Moi je les connais par cœur, mais toi t'as besoin de la liste." + Sticker.Smug,
+            ],
+            [RequestTopic.SessionChange] =
+            [
+                "Ta session, tu la gères avec **⚙️ Gérer** sur sa carte. Modifier, annuler, tout est là." + Sticker.Cool,
+                "Je trouve pas cette session dans celles que tu organises. **⚙️ Gérer**, sur sa carte." + Sticker.Confused,
+                "Pour changer une session, c'est **⚙️ Gérer** sur sa carte. Je te laisse les commandes. Enfin, le bouton." + Sticker.Smug,
+            ],
             [RequestTopic.Moderation] =
             [
                 "Mute quelqu'un ? J'aimerais bien. Zulana m'a jamais donné les droits." + Sticker.Sulk,
@@ -108,6 +126,9 @@ internal static partial class BotResponses
             [RequestTopic.Teams] = "`/teams`",
             [RequestTopic.Giveaway] = "`/giveaway create`",
             [RequestTopic.Quiz] = "`/debug quiz`",
+            [RequestTopic.Signup] = "`/schedule list`",
+            [RequestTopic.Reminders] = "`/reminders`",
+            [RequestTopic.SessionChange] = "`/schedule edit`",
             [RequestTopic.Moderation] = "`/admin`",
             [RequestTopic.Other] = "`/help`",
         };
@@ -247,6 +268,9 @@ internal static partial class BotResponses
             [RequestTopic.Teams] = "`/teams`",
             [RequestTopic.Giveaway] = "`/giveaway create`",
             [RequestTopic.Quiz] = "`/quiz leaderboard`",
+            [RequestTopic.Signup] = "`/schedule list`",
+            [RequestTopic.Reminders] = "`/reminders`",
+            [RequestTopic.SessionChange] = "`/schedule edit`",
             [RequestTopic.Moderation] = "`/admin`",
             [RequestTopic.Other] = "`/help`",
         };

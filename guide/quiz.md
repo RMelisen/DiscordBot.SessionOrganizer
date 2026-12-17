@@ -13,6 +13,8 @@ De temps en temps, je pose une question dans le salon du quiz. La **première** 
 - Je ne parle pas dans le vide : une question n'arrive que si quelqu'un a écrit quelque part sur le serveur dans l'heure qui précède. Si tout le monde dort, la question attend (jusqu'à 22 h au plus tard).
 - Une question reste ouverte **1 heure**. Passé ce délai, je donne la réponse et elle est perdue pour tout le monde.
 
+**Une question tout de suite ?** Demande-moi « syncs, lance un quiz » (ou « syncs, quiz ! »). Si c'est possible (pas de question en cours, 2 h depuis la dernière, pas encore 22 h ni quatre questions aujourd'hui), je te propose un bouton pour la poser. Elle compte dans les quatre du jour.
+
 !!! syncs bored ""
     Un serveur qui dort, c'est une question qui attend. Et moi avec. J'ai l'habitude.
 

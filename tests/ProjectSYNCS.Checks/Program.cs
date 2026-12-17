@@ -177,5 +177,9 @@ GardenSimulation.Run(Fail, args);
 // 79. What is said to her: the December 2026 probe's misfires (moods, intents, bare praise). ChatProbeChecks.cs.
 ChatProbeChecks.Run();
 
+// 80. Acting on what exists, asked in chat (sign-ups, their reminders, a session's time, a snooze, a
+// giveaway, a pick among several): ChatActionChecks.cs.
+ChatActionChecks.Run();
+
 Console.WriteLine(Failures == 0 ? "ALL CHECKS PASSED" : $"{Failures} FAILURE(S)");
 return Failures == 0 ? 0 : 1;
