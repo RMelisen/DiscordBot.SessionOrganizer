@@ -186,3 +186,26 @@ Je te confirme l'heure exacte. Un rappel peut être fixé de 1 minute à 60 jour
 
 !!! tip "Messages privés fermés ?"
     Si je ne peux pas t'écrire en privé, je te mentionne dans le salon où tu as demandé le rappel. Si tu l'as demandé en message privé avec moi, je n'ai pas d'autre endroit où te prévenir.
+
+### Me le demander dans le salon
+
+Pas besoin de la commande : « syncs, rappelle-moi demain 9h de sortir les poubelles » suffit. Je note tout de suite et je te réponds avec un bouton **Annuler**.
+
+Tu peux aussi me demander de rappeler quelque chose **à quelqu'un d'autre** : « syncs, rappelle à @Luca de sortir le chien à 18h ». À l'heure dite, je mentionne la personne **dans le salon où tu as demandé**, en disant que ça vient de toi.
+
+Pour dire qui :
+
+- **un tag**, ou jusqu'à cinq (« rappelle à @Luca et @Léa de… ») ;
+- **son nom**, même raccourci (« rappelle à Luca… », « à Rodh… » pour Rodhengard) : je cherche parmi les pseudos, les noms affichés et les noms d'utilisateur. Si plusieurs membres correspondent, ou aucun, je te demande un tag. Je ne tire pas au sort ;
+- **« lui »**, en répondant à son message : « syncs, rappelle-lui de rendre le jeu demain 9h ».
+
+« préviens @Luca à 21h que… » et « fais penser à Léa de voter ce soir » marchent aussi, et l'heure peut venir où tu veux dans la phrase.
+
+| Tu écris | Ce que je fais |
+|---|---|
+| `syncs, rappelle à @Luca de sortir le chien à 18h` | Je mentionne Luca à 18 h, ici, de ta part. |
+| `syncs, à 18h rappelle à Rodh de lancer le serveur` | Pareil, si un seul membre s'appelle comme ça. |
+| `syncs, rappelle à @Luca de sortir le chien` | Pas d'heure : je lui passe le message tout de suite. |
+| `syncs, rappelle à @Luca que la game est à 21h` | Un « que » juste après le nom, c'est un message à passer maintenant. |
+
+Ces rappels comptent dans tes 15 en attente. Toi comme la personne concernée, vous les voyez dans `/reminders`, et l'un comme l'autre peut les annuler.

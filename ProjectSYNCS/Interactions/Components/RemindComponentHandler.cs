@@ -5,7 +5,8 @@ using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Interactions.Components;
 
-// /reminders' cancel menu: deletes the pick (its owner's only) and redraws the list in place.
+// /reminders' cancel menu: deletes the pick (the person reminded, or whoever asked for it) and
+// redraws the list in place.
 public class RemindComponentHandler : InteractionModuleBase<SocketInteractionContext>
 {
     private readonly PersonalReminderStore _store;

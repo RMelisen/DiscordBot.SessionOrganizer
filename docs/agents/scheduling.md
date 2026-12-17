@@ -376,3 +376,10 @@ one for every misread found in the wild.
   asked, narrowed to that person. Asked in a DM (`GuildId` 0), there's nowhere to fall back to.
 - More than 10 minutes late (she was down), the line says so (`ReminderLateLines`).
 - 15 pending per person; 1 minute to 60 days ahead. No guild guard on either command.
+- **Asked for someone else** in chat (« syncs, rappelle à @Luca de… », `personality/listening.md`,
+  *Requests she acts on*): `AskedById` is the asker (0 = their own, as every row from before it). It
+  goes the other way round: a ping in the asking channel naming the asker (`ReminderForLines`,
+  `{0}` the asker, silent; only the target is pinged), a DM only if that channel is gone or refuses
+  her, so it is never a quiet DM from someone else. It counts against the **asker's** 15
+  (`CountPendingAsync`), not the target's — one per person when several are tagged, all of them
+  checked before any is saved; `/reminders` lists it for both, and either may cancel it.

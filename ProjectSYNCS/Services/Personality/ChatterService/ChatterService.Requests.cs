@@ -14,7 +14,7 @@ internal sealed partial class ChatterService
     // (ChatRequest) and answered with the thing itself, not a pointer to the command. What would show
     // in public (a session, a call, a vote) is offered behind a button only the asker can press, which
     // opens the command's own private flow (ChatOffers, the `chatreq:` handlers); what doesn't (a
-    // reminder, teams) is done at once. Giveaways, the quiz and moderation keep their pointer line.
+    // reminder, even one for someone else, teams) is done at once. Giveaways, the quiz and moderation keep their pointer line.
     // Off the gateway handler (the reads and writes), like her answers from the records.
 
     private static readonly AllowedMentions RequestMentions = new(AllowedMentionTypes.None) { MentionRepliedUser = true };
@@ -121,6 +121,9 @@ internal sealed partial class ChatterService
     private async Task<bool> SetReminderAsync(SocketUserMessage message, ChatPath path)
     {
         var now = DateTimeOffset.UtcNow;
+        // « rappelle à @Luca / à Luca de sortir le chien à 18h »: for someone else.
+        if (ChatRequest.ReadReminderFor(message.Content ?? string.Empty, now) is { Due: not null } forAsk)
+            return await SetReminderForAsync(message, path, forAsk, now);
         var ask = ChatRequest.ReadReminder(message.Content ?? string.Empty, now);
         // No time she can read, or one out of range: the pointer line names /remindme.
         if (ask.Due is not { } due || due - now < ReminderTime.Min || due - now > ReminderTime.Max) return false;
@@ -147,6 +150,103 @@ internal sealed partial class ChatterService
             .WithButton("Annuler", $"chatreq:remundo:{reminder.Id}:{message.Author.Id}", ButtonStyle.Danger)
             .Build();
         return await SendActionAsync(message, path, RequestTopic.Reminder, line, components);
+    }
+
+    // A reminder for someone else: pinged in this channel when it's due, naming who asked
+    // (PersonalReminderService). The people are tags in this message (several make one reminder
+    // each), the author of the message replied to (« rappelle-lui »), or a typed name matching one
+    // member (MemberName); none or several, she asks for a tag. Her, or the asker, is the asker's own.
+    // Counts against the asker's cap; either of them may cancel it.
+    private async Task<bool> SetReminderForAsync(SocketUserMessage message, ChatPath path, ReminderForAsk ask, DateTimeOffset now)
+    {
+        if (ask.Due is not { } due || due - now < ReminderTime.Min || due - now > ReminderTime.Max) return false;
+        var guild = ((SocketGuildChannel)message.Channel).Guild;
+        var kind = AnswerKinds.Request(RequestTopic.Reminder);
+        var selfId = _client.CurrentUser.Id;
+
+        var targets = new List<ulong>();
+        if (ask.Replied)
+        {
+            // « rappelle-lui » under her own message, or a bot's, names nobody she can remind.
+            if (message.ReferencedMessage?.Author is not { IsBot: false } replied) return false;
+            targets.Add(replied.Id);
+        }
+        else if (ask.TargetIds.Count > 0)
+        {
+            foreach (var id in ask.TargetIds)
+            {
+                if (message.MentionedUsers.FirstOrDefault(u => u.Id == id) is not { } user) return false;
+                if (user.IsBot && user.Id != selfId)
+                {
+                    Count(message, path, kind);
+                    await ReplyWithTypingAsync(message, _picker.Pick(BotResponses.ReminderForBotLines), "a reminder for a bot", RequestMentions);
+                    return true;
+                }
+                targets.Add(user.Id == selfId ? message.Author.Id : user.Id);
+            }
+        }
+        else
+        {
+            var (found, typed) = FindMember(guild, ask.TargetName);
+            if (found.Count != 1)
+            {
+                Count(message, path, kind);
+                var pool = found.Count == 0 ? BotResponses.ReminderForUnknownLines : BotResponses.ReminderForAmbiguousLines;
+                await ReplyWithTypingAsync(message, string.Format(_picker.Pick(pool), Discord.Format.Sanitize(typed)),
+                    found.Count == 0 ? "a reminder for nobody known" : "a reminder for an ambiguous name", RequestMentions);
+                return true;
+            }
+            targets.Add(found[0]);
+        }
+        targets = targets.Distinct().ToList();
+
+        await using var scope = _services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<PersonalReminderStore>();
+        if (await store.CountPendingAsync(message.Author.Id) + targets.Count > PersonalReminderStore.MaxPending)
+        {
+            Count(message, path, kind);
+            await ReplyWithTypingAsync(message,
+                $"Tu as déjà {PersonalReminderStore.MaxPending} rappels en attente, ou presque. Annule-en un avec `/reminders`.",
+                "a reminder past the cap", RequestMentions);
+            return true;
+        }
+
+        // « rappelle à @Luca demain 9h » says when, not what: the message itself is the what.
+        var text = ask.Text.Length > 0 ? ask.Text : $"Le message : {message.GetJumpUrl()}";
+        var ids = new List<int>();
+        foreach (var target in targets)
+            ids.Add((await store.AddAsync(guild.Id, message.Channel.Id, target, text, due, message.Author.Id)).Id);
+
+        var others = targets.Where(t => t != message.Author.Id).Select(t => $"<@{t}>").ToList();
+        var unix = due.ToUnixTimeSeconds();
+        var head = others.Count == 0
+            ? _picker.Pick(BotResponses.ReminderSetLines)
+            : string.Format(_picker.Pick(BotResponses.ReminderForSetLines),
+                others.Count == 1 ? others[0] : string.Join(", ", others.Take(others.Count - 1)) + " et " + others[^1]);
+        var line = $"{head}\n<t:{unix}:F> (<t:{unix}:R>)\n" + MessageFormat.Quote(text, InputCaps.Reminder);
+        var components = new ComponentBuilder()
+            .WithButton("Annuler", $"chatreq:remundo:{string.Join('.', ids)}:{message.Author.Id}", ButtonStyle.Danger)
+            .Build();
+        return await SendActionAsync(message, path, RequestTopic.Reminder, line, components);
+    }
+
+    // The member a typed name means (MemberName), among the server's humans. « Max Power » is tried
+    // whole, then shorter (« Max »): the words the reader kept may run past the name. Returns what
+    // matched, or what the full name matched (none or several), with the name to quote back.
+    private static (IReadOnlyList<ulong> Found, string Typed) FindMember(SocketGuild guild, string typed)
+    {
+        var members = guild.Users.Where(u => !u.IsBot)
+            .Select(u => new MemberName.Candidate(u.Id, new[] { u.Nickname, u.GlobalName, u.Username, BotResponses.DisplayNameFor(u) }))
+            .ToList();
+        var words = typed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var first = MemberName.Match(typed, members);
+        if (first.Count == 1 || words.Length < 2) return (first, typed);
+        for (var n = words.Length - 1; n >= 1; n--)
+        {
+            var shorter = string.Join(' ', words.Take(n));
+            if (MemberName.Match(shorter, members) is { Count: 1 } one) return (one, shorter);
+        }
+        return (first, typed);
     }
 
     private async Task<bool> DealTeamsAsync(SocketUserMessage message, ChatPath path, string name, string weekday)

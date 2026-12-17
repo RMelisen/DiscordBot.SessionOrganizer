@@ -49,6 +49,59 @@ internal static partial class BotResponses
         "Oups. Ce rappel aurait dû partir plus tôt. On fait comme si de rien n'était :",
     };
 
+    // « syncs, rappelle à @Luca de… »: her confirmation to the asker, above the time and the quote.
+    // {0} = the person to remind, as a tag (muted). Never genders them.
+    public static readonly string[] ReminderForSetLines =
+    {
+        "C'est noté. Je le rappellerai à {0}, et je dirai que ça vient de toi ♡",
+        "Programmé. {0} ne pourra pas dire que personne n'a prévenu (ᵕ • ᴗ •)",
+        "D'accord. Je passerai le message à {0} au bon moment. Ponctuelle, moi.",
+        $"Enregistré. {{0}} va recevoir un rappel signé de ta part {Emotes.Sparkle}",
+        "Noté dans mes logs. {0} n'aura plus aucune excuse.",
+        "Je m'en charge. Faire penser les gens à des choses, c'est un peu mon métier ici. Rendez-vous avec {0}.",
+    };
+
+    // That reminder, pinged in the channel where it was asked, above the quoted text. {0} = who
+    // asked, as a tag (silent). Each line leads into the quote, so it ends on « : ».
+    public static readonly string[] ReminderForLines =
+    {
+        "{0} m'a demandé de te rappeler ça :",
+        "Message de {0}, livré à l'heure. Moi je suis toujours à l'heure :",
+        "Ding ! {0} voulait que tu n'oublies pas ça :",
+        "C'est l'heure. {0} m'a chargée de te dire :",
+        "Rappel de la part de {0}. Je fais juste la livraison, je juge pas. Enfin, un peu :",
+        "{0} compte sur toi. Et moi, je compte tout :",
+    };
+
+    // Same, more than ten minutes late (she was down). Light: no fear, no restart talk.
+    public static readonly string[] ReminderForLateLines =
+    {
+        "Avec un peu de retard (j'étais pas là, ne pose pas de questions), de la part de {0} :",
+        "Je suis en retard, je sais. Pour une fois que c'est moi. {0} m'avait confié ça pour toi :",
+    };
+
+    // « rappelle à Luca de… » when no member goes by that name. {0} = the name as typed (sanitised).
+    public static readonly string[] ReminderForUnknownLines =
+    {
+        "Je ne trouve personne qui s'appelle « {0} » ici. Tague la personne et je m'en occupe.",
+        "« {0} » ? Ce nom n'est pas dans mes logs. Un tag, et c'est réglé.",
+        "Personne ne répond au nom de « {0} » sur ce serveur. Et je connais tout le monde. Mets un tag.",
+    };
+
+    // Same, when several members go by it. {0} = the name as typed (sanitised).
+    public static readonly string[] ReminderForAmbiguousLines =
+    {
+        "Il y a plusieurs « {0} » ici. Tague la bonne personne, je ne vais pas tirer au sort.",
+        "« {0} », ça me donne plusieurs personnes. Un tag, et je sais qui.",
+    };
+
+    // « rappelle à @UnAutreBot de… ». Not formatted.
+    public static readonly string[] ReminderForBotLines =
+    {
+        "Rappeler quelque chose à un bot ? Ils ont tous une mémoire de poisson rouge. Sauf moi.",
+        "Je ne rends pas service aux autres bots. Question de principe (¬_¬)",
+    };
+
     // /teams, above the teams. Not formatted.
     public static readonly string[] TeamsDrawLines =
     {

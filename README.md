@@ -914,7 +914,11 @@ The bot is more than a scheduler: it answers when spoken to and reacts to the ro
   session » button that opens the private preview, name and time filled in; « qui est chaud ce soir pour
   du Valo ? » a « Lancer l'appel » button for `/tonight`; « fais un sondage : pizza, sushi ou kebab » a
   « Préparer le vote » button with the options filled in. Only whoever asked can press them, for an hour.
-  « rappelle-moi demain 9h de sortir les poubelles » is saved at once, with an « Annuler » button, and
+  « rappelle-moi demain 9h de sortir les poubelles » is saved at once, with an « Annuler » button (so is
+  « rappelle à @Luca de sortir le chien à 18h »: Luca is pinged in that channel at 18:00, with who
+  asked. Up to five tags, a typed name even cut short when only one member fits (« à Rodh »), or
+  « rappelle-lui » in a reply; « préviens @Luca à 21h que… » and « fais penser à Léa de… » work too.
+  Either of them can cancel it from `/reminders`), and
   « fais 3 équipes équilibrées » deals the teams in your voice channel. Giveaways, the quiz and
   moderation still get pointed at their command. A reply to one of her own posts (a welcome, the late call, the weekend poll, a
   level-up, a poll or session card, a command result…) is answered about that post.

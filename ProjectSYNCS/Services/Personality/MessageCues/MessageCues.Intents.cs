@@ -18,6 +18,10 @@ internal static partial class MessageCues
         // « dis à @Luca que je l'aime »: what is passed on is someone else's words, like a quote, so
         // nothing in it is read. On the raw text: the target is a tag, and the words may be quoted.
         if (Relay.Read(content) is not null) return ChatIntent.Relay;
+        // « rappelle à @Luca de voter ce soir », « n'oublie pas de rappeler à Léa de… à 18h »: a reminder
+        // for someone else, before any word in what to remind is read as something else.
+        if (IsReminderForSomeone(content, TokenizeOrdered(StripAddress(_mentionMarkup.Replace(content, " ")))))
+            return ChatIntent.Request;
 
         // Reported speech is someone else's words (« il a écrit « je t'aime » à sa copine »): quotes are
         // dropped when something is said outside them. A message that is only a quote keeps it.

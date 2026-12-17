@@ -88,7 +88,7 @@ public class RemindModule : SyncsModuleBase
         // A select holds 25 options, and the description is capped well under 4096.
         var shown = pending.Take(25).ToList();
         embed.WithDescription(string.Join("\n", shown.Select(r =>
-            $"<t:{r.DueAt.ToUnixTimeSeconds()}:f> — {Shorten(r.Text, 80)}")));
+            $"<t:{r.DueAt.ToUnixTimeSeconds()}:f> — {Shorten(r.Text, 80)}{Whose(r, userId, true)}")));
         if (pending.Count > shown.Count)
             embed.WithFooter($"… et {pending.Count - shown.Count} autre(s)");
 
@@ -97,8 +97,17 @@ public class RemindModule : SyncsModuleBase
             .WithPlaceholder("Annuler un rappel…");
         foreach (var r in shown)
             menu.AddOption(Shorten(r.Text, 100), r.Id.ToString(),
-                description: AppTime.ToZoned(r.DueAt).ToString("dd'/'MM HH:mm"));
+                description: AppTime.ToZoned(r.DueAt).ToString("dd'/'MM HH:mm") + Whose(r, userId, false));
         return (embed.Build(), new ComponentBuilder().WithSelectMenu(menu).Build());
+    }
+
+    // A reminder asked for someone else, or by someone else (« syncs, rappelle à @Luca de… »). Tags
+    // in the embed (an embed never pings), words in the select, which can't show one.
+    private static string Whose(Models.PersonalReminder r, ulong userId, bool tags)
+    {
+        if (r.AskedById == 0 || r.AskedById == r.UserId) return string.Empty;
+        if (r.UserId == userId) return tags ? $" · de la part de <@{r.AskedById}>" : " · de la part de quelqu'un";
+        return tags ? $" · pour <@{r.UserId}>" : " · pour quelqu'un d'autre";
     }
 
     private static string Shorten(string text, int max)

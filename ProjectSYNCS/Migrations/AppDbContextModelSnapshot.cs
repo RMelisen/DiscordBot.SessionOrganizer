@@ -1447,6 +1447,9 @@ namespace ProjectSYNCS.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<long>("AskedById")
+                        .HasColumnType("INTEGER");
+
                     b.Property<long>("ChannelId")
                         .HasColumnType("INTEGER");
 
@@ -1472,6 +1475,8 @@ namespace ProjectSYNCS.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("Sent");
+
+                    b.HasIndex("AskedById", "Sent");
 
                     b.HasIndex("UserId", "Sent");
 

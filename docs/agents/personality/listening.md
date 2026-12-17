@@ -283,6 +283,32 @@ A `Request` for a session, a `/tonight` call, a vote, a reminder or teams (`pers
   cap; « rappelle-moi demain 9h » with nothing to remind quotes the message's link) and her answer
   carries « Annuler » (`chatreq:remundo:{id}:{asker}`); teams are dealt in the asker's voice channel
   (`TeamsModule.DrawAsync`, same card and « Remélanger »), or `TeamsNoVoiceLines`.
+- **A reminder for someone else** (`Helpers/Personality/ChatRequest/ChatRequest.ReminderFor.cs`,
+  checks section 50) **with a time**, said anywhere (« à 18h, rappelle à @Luca de… »). Verbs: « rappelle
+  à X », « rappelle X de… » (without « à », only with a link straight after: « rappelle Paul demain »
+  is calling Paul back), « préviens X », « fais penser à X de… », behind « n'oublie pas de » / « pense
+  à ». X is one of: up to five tags (« à @A, @B et @C », one reminder each, one « Annuler » for all,
+  `chatreq:remundo:{id.id…}:{asker}`); « lui » / « -le » / « -la » in a reply, the replied message's
+  author; or one to three typed words, cut at a link, a time, « et » or politeness, and then followed
+  by what to remind. Without a time it stays a relay (`Relay.Read` hands the timed shape over), and
+  so does a « que » straight after X (« rappelle à @Luca que la game est à 21h » passes a message on
+  now). Nobody: a pronoun, determiner, « tout le monde » or a time after the verb, or the asker
+  reminded before it (« rappelle-moi de rappeler à Léa… » is theirs).
+  - **Reading it beats every topic**: `MessageCues.IsReminderForSomeone` (a timed reminder for someone,
+    opening on the asking: `ReminderLead`, so « je vais rappeler à Luca… » tells) makes it a Request
+    and a Reminder before anything else is read; and any request opening on a reminder verb is a
+    Reminder (« rappelle-moi de voter ce soir » is no poll and no `/tonight`), except « préviens tout
+    le monde… », an announcement.
+  - **Typed names** go through `Helpers/Personality/MemberName` against the server's humans (nickname,
+    display name, username, family nickname; accents, case and separators aside): a whole name
+    (spaces aside), else a whole word of one, else a name or word cut short to three letters or more.
+    The first tier with anyone wins, so « luca » is Luca even with a Lucas around; several in that tier
+    is a conflict and she never guesses. Several words that match nobody are tried shorter (« Max
+    Power » → « Max »). None or several → `ReminderForUnknownLines` / `ReminderForAmbiguousLines`
+    asking for a tag.
+  - Another bot gets `ReminderForBotLines`; her or the asker makes it the asker's own. Stored with
+    `PersonalReminder.AskedById` (see scheduling), confirmed with `ReminderForSetLines` ({0} the
+    people, muted) and « Annuler ».
 - **Anything she can't do falls back to the pointer line** (`RequestLines`): no time she can read for a
   reminder, one out of range, too late for tonight, or a read that throws.
 - These answers don't go through her reply watch (an edit of the request would strike through a line
@@ -292,7 +318,8 @@ A `Request` for a session, a `/tonight` call, a vote, a reminder or teams (`pers
 
 `ChatIntent.Relay` (`Helpers/Personality/Relay`, `ChatterService.TryRelay`), read first of all intents: « dis à @Luca que c'est un caca »,
 « tu peux dire à @Luca qu'il est en retard ? », « répète à @Luca : t'as gagné », « dis à @Luca de venir »,
-« préviens @Luca que… », « rappelle à @Luca que… » (with « à » only: « rappelle @Luca demain » is a reminder),
+« préviens @Luca que… », « rappelle à @Luca que… » (with « à » only: « rappelle @Luca demain » is a reminder,
+and « rappelle à @Luca de… » with a time is a reminder for Luca, above),
 « dis bonjour à @Luca », « passe le bonjour à @Luca de ma part », « fais un coucou / envoie des bisous à
 @Luca », « souhaite bonne nuit / un bon anniversaire à @Luca », « dis merci à @Luca ». « dit » counts as
 « dis » (how it's typed); one target only (« à @A et @B » would need « vous dire »). The target is

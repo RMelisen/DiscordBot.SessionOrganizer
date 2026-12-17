@@ -3,6 +3,12 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.7.0 — 2026-12-17
+
+- Ask her in chat to remind someone else: « syncs, rappelle à @Luca de sortir le chien à 18h ». At that time she pings them in the same channel, saying who asked. It counts toward the asker's 15 pending reminders, and either of them can cancel it from `/reminders`.
+- Name them by tag (up to five at once), by name even when cut short (« à Rodh »), as long as only one member fits, or with « rappelle-lui » in a reply. « préviens @Luca à 21h que… » and « fais penser à Léa de… » work too, and the time can go anywhere in the sentence.
+- Asking her to remind you of something no longer gets mistaken for a poll or a `/tonight` call when it mentions voting or « ce soir ».
+
 ## 9.6.2 — 2026-12-16
 
 - Internal cleanup only; nothing changes for members.

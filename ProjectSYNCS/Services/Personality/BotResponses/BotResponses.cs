@@ -204,6 +204,9 @@ namespace ProjectSYNCS.Services;
 //     WelcomeRushLines ......... too many arrivals in an hour
 //     ReminderSetLines ......... /remindme's confirmation
 //     ReminderLines · ReminderLateLines ... the reminder itself, on time / late (PersonalReminderService)
+//     ReminderForSetLines ...... « rappelle à @Luca de… », her confirmation to the asker
+//     ReminderForLines · ReminderForLateLines ... that reminder, pinged in the channel, on time / late
+//     ReminderForUnknownLines · ReminderForAmbiguousLines · ReminderForBotLines ... a name she can't place, or a bot
 //     TeamsDrawLines · TeamNames ... /teams
 //     TonightCardLines · TonightExpiredLines ... /tonight's card, open / closed at midnight
 //     TonightThresholdLines .... /tonight reached its minimum

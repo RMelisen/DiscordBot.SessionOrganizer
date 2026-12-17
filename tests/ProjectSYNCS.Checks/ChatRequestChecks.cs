@@ -105,6 +105,81 @@ public static class ChatRequestChecks
                 if (got.Text != what || got.Due != due) Fail($"ReadReminder(« {text} ») = (« {got.Text} », {got.Due}), expected (« {what} », {due})");
             }
 
+            // A reminder for someone else: who (tags, a name as typed, or « lui » for a reply), what, and when.
+            // A « que » right after the person keeps it a relay (no Due); a pronoun, a determiner or a time
+            // after the verb is nobody; the asker reminded is theirs (« rappelle-moi de rappeler à Léa… »).
+            foreach (var (text, tags, name, replied, what, due) in new (string, ulong[], string, bool, string, DateTimeOffset?)[]
+            {
+                ("Syncs, rappelle à <@555> de sortir le chien à 18h", [555], "", false, "sortir le chien", Paris(11, 17, 18)),
+                ("syncs rappelle à Luca de sortir le chien à 18h", [], "Luca", false, "sortir le chien", Paris(11, 17, 18)),
+                ("tu peux rappeler à Léa demain 9h d'appeler sa mère ?", [], "Léa", false, "appeler sa mère", Paris(11, 18, 9)),
+                ("rappelle à <@!555> dans 2h de me répondre stp", [555], "", false, "me répondre", crNow.AddHours(2)),
+                ("rappelle à Sam de venir samedi 21h", [], "Sam", false, "venir", Paris(11, 21, 21)),
+                ("syncs rappelle à <@555> de sortir le chien", [555], "", false, "sortir le chien", null),
+                ("syncs rappelle à <@555> que la game est à 21h", [555], "", false, "la game est", null),
+                ("rappelle à <@555> demain 9h que c'est son tour", [555], "", false, "c'est son tour", Paris(11, 18, 9)),
+                // The time before the verb, several tags, a name of two words, no « à » with a link after.
+                ("à 18h, rappelle à <@555> de sortir le chien", [555], "", false, "sortir le chien", Paris(11, 17, 18)),
+                ("demain 9h rappelle à Luca d'appeler le garage", [], "Luca", false, "appeler le garage", Paris(11, 18, 9)),
+                ("syncs rappelle à <@555> et <@666> de voter ce soir", [555, 666], "", false, "voter", Paris(11, 17, 20)),
+                ("rappelle à <@555>, <@666> et <@777> de venir à 21h", [555, 666, 777], "", false, "venir", Paris(11, 17, 21)),
+                ("rappelle à Max Power de lancer le serveur à 20h", [], "Max Power", false, "lancer le serveur", Paris(11, 17, 20)),
+                ("rappelle à Luca stp de sortir le chien à 18h", [], "Luca", false, "sortir le chien", Paris(11, 17, 18)),
+                ("rappelle Luca de sortir le chien à 18h", [], "Luca", false, "sortir le chien", Paris(11, 17, 18)),
+                ("syncs rappelle <@555> de sortir le chien à 18h", [555], "", false, "sortir le chien", Paris(11, 17, 18)),
+                // Other verbs: « préviens » (à optional), « fais penser à », « n'oublie pas de rappeler ».
+                ("préviens <@555> à 21h que la session commence", [555], "", false, "la session commence", Paris(11, 17, 21)),
+                ("syncs préviens Luca demain 9h qu'il a rdv", [], "Luca", false, "il a rdv", Paris(11, 18, 9)),
+                ("fais penser à Léa de voter ce soir", [], "Léa", false, "voter", Paris(11, 17, 20)),
+                ("n'oublie pas de rappeler à <@555> de manger à midi", [555], "", false, "manger", Paris(11, 18, 12)),
+                ("pense à rappeler à Luca de venir dans 1h", [], "Luca", false, "venir", crNow.AddHours(1)),
+                // A reply: « lui » is whoever wrote the message replied to.
+                ("syncs rappelle-lui de sortir le chien à 18h", [], "", true, "sortir le chien", Paris(11, 17, 18)),
+                ("rappelle lui demain 9h de rendre le jeu", [], "", true, "rendre le jeu", Paris(11, 18, 9)),
+                ("préviens-la à 20h que c'est prêt", [], "", true, "c'est prêt", Paris(11, 17, 20)),
+                ("fais-lui penser à voter dans 2h", [], "", true, "voter", crNow.AddHours(2)),
+            })
+            {
+                var got = ChatRequest.ReadReminderFor(text, crNow);
+                if (got is null || !got.TargetIds.SequenceEqual(tags) || got.TargetName != name || got.Replied != replied
+                    || got.Text != what || got.Due != due)
+                    Fail($"ReadReminderFor(« {text} ») = {(got is null ? "null" : $"([{string.Join(", ", got.TargetIds)}], « {got.TargetName} », {got.Replied}, « {got.Text} », {got.Due})")}, expected ([{string.Join(", ", tags)}], « {name} », {replied}, « {what} », {due})");
+            }
+            foreach (var text in new[]
+            {
+                "rappelle-moi à 18h de sortir le chien", "rappelle à 18h de sortir le chien", "rappelle à tout le monde de voter",
+                "rappelle à ma sœur de venir demain", "rappelle à midi de manger", "rappelle moi de dire à Léa que c'est ok",
+                "rappelle <@555> demain", "rappelle Paul demain 10h", "rappelle-moi de rappeler à Léa de venir à 21h",
+                "tu me rappelles quelqu'un", "tu te rappelles de moi ?", "préviens-moi dans 5 min", "préviens moi à 18h",
+                "rappelle à Luca et Léa de venir à 21h", "rappelle à Luca sortir le chien à 18h", "fais penser à acheter du pain à 18h",
+                "rappelle-le demain",
+                "rappelle à <@1>, <@2>, <@3>, <@4>, <@5> et <@6> de venir à 21h",
+            })
+                if (ChatRequest.ReadReminderFor(text, crNow) is { } got)
+                    Fail($"ReadReminderFor(« {text} ») = ([{string.Join(", ", got.TargetIds)}], « {got.TargetName} », {got.Replied}, « {got.Text} », {got.Due}), expected null");
+
+            // A typed name: the whole name (spaces aside), then a whole word, then a name or word cut short
+            // to three letters or more; never a guess between two.
+            {
+                var members = new[]
+                {
+                    new MemberName.Candidate(1, ["Luca 🎮", "luca_gg", null]), new MemberName.Candidate(2, ["Léa", "lea.b"]),
+                    new MemberName.Candidate(3, ["Rodhengard"]), new MemberName.Candidate(4, ["Lucas"]),
+                    new MemberName.Candidate(5, ["Max Power"]), new MemberName.Candidate(6, ["Maxime"]),
+                    new MemberName.Candidate(7, ["xX_Kiwi_Xx"]), new MemberName.Candidate(8, ["Jean-Baptiste"]),
+                };
+                foreach (var (typed, ids) in new (string, ulong[])[]
+                {
+                    ("luca", [1]), ("LEA", [2]), ("rodh", [3]), ("lucas", [4]), ("Max", [5]), ("maxi", [6]),
+                    ("luc", [1, 4]), ("zoé", []), ("l", []), ("lu", []), ("power", [5]), ("pow", [5]), ("maxpower", [5]),
+                    ("kiwi", [7]), ("kiw", [7]), ("jean", [8]), ("bapt", [8]), ("jeanbaptiste", [8]), ("ma", []), ("max", [5]),
+                })
+                {
+                    var got = MemberName.Match(typed, members);
+                    if (!got.OrderBy(i => i).SequenceEqual(ids)) Fail($"MemberName.Match(« {typed} ») = [{string.Join(", ", got)}], expected [{string.Join(", ", ids)}]");
+                }
+            }
+
             foreach (var (text, title, options) in new (string, string, string[])[]
             {
                 ("fais un sondage : pizza, sushi ou kebab", "pizza ou sushi ou kebab ?", ["pizza", "sushi", "kebab"]),
@@ -170,6 +245,9 @@ public static class ChatRequestChecks
                 ("fais-moi penser à appeler maman", "Request"), ("ça vous dit un Gartic dimanche 18h ?", "Request"),
                 ("on fait une session samedi ?", "NextSession"), ("organise un jeu", "None"),
                 ("syncs organise un valo samedi 21h", "Request"), ("syncs lance un sondage pizza ou sushi", "Request"),
+                ("syncs rappelle à <@555> de sortir le chien à 18h", "Request"), ("syncs, rappelle à Luca demain 9h d'appeler sa mère", "Request"),
+                ("n'oublie pas de rappeler à <@555> de manger à midi", "Request"), ("syncs rappelle-lui de sortir le chien à 18h", "Request"),
+                ("je vais rappeler à <@555> de venir à 21h", "Sharing"), ("tu me rappelles quelqu'un", "None"),
                 ("Syncs, crée un sondage pour savoir qui voudrait participer au défi créatif", "Request"),
             })
             {
@@ -186,6 +264,11 @@ public static class ChatRequestChecks
                 ("syncs lance un sondage pizza ou sushi", "Poll"),
                 ("Syncs, crée un sondage pour savoir qui voudrait participer au défi créatif", "Poll"),
                 ("syncs, fais 3 équipes", "Teams"), ("rappelle-moi demain 9h de manger syncs", "Reminder"),
+                ("syncs rappelle à <@555> de sortir le chien à 18h", "Reminder"), ("syncs, rappelle à Luca de sortir le chien à 18h", "Reminder"),
+                // What to remind never makes it another topic: « voter », « ce soir », « ban ».
+                ("syncs rappelle à <@555> de voter ce soir", "Reminder"), ("rappelle-moi de voter ce soir", "Reminder"),
+                ("n'oublie pas de rappeler à <@555> de manger à midi", "Reminder"), ("rappelle à Luca de pas se faire ban à 21h", "Reminder"),
+                ("préviens tout le monde pour la session de ce soir", "Tonight"), ("fais un sondage pour rappeler les règles", "Poll"),
             })
             {
                 var got = readTopic.Invoke(null, new object[] { text })?.ToString();
@@ -200,6 +283,13 @@ public static class ChatRequestChecks
             var actionTopics = ((IDictionary)Field("RequestActionLines")).Keys.Cast<object>().Select(k => k.ToString()).ToHashSet();
             foreach (var t in new[] { "Session", "Tonight", "Poll" })
                 if (!actionTopics.Contains(t)) Fail($"RequestActionLines: no pool for {t}");
+            // A reminder for someone else: {0} is a tag in every line that has one, and the delivered line leads into the quote.
+            foreach (var pool in new[] { "ReminderForSetLines", "ReminderForLines", "ReminderForLateLines", "ReminderForUnknownLines", "ReminderForAmbiguousLines" })
+                foreach (var l in (string[])Field(pool))
+                    if (!l.Contains("{0}") || l.Replace("{0}", "").Contains('{')) Fail($"{pool}: {{0}} missing or a stray brace: {l}");
+            foreach (var pool in new[] { "ReminderForLines", "ReminderForLateLines" })
+                foreach (var l in (string[])Field(pool))
+                    if (!l.EndsWith(':')) Fail($"{pool}: doesn't lead into the quote: {l}");
             foreach (var l in (string[])Field("RequestNotYoursLines"))
                 if (Sticker.Strip(l) != l || l.Contains('{')) Fail($"RequestNotYoursLines: tagged or formatted: {l}");
         }
@@ -264,6 +354,9 @@ public static class ChatRequestChecks
                 ("syncs dis à <@555> d'arrêter", RelayKind.Message, 555, "d'arrêter", null, true),
                 ("syncs souhaite un joyeux anniversaire à <@555>", RelayKind.Greeting, 555, "joyeux anniversaire", null, true),
                 ("rappelle <@555> demain", null, 0, "", null, false),
+                // Later is a reminder (ChatRequest.ReadReminderFor), now is a relay.
+                ("syncs rappelle à <@555> de sortir le chien à 18h", null, 0, "", null, false),
+                ("syncs rappelle à <@555> de sortir le chien", RelayKind.Message, 555, "de sortir le chien", null, true),
                 ("j'ai dit à <@555> que c'est un caca", null, 0, "", null, false),
                 ("il dit à <@555> que c'est un caca", null, 0, "", null, false),
                 ("dis à <@555> que", null, 0, "", null, false),

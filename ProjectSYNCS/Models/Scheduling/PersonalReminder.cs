@@ -1,6 +1,6 @@
 namespace ProjectSYNCS.Models;
 
-// One /remindme. Delivered by DM by PersonalReminderService; if the DM is refused, she pings the
+// One /remindme, or one asked in chat. Delivered by DM by PersonalReminderService; if the DM is refused, she pings the
 // person in the channel where they asked — unless they asked in a DM (GuildId 0).
 //
 // DueAt is a UTC DateTimeOffset, which SQLite cannot compare in a query: the loop reads the unsent
@@ -12,7 +12,13 @@ public class PersonalReminder
     // 0 when it was asked in a DM.
     public ulong GuildId { get; set; }
     public ulong ChannelId { get; set; }
+    // Who gets reminded.
     public ulong UserId { get; set; }
+
+    // Who asked, when it isn't the person reminded (« syncs, rappelle à @Luca de… »); 0 for their
+    // own. Such a reminder is pinged in the channel where it was asked, naming the asker, and
+    // counts against the asker's cap; either of them may cancel it.
+    public ulong AskedById { get; set; }
 
     public string Text { get; set; } = string.Empty;
 

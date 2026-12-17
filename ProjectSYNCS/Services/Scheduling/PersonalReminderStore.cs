@@ -7,7 +7,8 @@ namespace ProjectSYNCS.Services;
 // EF access for /remindme — transient. PersonalReminderService (the loop) opens a scope around it.
 public class PersonalReminderStore
 {
-    // Per person, so nobody turns her into a spam cannon.
+    // Per person who asked (their own, and those they asked for others), so nobody turns her into a
+    // spam cannon.
     public const int MaxPending = 15;
 
     private readonly AppDbContext _db_context;
@@ -17,16 +18,22 @@ public class PersonalReminderStore
         _db_context = db_context;
     }
 
+    // What counts against someone's cap: what they asked, for themselves or for others. What others
+    // asked for them doesn't.
     public async Task<int> CountPendingAsync(ulong userId) =>
-        await _db_context.PersonalReminders.CountAsync(r => r.UserId == userId && !r.Sent);
+        await _db_context.PersonalReminders.CountAsync(r =>
+            !r.Sent && (r.AskedById == userId || (r.AskedById == 0 && r.UserId == userId)));
 
-    public async Task<PersonalReminder> AddAsync(ulong guildId, ulong channelId, ulong userId, string text, DateTimeOffset dueAt)
+    // askedById: who asked, when it isn't the person reminded (0 otherwise).
+    public async Task<PersonalReminder> AddAsync(ulong guildId, ulong channelId, ulong userId, string text, DateTimeOffset dueAt,
+        ulong askedById = 0)
     {
         var reminder = new PersonalReminder
         {
             GuildId = guildId,
             ChannelId = channelId,
             UserId = userId,
+            AskedById = askedById == userId ? 0 : askedById,
             Text = text,
             DueAt = dueAt,
         };
@@ -35,19 +42,19 @@ public class PersonalReminderStore
         return reminder;
     }
 
-    // Soonest first.
+    // Soonest first: theirs, those others asked for them, and those they asked for others.
     public async Task<List<PersonalReminder>> GetPendingAsync(ulong userId)
     {
         var rows = await _db_context.PersonalReminders.AsNoTracking()
-            .Where(r => r.UserId == userId && !r.Sent)
+            .Where(r => (r.UserId == userId || r.AskedById == userId) && !r.Sent)
             .ToListAsync();
         return rows.OrderBy(r => r.DueAt).ToList();
     }
 
-    // Only its owner can cancel it. Returns whether something was deleted.
+    // The person reminded, or whoever asked for it, can cancel it. Returns whether something was deleted.
     public async Task<bool> CancelAsync(int id, ulong userId) =>
         await _db_context.PersonalReminders
-            .Where(r => r.Id == id && r.UserId == userId && !r.Sent)
+            .Where(r => r.Id == id && (r.UserId == userId || r.AskedById == userId) && !r.Sent)
             .ExecuteDeleteAsync() == 1;
 
     public async Task<List<PersonalReminder>> GetDueAsync(DateTimeOffset now)

@@ -12,7 +12,8 @@ namespace ProjectSYNCS.Services;
 /// <summary>
 /// Delivers /remindme: its own 1-minute loop (a reminder five minutes late reads as broken, so it
 /// can't ride ReminderService's five). By DM, in her voice; a refused DM falls back to a ping in the
-/// channel where it was asked. The row is claimed before sending — a crash costs the reminder,
+/// channel where it was asked. One asked for someone else (« rappelle à @Luca de… ») goes the other
+/// way: a ping in that channel naming the asker, a DM only if the channel fails. The row is claimed before sending — a crash costs the reminder,
 /// never a second copy — and every reminder is guarded on its own.
 /// </summary>
 public class PersonalReminderService : BackgroundService
@@ -76,12 +77,26 @@ public class PersonalReminderService : BackgroundService
         if (!await store.ClaimSendAsync(reminder.Id)) return;
 
         var late = DateTimeOffset.UtcNow - reminder.DueAt > LateAfter;
+        var asked = $"-# Demandé <t:{reminder.CreatedAt.ToUnixTimeSeconds()}:R>";
+
+        // Asked by someone else: in the channel where it was asked, so it's never a quiet DM from a
+        // stranger; a DM only when that channel is gone or refuses her.
+        if (reminder.AskedById != 0 && reminder.AskedById != reminder.UserId)
+        {
+            var pool = late ? BotResponses.ReminderForLateLines : BotResponses.ReminderForLines;
+            var forBody = $"{string.Format(_picker.Pick(pool), $"<@{reminder.AskedById}>")}\n" +
+                          $"{MessageFormat.Quote(reminder.Text, InputCaps.Reminder)}\n{asked}";
+            if (!await TryPingInChannelAsync(reminder, forBody))
+                await TryDmAsync(reminder.UserId, forBody);
+            await store.DeleteAsync(reminder.Id);
+            return;
+        }
+
         var line = _picker.Pick(late ? BotResponses.ReminderLateLines : BotResponses.ReminderLines);
-        var body = $"{line}\n{MessageFormat.Quote(reminder.Text, InputCaps.Reminder)}\n" +
-                   $"-# Demandé <t:{reminder.CreatedAt.ToUnixTimeSeconds()}:R>";
+        var body = $"{line}\n{MessageFormat.Quote(reminder.Text, InputCaps.Reminder)}\n{asked}";
 
         if (!await TryDmAsync(reminder.UserId, body))
-            await PingInChannelAsync(reminder, body);
+            await TryPingInChannelAsync(reminder, body);
 
         await store.DeleteAsync(reminder.Id);
     }
@@ -101,13 +116,24 @@ public class PersonalReminderService : BackgroundService
         }
     }
 
-    // Only for a reminder asked in a server: one asked in a DM has nowhere else to go.
-    private async Task PingInChannelAsync(PersonalReminder reminder, string body)
+    // Only for a reminder asked in a server: one asked in a DM has nowhere else to go. Pings the
+    // person reminded and nobody else (the asker, named in the line, stays silent). False when the
+    // channel is gone or refuses her.
+    private async Task<bool> TryPingInChannelAsync(PersonalReminder reminder, string body)
     {
-        if (reminder.GuildId == 0) return;
+        if (reminder.GuildId == 0) return false;
         var channel = _client.GetGuild(reminder.GuildId)?.GetTextChannel(reminder.ChannelId);
-        if (channel is null) return;
-        await channel.SendMessageAsync($"<@{reminder.UserId}> {body}",
-            allowedMentions: new AllowedMentions { UserIds = new List<ulong> { reminder.UserId } });
+        if (channel is null) return false;
+        try
+        {
+            await channel.SendMessageAsync($"<@{reminder.UserId}> {body}",
+                allowedMentions: new AllowedMentions { UserIds = new List<ulong> { reminder.UserId } });
+            return true;
+        }
+        catch (HttpException ex)
+        {
+            _logger.LogWarning(ex, "Could not post reminder {ReminderId} in channel {ChannelId}.", reminder.Id, reminder.ChannelId);
+            return false;
+        }
     }
 }

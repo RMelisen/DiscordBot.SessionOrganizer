@@ -186,7 +186,43 @@ internal static partial class MessageCues
         // Her name as an address dropped, as ReadIntent does: « syncs, organise… » and « syncs organise
         // un valo samedi » open on « organise ».
         text = StripAddress(text);
-        return ReadRequestTopic(TokenizeOrdered(text), text);
+        var tokens = TokenizeOrdered(text);
+        if (IsReminderForSomeone(content, tokens)) return RequestTopic.Reminder;
+        return ReadRequestTopic(tokens, text);
+    }
+
+    // « syncs, rappelle à @Luca de voter ce soir », « n'oublie pas de rappeler à Léa de… à 18h »: a
+    // reminder for someone else at a time (ChatRequest.ReadReminderFor) asked of her, whatever else it
+    // names. On the raw text (the target may be a tag), and only when the message opens on the asking
+    // (ReminderLead): « je vais rappeler à Luca de venir à 21h » tells her, it asks nothing.
+    internal static bool IsReminderForSomeone(string content, List<string> tokens) =>
+        ReminderLead(tokens) && ChatRequest.RemindsSomeoneLater(content);
+
+    // The words that may come before a reminder verb in an ask: her name, politeness, the asking,
+    // « n'oublie pas de », « pense à ». The verb found past only these opens the message.
+    private static readonly HashSet<string> _reminderLeadWords = new()
+    {
+        "syncs", "sync", "stp", "svp", "please", "plz", "tu", "peux", "pourrais", "peut", "veux", "voudrais", "bien",
+        "est", "ce", "que", "me", "m", "moi", "hey", "eh", "yo", "allez", "bon", "alors", "ok", "oui", "dis", "n", "ne",
+        "oublie", "oublies", "pas", "de", "d", "pense", "penses", "a", "et", "aussi", "fais", "fait", "s", "il", "te",
+        "plait", "plais", "sinon",
+    };
+    private static readonly HashSet<string> _reminderLeadVerbs = new()
+    {
+        "rappelle", "rappelles", "rappeler", "rappelez", "rappel", "previens", "prevenir", "previent", "penser",
+        "remind", "remindme", "reveille", "reveiller",
+    };
+
+    private static bool ReminderLead(List<string> tokens)
+    {
+        for (var i = 0; i < tokens.Count; i++)
+        {
+            // « préviens tout le monde que… » announces: no reminder.
+            if (_reminderLeadVerbs.Contains(tokens[i]))
+                return !(tokens[i] is "previens" or "prevenir" && i + 1 < tokens.Count && tokens[i + 1] is "tout" or "tous" or "tlm" or "les" or "le" or "la");
+            if (!_reminderLeadWords.Contains(tokens[i])) return false;
+        }
+        return false;
     }
 
     // Without a topic word, a session verb with a day or a time is still a session (« organise un
@@ -200,6 +236,9 @@ internal static partial class MessageCues
         var topic = FindTopic(tokens);
         if (marker || imperative)
         {
+            // Asked to remind, what to remind may name anything: « rappelle-moi de voter ce soir » is
+            // no poll and no /tonight call.
+            if (ReminderLead(tokens)) return RequestTopic.Reminder;
             if (topic != RequestTopic.Other) return topic;
             var sessionVerb = imperative ? _sessionVerbs.Contains(tokens[0]) : tokens.Any(_sessionVerbs.Contains);
             if (sessionVerb && ChatRequest.HasWhen(text)) return RequestTopic.Session;

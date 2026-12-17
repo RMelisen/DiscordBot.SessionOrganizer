@@ -94,7 +94,12 @@ public class ChatRequestComponentHandler : InteractionModuleBase<SocketInteracti
         }
 
         await DeferAsync();
-        if (!int.TryParse(idText, out var id) || !await _reminders.CancelAsync(id, Context.User.Id))
+        // One id per person reminded (« rappelle à @Luca et @Léa »), joined by dots.
+        var cancelled = false;
+        foreach (var part in idText.Split('.'))
+            if (int.TryParse(part, out var id) && await _reminders.CancelAsync(id, Context.User.Id))
+                cancelled = true;
+        if (!cancelled)
         {
             await FollowupAsync("Ce rappel n'est plus en attente : déjà envoyé, ou déjà annulé.", ephemeral: true);
             return;

@@ -760,8 +760,10 @@ public class AppDbContext : DbContext
             e.Property(x => x.GuildId).HasConversion<long>();
             e.Property(x => x.ChannelId).HasConversion<long>();
             e.Property(x => x.UserId).HasConversion<long>();
+            e.Property(x => x.AskedById).HasConversion<long>();
             e.HasIndex(x => x.Sent);
             e.HasIndex(x => new { x.UserId, x.Sent });
+            e.HasIndex(x => new { x.AskedById, x.Sent });
         });
 
         modelBuilder.Entity<MinecraftLink>(e =>

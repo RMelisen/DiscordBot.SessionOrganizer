@@ -48,7 +48,7 @@ public static partial class Relay
     // « préviens @Luca que… », « rappelle à @Luca que… », « dis à @Luca de venir ». The words before the
     // verb are the ways of asking; the verb is never in the past (« j'ai dit à @Luca que… » tells, it
     // doesn't ask), but « dit » is how « dis » is often typed. « rappelle » only with « à »: « rappelle
-    // @Luca demain » is a reminder.
+    // @Luca demain » is a reminder, and so is « rappelle à @Luca de… » with a time (Read hands it over).
     [GeneratedRegex(@"^(?:(?:stp|steuplait|s['’ ]?il te pla[iî]t)[\s,]+)?(?:(?:est[- ]ce que\s+)?(?:tu peux|tu pourrais|tu veux bien|tu voudrais bien|peux[- ]tu|pourrais[- ]tu)\s+)?(?:(?:va|vas|aller)\s+)?(?:(?:dire|dis|dit|di|dites|r[ée]p[èée]te|r[ée]p[ée]ter|transmets|transmettre|pr[ée]viens|pr[ée]venir)\s+(?:lui\s+)?(?:(?:à|a)\s+)?|rappelle[rz]?\s+(?:à|a)\s+)<@!?(?<target>\d+)>[\s,]*(?:(?<said>(?:que|qu['’ ]|de\s|d['’ ])\s*\S.*)|:\s*(?<quoted>\S.*))$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline, Opinion.MatchTimeoutMs)]
     private static partial Regex MessageRegex();
@@ -75,6 +75,8 @@ public static partial class Relay
     public static RelayAsk? Read(string content)
     {
         if (string.IsNullOrWhiteSpace(content) || content.Length > MaxLength) return null;
+        // « rappelle à @Luca de sortir le chien à 18h »: later, so a reminder (ChatRequest), not a relay.
+        if (ChatRequest.RemindsSomeoneLater(content)) return null;
         try
         {
             var text = Opinion.Squeeze(content);
