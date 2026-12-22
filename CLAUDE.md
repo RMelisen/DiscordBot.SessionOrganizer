@@ -44,8 +44,15 @@ dotnet ef migrations add <Name>  # applied automatically on startup
 dotnet user-secrets set "Discord:Token" "<token>"
 dotnet user-secrets set "Discord:DevelopmentGuildId" "<id>" # instant registration
 
-dotnet run --project tests/ProjectSYNCS.Checks   # prints failures, exits 1 on any
+dotnet run --project tests/ProjectSYNCS.Checks -p:NuGetAudit=false    # all, ~1 min; prints failures, exits 1 on any
+dotnet run --project tests/ProjectSYNCS.Checks -p:NuGetAudit=false -- only TextChecks,RuleChecks
+dotnet run --project tools/outline -- PostedCards PollService.GetPollWithVotesAsync   # a class's members; one member's code
 ```
+
+**Outline a C# class before reading it**: `tools/outline` lists its members with their lines across its
+partial files (a file or folder works too), then prints the code of the ones the change touches. Read a
+file whole only when most of it matters: whole-file reads, repeated after each compaction, are the
+largest avoidable token cost here.
 
 Keep `Discord:RegisterCommandsGlobally` `false` in dev: guild commands register instantly (with
 `deleteMissing: true`, so the dev guild's list is replaced every start), global ones take an hour.
