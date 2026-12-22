@@ -11,10 +11,6 @@ namespace ProjectSYNCS.Commands;
 // /plynling — adopting, looking after and (for staff) managing Plynlings. Guild-only:
 // every query is scoped to Context.Guild.Id.
 //
-// No DeferAsync anywhere: every action is one or two row reads and one write, well inside
-// Discord's 3 s, and not deferring is what lets a success be a *public* V2 card while a
-// refusal stays *private* — a public "thinking…" cannot become an ephemeral reply.
-//
 // Abstract and group-less on purpose: the commands are registered twice, under /plynling and
 // under the /pl shortcut, by the two sealed groups in PlynlingGroups.cs. Discord.Net picks up
 // inherited [SlashCommand]s and skips abstract modules, so a command added here lands in both.
@@ -31,12 +27,19 @@ public abstract partial class PlynlingModule : SyncsModuleBase
     private readonly ShameService _shame;
     private readonly PlynlingPlayService _play;
     private readonly CosmeticService _cosmetics;
+    private readonly EarningService _earnings;
+    private readonly PlynlingCareService _care;
+    private readonly PlynlingVisitRunner _visits;
     private readonly ILogger<PlynlingModule> _logger;
 
     protected PlynlingModule(PlynlingService plynlings, ResponsePicker picker,
         PlynlingAnnouncer announcer, PlynlingCooldowns cooldowns, ShameService shame, PlynlingPlayService play,
-        CosmeticService cosmetics, PlynlingRoleService roles, ILogger<PlynlingModule> logger)
+        CosmeticService cosmetics, PlynlingRoleService roles, EarningService earnings, PlynlingCareService care,
+        PlynlingVisitRunner visits, ILogger<PlynlingModule> logger)
     {
+        _earnings = earnings;
+        _care = care;
+        _visits = visits;
         _roles = roles;
         _play = play;
         _cosmetics = cosmetics;
@@ -79,7 +82,7 @@ public abstract partial class PlynlingModule : SyncsModuleBase
 
         var info = PlynlingCatalog.Info(plynling.Species);  // not `species`: a launch arrangement may replace it
         var pool = BotResponses.PlynlingAdoptLines.For(plynling.Gender);
-        var line = string.Format(_picker.Pick(pool),
+        var line = _picker.Format(pool,
             PlynlingCardUi.SafeName(plynling.Name), info.Name);
         await RespondCardAsync(plynling, now, line);
         await _roles.SyncMemberAsync(Context.Guild, Context.User.Id);   // after the card: never delays it, never throws
@@ -105,7 +108,7 @@ public abstract partial class PlynlingModule : SyncsModuleBase
     protected async Task OnAbandonConfirmedAsync(string idStr, AbandonModal modal)
     {
         var now = DateTimeOffset.UtcNow;
-        var plynling = int.TryParse(idStr, out var id) ? await _plynlings.GetByIdAsync(id, now) : null;
+        var plynling = await _plynlings.FindAsync(idStr, now);
         if (plynling is null || plynling.OwnerId != Context.User.Id || plynling.DiedAt is not null)
         {
             await RespondAsync(PlynlingText.NoPlynling, ephemeral: true);
@@ -140,7 +143,7 @@ public abstract partial class PlynlingModule : SyncsModuleBase
     }
 
     // Your own Plynling only, one game an hour — claimed here, at the start, so abandoning a
-    // game never rolls a new one. The game itself runs in PlynlingComponentHandler.
+    // game never rolls a new one. The game itself runs in PlynlingGameHandler.
     [NoPremiumPrank]
     [SlashCommand("play", "Jouer avec ton Plynling — un mini-jeu au hasard, une fois par heure")]
     public async Task PlayAsync()
@@ -161,164 +164,78 @@ public abstract partial class PlynlingModule : SyncsModuleBase
             return;
         }
 
-        var session = _play.Start(Context.Guild.Id, Context.User.Id, plynling.Id, now, Random.Shared, PlynlingGameUi.LoadedMushrooms());
-        await Context.Interaction.RespondCardAsync(PlynlingPlayCards.BuildGame(session, plynling, now, null));
+        var session = _play.Start(Context.User.Id, plynling.Id, now, Random.Shared, PlynlingGameUi.LoadedMushrooms());
+        await SendCardAsync(PlynlingPlayCards.BuildGame(session, plynling, now, null));
     }
 
-    // An invitation, not a visit: the visitor picks what its Plynling does, then the other owner picks
-    // how theirs reacts, within two hours (PlynlingComponentHandler). This message is the one send that pings —
-    // the invited owner only, since it is addressed to them.
+    // An invitation, not a visit: the visitor picks what its Plynling does, then the other owner picks how theirs
+    // reacts, within two hours (PlynlingVisitHandler). One message for the whole visit, and this send is the only
+    // one that pings: the invited owner, since it is addressed to them. At her home nobody is invited.
     [NoPremiumPrank]
     [SlashCommand("visit", "Emmener ton Plynling rendre visite à celui de quelqu'un")]
     public async Task VisitAsync([Summary("user", "Chez qui aller")] IUser user)
     {
-        var now = DateTimeOffset.UtcNow;
-        var opening = await OpenVisitAsync(_plynlings, _cooldowns, _picker, Context.Guild.Id, Context.User.Id, user, now);
-        if (opening.Refusal is not null || opening.Card is null)
+        var opening = await _visits.OpenAsync(Context.Guild.Id, Context.User.Id, user.Id, DateTimeOffset.UtcNow);
+        if (opening.Card is not { } card)
         {
-            await RespondAsync(opening.Refusal, ephemeral: true, allowedMentions: AllowedMentions.None);
+            await RefuseAsync(opening.Refusal ?? PlynlingText.Unknown);
             return;
         }
-
-        // The one message of the visit, and the one send that pings: the invited owner only. At her home
-        // nobody is invited, so nobody is pinged.
-        await Context.Interaction.RespondCardAsync(opening.Card,
-            allowedMentions: opening.Pings ? new AllowedMentions { UserIds = new List<ulong> { user.Id } } : AllowedMentions.None);
+        await SendCardAsync(card, mentions: opening.Pings ? new AllowedMentions { UserIds = new List<ulong> { user.Id } } : AllowedMentions.None);
     }
 
-    /// <summary>
-    /// Everything a visit request decides before anything is sent — the checks, the knock, or at her
-    /// home the visit itself — shared by /plynling visit and the <c>;pl visit</c> shortcut so the two
-    /// cannot drift. Each caller only sends what it returns, with its own mention rules.
-    /// </summary>
-    public static async Task<VisitOpening> OpenVisitAsync(PlynlingService plynlings, PlynlingCooldowns cooldowns,
-        ResponsePicker picker, ulong guildId, ulong visitorId, IUser host, DateTimeOffset now)
+    // What the cards about one Plynling open with: it, the living one or else the latest grave, or a refusal and
+    // null. Deferred first: they read a lot.
+    private async Task<Plynling?> ShownOrRefuseAsync(IUser? user, DateTimeOffset now)
     {
-        var prep = await PrepareVisitAsync(plynlings, cooldowns, picker, guildId, visitorId, host.Id, host.IsBot, now);
-        if (prep.Refusal is not null || prep.Scene is null || prep.Mine is null || prep.Theirs is null || prep.Terms is null)
-            return new VisitOpening(prep.Refusal ?? PlynlingText.NoPlynling);
-        // « 💌 » when the pair may confess today. At her home too: her visitor still picks (she reacts herself,
-        // on the visitor's click), but nobody is invited, so nobody is pinged.
-        var card = PlynlingVisitCards.BuildChoice(prep.Scene, prep.Mine, prep.Theirs, host.Id, now + PlynlingLife.VisitInviteLife,
-            prep.Terms.ConfessionOpen, now);
-        return new VisitOpening(null, card, Pings: !PlynlingMascot.Is(prep.Theirs));
+        await DeferAsync();
+        var ownerId = (user ?? Context.User).Id;
+        var plynling = await _plynlings.GetShownAsync(Context.Guild.Id, ownerId, now);
+        if (plynling is null) await RefuseAsync(PlynlingText.NoneFor(ownerId, Context.User.Id));
+        return plynling;
     }
 
-    /// <summary>
-    /// Every check a visit runs before anything is sent, and the scene it draws — shared by
-    /// <see cref="OpenVisitAsync"/> and her own outings (MascotVisitService, which skips the visitor's
-    /// choice: she picks hers at once), so the rules cannot drift.
-    /// </summary>
-    public static async Task<VisitPrep> PrepareVisitAsync(PlynlingService plynlings, PlynlingCooldowns cooldowns,
-        ResponsePicker picker, ulong guildId, ulong visitorId, ulong hostId, bool hostIsBot, DateTimeOffset now)
-    {
-        if (hostId == visitorId) return new VisitPrep(PlynlingText.VisitSelf);
-
-        var mine = await plynlings.GetCurrentAsync(guildId, visitorId, now);
-        // Bots have no Plynling — except her, whose Ping-Qilin can be visited.
-        var theirs = hostIsBot && hostId != PlynlingMascot.OwnerId ? null : await plynlings.GetCurrentAsync(guildId, hostId, now);
-        // The pair's relation, read once (this answers without a defer): met today, as stored, the bond
-        // before the visit, and « 💌 ». « Today » also counts the in-memory claim of a visit a moment ago.
-        var terms = mine is not null && theirs is not null ? await plynlings.VisitTermsAsync(mine, theirs, now) : null;
-        var visitedToday = terms is not null
-            && (cooldowns.VisitedToday(visitorId, hostId, AppTime.DayKey(now)) || terms.VisitedToday);
-        string? refusal =
-            mine is null ? PlynlingText.NoPlynling
-            : mine.DiedAt is not null ? PlynlingText.Dead(mine.Gender)
-            : theirs is null || theirs.DiedAt is not null ? PlynlingText.NoneFor(hostId)
-            : mine.FrozenAt is not null || theirs.FrozenAt is not null ? PlynlingText.VisitFrozen
-            : PlynlingLife.IsAsleep(now) ? PlynlingText.Asleep(mine.Gender)
-            : PlynlingLife.IsSick(mine) ? PlynlingText.VisitSick(PlynlingCardUi.SafeName(mine.Name))
-            : PlynlingLife.IsSick(theirs) ? PlynlingText.VisitSick(PlynlingCardUi.SafeName(theirs.Name))
-            : visitedToday ? PlynlingText.VisitedToday(hostId)
-            : null;
-        if (refusal is not null || mine is null || theirs is null || terms is null)
-            return new VisitPrep(refusal ?? PlynlingText.NoPlynling);
-
-        // The scene, drawn on the bond before the visit, the Paris hour and both stages.
-        var scene = PlynlingVisitRunner.DrawScene(terms.Bond, now,
-            PlynlingLife.Stage(mine, now), PlynlingLife.Stage(theirs, now), picker);
-        return new VisitPrep(null, scene, mine, theirs, terms);
-    }
-
-    // Its stats, badges and moments — the living one, or else the latest grave, like view.
+    // Its stats, badges and moments.
     [NoPremiumPrank]
     [SlashCommand("journal", "Le journal d'un Plynling : ses badges et ses souvenirs (le tien par défaut)")]
     public async Task JournalAsync([Summary("user", "À qui est le Plynling (par défaut : toi)")] IUser? user = null)
     {
-        var target = user ?? Context.User;
         var now = DateTimeOffset.UtcNow;
-        var plynling = await _plynlings.GetShownAsync(Context.Guild.Id, target.Id, now);
-        if (plynling is null)
-        {
-            await RespondAsync(target.Id == Context.User.Id ? PlynlingText.NoPlynling : PlynlingText.NoneFor(target.Id),
-                ephemeral: true, allowedMentions: AllowedMentions.None);
-            return;
-        }
-        var (badges, moments) = await _plynlings.GetJournalAsync(plynling.Id);
-        var relations = await _plynlings.GetRelationsAsync(plynling.Id);
-        // Progress toward the next tiers, for the living only: a grave's ladders are done.
-        var facts = plynling.DiedAt is null ? await _plynlings.BadgeFactsAsync(plynling, now) : null;
-        await Context.Interaction.RespondCardAsync(PlynlingJournalCards.BuildJournal(plynling, badges, moments, 0, now, relations, facts));
+        if (await ShownOrRefuseAsync(user, now) is not { } plynling) return;
+        await ShowCardAsync(await PlynlingJournalCards.BuildJournalAsync(_plynlings, plynling, 0, now));
     }
 
-    // Its whole life in numbers, five tabs — or two side by side with `vs` (docs/agents/plynling.md, *Stats*).
-    // Each one is the living one, or else the latest grave, like view. Deferred first: a sheet reads a lot.
+    // Its whole life in numbers, five tabs — or two side by side with `vs` (docs/agents/plynling/stats.md).
     [SlashCommand("stats", "Les statistiques d'un Plynling, ou un duel entre deux (le tien par défaut)")]
-    [NoPremiumPrank]                                   // answers through Context.Interaction (ModifyCardAsync)
+    [NoPremiumPrank]
     public async Task StatsAsync(
         [Summary("user", "À qui est le Plynling (par défaut : toi)")] IUser? user = null,
         [Summary("vs", "Comparer avec le Plynling de quelqu'un")] IUser? vs = null)
     {
-        var target = user ?? Context.User;
         var now = DateTimeOffset.UtcNow;
-        await DeferAsync();
-        var plynling = await _plynlings.GetShownAsync(Context.Guild.Id, target.Id, now);
-        if (plynling is null)
-        {
-            await RefuseAsync(target.Id == Context.User.Id ? PlynlingText.NoPlynling : PlynlingText.NoneFor(target.Id));
-            return;
-        }
+        if (await ShownOrRefuseAsync(user, now) is not { } plynling) return;
         if (vs is null)
         {
-            var sheet = await _plynlings.GetStatSheetAsync(plynling, now);
-            await Context.Interaction.ModifyCardAsync(PlynlingStatsCards.Build(sheet, StatsTab.Life));
+            await ShowCardAsync(await PlynlingStatsCards.BuildAsync(_plynlings, plynling, StatsTab.Life, now));
             return;
         }
 
         // Both Plynlings found before either sheet is read: a refused duel reads nothing more.
         var other = await _plynlings.GetShownAsync(Context.Guild.Id, vs.Id, now);
-        if (other is null)
+        if (other is null || other.Id == plynling.Id)
         {
-            await RefuseAsync(vs.Id == Context.User.Id ? PlynlingText.NoPlynling : PlynlingText.NoneFor(vs.Id));
+            await RefuseAsync(other is null ? PlynlingText.NoneFor(vs.Id, Context.User.Id) : PlynlingText.StatsSamePlynling);
             return;
         }
-        if (other.Id == plynling.Id)
-        {
-            await RefuseAsync(PlynlingText.StatsSamePlynling);
-            return;
-        }
-        var mine = await _plynlings.GetStatSheetAsync(plynling, now);
-        var theirs = await _plynlings.GetStatSheetAsync(other, now);
-        var pair = await _plynlings.GetStatPairAsync(plynling, other);
-        await Context.Interaction.ModifyCardAsync(PlynlingStatsCards.BuildDuel(mine, theirs, StatsTab.Life, pair));
+        await ShowCardAsync(await PlynlingStatsCards.BuildDuelAsync(_plynlings, plynling, other, StatsTab.Life, now));
     }
 
-    // Everyone it has met and what they are to it — the living one, or else the latest grave.
+    // Everyone it has met and what they are to it.
     [SlashCommand("relations", "Les amis, amours et ennemis d'un Plynling (le tien par défaut)")]
     public async Task RelationsAsync([Summary("user", "À qui est le Plynling (par défaut : toi)")] IUser? user = null)
     {
-        var target = user ?? Context.User;
-        var plynling = await _plynlings.GetShownAsync(Context.Guild.Id, target.Id, DateTimeOffset.UtcNow);
-        if (plynling is null)
-        {
-            await RespondAsync(target.Id == Context.User.Id ? PlynlingText.NoPlynling : PlynlingText.NoneFor(target.Id),
-                ephemeral: true, allowedMentions: AllowedMentions.None);
-            return;
-        }
-        var relations = await _plynlings.GetRelationsAsync(plynling.Id);
-        await RespondAsync(embed: PlynlingJournalCards.BuildRelationsEmbed(plynling, relations),
-            components: PlynlingJournalCards.BuildRelationsTabs(plynling, relations), allowedMentions: AllowedMentions.None);
+        if (await ShownOrRefuseAsync(user, DateTimeOffset.UtcNow) is not { } plynling) return;
+        await ShowCardAsync(PlynlingJournalCards.BuildRelations(plynling, await _plynlings.GetRelationsAsync(plynling.Id)));
     }
 
     [SlashCommand("list", "Tous les Plynlings vivants du serveur, du plus vieux au plus jeune")]
@@ -326,8 +243,7 @@ public abstract partial class PlynlingModule : SyncsModuleBase
     {
         var now = DateTimeOffset.UtcNow;
         var living = await _plynlings.GetLivingAsync(Context.Guild.Id, now);
-        await RespondAsync(embed: BuildListEmbed(living, 0, now),
-            components: BuildListButtons(0, ListPages(living.Count)), allowedMentions: AllowedMentions.None);
+        await SendCardAsync(PlynlingCards.BuildList(living, 0, now));
     }
 
     [NoPremiumPrank]
@@ -335,33 +251,9 @@ public abstract partial class PlynlingModule : SyncsModuleBase
     public async Task ViewAsync(
         [Summary("user", "À qui est le Plynling (par défaut : toi)")] IUser? user = null)
     {
-        var target = user ?? Context.User;
-        var now = DateTimeOffset.UtcNow;
         await DeferAsync();
-        var plynling = await _plynlings.GetShownAsync(Context.Guild.Id, target.Id, now);
-        if (plynling is null)
-        {
-            await RefuseAsync(target.Id == Context.User.Id ? PlynlingText.NoPlynling : PlynlingText.NoneFor(target.Id));
-            return;
-        }
-        await RespondCardAsync(plynling, now, await ViewLineAsync(_plynlings, _picker, plynling, Context.User.Id, now));
-    }
-
-    // The line a looked-at card opens with — shared with the ;pl shortcut, so looking by text is
-    // looking (the daily gift included).
-    public static async Task<string?> ViewLineAsync(PlynlingService plynlings, ResponsePicker picker, Plynling plynling,
-        ulong viewerId, DateTimeOffset now)
-    {
-        // The owner's first look of the day at a happy Plynling may turn up a gift.
-        var gift = await plynlings.TryGiftAsync(plynling, viewerId, now, Random.Shared);
-        // Otherwise, now and then, what its typed passion has it thinking about (a gift says enough).
-        // Her own is introduced by her, every time — nobody else's card speaks for its owner.
-        return gift.Any ? PlynlingCareService.GiftLine(plynling, gift)
-            : PlynlingMascot.Is(plynling) && plynling.DiedAt is null
-                ? string.Format(picker.Pick(BotResponses.MascotViewLines), PlynlingCardUi.SafeName(plynling.Name))
-            : PlynlingPassions.Thought(plynling, now, Random.Shared) is (var pool, var typed)
-                ? string.Format(picker.Pick(pool), PlynlingCardUi.SafeName(plynling.Name), typed)
-                : null;
+        var look = await _care.LookAsync(Context.Guild.Id, (user ?? Context.User).Id, Context.User.Id, DateTimeOffset.UtcNow);
+        await (look.Card is { } card ? ShowCardAsync(card) : RefuseAsync(look.Refusal ?? PlynlingText.Unknown));
     }
 
     // Without `user`, the owner freezes their own under the self-freeze rules. With a
@@ -389,7 +281,7 @@ public abstract partial class PlynlingModule : SyncsModuleBase
             var g = plynling?.Gender ?? PlynlingGender.Male;
             await RefuseAsync(outcome switch
             {
-                FreezeOutcome.NoPlynling => byStaff ? PlynlingText.NoneFor(target.Id) : PlynlingText.NoPlynling,
+                FreezeOutcome.NoPlynling => PlynlingText.NoneFor(target.Id, Context.User.Id),
                 FreezeOutcome.Dead => PlynlingText.Dead(g),
                 FreezeOutcome.AlreadyFrozen => PlynlingText.AlreadyFrozen(g),
                 FreezeOutcome.TooHungry => PlynlingText.TooHungryToFreeze(g),
@@ -404,8 +296,7 @@ public abstract partial class PlynlingModule : SyncsModuleBase
         // After the card, never before: the card is what the person is waiting for, and a DM is two
         // or three REST calls that may fail.
         if (byStaff)
-            await _announcer.DmOwnerAsync(plynling.OwnerId, string.Format(
-                _picker.Pick(BotResponses.PlynlingStaffFreezeDms.For(plynling.Gender)), PlynlingCardUi.SafeName(plynling.Name)));
+            await _announcer.DmOwnerAsync(plynling, BotResponses.PlynlingStaffFreezeDms);
     }
 
     [NoPremiumPrank]
@@ -430,7 +321,7 @@ public abstract partial class PlynlingModule : SyncsModuleBase
             var g = plynling?.Gender ?? PlynlingGender.Male;
             await RefuseAsync(outcome switch
             {
-                ThawOutcome.NoPlynling => target.Id == Context.User.Id ? PlynlingText.NoPlynling : PlynlingText.NoneFor(target.Id),
+                ThawOutcome.NoPlynling => PlynlingText.NoneFor(target.Id, Context.User.Id),
                 ThawOutcome.Dead => PlynlingText.Dead(g),
                 ThawOutcome.NotFrozen => PlynlingText.NotFrozen(g),
                 ThawOutcome.StaffOnly => PlynlingText.ThawStaffOnly(g),
@@ -441,8 +332,7 @@ public abstract partial class PlynlingModule : SyncsModuleBase
 
         await RespondCardAsync(plynling, now, PlynlingText.ThawedNotice(plynling.Gender, PlynlingCardUi.SafeName(plynling.Name)));
         if (target.Id != Context.User.Id)   // after the reply — see FreezeAsync
-            await _announcer.DmOwnerAsync(plynling.OwnerId, string.Format(
-                _picker.Pick(BotResponses.PlynlingStaffThawDms.For(plynling.Gender)), PlynlingCardUi.SafeName(plynling.Name)));
+            await _announcer.DmOwnerAsync(plynling, BotResponses.PlynlingStaffThawDms);
     }
 
     [SlashCommand("forage", "Envoyer ton Plynling fouiller les environs — un objet ou de quoi manger, toutes les 4 h")]
@@ -455,13 +345,8 @@ public abstract partial class PlynlingModule : SyncsModuleBase
         [Choice("La place du Puits — trésors", "puits")]
         string? place = null)
     {
-        var now = DateTimeOffset.UtcNow;
-        var result = await _plynlings.ForageAsync(Context.Guild.Id, Context.User.Id, now, Random.Shared, ForagePlaces.ByKey(place));
-        var (text, refused) = ForageReply(result, Context.User.Id, _picker);
-        if (refused)
-            await RespondAsync(text, ephemeral: true);
-        else
-            await RespondAsync(text, allowedMentions: AllowedMentions.None);
+        var (text, refused) = await _earnings.ForageAsync(Context.Guild.Id, Context.User.Id, ForagePlaces.ByKey(place));
+        await RespondAsync(text, ephemeral: refused, allowedMentions: AllowedMentions.None);
     }
 
     // The RPG's drill (docs/agents/plynling-rpg.md). Answered privately — about six a day each would flood the
@@ -498,31 +383,13 @@ public abstract partial class PlynlingModule : SyncsModuleBase
         }
     }
 
-    // What /plynling forage answers, shared with the ;forage shortcut. A refusal is shown privately —
-    // or as a passing reply, from the shortcut.
-    public static (string Text, bool Refused) ForageReply(ForageResult result, ulong userId, ResponsePicker picker)
-    {
-        var gender = result.Plynling?.Gender ?? PlynlingGender.Male;
-        if (result.Outcome == CareOutcome.TooSoon)
-            return (PlynlingText.ForageTooSoon(gender, result.ReadyAt!.Value), true);
-        if (result.Outcome != CareOutcome.Done || result.Find is null || result.Plynling is null || result.Place is null)
-            return (PlynlingCareService.Refusal(result.Outcome, gender), true);
-        // A plain message, not a card: the find is the news, and the Plynling's state has not changed.
-        var item = result.Find.Item;
-        var line = string.Format(picker.Pick(BotResponses.PlynlingForaged[result.Place.Key].For(gender)),
-            PlynlingCardUi.SafeName(result.Plynling.Name), PlynlingText.ItemLabel(item));
-        if (item.Kind == ItemKind.Food) line += "\n-# Rangé dans ton garde-manger.";
-        return (PlynlingText.FindLines(line, result.Find, userId) + PlynlingText.NowReady(gender, result.NowReady), false);
-    }
-
     [SlashCommand("graveyard", "Le cimetière des Plynlings (ou seulement ceux de quelqu'un)")]
     public async Task GraveyardAsync(
         [Summary("user", "Seulement les tombes de cette personne")] IUser? user = null)
     {
         var now = DateTimeOffset.UtcNow;
         var graves = await _plynlings.GetGraveyardAsync(Context.Guild.Id, user?.Id, now);
-        await RespondAsync(components: PlynlingGraveyardCards.BuildPage(graves, GraveSort.Recent, user?.Id ?? 0, 0, now),
-            flags: MessageFlags.ComponentsV2, allowedMentions: AllowedMentions.None);
+        await SendCardAsync(PlynlingGraveyardCards.BuildPage(graves, GraveSort.Recent, user?.Id ?? 0, 0, now));
     }
 
     // The cosmetics screen (CosmeticCards) opened on the wardrobe — the same screen as
@@ -532,9 +399,8 @@ public abstract partial class PlynlingModule : SyncsModuleBase
     public async Task WardrobeAsync()
     {
         await DeferAsync(ephemeral: true);
-        var now = DateTimeOffset.UtcNow;
-        var data = await CosmeticCards.LoadAsync(_plynlings, _cosmetics, Context.Guild.Id, Context.User.Id, now);
-        await Context.Interaction.FollowupCardAsync(CosmeticCards.Build(new CosmeticView(CosmeticTab.Wardrobe), data, now, null), ephemeral: true);
+        await SendCardAsync(await CosmeticCards.ScreenAsync(_plynlings, _cosmetics, Context.Guild.Id, Context.User.Id,
+            new CosmeticView(CosmeticTab.Wardrobe)), ephemeral: true);
     }
 
     // Free text, like a Tomodachi Life word: it only ever appears through generic story
@@ -600,20 +466,18 @@ public abstract partial class PlynlingModule : SyncsModuleBase
                 return;
         }
 
-        var line = string.Format(_picker.Pick(BotResponses.PlynlingPassionTaughtLines.For(plynling!.Gender)),
+        var line = _picker.Format(BotResponses.PlynlingPassionTaughtLines.For(plynling!.Gender),
             PlynlingCardUi.SafeName(plynling.Name), PlynlingPassions.Taught(plynling)!.Render());
         await RespondCardAsync(plynling, now, line);
     }
+
+    // The card commands (adopt, view, freeze, thaw, passion) read and write the database before they
+    // know what to show, and on the Pi that can outrun Discord's 3 s: the action was saved while the
+    // command looked dead. So they defer first, publicly since the card is public, and the card
+    // fills the deferred reply. Checks that need no database still refuse before deferring.
+    private async Task RespondCardAsync(Plynling plynling, DateTimeOffset now, string? line)
+    {
+        var card = await PlynlingCards.BuildCardAsync(_plynlings, plynling, now, line);
+        await ShowCardAsync(card);      // with its drawn picture, when dressed
+    }
 }
-
-/// <summary>
-/// What <see cref="PlynlingModule.OpenVisitAsync"/> decided: a refusal, or the visit's message to post —
-/// the scene and the visitor's options. <see cref="Pings"/>: whether its first send may ping the invited
-/// owner (never at her home; <c>;pl visit</c> never pings anyway).
-/// </summary>
-public sealed record VisitOpening(string? Refusal, MessageComponent? Card = null, bool Pings = true);
-
-/// <summary>What <see cref="PlynlingModule.PrepareVisitAsync"/> decided: a refusal, or the two Plynlings, their
-/// terms and the drawn scene.</summary>
-public sealed record VisitPrep(string? Refusal, VisitScene? Scene = null, Plynling? Mine = null, Plynling? Theirs = null,
-    VisitTerms? Terms = null);

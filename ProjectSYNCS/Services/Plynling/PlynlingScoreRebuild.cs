@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using ProjectSYNCS.Helpers;
 
 namespace ProjectSYNCS.Services;
 
@@ -19,30 +20,15 @@ public static class PlynlingScoreRebuild
 {
     public static async Task RunAsync(IServiceProvider services, ILogger logger, DateTimeOffset now)
     {
-        List<int> ids;
-        using (var scope = services.CreateScope())
-            ids = await scope.ServiceProvider.GetRequiredService<PlynlingService>().GetScoreRebuildIdsAsync();
-        if (ids.Count == 0) return;
-
         long total = 0;
         var done = 0;
-        foreach (var id in ids)
-        {
-            try
+        var count = await Loop.SweepAsync(services, logger, s => s.GetRequiredService<PlynlingService>().GetScoreRebuildIdsAsync(),
+            id => $"rebuild the score of Plynling {id}; retried at the next start", async (s, id) =>
             {
-                using var scope = services.CreateScope();
-                var points = await scope.ServiceProvider.GetRequiredService<PlynlingService>().RebuildScoreAsync(id, now);
-                if (points is { } p)
-                {
-                    total += p;
-                    done++;
-                }
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Plynling score rebuild failed for Plynling {Id}; retried at the next start", id);
-            }
-        }
-        logger.LogInformation("Plynling score rebuilt for {Done}/{Count} Plynling(s), {Total} point(s) in all", done, ids.Count, total);
+                if (await s.GetRequiredService<PlynlingService>().RebuildScoreAsync(id, now) is not { } points) return;
+                total += points;
+                done++;
+            });
+        if (count > 0) logger.LogInformation("Plynling score rebuilt for {Done}/{Count} Plynling(s), {Total} point(s) in all", done, count, total);
     }
 }

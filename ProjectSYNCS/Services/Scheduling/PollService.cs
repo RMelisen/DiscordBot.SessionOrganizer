@@ -65,43 +65,21 @@ public class PollService
         };
     }
 
-    public async Task SetMessageIdAsync(int pollId, ulong messageId)
-    {
-        var poll = await _db_context.Polls.FindAsync(pollId);
-        if (poll is null) return;
-        poll.MessageId = messageId;
-        await _db_context.SaveChangesAsync();
-    }
+    private IQueryable<Poll> WithVotes => _db_context.Polls.Include(p => p.Options).ThenInclude(o => o.Votes);
 
-    public async Task<Poll?> GetPollWithVotesAsync(int pollId)
-    {
-        return await _db_context.Polls
-            .Include(p => p.Options)
-            .ThenInclude(o => o.Votes)
-            .FirstOrDefaultAsync(p => p.Id == pollId);
-    }
+    public Task<Poll?> GetPollWithVotesAsync(int pollId) => WithVotes.FirstOrDefaultAsync(p => p.Id == pollId);
 
-    public async Task<List<Poll>> GetActivePollsAsync(ulong guildId, PollKind kind)
+    /// <summary>The polls not closed yet, newest first: date polls, votes, or both.</summary>
+    public async Task<List<Poll>> GetActivePollsAsync(ulong guildId, PollKind? kind = null)
     {
-        var polls = await _db_context.Polls
-            .Include(p => p.Options)
-            .ThenInclude(o => o.Votes)
-            .Where(p => p.GuildId == guildId && p.Kind == kind && !p.IsClosed)
-            .ToListAsync();
-
+        var polls = await WithVotes.Where(p => p.GuildId == guildId && !p.IsClosed && (kind == null || p.Kind == kind)).ToListAsync();
         // SQLite can't translate DateTimeOffset ordering; sort in memory.
         return polls.OrderByDescending(p => p.CreatedAt).ToList();
     }
 
-    // Used when a poll card is reposted, possibly into a different channel.
-    public async Task SetMessageLocationAsync(int pollId, ulong channelId, ulong messageId)
-    {
-        var poll = await _db_context.Polls.FindAsync(pollId);
-        if (poll is null) return;
-        poll.ChannelId = channelId;
-        poll.MessageId = messageId;
-        await _db_context.SaveChangesAsync();
-    }
+    // Where its card is: posted, or brought back down, possibly in another channel.
+    public Task SetMessageLocationAsync(int pollId, ulong channelId, ulong messageId) =>
+        _db_context.ChangeAsync<Poll>(pollId, p => (p.ChannelId, p.MessageId) = (channelId, messageId));
 
     // Adds the user's vote for the option, or removes it if it was already cast. Multi-select by
     // default: a user may vote for any number of options. A single-choice poll moves the vote
@@ -157,30 +135,12 @@ public class PollService
         return await GetPollWithVotesAsync(pollId);
     }
 
-    public async Task ClosePollAsync(int pollId)
-    {
-        var poll = await _db_context.Polls.FindAsync(pollId);
-        if (poll is null) return;
-        poll.IsClosed = true;
-        await _db_context.SaveChangesAsync();
-    }
+    public Task ClosePollAsync(int pollId) => _db_context.ChangeAsync<Poll>(pollId, p => p.IsClosed = true);
 
     /// <summary>Moves the deadline (Gérer → Prolonger). An old row without one gets one.</summary>
-    public async Task SetEndsAtAsync(int pollId, DateTimeOffset endsAt)
-    {
-        var poll = await _db_context.Polls.FindAsync(pollId);
-        if (poll is null) return;
-        poll.EndsAt = endsAt;
-        await _db_context.SaveChangesAsync();
-    }
+    public Task SetEndsAtAsync(int pollId, DateTimeOffset endsAt) => _db_context.ChangeAsync<Poll>(pollId, p => p.EndsAt = endsAt);
 
-    public async Task RenameAsync(int pollId, string title)
-    {
-        var poll = await _db_context.Polls.FindAsync(pollId);
-        if (poll is null) return;
-        poll.Title = title;
-        await _db_context.SaveChangesAsync();
-    }
+    public Task RenameAsync(int pollId, string title) => _db_context.ChangeAsync<Poll>(pollId, p => p.Title = title);
 
     /// <summary>Adds a slot (date poll) or a label (vote). False when it is already there.</summary>
     public async Task<bool> AddOptionAsync(int pollId, DateTimeOffset? slot, string? label)
@@ -210,26 +170,13 @@ public class PollService
     }
 
     /// <summary>The session « Créer une session » made from this poll: the card links to it from then on.</summary>
-    public async Task SetSessionAsync(int pollId, int sessionEventId)
-    {
-        var poll = await _db_context.Polls.FindAsync(pollId);
-        if (poll is null) return;
-        poll.SessionEventId = sessionEventId;
-        await _db_context.SaveChangesAsync();
-    }
+    public Task SetSessionAsync(int pollId, int sessionEventId) =>
+        _db_context.ChangeAsync<Poll>(pollId, p => p.SessionEventId = sessionEventId);
 
     // Open polls/votes whose deadline has passed and should auto-close. SQLite can't translate
     // DateTimeOffset comparisons, so the deadline is applied in memory.
-    public async Task<List<Poll>> GetPollsToAutoCloseAsync(DateTimeOffset now)
-    {
-        var open = await _db_context.Polls
-            .Include(p => p.Options)
-            .ThenInclude(o => o.Votes)
-            .Where(p => !p.IsClosed)
-            .ToListAsync();
-
-        return open.Where(p => p.ClosesAt <= now).ToList();
-    }
+    public async Task<List<Poll>> GetPollsToAutoCloseAsync(DateTimeOffset now) =>
+        (await WithVotes.Where(p => !p.IsClosed).ToListAsync()).Where(p => p.ClosesAt <= now).ToList();
 
     // Whether this organizer created a poll here since `since` (the weekend poll's once-a-week
     // claim, which survives a restart because it is the poll itself). Dates compared in memory.
@@ -242,11 +189,5 @@ public class PollService
     }
 
     // Removes the poll and (by cascade) its options and votes.
-    public async Task DeletePollAsync(int pollId)
-    {
-        var poll = await _db_context.Polls.FindAsync(pollId);
-        if (poll is null) return;
-        _db_context.Polls.Remove(poll);
-        await _db_context.SaveChangesAsync();
-    }
+    public Task DeletePollAsync(int pollId) => _db_context.DeleteAsync<Poll>(pollId);
 }

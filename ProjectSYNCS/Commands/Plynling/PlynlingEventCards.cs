@@ -26,12 +26,12 @@ public static class PlynlingEventCards
         // button's cut to Discord's 80 characters — a long name could pass it.
         var lines = options.Select(o =>
         {
-            var stakes = PlynlingEventStakes.Line(o, def, ctx, self.Gender, target?.Name);
+            var stakes = PlynlingEventStakes.Line(o, ctx, self.Gender, target?.Name);
             return $"**{PlynlingEventStory.Label(o, X)}**{(stakes.Length == 0 ? "" : " · " + stakes)}";
         });
         var row = new ActionRowBuilder();
         foreach (var o in options)
-            row.WithButton(Clip(PlynlingEventStory.Label(o, X), 80), PickId(inst.Id, o.Key, cardId), ButtonStyle.Primary, ButtonEmoji(o),
+            row.WithButton(FrenchText.Clip(PlynlingEventStory.Label(o, X), 80), PickId(inst.Id, o.Key, cardId), ButtonStyle.Primary, ButtonEmoji(o),
                 disabled: !PlynlingEventEngine.Visible(o, ctx));
         return new ComponentBuilderV2()
             .AddComponent(new ContainerBuilder()
@@ -45,8 +45,6 @@ public static class PlynlingEventCards
             .AddComponent(row)
             .Build();
     }
-
-    private static string Clip(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
 
     // Buttons stay plain: the icon of the trait an option needs, nothing else (never the dice).
     private static IEmote? ButtonEmoji(EventOption o)

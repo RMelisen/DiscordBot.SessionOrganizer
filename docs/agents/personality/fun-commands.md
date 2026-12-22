@@ -120,7 +120,7 @@ asker's; bots and her seat excluded, as for `/teams`). **Quokka is one more slot
 never in the call. The asker can draw themselves (`BlameSelfLines`). **Papa is a candidate, but
 never the final answer.** A roll on him (`PapaDodge`) is an **edit slip**:
 1. She posts a plain verdict naming him (`BlameOnPapaLines`, unpinged).
-2. 3.5–5 s later (`Blame.SlipDelayMs`), off the handler, she edits it with
+2. 3.5–5 s later (`SecondThoughts.BeforeDenial`), off the handler, she edits it with
    `ModifyOriginalResponseAsync` into a denial plus someone else (`BlamePapaDodgeLines`), or Quokka
    when nobody else is there (`BlamePapaDodgeQuokkaLines`).
 

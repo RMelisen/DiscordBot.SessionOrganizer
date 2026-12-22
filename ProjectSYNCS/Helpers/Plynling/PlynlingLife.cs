@@ -31,7 +31,6 @@ public static class PlynlingLife
     public static readonly TimeSpan PlayCooldown = TimeSpan.FromHours(1);
     public const double PlayAmount = 0.15;
     public const double PlayWinBonus = 0.10;
-    public const double VisitAmount = 0.20;
     public static readonly TimeSpan VisitInviteLife = TimeSpan.FromHours(2);
     public const int PlayWinPebblesMin = 5;
     public const int PlayWinPebblesMax = 10;
@@ -198,17 +197,12 @@ public static class PlynlingLife
 
     public static DateTimeOffset MorningAt(int dayKey) => AppTime.AtWallClock(AppTime.FromDayKey(dayKey) + NightEnd);
 
-    public static int NextDay(int dayKey) => ToDayKey(AppTime.FromDayKey(dayKey).AddDays(1));
-
     // The day of the latest morning at or before t: today's from 05:00, yesterday's before.
     public static int MorningDayAtOrBefore(DateTimeOffset t)
     {
         var zoned = AppTime.ToZoned(t);
-        return ToDayKey(zoned.TimeOfDay >= NightEnd ? zoned.Date : zoned.Date.AddDays(-1));
+        return AppTime.DayKey(zoned.TimeOfDay >= NightEnd ? zoned.Date : zoned.Date.AddDays(-1));
     }
-
-
-    private static int ToDayKey(DateTime day) => day.Year * 10000 + day.Month * 100 + day.Day;
 
     public static TimeSpan Age(Plynling p, DateTimeOffset now) =>
         TimeSpan.FromSeconds(p.AgeBankedSeconds) + (IsFrozen(p) || IsDead(p) ? TimeSpan.Zero : now - p.LiveSince);
@@ -300,7 +294,7 @@ public static class PlynlingLife
         // before the next of them wins and stops it.
         while (true)
         {
-            var day = NextDay(p.LastMorningDay);
+            var day = AppTime.NextDay(p.LastMorningDay);
             var morning = MorningAt(day);
             var ends = PlynlingModifiers.NextEnd(p);
             var next = ends is { } e && e < morning ? e : morning;
@@ -551,8 +545,6 @@ public static class PlynlingLife
         p.Plays++;
         if (won) p.PlaysWon++;
     }
-
-    public static void Visit(Plynling p, DateTimeOffset now) => Visit(p, now, VisitAmount);
 
     // A visit's happiness depends on the bond it ends on (PlynlingBonds.VisitHappiness) —
     // negative between enemies.

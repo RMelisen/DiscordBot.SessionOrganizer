@@ -28,19 +28,31 @@ public class PersonalReminderStore
     public async Task<PersonalReminder> AddAsync(ulong guildId, ulong channelId, ulong userId, string text, DateTimeOffset dueAt,
         ulong askedById = 0)
     {
-        var reminder = new PersonalReminder
-        {
-            GuildId = guildId,
-            ChannelId = channelId,
-            UserId = userId,
-            AskedById = askedById == userId ? 0 : askedById,
-            Text = text,
-            DueAt = dueAt,
-        };
+        var reminder = New(guildId, channelId, userId, text, dueAt, askedById);
         _db_context.PersonalReminders.Add(reminder);
         await _db_context.SaveChangesAsync();
         return reminder;
     }
+
+    // Cancelled reminders, saved again as they were: all in one save, so trying again after a failure
+    // can't add some of them twice.
+    public async Task RestoreAsync(IEnumerable<PersonalReminder> copies)
+    {
+        _db_context.PersonalReminders.AddRange(copies.Select(r =>
+            New(r.GuildId, r.ChannelId, r.UserId, r.Text, r.DueAt, r.AskedById)));
+        await _db_context.SaveChangesAsync();
+    }
+
+    private static PersonalReminder New(ulong guildId, ulong channelId, ulong userId, string text, DateTimeOffset dueAt,
+        ulong askedById) => new()
+    {
+        GuildId = guildId,
+        ChannelId = channelId,
+        UserId = userId,
+        AskedById = askedById == userId ? 0 : askedById,
+        Text = text,
+        DueAt = dueAt,
+    };
 
     // Soonest first: theirs, those others asked for them, and those they asked for others.
     public async Task<List<PersonalReminder>> GetPendingAsync(ulong userId)

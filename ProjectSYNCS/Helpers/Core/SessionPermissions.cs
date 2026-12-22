@@ -2,7 +2,6 @@ using Discord;
 using Discord.WebSocket;
 using ProjectSYNCS.Models;
 using ProjectSYNCS.Services;
-using Poll = ProjectSYNCS.Models.Poll;
 
 namespace ProjectSYNCS.Helpers;
 
@@ -16,22 +15,10 @@ public static class SessionPermissions
     public const string OwnerOnlyText = "Seul Rodhengard peut utiliser cette commande.";
 
     /// <summary>
-    /// The organizer, or any guild admin / manager, may cancel or edit a session.
+    /// The organizer, or any guild admin / manager, may change, close or delete a session, a poll, a
+    /// giveaway or a /tonight call.
     /// </summary>
-    public static bool CanManage(IUser user, SessionEvent gameEvent) =>
-        CanManage(user, gameEvent.OrganizerId);
-
-    public static bool CanManage(IUser user, Poll poll) =>
-        CanManage(user, poll.OrganizerId);
-
-    public static bool CanManage(IUser user, Giveaway giveaway) =>
-        CanManage(user, giveaway.OrganizerId);
-
-    public static bool CanManage(IUser user, TonightCall call) =>
-        CanManage(user, call.OrganizerId);
-
-    private static bool CanManage(IUser user, ulong organizerId) =>
-        organizerId == user.Id || HasGuildPower(user);
+    public static bool CanManage(IUser user, ICardRow row) => row.OrganizerId == user.Id || HasGuildPower(user);
 
     /// <summary>
     /// Guild staff — an Administrator or ManageGuild holder — plus the bot's owner,
@@ -39,7 +26,7 @@ public static class SessionPermissions
     /// </summary>
     /// <remarks>
     /// The third authorization model in this project, and deliberately its own thing:
-    /// <see cref="CanManage(IUser, SessionEvent)"/> asks "is this yours, or are you
+    /// <see cref="CanManage"/> asks "is this yours, or are you
     /// staff", while the owner-only commands compare against
     /// <c>AvailabilityService.OwnerId</c> alone. This one is "are you staff" with no
     /// notion of ownership of the thing being acted on — which is what an XP

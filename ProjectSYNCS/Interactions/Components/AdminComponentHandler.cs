@@ -9,7 +9,7 @@ namespace ProjectSYNCS.Interactions.Components;
 
 // /admin dashboard's window buttons. The dashboard is ephemeral, so only the staff member who
 // opened it can click — IsStaff is re-checked anyway, since a demoted moderator keeps the message.
-public class AdminComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class AdminComponentHandler : SyncsModuleBase
 {
     private readonly EconomyDashboardService _dashboard;
 
@@ -21,20 +21,11 @@ public class AdminComponentHandler : InteractionModuleBase<SocketInteractionCont
     [ComponentInteraction("dash:win:*", ignoreGroupNames: true)]
     public async Task OnWindowAsync(string windowStr)
     {
-        if (!SessionPermissions.IsStaff(Context.User))
-        {
-            await RespondAsync(SessionPermissions.StaffOnlyText, ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessStaffAsync()) return;
         if (!Enum.TryParse<DashboardWindow>(windowStr, out var window)) window = DashboardWindow.Week;
+        await DeferAsync();
         var data = await _dashboard.GetAsync(Context.Guild.Id, window, DateTimeOffset.UtcNow);
-        var (embed, components) = AdminCards.BuildDashboard(data);
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-        {
-            m.Embed = embed;
-            m.Components = components;
-            m.AllowedMentions = AllowedMentions.None;
-        });
+        await ShowCardAsync(AdminCards.BuildDashboard(data));
     }
 
     // The one-hour mute /admin warn offers from WarningRules.MuteSuggestionThreshold active
@@ -44,11 +35,7 @@ public class AdminComponentHandler : InteractionModuleBase<SocketInteractionCont
     [ComponentInteraction("warn:mute:*", ignoreGroupNames: true)]
     public async Task OnWarnMuteAsync(string userIdStr)
     {
-        if (!SessionPermissions.IsStaff(Context.User))
-        {
-            await RespondAsync(SessionPermissions.StaffOnlyText, ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessStaffAsync()) return;
         if (!ulong.TryParse(userIdStr, out var userId)) return;
 
         await DeferAsync();
@@ -60,11 +47,6 @@ public class AdminComponentHandler : InteractionModuleBase<SocketInteractionCont
               ?? await AdminModule.TimeOutAsync(target!, WarningRules.SuggestedMuteMinutes, Context.User, "après plusieurs avertissements");
 
         var original = ((SocketMessageComponent)Context.Interaction).Message.Content;
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Content = $"{original}\n{result}";
-            m.Components = new ComponentBuilder().Build();
-            m.AllowedMentions = AllowedMentions.None;
-        });
+        await RewriteAsync($"{original}\n{result}");
     }
 }

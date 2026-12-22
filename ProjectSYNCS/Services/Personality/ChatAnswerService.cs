@@ -28,8 +28,7 @@ public class ChatAnswerService
                 .Select(x => new ChatAnswerCount(x.Path, x.Kind, x.Count))
                 .ToList();
 
-        // Inclusive lower bound: 6 days ago plus today is a week.
-        var since = AppTime.KeyDaysAgo(period == StatsPeriod.Week ? 6 : 29);
+        var since = period.FirstDay();
         return (await _db.ChatAnswerDailyStats.AsNoTracking()
                 .Where(x => x.GuildId == guildId && x.Day >= since).ToListAsync())
             .GroupBy(x => (x.Path, x.Kind))

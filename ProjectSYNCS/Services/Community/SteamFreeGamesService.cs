@@ -56,67 +56,50 @@ public sealed class SteamFreeGamesService : BackgroundService
         _announced = LoadState();
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        await Task.Delay(FirstDelay, stoppingToken);
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            if (_client.ConnectionState == ConnectionState.Connected)
-            {
-                // One try around the fetch; the posts below catch per game and per guild, so one
-                // bad game or channel never stops the rest. An escaping exception stops the host.
-                try
-                {
-                    await TickAsync(stoppingToken);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
-                {
-                    _logger.LogWarning(ex, "Steam free games pass failed.");
-                }
-            }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Loop.EveryAsync(_client, _logger, CheckInterval, () => TickAsync(stoppingToken), stoppingToken, FirstDelay);
 
-            await Task.Delay(CheckInterval, stoppingToken);
+    // Steam being down is no failure of hers: null, and asked again next pass.
+    private async Task<string?> ReadAsync(string url, CancellationToken ct)
+    {
+        try
+        {
+            return await _http.GetStringAsync(url, ct);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Could not read {Url}.", url);
+            return null;
         }
     }
 
     private async Task TickAsync(CancellationToken ct)
     {
-
         var channels = await ResolveChannelsAsync();
-        if (channels.Count == 0) return;
+        if (channels.Count == 0 || await ReadAsync(SteamFreeGames.SearchUrl, ct) is not { } search) return;
 
-        var freeIds = SteamFreeGames.ParseSearch(await _http.GetStringAsync(SteamFreeGames.SearchUrl, ct));
+        var freeIds = SteamFreeGames.ParseSearch(search);
         Forget(freeIds);
 
-        foreach (var appId in freeIds)
+        await Loop.EachAsync(_logger, freeIds.Where(id => !_announced.ContainsKey(id) && !_rejected.Contains(id)),
+            id => $"announce Steam app {id}", id => AnnounceAsync(id, channels, ct));
+    }
+
+    private async Task AnnounceAsync(uint appId, List<ITextChannel> channels, CancellationToken ct)
+    {
+        if (await ReadAsync(SteamFreeGames.DetailsUrl(appId), ct) is not { } details) return;
+        if (SteamFreeGames.ParseDetails(appId, details) is not { } game)
         {
-            if (_announced.ContainsKey(appId) || _rejected.Contains(appId)) continue;
-
-            SteamFreeGame? game;
-            try
-            {
-                game = SteamFreeGames.ParseDetails(appId, await _http.GetStringAsync(SteamFreeGames.DetailsUrl(appId), ct));
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // Not rejected: a network hiccup is asked about again next pass.
-                _logger.LogWarning(ex, "Could not read Steam's details for app {AppId}.", appId);
-                continue;
-            }
-
-            if (game is null)
-            {
-                _rejected.Add(appId);
-                continue;
-            }
-
-            foreach (var channel in channels) await PostAsync(channel, game);
-
-            // Marked once every channel had its try: a channel that failed isn't worth posting the
-            // game again to the ones that got it.
-            _announced[appId] = DateTimeOffset.UtcNow;
-            SaveState();
+            _rejected.Add(appId);
+            return;
         }
+
+        foreach (var channel in channels) await PostAsync(channel, game);
+
+        // Marked once every channel had its try: a channel that failed isn't worth posting the
+        // game again to the ones that got it.
+        _announced[appId] = DateTimeOffset.UtcNow;
+        SaveState();
     }
 
     private async Task<List<ITextChannel>> ResolveChannelsAsync()
@@ -135,7 +118,7 @@ public sealed class SteamFreeGamesService : BackgroundService
     {
         try
         {
-            var line = string.Format(_picker.Pick(BotResponses.FreeGameLines),
+            var line = _picker.Format(BotResponses.FreeGameLines,
                 $"**{Format.Sanitize(game.Name)}**",
                 string.IsNullOrEmpty(game.NormalPrice) ? "payant" : game.NormalPrice);
 
@@ -157,13 +140,13 @@ public sealed class SteamFreeGamesService : BackgroundService
     /// <summary>The card under her line: the game, its normal price struck out, Steam's banner.</summary>
     public static Embed BuildCard(SteamFreeGame game)
     {
-        var description = game.Description.Length > 300 ? game.Description[..297].TrimEnd() + "…" : game.Description;
+        var description = FrenchText.Clip(game.Description, 300);
         var price = string.IsNullOrEmpty(game.NormalPrice)
             ? "**Gratuit**"
             : $"~~{game.NormalPrice}~~ → **Gratuit**";
 
         var embed = new EmbedBuilder()
-            .WithTitle(game.Name.Length > 200 ? game.Name[..200] : game.Name)
+            .WithTitle(FrenchText.Clip(game.Name, 200))
             .WithUrl(game.StoreUrl)
             .WithDescription(string.IsNullOrEmpty(description) ? price : $"{description}\n\n{price}")
             .WithColor(new Color(0x1B2838))
@@ -176,13 +159,7 @@ public sealed class SteamFreeGamesService : BackgroundService
     private void Forget(IReadOnlyList<uint> stillFree)
     {
         var cutoff = DateTimeOffset.UtcNow - ForgetAfter;
-        var stale = _announced
-            .Where(kv => kv.Value < cutoff && !stillFree.Contains(kv.Key))
-            .Select(kv => kv.Key)
-            .ToList();
-        if (stale.Count == 0) return;
-        foreach (var id in stale) _announced.Remove(id);
-        SaveState();
+        if (_announced.RemoveWhere((id, at) => at < cutoff && !stillFree.Contains(id)) > 0) SaveState();
     }
 
     private Dictionary<uint, DateTimeOffset> LoadState() =>

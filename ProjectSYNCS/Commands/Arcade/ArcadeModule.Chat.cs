@@ -16,80 +16,54 @@ public partial class ArcadeModule
     [ComponentInteraction("chatreq:arcade:*", ignoreGroupNames: true)]
     public async Task OnChatGameAsync(string idText)
     {
-        if (!int.TryParse(idText, out var id) || !_offers.TryGet(id, out var offer))
+        if (_offers.Take(idText, Context.User.Id, "`/arcade`", out var offer) is { } refusal)
         {
-            await RespondAsync(ChatOfferText.Expired("`/arcade`"), ephemeral: true);
-            return;
-        }
-        if (offer.AskerId != Context.User.Id)
-        {
-            await RespondAsync(_picker.Pick(BotResponses.RequestNotYoursLines), ephemeral: true);
-            return;
-        }
-        if (!_offers.TryTake(id, out offer))
-        {
-            await RespondAsync("C'est déjà lancé.", ephemeral: true);
+            await RespondAsync(refusal, ephemeral: true);
             return;
         }
 
-        IUser? opponent = null;
-        if (offer.TargetId != 0)
-        {
-            opponent = Context.Guild.GetUser(offer.TargetId);
-            if (opponent is null)
-            {
-                await RespondAsync("Je ne trouve plus ton adversaire sur le serveur.", ephemeral: true);
-                return;
-            }
-        }
-
-        var stake = (int)offer.Amount;
-        var before = _tables.All<ArcadeGame>().Select(g => g.Id).ToHashSet();
-        switch (offer.Game)
-        {
-            case ChallengeGame.Quote:
-                await QuoteAsync();
-                break;
-            case ChallengeGame.TicTacToe:
-                await StartBoardAsync(BoardKind.TicTacToe, opponent, stake);
-                break;
-            case ChallengeGame.Connect4:
-                await StartBoardAsync(BoardKind.Connect4, opponent, stake);
-                break;
-            default:
-                await DuelAsync(opponent ?? Context.Client.CurrentUser, Math.Clamp(stake, Duel.MinStake, Duel.MaxStake));
-                break;
-        }
-
-        // Opened: a new table, or a duel card that isn't a private refusal. Refused (a balance, a game
-        // already running): the offer stays, so they can click again once it's settled.
-        bool opened;
+        var opened = false;
         try
         {
-            opened = offer.Game == ChallengeGame.Duel
-                ? (await GetOriginalResponseAsync()).Flags?.HasFlag(MessageFlags.Ephemeral) != true
-                : _tables.All<ArcadeGame>().Any(g => g.GuildId == Context.Guild.Id && !before.Contains(g.Id));
+            opened = await StartOfferedAsync(offer);
         }
-        catch (Exception)
+        finally
         {
-            opened = true;
+            // Refused (a balance, a game already running, an opponent gone): the offer stays, so they can
+            // click again once it's settled.
+            if (!opened) _offers.PutBack(offer);
         }
-        if (!opened)
-        {
-            _offers.PutBack(id, offer);
-            return;
-        }
+        if (!opened) return;
 
-        // Her answer keeps its line; its button greys out.
+        // Her answer keeps its line. The click's own response is the game's card, so her message is
+        // edited as a message.
         try
         {
-            await ((SocketMessageComponent)Context.Interaction).Message.ModifyAsync(m => m.Components =
-                new ComponentBuilder().WithButton("Partie lancée", $"chatreq:done:{Context.Interaction.Id}", ButtonStyle.Secondary,
-                    disabled: true).Build());
+            await ((SocketMessageComponent)Context.Interaction).Message.ModifyAsync(m => m.Rewrite(buttons: ChatOffers.Done("Partie lancée")));
         }
         catch (Exception ex)
         {
-            (_services.GetService(typeof(ILogger<ArcadeModule>)) as ILogger)?.LogDebug(ex, "Could not grey out a chat game's button.");
+            _logger.LogDebug(ex, "Could not grey out a chat game's button.");
         }
+    }
+
+    // Runs the command; true when a game opened, false when it answered with a refusal.
+    private async Task<bool> StartOfferedAsync(ChatOffer offer)
+    {
+        IUser? opponent = null;
+        if (offer.TargetId != 0 && (opponent = Context.Guild.GetUser(offer.TargetId)) is null)
+        {
+            await RespondAsync("Je ne trouve plus ton adversaire sur le serveur.", ephemeral: true);
+            return false;
+        }
+
+        var stake = (int)offer.Amount;
+        return offer.Game switch
+        {
+            ChallengeGame.Quote => await StartQuoteAsync(),
+            ChallengeGame.TicTacToe => await StartBoardAsync(BoardKind.TicTacToe, opponent, stake),
+            ChallengeGame.Connect4 => await StartBoardAsync(BoardKind.Connect4, opponent, stake),
+            _ => await StartDuelAsync(opponent ?? Context.Client.CurrentUser, Math.Clamp(stake, Duel.MinStake, Duel.MaxStake)),
+        };
     }
 }

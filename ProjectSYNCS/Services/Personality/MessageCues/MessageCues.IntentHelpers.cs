@@ -1,11 +1,10 @@
-using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using ProjectSYNCS.Helpers;
 
 namespace ProjectSYNCS.Services;
 
-// Reading an intent: choices, topics, sharing, phrase finders and the tokenizer.
+// Reading an intent: choices, topics, sharing and phrase finders.
 internal static partial class MessageCues
 {
     /// <summary>
@@ -17,23 +16,22 @@ internal static partial class MessageCues
     public static (string A, string B)? ReadChoice(string content)
     {
         if (string.IsNullOrWhiteSpace(content)) return null;
-        var text = Opinion.TrimTail(_leadingAddress.Replace(_customEmote.Replace(_mentionMarkup.Replace(content, " "), " "), " ")).Trim();
-        var match = _choiceRegex.Match(text);
+        var text = Opinion.TrimTail(_leadingAddress.Replace(CustomEmoteRegex().Replace(MentionMarkupRegex().Replace(content, " "), " "), " ")).Trim();
+        var match = ChoiceRegex().Match(text);
         if (!match.Success) return null;
         if (!text.EndsWith('?') && !string.Equals(text.Trim('.', '!', ' '), "pile ou face", StringComparison.OrdinalIgnoreCase))
             return null;
 
         var (a, b) = (match.Groups["a"].Value.Trim(), match.Groups["b"].Value.Trim());
-        var (ta, tb) = (TokenizeOrdered(a), TokenizeOrdered(b));
+        var (ta, tb) = (TypedText.Words(a), TypedText.Words(b));
         if (ta.Count is 0 or > MaxChoiceSideTokens || tb.Count is 0 or > MaxChoiceSideTokens) return null;
         if (_notChoiceStart.Contains(ta[0]) || _notChoiceEnd.Contains(tb[0])) return null;
         return (a, b);
     }
 
     // The side's words, the « ou » between, and a closing « ? » (or « pile ou face » as said).
-    private static readonly Regex _choiceRegex = new(
-        @"^(?:(?:alors|bon|du coup|bref|dis|dis moi|dis-moi)[\s,]+)?(?<a>[^?,;.!:]+?)\s+ou\s+(?<b>[^?,;.!:]+?)[\s?!.]*$",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    [GeneratedRegex(@"^(?:(?:alors|bon|du coup|bref|dis|dis moi|dis-moi)[\s,]+)?(?<a>[^?,;.!:]+?)\s+ou\s+(?<b>[^?,;.!:]+?)[\s?!.]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ChoiceRegex();
     private const int MaxChoiceSideTokens = 4;
     private static readonly HashSet<string> _notChoiceStart = new()
     {
@@ -110,8 +108,8 @@ internal static partial class MessageCues
     public static MyStatsTopic? ReadMyStatsTopic(string content)
     {
         if (string.IsNullOrWhiteSpace(content)) return null;
-        var text = _link.Replace(_customEmote.Replace(_mentionMarkup.Replace(content, " "), " "), " ");
-        return ReadMyStatsTopic(TokenizeOrdered(text), text.Contains('?'), QuestionBreaks(text));
+        var text = LinkRegex().Replace(CustomEmoteRegex().Replace(MentionMarkupRegex().Replace(content, " "), " "), " ");
+        return ReadMyStatsTopic(TypedText.Words(text), text.Contains('?'), QuestionBreaks(text));
     }
 
     private static MyStatsTopic? ReadMyStatsTopic(List<string> t, bool asks, HashSet<int> breaks)
@@ -128,6 +126,13 @@ internal static partial class MessageCues
         return null;
     }
 
+    // Past up to two of _downIntensifiers (« je suis vraiment trop nul »), to where the adjective should be.
+    private static int PastIntensifiers(List<string> t, int at)
+    {
+        for (var skipped = 0; skipped < 2 && at < t.Count && _downIntensifiers.Contains(t[at]); skipped++) at++;
+        return at;
+    }
+
     // « tu me notes ? », or « je suis beau ? » / « tu me trouves drôle ? » asked with the adjective closing.
     private static bool IsRateMe(List<string> t, bool asks, HashSet<int> breaks)
     {
@@ -140,9 +145,7 @@ internal static partial class MessageCues
             for (var i = 0; i + length < t.Count; i++)
             {
                 if (!PhraseStartsAt(t, i, subject)) continue;
-                var j = i + length;
-                var skipped = 0;
-                while (j < t.Count && skipped < 2 && _downIntensifiers.Contains(t[j])) (j, skipped) = (j + 1, skipped + 1);
+                var j = PastIntensifiers(t, i + length);
                 if (j >= t.Count || !_rateMeAdjectives.Contains(Squash(t[j])) && !_rateMeAdjectives.Contains(t[j])) continue;
                 var end = j + 1;
                 if (end == t.Count || breaks.Contains(end) || _rateMeFollowers.Contains(t[end])) return true;
@@ -162,7 +165,7 @@ internal static partial class MessageCues
     public static bool IsBareCall(string content)
     {
         if (content is null) return false;
-        var text = _link.Replace(_customEmote.Replace(_mentionMarkup.Replace(content, " "), " "), " ");
+        var text = LinkRegex().Replace(CustomEmoteRegex().Replace(MentionMarkupRegex().Replace(content, " "), " "), " ");
         return McTalkReader.IsBareCall(text);
     }
 
@@ -171,7 +174,7 @@ internal static partial class MessageCues
     /// not let through a mean reading: « j'en ai marre de toi, t'es nulle » is an insult.
     /// </summary>
     public static bool SpeaksToSomeone(string content) =>
-        !string.IsNullOrWhiteSpace(content) && TokenizeOrdered(_mentionMarkup.Replace(content, " ")).Any(_secondPerson.Contains);
+        !string.IsNullOrWhiteSpace(content) && TypedText.Words(MentionMarkupRegex().Replace(content, " ")).Any(_secondPerson.Contains);
 
     /// <summary>
     /// What a Request asks her to do, or null when the message isn't one. A request marker
@@ -182,11 +185,11 @@ internal static partial class MessageCues
     public static RequestTopic? ReadRequestTopic(string content)
     {
         if (string.IsNullOrWhiteSpace(content)) return null;
-        var text = _link.Replace(_customEmote.Replace(_mentionMarkup.Replace(content, " "), " "), " ");
+        var text = LinkRegex().Replace(CustomEmoteRegex().Replace(MentionMarkupRegex().Replace(content, " "), " "), " ");
         // Her name as an address dropped, as ReadIntent does: « syncs, organise… » and « syncs organise
         // un valo samedi » open on « organise ».
         text = StripAddress(text);
-        var tokens = TokenizeOrdered(text);
+        var tokens = TypedText.Words(text);
         if (IsReminderForSomeone(content, tokens)) return RequestTopic.Reminder;
         if (ChatActions.Read(content) is { } act) return ActionTopic(act.Kind);
         return ReadRequestTopic(tokens, text);
@@ -279,7 +282,7 @@ internal static partial class MessageCues
     public static RequestTopic ReadTopic(string content) =>
         string.IsNullOrWhiteSpace(content)
             ? RequestTopic.Other
-            : FindTopic(TokenizeOrdered(_link.Replace(_customEmote.Replace(_mentionMarkup.Replace(content, " "), " "), " ")));
+            : FindTopic(TypedText.Words(LinkRegex().Replace(CustomEmoteRegex().Replace(MentionMarkupRegex().Replace(content, " "), " "), " ")));
 
     private static RequestTopic FindTopic(List<string> tokens)
     {
@@ -292,8 +295,8 @@ internal static partial class MessageCues
     public static HerTopic? ReadHerTopic(string content)
     {
         if (string.IsNullOrWhiteSpace(content)) return null;
-        var text = _link.Replace(_customEmote.Replace(_mentionMarkup.Replace(content, " "), " "), " ");
-        return ReadHerTopic(TokenizeOrdered(text), QuestionBreaks(text));
+        var text = LinkRegex().Replace(CustomEmoteRegex().Replace(MentionMarkupRegex().Replace(content, " "), " "), " ");
+        return ReadHerTopic(TypedText.Words(text), QuestionBreaks(text));
     }
 
     private static HerTopic? ReadHerTopic(List<string> tokens, HashSet<int> questionBreaks)
@@ -377,7 +380,7 @@ internal static partial class MessageCues
     }
 
     // The token indexes a « ? » sits just before: « ça va ? tu viens » gives { 2 }. The « ? » is a
-    // separator to TokenizeOrdered, so tokenizing each piece and counting lands on the same tokens.
+    // separator to TypedText.Words, so tokenizing each piece and counting lands on the same tokens.
     private static HashSet<int> QuestionBreaks(string text) => Breaks(text, '?');
 
     // The same for any end of sentence or clause: « je vais dormir, à demain » gives { 3 }.
@@ -390,7 +393,7 @@ internal static partial class MessageCues
         var pieces = text.Split(separators);
         for (var p = 0; p < pieces.Length - 1; p++)
         {
-            count += TokenizeOrdered(pieces[p]).Count;
+            count += TypedText.Words(pieces[p]).Count;
             breaks.Add(count);
         }
 
@@ -440,7 +443,7 @@ internal static partial class MessageCues
     {
         if (string.IsNullOrWhiteSpace(content)) return false;
 
-        var words = TokenizeOrdered(content);
+        var words = TypedText.Words(content);
         // A spelled-out name tokenizes into isolated letters (the dots and dashes
         // are dropped as separators), so try again with those runs glued back
         // together. Gluing only runs of single letters keeps innocent text safe:
@@ -490,24 +493,5 @@ internal static partial class MessageCues
 
         if (run.Length > 0) glued.Add(run.ToString());
         return glued;
-    }
-
-    // Splits text into an ordered list of lowercase, accent-stripped words,
-    // preserving position for cues that depend on word order. The ligatures are spelled out, since
-    // they have no decomposition: « cœur » reads as the cue "coeur".
-    private static List<string> TokenizeOrdered(string content)
-    {
-        var sb = new StringBuilder(content.Length);
-        foreach (var ch in content.ToLowerInvariant().Normalize(NormalizationForm.FormD))
-        {
-            var cat = CharUnicodeInfo.GetUnicodeCategory(ch);
-            if (cat == UnicodeCategory.NonSpacingMark) continue;
-            if (ch == 'œ') { sb.Append("oe"); continue; }
-            if (ch == 'æ') { sb.Append("ae"); continue; }
-            sb.Append(char.IsLetterOrDigit(ch) ? ch : ' ');
-        }
-        return sb.ToString()
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .ToList();
     }
 }

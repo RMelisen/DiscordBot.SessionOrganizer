@@ -79,7 +79,7 @@ public static partial class Relay
         if (ChatRequest.RemindsSomeoneLater(content)) return null;
         try
         {
-            var text = Opinion.Squeeze(content);
+            var text = FrenchText.OneLine(content);
             ulong? lead = null;
             if (LeadTagRegex().Match(text) is { Success: true } tag)
             {

@@ -2772,25 +2772,6 @@ namespace ProjectSYNCS.Migrations
                     b.ToTable("UptimeEvents");
                 });
 
-            modelBuilder.Entity("ProjectSYNCS.Models.VisitStoryRecord", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("Day")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Story")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Day");
-
-                    b.ToTable("VisitStoryRecords");
-                });
-
             modelBuilder.Entity("ProjectSYNCS.Models.VoiceCompanionDailyStat", b =>
                 {
                     b.Property<int>("Id")

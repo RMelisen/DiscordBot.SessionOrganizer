@@ -44,112 +44,85 @@ public partial class ConfigModule
         }
     }
 
-    [Group("plynling-role", "Le rôle de tous les maîtres d'un Plynling vivant")]
-    public class PlynlingRoleModule : SyncsModuleBase
+    /// <summary>One role she gives and takes herself. Each subgroup below only says which.</summary>
+    public abstract class MirroredRoleModule(GuildConfigService config, RoleMirror mirror, ILogger logger) : SyncsModuleBase
     {
-        private readonly GuildConfigService _config;
-        private readonly PlynlingRoleService _roles;
-        private readonly RoleMirror _mirror;
-        private readonly ILogger<PlynlingRoleModule> _logger;
+        protected GuildConfigService Config { get; } = config;
 
-        public PlynlingRoleModule(GuildConfigService config, PlynlingRoleService roles, RoleMirror mirror,
-            ILogger<PlynlingRoleModule> logger)
-        {
-            _config = config;
-            _roles = roles;
-            _mirror = mirror;
-            _logger = logger;
-        }
+        private protected abstract ManagedRole Setup { get; }
 
-        private ManagedRole Setup => new(RoleKind.Plynling, "Plynling", PlynlingRoleService.DefaultName,
-            id => _config.SetPlynlingRoleAsync(Context.Guild.Id, id),
-            () => _roles.LoadHoldersAsync(Context.Guild.Id));
-
-        [SlashCommand("create", "Créer le rôle des maîtres de Plynlings et le gérer")]
-        public async Task CreateAsync(
-            [Summary("name", "Le nom du rôle (par défaut : Maîtres de Plynlings)")]
-            [MaxLength(InputCaps.RoleName)] string? name = null)
+        protected async Task MakeAsync(string? name)
         {
             if (!await BeginAsync(Context)) return;
-            await CreateManagedRoleAsync(Context, _mirror, _logger, Setup,
-                (await _config.GetAsync(Context.Guild.Id)).PlynlingRoleId, name,
-                "Renomme-le ou change sa couleur comme tu veux : moi, je ne fais que le donner et le retirer ദ്ദി◝ ⩊ ◜.ᐟ");
+            await CreateManagedRoleAsync(Context, mirror, logger, Setup, await Config.GetAsync(Context.Guild.Id), name);
         }
 
-        [SlashCommand("set", "Gérer un rôle existant comme rôle Plynling")]
-        public async Task SetAsync(
-            [Summary("role", "Le rôle à donner aux maîtres de Plynlings")] IRole role)
+        protected async Task AdoptAsync(IRole role)
         {
             if (!await BeginAsync(Context)) return;
-            await SetManagedRoleAsync(Context, _mirror, Setup, role, "est maintenant le rôle Plynling.",
-                LevelTierOwning(await _config.GetAsync(Context.Guild.Id), role.Id));
+            await SetManagedRoleAsync(Context, mirror, Setup, role, conflict: LevelTierOwning(await Config.GetAsync(Context.Guild.Id), role.Id));
         }
 
-        [SlashCommand("clear", "Ne plus gérer de rôle Plynling")]
-        public async Task ClearAsync()
+        // Stops managing it, and touches nobody.
+        protected async Task DropAsync(string done)
         {
             if (!await BeginAsync(Context)) return;
-
-            await _config.SetPlynlingRoleAsync(Context.Guild.Id, 0);
-
-            await SayAsync(Context,
-                "Je ne gère plus de rôle Plynling. Le rôle et ses membres restent tels quels : "
-                + "supprime-le dans Discord si tu n'en veux plus (ᵕ • ᴗ •)");
+            await Setup.Store(0);
+            await SayAsync(Context, done);
         }
     }
 
-    [Group("quiz-role", "Le rôle de la grosse tête du quiz de la semaine")]
-    public class QuizRoleModule : SyncsModuleBase
+    /// <summary>The role of everyone with a living Plynling.</summary>
+    internal static ManagedRole PlynlingRole(GuildConfigService config, PlynlingRoleService roles, ulong guildId) =>
+        new(RoleKind.Plynling, "Plynling", PlynlingRoleService.DefaultName, RenameFreely, c => c.PlynlingRoleId,
+            id => config.SetPlynlingRoleAsync(guildId, id), () => roles.LoadHoldersAsync(guildId));
+
+    /// <summary>
+    /// The role of last week's quiz champion. The first pass gives it to the one reigning now, silently: Monday
+    /// announces as usual.
+    /// </summary>
+    internal static ManagedRole QuizRole(GuildConfigService config, QuizCrownService crown, ulong guildId) =>
+        new(RoleKind.QuizCrown, "Grosse tête", QuizCrownService.DefaultName,
+            "Chaque lundi à 10 h, je le donne à la meilleure tête du quiz de la semaine passée ദ്ദി◝ ⩊ ◜.ᐟ", c => c.QuizRoleId,
+            id => config.SetQuizRoleAsync(guildId, id), () => crown.LoadHoldersAsync(guildId));
+
+    [Group("plynling-role", "Le rôle de tous les maîtres d'un Plynling vivant")]
+    public class PlynlingRoleModule(GuildConfigService config, PlynlingRoleService roles, RoleMirror mirror, ILogger<PlynlingRoleModule> logger)
+        : MirroredRoleModule(config, mirror, logger)
     {
-        private readonly GuildConfigService _config;
-        private readonly QuizCrownService _crown;
-        private readonly RoleMirror _mirror;
-        private readonly ILogger<QuizRoleModule> _logger;
+        private protected override ManagedRole Setup => PlynlingRole(Config, roles, Context.Guild.Id);
 
-        public QuizRoleModule(GuildConfigService config, QuizCrownService crown, RoleMirror mirror,
-            ILogger<QuizRoleModule> logger)
-        {
-            _config = config;
-            _crown = crown;
-            _mirror = mirror;
-            _logger = logger;
-        }
+        [SlashCommand("create", "Créer le rôle des maîtres de Plynlings et le gérer")]
+        public Task CreateAsync(
+            [Summary("name", "Le nom du rôle (par défaut : Maîtres de Plynlings)")]
+            [MaxLength(InputCaps.RoleName)] string? name = null) => MakeAsync(name);
 
-        // The first pass gives it to the champion reigning now, silently: Monday announces as usual.
-        private ManagedRole Setup => new(RoleKind.QuizCrown, "Grosse tête", QuizCrownService.DefaultName,
-            id => _config.SetQuizRoleAsync(Context.Guild.Id, id),
-            () => _crown.LoadHoldersAsync(Context.Guild.Id));
+        [SlashCommand("set", "Gérer un rôle existant comme rôle Plynling")]
+        public Task SetAsync([Summary("role", "Le rôle à donner aux maîtres de Plynlings")] IRole role) => AdoptAsync(role);
+
+        [SlashCommand("clear", "Ne plus gérer de rôle Plynling")]
+        public Task ClearAsync() => DropAsync(
+            "Je ne gère plus de rôle Plynling. Le rôle et ses membres restent tels quels : "
+            + "supprime-le dans Discord si tu n'en veux plus (ᵕ • ᴗ •)");
+    }
+
+    [Group("quiz-role", "Le rôle de la grosse tête du quiz de la semaine")]
+    public class QuizRoleModule(GuildConfigService config, QuizCrownService crown, RoleMirror mirror, ILogger<QuizRoleModule> logger)
+        : MirroredRoleModule(config, mirror, logger)
+    {
+        private protected override ManagedRole Setup => QuizRole(Config, crown, Context.Guild.Id);
 
         [SlashCommand("create", "Créer le rôle de la grosse tête de la semaine et le gérer")]
-        public async Task CreateAsync(
+        public Task CreateAsync(
             [Summary("name", "Le nom du rôle (par défaut : Grosse tête de la semaine)")]
-            [MaxLength(InputCaps.RoleName)] string? name = null)
-        {
-            if (!await BeginAsync(Context)) return;
-            await CreateManagedRoleAsync(Context, _mirror, _logger, Setup,
-                (await _config.GetAsync(Context.Guild.Id)).QuizRoleId, name,
-                "Chaque lundi à 10 h, je le donne à la meilleure tête du quiz de la semaine passée ദ്ദി◝ ⩊ ◜.ᐟ");
-        }
+            [MaxLength(InputCaps.RoleName)] string? name = null) => MakeAsync(name);
 
         [SlashCommand("set", "Gérer un rôle existant comme rôle de la grosse tête")]
-        public async Task SetAsync(
-            [Summary("role", "Le rôle à donner à la grosse tête de la semaine")] IRole role)
-        {
-            if (!await BeginAsync(Context)) return;
-            await SetManagedRoleAsync(Context, _mirror, Setup, role, "est maintenant le rôle de la grosse tête.",
-                LevelTierOwning(await _config.GetAsync(Context.Guild.Id), role.Id));
-        }
+        public Task SetAsync([Summary("role", "Le rôle à donner à la grosse tête de la semaine")] IRole role) => AdoptAsync(role);
 
         [SlashCommand("clear", "Ne plus gérer de rôle de la grosse tête")]
-        public async Task ClearAsync()
-        {
-            if (!await BeginAsync(Context)) return;
-
-            await _config.SetQuizRoleAsync(Context.Guild.Id, 0);
-
-            await SayAsync(Context,
-                "Plus de grosse tête : je ne couronne plus personne. Le rôle et ses membres restent tels quels : "
-                + "supprime-le dans Discord si tu n'en veux plus (ᵕ • ᴗ •)");
-        }
+        public Task ClearAsync() => DropAsync(
+            "Plus de grosse tête : je ne couronne plus personne. Le rôle et ses membres restent tels quels : "
+            + "supprime-le dans Discord si tu n'en veux plus (ᵕ • ᴗ •)");
     }
 }

@@ -12,17 +12,17 @@ namespace ProjectSYNCS.Helpers;
 /// (another bot's) are not hers and stay chatter. A real <c>;pl</c> shortcut belongs to
 /// <c>PlynlingShortcutService</c> and is never read here. The owner's <c>/debug</c> is never named.
 /// </remarks>
-public static class TypedCommand
+public static partial class TypedCommand
 {
-    private static readonly Regex _typed = new(@"^\s*[/;!]\s?(?<words>\p{L}+(?:\s+\p{L}+){0,2})",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50));
+    [GeneratedRegex(@"^\s*[/;!]\s?(?<words>\p{L}+(?:\s+\p{L}+){0,2})", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 50)]
+    private static partial Regex TypedRegex();
 
     /// <summary>The command the message tried to type, as its full path (« plynling visit »), or null.</summary>
     public static string? Read(string? content, IEnumerable<string> registered)
     {
         if (string.IsNullOrWhiteSpace(content) || PlynlingShortcut.Parse(content) is not null) return null;
         Match match;
-        try { match = _typed.Match(content); }
+        try { match = TypedRegex().Match(content); }
         catch (RegexMatchTimeoutException) { return null; }
         if (!match.Success) return null;
 

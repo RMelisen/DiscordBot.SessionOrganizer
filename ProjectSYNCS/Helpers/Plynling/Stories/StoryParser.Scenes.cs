@@ -8,18 +8,23 @@ namespace ProjectSYNCS.Helpers;
 // attributes; after it, they are its effects and its [-> next].
 public static partial class StoryParser
 {
-    private static readonly Regex RetiredLine = new(@"^retired\s*->\s*(\S+)$", RegexOptions.Compiled);
-    private static readonly Regex OptionLine = new(@"^\*\s*([^|]*?)\s*\|\s*(.*)$", RegexOptions.Compiled);
-    private static readonly Regex HoursPace = new(@"^\+(\d+)h$", RegexOptions.Compiled);
+    [GeneratedRegex(@"^retired\s*->\s*(\S+)$")]
+    private static partial Regex RetiredLine();
+    [GeneratedRegex(@"^\*\s*([^|]*?)\s*\|\s*(.*)$")]
+    private static partial Regex OptionLine();
+    [GeneratedRegex(@"^\+(\d+)h$")]
+    private static partial Regex HoursPace();
     // A delay drawn in a range (hashed, like every follow-up): `2d`, `24h-72h`, `14d-16d`. One unit for both ends.
-    private static readonly Regex RangePace = new(@"^(\d+)([hd])(?:-(\d+)([hd]))?$", RegexOptions.Compiled);
+    [GeneratedRegex(@"^(\d+)([hd])(?:-(\d+)([hd]))?$")]
+    private static partial Regex RangePace();
 
     /// <summary>The longest delay a `pace:` range may ask for: 30 days.</summary>
     public const int MaxRangeHours = 720;
 
     // "publik: …", "Pace: now", a bare "handvoer": prose never starts like that. French prose may
     // start « Silence : … » (a space before the colon, a capital), which stays prose.
-    internal static readonly Regex LooksLikeField = new(@"^([a-z_]+\s*:|[A-Za-z_]+:|[a-z_-]+$|retired\s*->)", RegexOptions.Compiled);
+    [GeneratedRegex(@"^([a-z_]+\s*:|[A-Za-z_]+:|[a-z_-]+$|retired\s*->)")]
+    internal static partial Regex LooksLikeField();
 
     private static readonly HashSet<string> AttributeWords = new() { "needs", "roll", "lean", "owner-only", "secret", "mystery", "public", "retired", "accept", "refuse" };
 
@@ -30,14 +35,14 @@ public static partial class StoryParser
         problem = null;
         if (value == "next_day") return new StoryPace(PaceKind.NextDay, 0);
         if (value == "now") return new StoryPace(PaceKind.Now, 0);
-        if (HoursPace.Match(value) is { Success: true } hm)
+        if (HoursPace().Match(value) is { Success: true } hm)
         {
             if (int.TryParse(hm.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var h) && h is >= 1 and <= 48)
                 return new StoryPace(PaceKind.Hours, h);
             problem = "+Nh takes N from 1 to 48";
             return null;
         }
-        if (RangePace.Match(value) is not { Success: true } rm)
+        if (RangePace().Match(value) is not { Success: true } rm)
         {
             problem = "write next_day, now, +Nh (N from 1 to 48), or a delay such as 2d, or a range such as 24h-72h or 14d-16d";
             return null;
@@ -73,8 +78,8 @@ public static partial class StoryParser
         {
             var t = body[i].Text;
             if (t.Length == 0) { if (title is null && pace is null && retired is null) continue; break; }
-            var rm = RetiredLine.Match(t);
-            var fm = FieldLine.Match(t);
+            var rm = RetiredLine().Match(t);
+            var fm = FieldLine().Match(t);
             var field = t is "bump" or "handover" ? t : rm.Success ? "retired" : fm.Success ? fm.Groups[1].Value : null;
             if (field is not ("bump" or "handover" or "retired" or "title" or "pace" or "public" or "was")) break;
             if (!seen.Add(field)) { Error(body[i], $"'{field}' given twice"); continue; }
@@ -138,7 +143,7 @@ public static partial class StoryParser
         var head = chunk[0];
         var parts = StoryTags.Split(head.Text);
         if (parts.Problem is not null) { Error(head, parts.Problem); return null; }
-        var m = OptionLine.Match(parts.Text);
+        var m = OptionLine().Match(parts.Text);
         if (!m.Success || parts.Leading.Count > 0) { Error(head, "an option line is '* <key> | <label>', with its tags after the label"); return null; }
         var key = m.Groups[1].Value;
         var label = m.Groups[2].Value.Trim();
@@ -265,7 +270,7 @@ public static partial class StoryParser
         for (; i < body.Count; i++)
         {
             if (body[i].Text.Length == 0) { if (title is null) continue; break; }
-            var fm = FieldLine.Match(body[i].Text);
+            var fm = FieldLine().Match(body[i].Text);
             if (!fm.Success || fm.Groups[1].Value != "title") break;
             title = NonEmpty(body[i], "title", fm.Groups[2].Value.Trim(), (l, m) => errors.Add(new(new(file, l.No), m)));
         }
@@ -324,7 +329,7 @@ public static partial class StoryParser
             }
             if (inEffects) { Error("prose after the effects; the effects and [-> …] come last"); continue; }
             // A misspelt or misplaced field would otherwise reach players as prose.
-            if (p.Leading.Count == 0 && LooksLikeField.IsMatch(p.Text))
+            if (p.Leading.Count == 0 && LooksLikeField().IsMatch(p.Text))
             {
                 Error($"'{p.Text}' looks like a scene or ending field; fields go right after the '##' line, before any blank line or text");
                 continue;
@@ -353,7 +358,7 @@ public static partial class StoryParser
     // [happy], [content], [sad], [angry] ({A}'s face), or [A:… B:…] naming each — the visit's face tags.
     private static FaceTag? FaceOf(string tag)
     {
-        var (text, face) = PlynlingVisitStory.Untag($"[{tag}]");
+        var (text, face) = PlynlingTemplate.Untag($"[{tag}]");
         return face is not null && text.Length == 0 ? face : null;
     }
 }

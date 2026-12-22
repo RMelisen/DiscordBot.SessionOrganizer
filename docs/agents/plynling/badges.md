@@ -19,13 +19,13 @@ section 68 pins them); a new tier pays 10/20/30/40/50 by rank. `PlynlingBadge` r
   Plynlings already qualified for, with its cailloux.
 - **`AwardAsync`'s `shown`**: true where the caller's reply lists the new badges (meal, pet, a visit's both
   sides). On Ping-Qilin a badge not shown is stored `Unseen`, for the sweep's bots-channel line
-  (`plynling.md`, *The mascot*), so it never repeats a badge someone saw. Default false: the sweep, events, drills, recoveries.
+  (`plynling/mascot.md`), so it never repeats a badge someone saw. Default false: the sweep, events, drills, recoveries.
 - **`Hosted`** (visits received, for « Hôte ») counts from 8.25.0; nothing earlier said which side a visit
   was on. `Visits` still counts both sides.
 - **The journal** shows each reached palier at its highest tier with `value/next` (facts passed by the
   caller, living only), then the moments; the count is of every stored tier.
 - **Every badge moves the score** (its reward, `PlynlingScore.ForMoment`): a badge added or a reward changed
-  means re-running the calibration (`-- score-sim`) and retuning `MemorialScores` from it (*Score*).
+  means re-running the calibration (`-- score-sim`) and retuning `MemorialScores` from it (`plynling/score.md`).
 - More tiers per Plynling make the `breeder` member palier (« Famille Plynling ») climb faster — accepted.
 - **Every tier and moment has a rosette icon** (8.26.1, drawn in `tools/item-art`, `rosette()`):
   `BadgeInfo.IconKey` is `plbadge.<palier>_<tier>` or `plbadge.<moment>` — by palier, not by the stored

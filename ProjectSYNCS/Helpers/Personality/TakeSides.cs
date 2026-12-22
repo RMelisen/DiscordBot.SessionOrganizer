@@ -56,7 +56,7 @@ public static partial class TakeSides
         if (string.IsNullOrWhiteSpace(content)) return null;
         try
         {
-            var text = Opinion.TrimTail(Opinion.Squeeze(content));
+            var text = Opinion.TrimTail(FrenchText.OneLine(content));
             text = LeadingNameRegex().Replace(text, "").Trim();
 
             foreach (var regex in new[] { AskedFirstRegex(), SidesFirstRegex() })
@@ -78,6 +78,6 @@ public static partial class TakeSides
     private static string? Side(string raw)
     {
         if (Opinion.Clean(raw) is not { } side || NotASide.Contains(side)) return null;
-        return Rating.Normalize(side).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= MaxSideTokens ? side : null;
+        return TypedText.Normalize(side).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= MaxSideTokens ? side : null;
     }
 }

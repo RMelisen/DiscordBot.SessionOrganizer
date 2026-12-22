@@ -1,6 +1,7 @@
 using Discord;
 using Discord.Interactions;
 using Microsoft.Extensions.Logging;
+using ProjectSYNCS.Commands;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Interactions.Components;
@@ -12,7 +13,7 @@ namespace ProjectSYNCS.Interactions.Components;
 // which can outrun Discord's 3 seconds on the Pi. A deferred *update* (not a new message),
 // so nothing is posted unless there is something to say, and the refusals are ephemeral
 // followups only the clicker sees.
-public class QuizComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class QuizComponentHandler : SyncsModuleBase
 {
     private const string TooLate = "Trop tard, ce quiz est terminé (ᵕ • ᴗ •)";
     private const string Gone = "Ce quiz n'existe plus.";
@@ -32,11 +33,7 @@ public class QuizComponentHandler : InteractionModuleBase<SocketInteractionConte
     [ComponentInteraction("quiz:pick:*:*")]
     public async Task OnPickAsync(string roundIdStr, string positionStr)
     {
-        if (!int.TryParse(roundIdStr, out var roundId) || !int.TryParse(positionStr, out var position))
-        {
-            await RespondAsync(Gone, ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync(Gone, roundIdStr, positionStr) is not [var roundId, var position]) return;
 
         await DeferAsync();
 

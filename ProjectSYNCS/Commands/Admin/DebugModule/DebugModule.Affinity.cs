@@ -28,7 +28,7 @@ public partial class DebugModule
         [SlashCommand("show", "Les points d'affinité d'un Plynling avec chacun de ceux qu'il a rencontrés")]
         public async Task ShowAsync([Summary("user", "À qui est le Plynling (par défaut : toi)")] IUser? user = null)
         {
-            if (!await GateAsync()) return;
+            if (await RefuseUnlessOwnerAsync(onServer: true)) return;
 
             await DeferAsync(ephemeral: true);
             var p = await _plynlings.GetShownAsync(Context.Guild!.Id, (user ?? Context.User).Id, DateTimeOffset.UtcNow);
@@ -48,7 +48,7 @@ public partial class DebugModule
             [MinValue(-MaxShift), MaxValue(MaxShift)] int amount,
             [Summary("user", "À qui est le premier Plynling (par défaut : toi)")] IUser? user = null)
         {
-            if (!await GateAsync()) return;
+            if (await RefuseUnlessOwnerAsync(onServer: true)) return;
             if (amount == 0)
             {
                 await RespondAsync("🔧 Zéro point, ça ne change rien.", ephemeral: true);
@@ -66,17 +66,6 @@ public partial class DebugModule
                     _ => ShiftLine(r!),
                 },
                 ephemeral: true, allowedMentions: AllowedMentions.None);
-        }
-
-        private async Task<bool> GateAsync()
-        {
-            if (await RefuseUnlessOwnerAsync()) return false;
-            if (Context.Guild is null)
-            {
-                await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
-                return false;
-            }
-            return true;
         }
 
         // « 🔧 Pipou ♀ et Gribouille ♂ : +12 → +42 ▰▰▰▰▰▰▰▱▱▱ · 🙂 connaissance → 🤝 ami (journalisé, sans score ni badge) »
@@ -140,9 +129,5 @@ public partial class DebugModule
     private static string Signed(int n) => n > 0 ? $"+{n}" : n.ToString();
 
     // Ten cells over −100…+100, so the middle (0) is half full.
-    private static string Gauge(int affinity)
-    {
-        var filled = (int)Math.Round((Math.Clamp(affinity, -100, 100) + 100) / 20.0);
-        return new string('▰', filled) + new string('▱', 10 - filled);
-    }
+    private static string Gauge(int affinity) => TextChart.Bar(Math.Clamp(affinity, -100, 100) + 100, 200, 10);
 }

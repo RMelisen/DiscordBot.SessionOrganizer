@@ -46,10 +46,7 @@ public class RecapModule : SyncsModuleBase
         // A dozen small reads on the Pi: defer before the first one.
         await DeferAsync();
         var stats = await _recap.GetAsync(Context.Guild.Id, target.Id, DefaultPeriod);
-        await FollowupAsync(
-            components: BuildCard(target.Id, target, stats, Verdict(_picker, target.Id, stats)),
-            flags: MessageFlags.ComponentsV2,
-            allowedMentions: AllowedMentions.None);
+        await SendCardAsync(BuildCard(target.Id, target, stats, Verdict(_picker, target.Id, stats)));
     }
 
     /// <summary>Her last line: fond for Papa whatever his numbers, otherwise by profile.</summary>
@@ -95,47 +92,47 @@ public class RecapModule : SyncsModuleBase
         var activity = new List<string>
         {
             s.Level is { } level
-                ? $"Niveau **{level}** · {LevelCardUi.Xp(s.Xp)} XP" + (s.Rank is { } rank ? $" · rang #{rank}" : "")
-                : $"**{LevelCardUi.Xp(s.Xp)}** XP gagnés",
-            $"{LevelCardUi.Xp(s.Reactions)} réaction(s) · {LevelCardUi.Duration(s.VoiceMinutes)} en vocal",
+                ? $"Niveau **{level}** · {FrenchText.Number(s.Xp)} XP" + (s.Rank is { } rank ? $" · rang #{rank}" : "")
+                : $"**{FrenchText.Number(s.Xp)}** XP gagnés",
+            $"{FrenchText.Count(s.Reactions, "réaction", "réactions")} · {FrenchText.Duration(s.VoiceMinutes)} en vocal",
         };
         yield return "**Activité**\n" + string.Join("\n", activity);
 
         var withHer = new List<string>();
-        if (s.MinutesWithHer > 0) withHer.Add($"{LevelCardUi.Duration(s.MinutesWithHer)} en vocal avec moi");
+        if (s.MinutesWithHer > 0) withHer.Add($"{FrenchText.Duration(s.MinutesWithHer)} en vocal avec moi");
         if (s.GoodBot + s.BadBot > 0) withHer.Add($"{s.GoodBot} « good bot » · {s.BadBot} « bad bot »");
         if (withHer.Count > 0) yield return "**Avec moi**\n" + string.Join("\n", withHer);
 
         var nights = new List<string>();
         if (s.SessionsJoined > 0)
         {
-            var line = $"{s.SessionsJoined} session(s) rejointe(s) · {s.SessionsAttended} avec présence en vocal";
-            if (s.SessionsMissed > 0) line += $" · {s.SessionsMissed} absence(s)";
+            var line = $"{FrenchText.Count(s.SessionsJoined, "session rejointe", "sessions rejointes")} · {s.SessionsAttended} avec présence en vocal";
+            if (s.SessionsMissed > 0) line += $" · {FrenchText.Count(s.SessionsMissed, "absence", "absences")}";
             nights.Add(line);
         }
         if (s.TonightIn > 0) nights.Add($"{s.TonightIn} « Chaud » sur /tonight");
         if (s.QuizWins > 0)
-            nights.Add($"{s.QuizWins} quiz gagné(s)" + (s.QuizBestMs > 0 ? $" · record : {s.QuizBestMs / 1000.0:0.0} s" : ""));
+            nights.Add(FrenchText.Count(s.QuizWins, "quiz gagné", "quiz gagnés") + (s.QuizBestMs > 0 ? $" · record : {s.QuizBestMs / 1000.0:0.0} s" : ""));
         if (nights.Count > 0) yield return "**Soirées & jeux**\n" + string.Join("\n", nights);
 
         var life = new List<string>
         {
             s.PlynlingName is { } name
-                ? $"Plynling : **{Format.Sanitize(name)}**, {(int)(s.PlynlingAge ?? TimeSpan.Zero).TotalDays} jour(s)"
+                ? $"Plynling : **{Format.Sanitize(name)}**, {FrenchText.Days((long)(s.PlynlingAge ?? TimeSpan.Zero).TotalDays)}"
                 : "Pas de Plynling en ce moment",
         };
-        if (s.Graves > 0) life.Add($"{s.Graves} tombe(s) au cimetière");
-        life.Add($"{LevelCardUi.Xp(s.Balance)} cailloux");
+        if (s.Graves > 0) life.Add(FrenchText.Count(s.Graves, "tombe au cimetière", "tombes au cimetière"));
+        life.Add(PebbleEconomy.Cailloux(s.Balance));
         yield return "**Au quotidien**\n" + string.Join("\n", life);
 
         if (s.ShamePoints > 0)
         {
             var parts = new List<string>();
-            if (s.MeanHits > 0) parts.Add($"{s.MeanHits} méchanceté(s)");
-            if (s.ShoutHits > 0) parts.Add($"{s.ShoutHits} cri(s)");
-            if (s.PerfidyHits > 0) parts.Add($"{s.PerfidyHits} trahison(s)");
-            if (s.BanVotes > 0) parts.Add($"{s.BanVotes} vote(s) de bannissement");
-            if (s.AbandonHits > 0) parts.Add($"{s.AbandonHits} abandon(s)");
+            if (s.MeanHits > 0) parts.Add(FrenchText.Count(s.MeanHits, "méchanceté", "méchancetés"));
+            if (s.ShoutHits > 0) parts.Add(FrenchText.Count(s.ShoutHits, "cri", "cris"));
+            if (s.PerfidyHits > 0) parts.Add(FrenchText.Count(s.PerfidyHits, "trahison", "trahisons"));
+            if (s.BanVotes > 0) parts.Add(FrenchText.Count(s.BanVotes, "vote de bannissement", "votes de bannissement"));
+            if (s.AbandonHits > 0) parts.Add(FrenchText.Count(s.AbandonHits, "abandon", "abandons"));
             yield return "**Mur de la honte**\n" + string.Join(" · ", parts);
         }
     }

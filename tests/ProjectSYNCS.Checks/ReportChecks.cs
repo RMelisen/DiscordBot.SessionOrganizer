@@ -216,11 +216,11 @@ public static class ReportChecks
             var allDone = ProjectSYNCS.Helpers.ItemCatalog.Sets
                 .Select(s => new ProjectSYNCS.Models.CollectionCompletion { SetKey = s.Key, Count = 99 }).ToList();
             var widestBook = 0;
-            foreach (var page in ProjectSYNCS.Helpers.ItemCatalog.Sets.Select(s => s.Key).Prepend(ProjectSYNCS.Commands.InventoryModule.OverviewPage))
+            foreach (var page in ProjectSYNCS.Helpers.ItemCatalog.Sets.Select(s => s.Key).Prepend(ProjectSYNCS.Commands.InventoryCards.OverviewPage))
             foreach (var filter in Enum.GetValues<ProjectSYNCS.Commands.CollectionFilter>())
             foreach (var done in new[] { allDone, new List<ProjectSYNCS.Models.CollectionCompletion>() })
             {
-                var (book, bookComponents) = ProjectSYNCS.Commands.InventoryModule.BuildCollectionPage(big, heldAll, done, page, filter);
+                var (book, bookComponents) = ProjectSYNCS.Commands.InventoryCards.BuildCollectionPage(big, heldAll, done, page, filter);
                 Measure($"collection book '{page}'", book, names: true);
                 if (book.Description.Length > 4096) Fail($"collection book '{page}' description is {book.Description.Length}");
                 widestBook = Math.Max(widestBook, book.Length);
@@ -238,7 +238,7 @@ public static class ReportChecks
             {
                 try
                 {
-                    var (inv, _) = ProjectSYNCS.Commands.InventoryModule.BuildInventoryPage(heldEverything, ItemCatalog.Sets.Count, 9_999_999, invPage);
+                    var (inv, _) = ProjectSYNCS.Commands.InventoryCards.BuildInventoryPage(heldEverything, ItemCatalog.Sets.Count, 9_999_999, invPage);
                     Measure($"/inventory view {invPage}", inv, names: true);
                     Console.WriteLine($"/inventory view {invPage} at worst: {inv.Length} chars, longest field {inv.Fields.Max(f => f.Value.Length)}");
                 }
@@ -255,7 +255,7 @@ public static class ReportChecks
             {
                 try
                 {
-                    var (w, _) = ProjectSYNCS.Commands.InventoryModule.BuildInventoryPage(heldEverything, 0, 9_999_999, wPage);
+                    var (w, _) = ProjectSYNCS.Commands.InventoryCards.BuildInventoryPage(heldEverything, 0, 9_999_999, wPage);
                     var text = string.Concat(w.Fields.Select(f => f.Value));
                     foreach (var slot in wSlots)
                         if (!text.Contains(CosmeticCatalog.ShortName(CosmeticCatalog.InSlot(slot).Last())))
@@ -270,7 +270,7 @@ public static class ReportChecks
             try
             {
                 var titles = CosmeticCatalog.InSlot(CosmeticSlot.Title).Select(c => new ProjectSYNCS.Models.InventoryItem { Key = c.Key, Quantity = 1 }).ToList();
-                var (wardrobe, _) = ProjectSYNCS.Commands.InventoryModule.BuildInventoryPage(titles, 0, 0, ProjectSYNCS.Commands.InventoryPage.Wardrobe);
+                var (wardrobe, _) = ProjectSYNCS.Commands.InventoryCards.BuildInventoryPage(titles, 0, 0, ProjectSYNCS.Commands.InventoryPage.Wardrobe);
                 Measure("/inventory view Wardrobe, every title", wardrobe, names: true);
                 var titleFields = wardrobe.Fields.Where(f => f.Name.StartsWith(CosmeticCatalog.SlotPlural(CosmeticSlot.Title))).ToList();
                 if (titleFields.Count < 2 || !titleFields[1].Name.EndsWith("(suite)")) Fail("/inventory view: thirty titles are not split into « (suite) »");

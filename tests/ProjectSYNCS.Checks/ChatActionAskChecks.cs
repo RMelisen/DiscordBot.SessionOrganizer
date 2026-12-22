@@ -7,7 +7,7 @@ using static Check;
 // they make.
 public static class ChatActionAskChecks
 {
-    public static void Run()
+    public static async Task Run()
     {
         var before = Failures;
         var now = AppTime.AtWallClock(new DateTime(2026, 11, 17, 15, 0, 0)); // a Tuesday afternoon
@@ -280,6 +280,56 @@ public static class ChatActionAskChecks
                 if (needs.Any(n => !l.Contains(n)) || forbids.Any(l.Contains)) Fail($"{pool}: placeholders wrong: {l}");
                 if (l.Contains('·')) Fail($"{pool}: gendered with « · »: {l}");
             }
+        await UndoAsync(now);
+        Offers();
         Console.WriteLine($"chat asks (undo, daily, pay, games, votes, slots, top): {Failures - before} failure(s)");
+    }
+
+    // ChatOffers: the button under what she offers. Its asker opens it, one click takes it, and what failed leaves it there.
+    private static void Offers()
+    {
+        const ulong Luca = 1;
+        const string Command = "`/vote create`";
+        var offers = new ChatOffers(new ResponsePicker());
+        var id = offers.Add(new ChatOffer(Luca, "Valorant", null, Array.Empty<string>())).ToString();
+
+        if (offers.Open(id, Luca, Command, out var opened) is not null || opened?.Title != "Valorant") Fail("ChatOffers: its asker can't open it");
+        if (offers.Open(id, Luca + 1, Command, out _) is null || offers.Take(id, Luca + 1, Command, out _) is null) Fail("ChatOffers: anyone can click");
+        foreach (var gone in new[] { "999", "abc" })
+            if (offers.Open(gone, Luca, Command, out _)?.Contains(Command) != true) Fail($"ChatOffers: offer {gone} is gone, and the command isn't named");
+
+        if (offers.Take(id, Luca, Command, out var taken) is not null || taken?.Title != "Valorant") Fail("ChatOffers: its asker can't take it");
+        // A double click: the second hears that it's done, not that the offer expired.
+        if (offers.Take(id, Luca, Command, out _)?.Contains("déjà") != true) Fail("ChatOffers: taken twice, or said to have expired");
+        if (taken is not null) offers.PutBack(taken);
+        if (offers.Take(id, Luca, Command, out _) is not null) Fail("ChatOffers: an offer put back is lost");
+    }
+
+    // ChatUndo: what is taken back, once, and what stays when undoing it fails.
+    private static async Task UndoAsync(DateTimeOffset now)
+    {
+        const ulong Luca = 1, HerAnswer = 77;
+        static Task<int> Done(UndoEntry _) => Task.FromResult(1);
+        ChatUndo Recorded()
+        {
+            var undo = new ChatUndo();
+            undo.Record(Luca, new UndoRemindersSet(now, HerAnswer, new[] { 5 }));
+            return undo;
+        }
+
+        var once = Recorded();
+        if (await once.TakeBackAsync(Luca, null, now, Done) is null) Fail("ChatUndo: a fresh action is not taken back");
+        if (await once.TakeBackAsync(Luca, null, now, Done) is not null) Fail("ChatUndo: an action is taken back twice");
+        if (await Recorded().TakeBackAsync(Luca, 78, now, Done) is not null) Fail("ChatUndo: taken back under another of her messages");
+        if (await Recorded().TakeBackAsync(Luca, null, now + ChatUndo.Window + TimeSpan.FromSeconds(1), Done) is not null)
+            Fail("ChatUndo: taken back past the window");
+
+        // The database was busy: the action is still there for the next « annule ».
+        var failed = Recorded();
+        var threw = false;
+        try { await failed.TakeBackAsync<int>(Luca, null, now, _ => throw new InvalidOperationException("busy")); }
+        catch (InvalidOperationException) { threw = true; }
+        if (!threw) Fail("ChatUndo: a failed undo is swallowed");
+        if (await failed.TakeBackAsync(Luca, null, now, Done) is null) Fail("ChatUndo: a failed undo loses the action");
     }
 }

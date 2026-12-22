@@ -1,5 +1,4 @@
 using Discord;
-using Discord.Net;
 using Discord.WebSocket;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Helpers;
@@ -19,8 +18,8 @@ internal sealed partial class ChatterService
 
         var name = ResolveName(message.Author);
         _logger.LogInformation("{Name} pinged the absent owner — sending unavailability notice.", name);
-        var notice = string.Format(
-            _picker.Pick(BotResponses.OwnerAbsentNotices.Now),
+        var notice = _picker.Format(
+            BotResponses.OwnerAbsentNotices.Now,
             name, CurrentWeekday());
         await ReplyWithTypingAsync(message, notice, "owner-absence notice");
 
@@ -35,48 +34,18 @@ internal sealed partial class ChatterService
     // where, what they said, and a jump link back to the message.
     private async Task NotifyOwnerOfMentionAsync(SocketUserMessage message, string authorName)
     {
-        try
-        {
-            var owner = await _client.GetUserAsync(OwnerId);
-            if (owner is null)
-            {
-                _logger.LogWarning("Could not resolve the owner to forward an absence mention.");
-                return;
-            }
+        var guildChannel = message.Channel as IGuildChannel;
+        var where = guildChannel is null ? "en message privé" : $"dans <#{message.Channel.Id}> ({guildChannel.Guild.Name})";
+        var notice = await BotChat.DmAsync(_client, OwnerId,
+            $"📬 **{authorName}** t'a mentionné {where} <t:{message.Timestamp.ToUnixTimeSeconds()}:R> :\n" +
+            $"{QuoteContent(message)}\n" +
+            $"[Aller au message]({message.GetJumpUrl()})\n" +
+            $"-# Réponds à ce message pour lui répondre directement dans le salon.", _logger, "absence mention");
 
-            var ts = message.Timestamp.ToUnixTimeSeconds();
-            var where = message.Channel is IGuildChannel guildChannel
-                ? $"dans <#{message.Channel.Id}> ({guildChannel.Guild.Name})"
-                : "en message privé";
-
-            var dm = await owner.CreateDMChannelAsync();
-            var notice = await dm.SendMessageAsync(
-                $"📬 **{authorName}** t'a mentionné {where} <t:{ts}:R> :\n" +
-                $"{QuoteContent(message)}\n" +
-                $"[Aller au message]({message.GetJumpUrl()})\n" +
-                $"-# Réponds à ce message pour lui répondre directement dans le salon.",
-                // The excerpt can contain pings; forwarding it must not re-ping anyone.
-                allowedMentions: AllowedMentions.None);
-
-            // Remember where this notice came from, so a reply to it can be routed
-            // back to the original message. Only meaningful in a guild.
-            if (message.Channel is IGuildChannel)
-            {
-                _availability.RememberMention(notice.Id, new PendingMention(
-                    GuildId: ((IGuildChannel)message.Channel).GuildId,
-                    ChannelId: message.Channel.Id,
-                    MessageId: message.Id,
-                    AuthorName: authorName));
-            }
-        }
-        catch (HttpException httpEx) when (httpEx.DiscordCode == DiscordErrorCode.CannotSendMessageToUser)
-        {
-            _logger.LogWarning("Owner has DMs disabled; could not forward the absence mention.");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to forward an absence mention to the owner.");
-        }
+        // Where this notice came from, so a reply to it is routed back to the original message. Only
+        // meaningful in a guild.
+        if (notice is not null && guildChannel is not null)
+            _availability.RememberMention(notice.Id, new PendingMention(guildChannel.GuildId, message.Channel.Id, message.Id, authorName));
     }
 
     // Renders the message text as a Markdown blockquote, noting attachments and
@@ -87,7 +56,7 @@ internal sealed partial class ChatterService
         var quoted = content.Length == 0 ? "*(aucun texte)*" : Quote(content);
 
         if (message.Attachments.Count > 0)
-            quoted += $"\n> *({message.Attachments.Count} pièce(s) jointe(s))*";
+            quoted += $"\n> *({FrenchText.Count(message.Attachments.Count, "pièce jointe", "pièces jointes")})*";
 
         return quoted;
     }
@@ -126,8 +95,8 @@ internal sealed partial class ChatterService
             }
 
             var ownerName = guild!.GetUser(OwnerId)?.Nickname ?? "Rodhengard";
-            var herald = string.Format(
-                _picker.Pick(BotResponses.OwnerReplyHeralds),
+            var herald = _picker.Format(
+                BotResponses.OwnerReplyHeralds,
                 ownerName);
 
             await original.ReplyAsync(
@@ -204,7 +173,7 @@ internal sealed partial class ChatterService
 
         _logger.LogInformation("{Name} threatened to {What} the bot — {Reaction}.", name, shutdown ? "shut down" : "ban", who);
 
-        var line = string.Format(_picker.Pick(pool), name, CurrentWeekday());
+        var line = _picker.Format(pool, name, CurrentWeekday());
         Count(message, path, shutdown ? AnswerKinds.Shutdown : AnswerKinds.Ban);
         if (await ReplyWithTypingAsync(message, line, "threat reply") is not null)
             Award(message, MemberBadges.Keys.Threat);
@@ -217,8 +186,8 @@ internal sealed partial class ChatterService
 
         var name = ResolveName(message.Author);
         _logger.LogInformation("{Name} called the bot 'Inabot' — correcting them.", name);
-        var line = string.Format(
-            _picker.Pick(BotResponses.MistakenIdentityReplies),
+        var line = _picker.Format(
+            BotResponses.MistakenIdentityReplies,
             name, CurrentWeekday());
         Count(message, path, AnswerKinds.Inabot);
         await ReplyWithTypingAsync(message, line, "mistaken-identity reply");

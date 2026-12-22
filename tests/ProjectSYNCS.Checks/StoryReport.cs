@@ -94,7 +94,7 @@ public static class StoryReport
         var none = new List<TraitInfo>();
         var ctx = new EventContext(self, none, PlynlingStats.Compute(self, none), arc.Header.Stages.FirstOrDefault(),
             Story: StoryKnowledge.Empty(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero)));
-        return PlynlingEventStakes.Line(option, def, ctx, PlynlingGender.Female, "l'autre");
+        return PlynlingEventStakes.Line(option, ctx, PlynlingGender.Female, "l'autre");
     }
 
     private static string Count(int n, string word) => $"{n} {word}{(n > 1 ? "s" : "")}";

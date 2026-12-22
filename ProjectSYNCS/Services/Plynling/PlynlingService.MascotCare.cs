@@ -2,7 +2,7 @@ using ProjectSYNCS.Helpers;
 
 namespace ProjectSYNCS.Services;
 
-// SYNCS's past care of Ping-Qilin, counted once (docs/agents/plynling.md, *The mascot*).
+// SYNCS's past care of Ping-Qilin, counted once (docs/agents/plynling/mascot.md).
 public partial class PlynlingService
 {
     // The one-time rebuild of the care SYNCS gave Ping-Qilin before her top-ups were counted

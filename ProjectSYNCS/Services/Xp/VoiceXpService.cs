@@ -1,7 +1,7 @@
-using Discord;
 using Discord.WebSocket;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using ProjectSYNCS.Helpers;
 
 namespace ProjectSYNCS.Services;
 
@@ -60,116 +60,57 @@ internal sealed class VoiceXpService : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => Loop.EveryAsync(_client, _logger, CheckInterval,
+        () => Loop.EachAsync(_logger, _client.Guilds, g => $"look at the voice channels of guild {g.Id}", ObserveAsync), stoppingToken);
+
+    private async Task ObserveAsync(SocketGuild guild)
     {
-        while (!stoppingToken.IsCancellationRequested)
+        // Everyone in voice (muted or not: someone muted is still there) for the roll call,
+        // and each channel's active count for her seat — gathered here, handed over below.
+        var inVoice = new HashSet<ulong>();
+        var readings = new List<VoiceReading>();
+
+        foreach (var channel in guild.VoiceChannels)
         {
-            await Task.Delay(CheckInterval, stoppingToken);
+            // The AFK channel is where Discord *puts* people for being idle. Two
+            // people parked there would otherwise earn indefinitely, which is the
+            // one farm the server hands out for free.
+            if (channel.Id == guild.AFKChannel?.Id) continue;
 
-            // Sweeping while disconnected would just read stale/empty gateway cache.
-            if (_client.ConnectionState != ConnectionState.Connected) continue;
+            var humans = channel.ConnectedUsers.Where(u => !u.IsBot).ToList();
+            inVoice.UnionWith(humans.Select(u => u.Id));
 
-            await SweepAsync();
+            // Only people who could actually be taking part count. Someone muted
+            // is not company, so being the only unmuted person in a room full of
+            // muted ones is being alone — and earns exactly what being alone
+            // earns, which is nothing. That is what stops idle or alt accounts
+            // being parked in a channel to unlock someone else's XP.
+            var active = humans.Where(IsActive).ToList();
+            // Papa and Tata count by the same rule as everyone: muted or deafened, they aren't
+            // there for her.
+            readings.Add(new VoiceReading(channel, active.Count,
+                active.Any(m => m.Id == AvailabilityService.OwnerId),
+                active.Any(m => m.Id == BotResponses.TataId)));
+
+            // Presence per room and per hour for /report activity: everyone connected, muted included.
+            _activity.CountVoice(guild.Id, channel.Id, humans.Count, MinutesPerTick, DateTimeOffset.UtcNow);
+
+            // The spectator watches every channel, empty ones included: an emptying channel
+            // is how a session ends.
+            await Loop.TryAsync(_logger, $"watch channel {channel.Id}",
+                () => _spectator.ObserveAsync(channel, active.Count, humans.Count, CheckInterval));
+
+            if (active.Count < 2) continue;
+
+            // The channel id goes along so XpTracker can apply the same excluded-channel rule it applies to
+            // every other signal — the list lives there, not here. One tick is one minute by construction
+            // (CheckInterval), which is what makes the minute count and the XP payout two views of the same event.
+            await Loop.EachAsync(_logger, active, m => $"grant voice XP to {m.Id} in channel {channel.Id}",
+                m => _xp.GrantVoiceXpAsync(guild.Id, channel.Id, m.Id, MinutesPerTick));
         }
-    }
 
-    private async Task SweepAsync()
-    {
-        foreach (var guild in _client.Guilds)
-        {
-            var afkChannelId = guild.AFKChannel?.Id;
-            // Everyone in voice (muted or not: someone muted is still there) for the roll call,
-            // and each channel's active count for her seat — gathered here, handed over below.
-            var inVoice = new HashSet<ulong>();
-            var readings = new List<VoiceReading>();
-
-            foreach (var channel in guild.VoiceChannels)
-            {
-                // The AFK channel is where Discord *puts* people for being idle. Two
-                // people parked there would otherwise earn indefinitely, which is the
-                // one farm the server hands out for free.
-                if (channel.Id == afkChannelId) continue;
-
-                foreach (var user in channel.ConnectedUsers)
-                    if (!user.IsBot) inVoice.Add(user.Id);
-
-                // Only people who could actually be taking part count. Someone muted
-                // is not company, so being the only unmuted person in a room full of
-                // muted ones is being alone — and earns exactly what being alone
-                // earns, which is nothing. That is what stops idle or alt accounts
-                // being parked in a channel to unlock someone else's XP.
-                var active = channel.ConnectedUsers.Where(IsActive).ToList();
-                // Papa and Tata count by the same rule as everyone: muted or deafened, they aren't
-                // there for her.
-                readings.Add(new VoiceReading(channel, active.Count,
-                    active.Any(m => m.Id == AvailabilityService.OwnerId),
-                    active.Any(m => m.Id == BotResponses.TataId)));
-
-                // The spectator watches every channel, empty ones included: an emptying channel
-                // is how a session ends. Its own try, like every per-item step of this sweep.
-                var humans = channel.ConnectedUsers.Count(u => !u.IsBot);
-                // Presence per room and per hour for /report activity: everyone connected, muted
-                // included (the AFK channel is skipped above). In memory, cannot throw.
-                _activity.CountVoice(guild.Id, channel.Id, humans, MinutesPerTick, DateTimeOffset.UtcNow);
-
-                try
-                {
-                    await _spectator.ObserveAsync(channel, active.Count, humans, CheckInterval);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Spectator failed on channel {ChannelId}.", channel.Id);
-                }
-
-                if (active.Count < 2) continue;
-
-                foreach (var member in active)
-                {
-                    // Guarded per member, like GiveawayDrawService and the three
-                    // ReminderService passes. Everything GrantVoiceXpAsync awaits already
-                    // swallows its own failures, so nothing is expected to arrive here —
-                    // but an exception escaping ExecuteAsync stops the whole host
-                    // (BackgroundServiceExceptionBehavior defaults to StopHost), and this
-                    // sweep runs every minute against every member in voice. One net for
-                    // the whole class beats relying on every callee staying guarded.
-                    try
-                    {
-                        // The channel id goes along so XpTracker can apply the same
-                        // excluded-channel rule it applies to every other signal — the
-                        // list lives there, not here. One tick is one minute by
-                        // construction (CheckInterval), which is what makes the minute
-                        // count and the XP payout two views of the same event.
-                        await _xp.GrantVoiceXpAsync(
-                            guild.Id, channel.Id, member.Id, MinutesPerTick);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex,
-                            "Failed to grant voice XP to {UserId} in channel {ChannelId}.",
-                            member.Id, channel.Id);
-                    }
-                }
-            }
-
-            // Each in its own try, like every per-item step of this sweep.
-            try
-            {
-                await _attendance.ObserveAsync(guild, inVoice, CheckInterval);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Session attendance failed in guild {GuildId}.", guild.Id);
-            }
-
-            try
-            {
-                await _seat.ObserveAsync(guild, readings, CheckInterval);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Voice seat failed in guild {GuildId}.", guild.Id);
-            }
-        }
+        await Loop.TryAsync(_logger, $"call the roll in guild {guild.Id}", () => _attendance.ObserveAsync(guild, inVoice, CheckInterval));
+        await _seat.ObserveAsync(guild, readings, CheckInterval);
     }
 
     /// <summary>
@@ -185,14 +126,7 @@ internal sealed class VoiceXpService : BackgroundService
     /// checked: someone silenced by a mod for an unrelated reason shouldn't also lose
     /// XP for it, and unlike self-muting it isn't something they can use to farm.
     /// </remarks>
-    private static bool IsActive(SocketGuildUser member)
-    {
-        if (member.IsBot) return false;
-
-        // No voice state means the gateway cache hasn't caught up; treat that as not
-        // eligible rather than assuming the generous reading.
-        if (member.VoiceState is not { } state) return false;
-
-        return !state.IsSelfMuted && !state.IsSelfDeafened;
-    }
+    // No voice state means the gateway cache hasn't caught up; treat that as not
+    // eligible rather than assuming the generous reading.
+    private static bool IsActive(SocketGuildUser member) => member.VoiceState is { IsSelfMuted: false, IsSelfDeafened: false };
 }

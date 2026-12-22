@@ -9,9 +9,10 @@ namespace ProjectSYNCS.Helpers;
 // copying a name and an id by hand (/debug emotes). Pure: takes plain values, so it can be checked
 // without a gateway. Emotes already declared in Emotes.cs are skipped — matched by id, never by
 // name, because a re-upload keeps the name and changes the id.
-public static class EmoteSnippet
+public static partial class EmoteSnippet
 {
-    private static readonly Regex _nonAlphanumeric = new("[^A-Za-z0-9]+", RegexOptions.Compiled);
+    [GeneratedRegex("[^A-Za-z0-9]+")]
+    private static partial Regex NonAlphanumericRegex();
 
     /// <summary>The snippet for every emote not yet in <see cref="Emotes"/>, and how many that is.</summary>
     public static (string Snippet, int Count) Build(IEnumerable<GuildEmote> emotes)
@@ -47,8 +48,7 @@ public static class EmoteSnippet
     // `1_zulana…`), so those get an `Emote` prefix; rename by hand if it reads badly.
     internal static string IdentifierFor(string emoteName)
     {
-        var parts = _nonAlphanumeric.Split(emoteName).Where(p => p.Length > 0)
-            .Select(p => char.ToUpperInvariant(p[0]) + p[1..]);
+        var parts = NonAlphanumericRegex().Split(emoteName).Select(FrenchText.Capitalise);
         var id = string.Concat(parts);
         if (id.Length == 0) return "Emote";
         return char.IsDigit(id[0]) ? "Emote" + id : id;

@@ -17,7 +17,7 @@ public static partial class McChat
     private const string LongestWeekday = "mercredi";
     private const int MaxChat = 256;
 
-    // Words that only mean something on Discord, accent-stripped (Rating.Normalize). « serveur », « message », « sondage »
+    // Words that only mean something on Discord, accent-stripped (TypedText.Normalize). « serveur », « message », « sondage »
     // and « session » stay: the Minecraft server is a server too, and her sessions and polls are her life, wherever she is.
     private static readonly HashSet<string> DiscordWords = new()
     {
@@ -105,7 +105,7 @@ public static partial class McChat
         if (clean.Length == 0) return "empty";
         if (DiscordMarks.FirstOrDefault(clean.Contains) is { } mark) return $"Discord markup « {mark} »";
         if (SlashCommand().IsMatch(clean)) return "slash command";
-        var words = Rating.Normalize(clean).Split(' ');
+        var words = TypedText.Normalize(clean).Split(' ');
         // Ping-Qilin is her mascot, not a ping.
         if (words.Where((w, i) => DiscordWords.Contains(w) && !(w == "ping" && i + 1 < words.Length && words[i + 1] == "qilin"))
                 .FirstOrDefault() is { } word)

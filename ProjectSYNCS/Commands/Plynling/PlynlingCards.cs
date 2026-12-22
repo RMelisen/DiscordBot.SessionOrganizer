@@ -5,28 +5,9 @@ using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Commands;
 
-public abstract partial class PlynlingModule : SyncsModuleBase
+/// <summary>A Plynling's card, and the server's list of them. The builders are static and Context-free, so a card's size is checkable without a gateway.</summary>
+public static class PlynlingCards
 {
-    // ---- rendering --------------------------------------------------------------
-
-    // The card commands (adopt, view, freeze, thaw, passion) read and write the database before they
-    // know what to show, and on the Pi that can outrun Discord's 3 s: the action was saved while the
-    // command looked dead. So they defer first, publicly since the card is public, and the card
-    // fills the deferred reply. Checks that need no database still refuse before deferring.
-    private async Task RespondCardAsync(Plynling plynling, DateTimeOffset now, string? line)
-    {
-        var card = await BuildCardAsync(_plynlings, plynling, now, line);
-        await Context.Interaction.ModifyCardAsync(card);      // with its drawn picture, when dressed
-    }
-
-    // A refusal after deferring stays private: a follow-up to a public deferral would take its place
-    // publicly, so the deferred reply is deleted first and the refusal sent as a private follow-up.
-    private async Task RefuseAsync(string text)
-    {
-        await DeleteOriginalResponseAsync();
-        await FollowupAsync(text, ephemeral: true, allowedMentions: AllowedMentions.None);
-    }
-
     // The card with everything it shows besides the Plynling itself — its partner, its owner's pantry,
     // its traits, what events wait — loaded in one place, so a new input is added once, not at every
     // caller (the view command and each care button).
@@ -40,9 +21,8 @@ public abstract partial class PlynlingModule : SyncsModuleBase
             bathSoap: await plynlings.GetBathSoapAsync(plynling, now),
             title: await plynlings.GetLatestTitleAsync(plynling));
 
-    // The status, then the RPG's level and Énergie on the same text (never a component of its own: the
-    // card is counted against Components V2's 40).
-    // The bars and mood, the RPG line, then — Ping-Qilin's only — when SYNCS last cared for her.
+    // The bars and mood, the RPG's level and Énergie, then — Ping-Qilin's only — when SYNCS last cared for
+    // her. One text, never a component each: the card is counted against Components V2's 40.
     private static string StatusText(Plynling plynling, DateTimeOffset now, IReadOnlyList<TraitInfo>? traits) =>
         string.Join("\n", new[]
         {
@@ -51,9 +31,7 @@ public abstract partial class PlynlingModule : SyncsModuleBase
             PlynlingCardUi.MascotCareLine(plynling),
         }.OfType<string>());
 
-    public const int ListPageSize = 10;
-
-    public static int ListPages(int count) => Math.Max(1, (count + ListPageSize - 1) / ListPageSize);
+    private const int ListPageSize = 10;
 
     /// <summary>
     /// One page of /plynling list: the living, oldest first (ties on id, so the order is
@@ -61,10 +39,9 @@ public abstract partial class PlynlingModule : SyncsModuleBase
     /// ping, and a list of names wants no avatars. Static and Context-free, like the card,
     /// so it is checkable without a gateway. A page past the end shows the last one.
     /// </summary>
-    public static Embed BuildListEmbed(IReadOnlyList<Plynling> living, int page, DateTimeOffset now)
+    public static (Embed Embed, MessageComponent Buttons) BuildList(IReadOnlyList<Plynling> living, int page, DateTimeOffset now)
     {
-        var pages = ListPages(living.Count);
-        page = Math.Clamp(page, 0, pages - 1);
+        (page, var pages) = Paging.Of(living.Count, ListPageSize, page);
         var ordered = living
             .OrderByDescending(p => PlynlingLife.Age(p, now))
             .ThenBy(p => p.Id)
@@ -74,31 +51,27 @@ public abstract partial class PlynlingModule : SyncsModuleBase
             {
                 var info = PlynlingCatalog.Info(p.Species);
                 var status = PlynlingLife.IsFrozen(p) ? " ❄️" : PlynlingLife.IsAsleep(now) ? " 💤" : "";
-                var age = LevelCardUi.Duration((long)PlynlingLife.Age(p, now).TotalMinutes);
+                var age = FrenchText.Duration((long)PlynlingLife.Age(p, now).TotalMinutes);
                 return $"**{PlynlingCardUi.SafeName(p.Name)}** {p.Gender.Symbol()} · {info.Name} " +
                        $"({PlynlingCardUi.StageLabel(PlynlingLife.Stage(p, now), p.Gender)}) — <@{p.OwnerId}> · {age}{status}";
             })
             .ToList();
 
-        return new EmbedBuilder()
+        var embed = new EmbedBuilder()
             .WithTitle("🌱 Les Plynlings du serveur")
             .WithColor(new Color(0x62AA58))
             .WithDescription(ordered.Count == 0
                 ? "Aucun Plynling vivant pour l'instant. `/plynling adopt` pour commencer !"
                 : string.Join("\n", ordered))
-            .WithFooter($"Page {page + 1}/{pages} · {living.Count} Plynling{(living.Count > 1 ? "s" : "")}")
+            .WithFooter($"Page {page + 1}/{pages} · {FrenchText.Count(living.Count, "Plynling", "Plynlings")}")
             .Build();
-    }
-
-    // ◀ ▶ carry *different* verbs (lprev / lnext): with one shared verb, a disabled ◀ on the
-    // first page and the ▶ of another page could produce the same id, which Discord rejects.
-    public static MessageComponent BuildListButtons(int page, int pages)
-    {
-        page = Math.Clamp(page, 0, pages - 1);
-        return new ComponentBuilder()
+        // ◀ ▶ carry *different* verbs (lprev / lnext): with one shared verb, a disabled ◀ on the
+        // first page and the ▶ of another page could produce the same id, which Discord rejects.
+        var buttons = new ComponentBuilder()
             .WithButton("◀", $"plyn:lprev:{Math.Max(0, page - 1)}", ButtonStyle.Secondary, disabled: page == 0)
             .WithButton("▶", $"plyn:lnext:{Math.Min(pages - 1, page + 1)}", ButtonStyle.Secondary, disabled: page >= pages - 1)
             .Build();
+        return (embed, buttons);
     }
 
     /// <summary>

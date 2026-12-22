@@ -69,13 +69,13 @@ every view and window at its fullest and hold it to the cap. Both draw through `
 Plynlings). **Plynlings ranks Plynlings, not people** — the hidden score, `PlynlingService.GetScoreRankingAsync`
 (`Plynling.Score` all-time, `PlynlingScoreDay` buckets in a window), each row the Plynling's picture or its
 memorial once dead (the dead stay: a hall of fame), its name, a 🕯️ if dead, its owner and its points; the
-footer is the viewer's best-placed Plynling. See `plynling.md`, *Score*. In the other five only
+footer is the viewer's best-placed Plynling. See `plynling/score.md`. In the other five only
 the ordering and each row's second line change. XP, reactions, voice and **Mécènes** (`CaillouxSpent`,
 cailloux given to the jar, see `economy/cailloux.md` *Patronage*) read `MemberXp`/`MemberDailyStat`;
 **Collections** reads `InventoryService.GetCollectorRankingAsync` (sets completed: the
 `CollectionCompletion.Count` totals all-time, `CollectionDailyStat` buckets in a window — see
 `economy/inventory.md`), shaped into the same `MemberTally` (`Completions`) by `LevelModule.RankingAsync`, so
-the page, rows and footer stay one path. Each view adds one button to row 0, and one component to the count. Custom-id: **`level:{verb}:{view}:{period}:{page}`**,
+the page, rows and footer stay one path. Custom-id: **`level:{verb}:{view}:{period}:{page}`**,
 view before period on purpose, so the period row is built by `StatsPeriodUi` with `level:win:{view}`
 as its prefix. Verbs: `level:view:` (metric row), `level:win:` (period row), `level:page:`
 (paging) — see the root rule on one verb per row; the active view button and active period button
@@ -147,8 +147,6 @@ levels 1 to `MaxLevel` (500). Loaded into `GuildConfig.LevelRoles`, sorted by le
   Holders are read from `MemberXp` in SQL (`XpService.GetMembersInLevelBandAsync`, between the two
   `ThresholdForLevel`s), with the tiers read at call time so a preview sees the new neighbours: a level
   is never stored, so moving the curve moves the roles at the next pass.
-- **`set` on a tier that had a role leaves the old one on its holders** (like `clear`): she stops
-  managing it and says so.
 - `/config show` prints only the count and how many are broken (its text is at the cap); `list`
   (`ConfigCards.LevelRolesList`, ≤ 2000, measured: 30 broken tiers come to ~1800, so no band text per
   line) names the roles and each problem once.
@@ -203,7 +201,7 @@ single-step drops.
   values. Define any new rate function that way round.
 - If counting minutes fails, **skip the payout** (fail closed).
 - `/report community` subtracts the curve from each day's XP to rank chat apart from voice
-  (`CommunityReport.ChatXp`), so changing the tiers shifts past months' rankings (see `admin.md`).
+  (`CommunityReport.ChatXp`), so changing the tiers shifts past months' rankings (see `admin/report.md`).
 
 **Every level-up card, voice included, goes to the level-up channel** (`BotsChannel.ResolveLevelUpAsync`:
 `/config levelup-channel`, else the bots channel), not to where the XP was earned; the earning channel is only the fallback
@@ -218,11 +216,17 @@ destination.
 voice or reactions, the window said) and answers with the top three (personality,
 `personality/requests.md`).
 
-`StatsPeriod` (`Services/Core/StatsPeriod.cs`) and `Helpers/Core/StatsPeriodUi` own the windows, their French
-labels and the three-button filter row, so commands can't label the same window differently. Each
-caller passes its prefix and gets `{prefix}:{period}:0` ids — changing the window resets to page 0.
+`StatsPeriod` (`Helpers/Core/StatsPeriod.cs`; `period.FirstDay()` is the first `Day` a window covers) and
+`Helpers/Core/StatsPeriodUi` own the windows, their French labels and the three-button filter row, so
+commands can't label the same window differently. Each caller passes its prefix and gets
+`{prefix}:{period}:0` ids — changing the window resets to page 0.
 Defaults differ on purpose: `/emotestats` 30 days (recent activity), `/goodbot` and `/leaderboard`
 all-time, `/shame` 30 days.
+
+**A paged embed ranking is a `RankingModule`** (`Commands/Core`; `/emotestats`, `/goodbot`): the module
+loads a `Ranking` for a period (title, colour, rows, empty line, footer) and the base pages it, twenty rows at
+a time. The two handlers (`…:win:`, `…:view:`) stay in each module, since Discord.Net only reads the ones a
+module declares itself.
 
 **`EmoteStat` vs `EmoteDailyStat`**: totals+buckets. `EmoteStat` predates dates; display markup is
 resolved from it so a rename stays in one place.

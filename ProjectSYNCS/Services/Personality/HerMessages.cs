@@ -1,5 +1,5 @@
-using System.Collections.Concurrent;
 using Discord;
+using ProjectSYNCS.Helpers;
 
 namespace ProjectSYNCS.Services;
 
@@ -53,22 +53,13 @@ internal static class ReplyContexts
 public sealed class HerMessages
 {
     // A day of her own posts is a few dozen; this keeps several days without growing.
-    private const int MaxTracked = 500;
-
-    private readonly ConcurrentDictionary<ulong, ReplyContext> _kinds = new();
-    private readonly ConcurrentQueue<ulong> _order = new();
+    private readonly BoundedMap<ulong, ReplyContext> _kinds = new(500);
 
     /// <summary>Remembers what <paramref name="sent"/> was. Null-safe: a failed send records nothing.</summary>
     public void Remember(IUserMessage? sent, ReplyContext kind)
     {
-        if (sent is null) return;
-
-        _kinds[sent.Id] = kind;
-        _order.Enqueue(sent.Id);
-
-        while (_order.Count > MaxTracked && _order.TryDequeue(out var oldest))
-            _kinds.TryRemove(oldest, out _);
+        if (sent is not null) _kinds.Set(sent.Id, kind);
     }
 
-    public bool TryGet(ulong messageId, out ReplyContext kind) => _kinds.TryGetValue(messageId, out kind);
+    public bool TryGet(ulong messageId, out ReplyContext kind) => _kinds.TryGet(messageId, out kind);
 }

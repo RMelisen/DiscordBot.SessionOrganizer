@@ -1,23 +1,50 @@
 # Arcade — `/arcade` games for cailloux
 
-`ArcadeModule` (`[Group("arcade")]`, guild-only) holds the commands; `ArcadeComponentHandler` the
-buttons; `ArcadeCards` the static card builders. Pure rules live in `Helpers/Arcade/ArcadeRules`
-(`Duel`, `Heist`).
+`ArcadeModule` (`[Group("arcade")]`, guild-only) holds the commands, `ArcadeComponentHandler` the
+buttons and forms; both derive from `ArcadeModuleBase` (the table, the runners, the wallets,
+`CanPayAsync`). `ArcadeCards` (duel, heist) and `PartyCards` (the other games) are the static card
+builders. The rules are pure, in `Helpers/Arcade`: odds, payouts and her two AIs are checkable without
+a gateway.
 
 ## Where things live
 
 - **`ArcadeTables`** (singleton) is the only state: the games running now, in memory, behind one
   lock it owns. A restart drops them; their buttons then answer « cette partie n'existe plus ».
-  Checks and changes that must be one step (a pick and « have both picked? », a join and the crew
-  cap) run inside `WithDuel` / `WithHeist`.
-- **`ArcadeRunner`** (singleton) runs a game past the click that started it: timers
-  (fire-and-forget tasks that catch everything), card redraws, settlement. It opens a scope around
-  each settlement, like every singleton.
+- **`ArcadeRunner`** (singleton) runs duels and heists past the click that started them, and gives
+  every game its timers, card redraws, pings and settlement (in a scope of its own, like every
+  singleton). **`PartyRunner`** runs the other games through it.
 - **`ArcadeService`** (transient) is the money.
-- **Every settled game feeds the `arcade` member badge** (`BadgeAwarder.Increment`, see `xp.md`): duel
-  and heist in `ArcadeRunner`, the newer games in `PartyRunner` and `PartyComponentHandler`, and the
-  Quokka click awards `quokka`. A new game adds its own call, after its settlement, for a human
-  winner only (she never earns one), or its wins silently stop counting.
+
+## One shape for every game
+
+A new game follows it too:
+
+- **State** is a class in `Services/Arcade/ArcadeGames.cs`, deriving from the closest of `ArcadeGame`,
+  `LobbyGame` (people join until it starts), `WaitingGame` (it closes when nobody plays) and
+  `TwoPlayerGame` (a challenge to accept). Read and change it only inside `ArcadeTables.With`, so a
+  check and the change that follows are one step (« have both picked? », the crew cap).
+- **Opening**: `ArcadeTables.Open(game, conflict)`, then `ArcadeModule.DealAsync`, which posts the card
+  and starts the timer, or takes the game off the table when the card can't be posted. One game of a
+  kind per server, unless `conflict` says what stands in the way instead (one blackjack hand per
+  person, one board per person except against her).
+- **A move** goes through `ArcadeComponentHandler.PlayAsync`: the change, the card redrawn and the end
+  of a game that is `Over` are one step, so of two clicks each sees what the other did. Ending it
+  writes the database, so that click defers first.
+- **Endings are claimed** with `ArcadeTables.End(id)`: the timer and the click that race to finish a
+  game both call it, and only the one that gets `true` settles. Never settle without that claim.
+- **Timers and narration** run through `ArcadeRunner.Run` (off the click, failures logged), an idle
+  game through `ArcadeRunner.Watch`; redraws through `RedrawAsync` and `EditAsync` (a failed edit skips
+  the frame); pings through `PostAsync` (a new message, users only — an edit never notifies).
+- **Every repeated button carries its value in its id** (`race:bet:{id}:{runner}:{stake}`,
+  `c4:drop:{id}:{col}`, `ttt:play:{id}:{cell}`, `quote:guess:{id}:{user}`).
+- **Every settled win feeds the `arcade` member badge** (`BadgeAwarder.Increment`, see `xp.md`), from
+  the two runners; hitting Quokka awards `quokka`. A new game adds its own call, after its settlement,
+  for a human winner only (she never earns one), or its wins silently stop counting.
+- **Asked in chat** (« syncs je te défie au morpion », « lance un qui a dit ça », personality,
+  `personality/requests.md`): her offer's button `chatreq:arcade:{offer}` is handled in
+  `ArcadeModule.Chat.cs` and runs the commands' own code (`StartDuelAsync`, `StartBoardAsync`,
+  `StartQuoteAsync`), so a game started there obeys every rule here. A new game reachable from chat
+  gets a `ChallengeGame` value (appended) and a case there.
 
 ## Money: settle once, at the end
 
@@ -25,7 +52,9 @@ buttons; `ArcadeCards` the static card builders. Pure rules live in `Helpers/Arc
 nothing), and **`ArcadeService.SettleAsync`** re-reads every wallet at the end, drops whoever can no
 longer cover the stake, applies every move and logs it, in one `SaveChanges`. So a restart mid-game
 moves no cailloux, and there's nothing to refund. **Every arcade game settles through it** — don't
-write a second path.
+write a second path. The stake is each player's own, 0 for whoever risks nothing. `ArcadeRunner` words
+the two usual cases: `SettleBetweenAsync` for a game between two (the loser's stake less the referee's
+share; against her only the human's wallet moves), `RewardAsync` for a prize that cost nothing to try.
 
 The log records **net** flows: `earn.arcade` sums the positive nets, `spend.arcade` the negative
 ones, so a duel winner doesn't show as spending and earning their own stake. Both keys are stored —
@@ -56,23 +85,17 @@ gloating (`LotteryGloatLines`), both rotated weekly with `DailyRotation`; it ign
 like a giveaway draw. A week nobody played draws nothing and says nothing. Unlike the other games
 the command defers: buying writes the database before it can answer.
 
-**Asked in chat** (« syncs je te défie au morpion », « lance un qui a dit ça », personality,
-`personality/requests.md`): her offer's button `chatreq:arcade:{offer}` is handled in
-`ArcadeModule.Chat.cs` and calls the commands' own code (`DuelAsync`, `StartBoardAsync`,
-`QuoteAsync`), so a game started there obeys every rule here. A new game reachable from chat gets a
-`ChallengeGame` value (appended) and a case there.
-
 ## Duel
 
 - The challenge pings the opponent only (`AllowedMentions` narrowed to them). Accepting pings the
   challenger back.
-- **Every step reposts the card at the bottom of the channel** (`ArcadeRunner.RepostDuelAsync`:
+- **Every step reposts the card at the bottom of the channel** (`ArcadeRunner.ShowDuelAsync`:
   send the new card, then delete the old one) — accepted, refused, each move played, a tie, the
   result, an expiry. A duel lasts minutes and the chat keeps moving, so an edit in place got buried.
   `DuelGame.CardGate` serialises the reposts (two quick picks must not delete the newer card), and
-  `DuelGame.Line` keeps her line so a repost says the same thing. The card shows who has played
-  this round, never what. The heist and the newer games still edit in place. 10 minutes to
-  accept, then 5 to pick; `ArcadeRunner.WatchDuel` checks every 30 s and calls it off (nobody pays).
+  `ArcadeGame.Line` keeps her line so a repost says the same thing. The card shows who has played
+  this round, never what. Every other game edits its card in place. 10 minutes to accept, then 5 to
+  pick, as on the boards; after that it's called off (nobody pays).
 - Moves are picked from an **ephemeral** row; the round rides in the custom-id
   (`duel:rps:{id}:{round}:{move}`) so a row from a tied round can't count twice.
 - A tie replays up to `Duel.MaxRounds` rounds, then it's a draw. The winner gets the stake minus
@@ -89,7 +112,7 @@ the command defers: buying writes the database before it can answer.
 
 - One per guild at a time, then a **6-hour** cooldown (`Heist.Cooldown`, in memory: a restart lifts
   it early, accepted). The lobby lasts **25 minutes** or until the organizer's « Lancer le casse »;
-  `TryLaunchHeist` lets exactly one of the timer and the button run it.
+  `HeistGame.Launched`, set under the lock, lets exactly one of the timer and the button run it.
 - **Expected value is constant**: success chance `min(0.75, 0.20 + 0.10·n)`, payout
   `0.9 × stake / chance`, so every crew size returns 90 % of the stake on average — size changes
   the variance, never the value. Keep that property if the numbers change.
@@ -97,28 +120,7 @@ the command defers: buying writes the database before it can answer.
   limit), then the result, and a **reply pinging the crew** (they may have waited 25 minutes). On a
   failure she blames one random payer.
 
-## The newer games — `PartyRunner`, `PartyCards`, `PartyComponentHandler`
-
-Race, crash, blackjack, bomb, quote, temperature, guess, Puissance 4, morpion and Quokka's visits share one
-shape, so a new game should follow it:
-
-- **State** is a class deriving from `ArcadeGame` (`Services/Arcade/ArcadeGames.cs`), registered with
-  `ArcadeTables.TryOpen(game, conflict)` — the conflict says what can't run beside it (one race per
-  guild, one blackjack hand per person, one board per person except against her). Read and change
-  it only inside `ArcadeTables.With`.
-- **Endings are claimed** with `ArcadeTables.End(id)`: the timer and the click that race to finish a
-  game both call it, and only the one that gets `true` settles. Never settle without that claim.
-- **Money** goes through `ArcadeService.SettleAsync`'s per-player-stake overload (a stake of 0 for a
-  pure reward: quote, Quokka, a race owner's bonus). Net flows, `earn.arcade` / `spend.arcade`.
-- **Timers and narration** run through `ArcadeRunner.Run` (fire-and-forget, catches everything);
-  redraws through `ArcadeRunner.EditAsync` (swallows a failed edit); pings through
-  `ArcadeRunner.PostAsync` (a new message, users only — an edit never notifies).
-- **Cards** are static in `PartyCards`; every repeated button carries its value in its id
-  (`race:bet:{id}:{runner}:{stake}`, `c4:drop:{id}:{col}`, `ttt:play:{id}:{cell}`, `quote:guess:{id}:{user}`).
-- **Rules are pure** in `Helpers/Arcade` (`PartyRules`, `Blackjack`, `BoardGames`): odds, payouts and
-  the two AIs are checkable without a gateway.
-
-Game notes:
+## The other games — `PartyRunner`, `PartyCards`
 
 - **Race**: runners are living Plynlings (awake, not frozen, no death warning), strength = Courage +
   up to 4 for happiness; each step adds a d8 plus `Race.StrengthWeight` × strength, tuned so the
@@ -141,12 +143,12 @@ Game notes:
   `NumberGuess.Payout` ×1.4 (~88 % back for a perfect player); keep that under 0.9 if the numbers
   change (the checks hold it). Stake 0–500, 0 allowed; **only a win that gains cailloux feeds the
   badge** (`NumberGuess.CountsForBadge`: a free game, or a stake of 1–2 that ×1.4 rounds back,
-  could be farmed). Five idle minutes lose; opening the modal counts as activity (`GuessGame.Touch`).
-  The ending answers the modal at once with « … », then edits her line and the money in after settling.
+  could be farmed). Five idle minutes lose; opening the modal counts as activity (`WaitingGame.Touch`).
 - **Boards**: morpion against her is a full minimax (she never loses); Puissance 4 is a depth-4
   negamax, beatable. One Puissance 4 game in five against her, she drops two pieces once (after
   move 6) with a `BoardCheatLines` line that denies it — the owner's call, like the duel. Stakes
-  against her move only the human's wallet. Five idle minutes on your turn loses.
+  against her move only the human's wallet. Accepting pings the challenger, in a reply to the card. Five
+  idle minutes on your turn loses.
 - **Quokka** (`QuokkaRaidService`): 0–4 slots a day, one per distinct hour between 12:00 and 23:00
   Paris, computed from the date (`QuokkaRaid.SlotsFor`, nothing stored, restart-safe). A slot only
   fires on a server with the `quokka` feature on (home by default, `/config feature`) where a human

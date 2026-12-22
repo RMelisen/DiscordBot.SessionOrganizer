@@ -1,3 +1,5 @@
+using ProjectSYNCS.Helpers;
+
 namespace ProjectSYNCS.Services;
 
 // Verdicts on her (good bot / bad bot) and shutdown threats.
@@ -20,7 +22,7 @@ internal static partial class MessageCues
         form = VerdictForm.Bot;
         if (string.IsNullOrWhiteSpace(content)) return FeedbackKind.None;
 
-        var tokens = TokenizeOrdered(content).Select(Shorten).ToList();
+        var tokens = TypedText.Words(content).Select(Shorten).ToList();
         if (tokens.Count == 0) return FeedbackKind.None;
 
         // A verdict being quoted, supposed or referred to is not a verdict being given.
@@ -146,7 +148,7 @@ internal static partial class MessageCues
     {
         if (string.IsNullOrWhiteSpace(content)) return false;
 
-        var tokens = TokenizeOrdered(content).Select(Shorten).ToList();
+        var tokens = TypedText.Words(content).Select(Shorten).ToList();
         if (tokens.Count == 0) return false;
 
         var joined = " " + string.Join(' ', tokens) + " ";
@@ -186,7 +188,7 @@ internal static partial class MessageCues
     {
         if (string.IsNullOrWhiteSpace(content)) return false;
 
-        var tokens = TokenizeOrdered(content).Select(Shorten).ToList();
+        var tokens = TypedText.Words(content).Select(Shorten).ToList();
         for (var i = 0; i < tokens.Count; i++)
             foreach (var p in byNameOnly ? _banNamePhrases : _banPhrases.Concat(_banNamePhrases))
             {

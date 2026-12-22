@@ -167,21 +167,8 @@ public static class QuokkaRaid
     public static readonly TimeSpan Stay = TimeSpan.FromMinutes(2);
     public static readonly TimeSpan ActiveWithin = TimeSpan.FromMinutes(30);
 
-    /// <summary>
-    /// The day's raid times, Paris wall clock: 0 to 4, at least an hour apart (one per distinct
-    /// hour). Computed from the date, nothing stored: a restart finds the same slots.
-    /// </summary>
-    public static IReadOnlyList<DateTimeOffset> SlotsFor(int dayKey)
-    {
-        var count = StableRoll.Pick(Enumerable.Range(0, MaxPerDay + 1).ToList(), dayKey, Salt, 0);
-        var hours = Enumerable.Range(FirstHour, LastHour - FirstHour + 1)
-            .OrderBy(h => StableRoll.Unit(dayKey, Salt + 1, h))
-            .Take(count)
-            .OrderBy(h => h);
-        var date = AppTime.FromDayKey(dayKey);
-        return hours.Select(h => AppTime.AtWallClock(date.AddHours(h).AddMinutes((int)(StableRoll.Unit(dayKey, Salt + 2, h) * 60))))
-            .ToList();
-    }
+    /// <summary>The day's raids, 0 to 4, each in an hour of its own (<see cref="DayMoments"/>).</summary>
+    public static IReadOnlyList<DateTimeOffset> SlotsFor(int dayKey) => DayMoments.Of(dayKey, Salt, FirstHour, LastHour, MaxPerDay);
 
     public static long Reward(Random rng) => rng.Next(10, 31);
 }

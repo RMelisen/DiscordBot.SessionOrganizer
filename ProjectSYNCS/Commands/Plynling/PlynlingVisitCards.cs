@@ -6,7 +6,7 @@ using ProjectSYNCS.Services;
 namespace ProjectSYNCS.Commands;
 
 /// <summary>
-/// The one message a visit lives in (docs/agents/plynling.md, Visits): the visitor's options, then the
+/// The one message a visit lives in (docs/agents/plynling/visits.md): the visitor's options, then the
 /// knock with the host's reactions, then the ending — each an edit of the same message. Static and
 /// Context-free, like every card, so the checks measure them. Components V2: the caller re-asserts the
 /// flag and passes AllowedMentions (the first send pings the invited owner only; every edit, none).
@@ -36,13 +36,13 @@ public static class PlynlingVisitCards
 
     // A scene's text with both names, bold (TextDisplay).
     private static string Say(string template, Plynling visitor, Plynling host) =>
-        PlynlingVisitStory.Expand(PlynlingVisitStory.Untag(template).Text, PlynlingCardUi.SafeName(visitor.Name), visitor.Gender,
+        PlynlingTemplate.Expand(PlynlingTemplate.Untag(template).Text, PlynlingCardUi.SafeName(visitor.Name), visitor.Gender,
             PlynlingCardUi.SafeName(host.Name), host.Gender);
 
     // A button's label: the names raw and plain. Filled after the template, through markers, so a name
     // is never read as a template.
     private static string Label(string template, Plynling visitor, Plynling host) =>
-        PlynlingVisitStory.Expand(template, "\u0001", visitor.Gender, "\u0002", host.Gender)
+        PlynlingTemplate.Expand(template, "\u0001", visitor.Gender, "\u0002", host.Gender)
             .Replace("**\u0001**", visitor.Name).Replace("**\u0002**", host.Name);
 
     private static string Expiry(ulong ownerId, DateTimeOffset expires) =>
@@ -110,10 +110,10 @@ public static class PlynlingVisitCards
         var visitor = outcome.Visitor;
         var host = outcome.Host;
         var good = scene.Confession ? outcome.Confession == Confession.Accepted : outcome.GoodScene;
-        var (visitorHalf, visitorTag) = PlynlingVisitStory.Untag(good ? option.Halves.Good : option.Halves.Bad);
-        var (hostHalf, hostTag) = PlynlingVisitStory.Untag(good ? reaction.Halves.Good : reaction.Halves.Bad);
+        var (visitorHalf, visitorTag) = PlynlingTemplate.Untag(good ? option.Halves.Good : option.Halves.Bad);
+        var (hostHalf, hostTag) = PlynlingTemplate.Untag(good ? reaction.Halves.Good : reaction.Halves.Bad);
         var (visitorFace, hostFace) = Faces(outcome, good, visitorTag, hostTag);
-        var text = $"{Say(visitorHalf, visitor, host)}\n{Say(hostHalf, visitor, host)}\n{PlynlingPlayCards.VisitOutcomeLines(outcome)}";
+        var text = $"{Say(visitorHalf, visitor, host)}\n{Say(hostHalf, visitor, host)}\n{OutcomeLines(outcome)}";
         if (lead is not null) text = $"{lead}\n\n{text}";   // her welcome, at her own home
         return new ComponentBuilderV2()
             .AddComponent(Frame(host, scene, visitor, host)
@@ -125,14 +125,48 @@ public static class PlynlingVisitCards
             .Build();
     }
 
-    // Good: the narration face of the bond it ends on. Bad: angry, or sad between friends or closer. A
-    // visit that broke something (or made a couple) takes PlynlingVisitStory's parting face. A face tag
-    // opening a half wins for its Plynling: [face] is the half's own Plynling, [A:… B:…] names each.
+    /// <summary>
+    /// What a visit changed, closing its ending: the confession, the bond, badges, finds, and the
+    /// happiness line.
+    /// </summary>
+    public static string OutcomeLines(VisitOutcome pair)
+    {
+        var a = PlynlingCardUi.SafeName(pair.Visitor.Name);
+        var b = PlynlingCardUi.SafeName(pair.Host.Name);
+        var lines = new List<string>();
+        if (pair.Confession == Confession.Accepted) lines.Add(PlynlingText.ConfessionAccepted(a, b));
+        else if (pair.Confession == Confession.Refused) lines.Add(PlynlingText.ConfessionRefused(a, b));
+        if (pair.After != pair.Before && pair.Confession != Confession.Accepted
+            && !(pair.Before == PlynlingBond.BestFriends && pair.After == PlynlingBond.Friends))   // a quiet drift
+        {
+            lines.Add(pair.Before == PlynlingBond.Lovers
+                ? PlynlingText.BrokeUp(a, b)
+                : PlynlingBonds.ChangeLine(pair.After, a, pair.Visitor.Gender, b, pair.Host.Gender));
+        }
+        foreach (var (who, badges) in new[] { (pair.Visitor, pair.VisitorBadges), (pair.Host, pair.HostBadges) })
+            if (badges.Count > 0)
+                lines.Add("**" + PlynlingCardUi.SafeName(who.Name) + "** · " + PlynlingBadges.NewBadgeLines(badges, who.Gender));
+        foreach (var (who, find) in new[] { (pair.Visitor, pair.VisitorFind), (pair.Host, pair.HostFind) })
+            if (find is not null)
+                lines.Add(PlynlingText.FindLines(PlynlingText.VisitFind(PlynlingCardUi.SafeName(who.Name), who.OwnerId, find.Item), find, who.OwnerId));
+        var happiness = (int)Math.Round(Math.Abs(pair.Happiness) * 100);
+        var sign = pair.Happiness < 0 ? "−" : "+";
+        lines.Add($"-# {sign}{happiness} % de bonheur pour **{a}** et **{b}**");
+        return string.Join("\n", lines);
+    }
+
+    // What the visit broke or made decides first (a refusal or a break-up, a couple, enemies), then how it went
+    // and how close they are. A face tag opening a half wins for its Plynling: [face] is the half's own
+    // Plynling, [A:… B:…] names each.
     internal static (PlynlingMood Visitor, PlynlingMood Host) Faces(VisitOutcome o, bool good, FaceTag? visitorTag, FaceTag? hostTag)
     {
-        var face = good ? PlynlingVisitStory.Faces(PlynlingVisitStory.MoodFor(true, o.After)).Narration
-            : o.Before is PlynlingBond.Friends or PlynlingBond.BestFriends or PlynlingBond.Lovers ? PlynlingMood.Sad : PlynlingMood.Angry;
-        if (PlynlingVisitStory.OutcomeFace(o) is { } parting) face = parting;
+        static bool Close(PlynlingBond bond) => bond is PlynlingBond.Friends or PlynlingBond.BestFriends or PlynlingBond.Lovers;
+        var face =
+            o.Confession == Confession.Refused || (o.Before == PlynlingBond.Lovers && o.After != PlynlingBond.Lovers) ? PlynlingMood.Sad
+            : o.Confession == Confession.Accepted ? PlynlingMood.Happy
+            : o.After == PlynlingBond.Enemies ? PlynlingMood.Angry
+            : good ? Close(o.After) ? PlynlingMood.Happy : PlynlingMood.Content
+            : Close(o.Before) ? PlynlingMood.Sad : PlynlingMood.Angry;
         var (v, h) = (face, face);
         if (visitorTag is not null) { v = visitorTag.Both ?? visitorTag.A ?? v; h = visitorTag.B ?? h; }
         if (hostTag is not null) { h = hostTag.Both ?? hostTag.B ?? h; v = hostTag.A ?? v; }

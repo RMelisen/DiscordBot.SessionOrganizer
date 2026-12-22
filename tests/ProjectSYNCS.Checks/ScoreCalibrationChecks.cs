@@ -1,7 +1,7 @@
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 
-// 68 (part). The Plynling score's calibration (docs/agents/plynling.md, *Score*): a well-cared life, simulated
+// 68 (part). The Plynling score's calibration (docs/agents/plynling/score.md): a well-cared life, simulated
 // day by day through the real point values, the badge catalog, the stages, the RPG curve and the visit odds,
 // must reach each tombstone at about the age the old rule used (7, 28, 90, 180 days); a neglected life must get
 // there clearly later; and the rebuild, fed only what the database keeps of the same life, must land on the

@@ -55,24 +55,14 @@ internal sealed class PlynlingMascotService : IHostedService
         return Task.CompletedTask;
     }
 
-    private async Task EnsureAsync(IEnumerable<ulong> guildIds)
-    {
-        foreach (var guildId in guildIds)
+    private Task EnsureAsync(IEnumerable<ulong> guildIds) =>
+        Loop.EachAsync(_logger, guildIds, id => $"create {PlynlingMascot.Name} in guild {id}", async guildId =>
         {
-            // Per guild: one failing write must not leave the others without her.
-            try
-            {
-                await using var scope = _services.CreateAsyncScope();
-                var plynlings = scope.ServiceProvider.GetRequiredService<PlynlingService>();
-                if (await plynlings.EnsureMascotAsync(guildId, DateTimeOffset.UtcNow) is not null)
-                    _logger.LogInformation("Created {Name} in guild {GuildId}.", PlynlingMascot.Name, guildId);
-                // Her past care counted once (CareRebuilt): here, because her owner id is bound only on Ready.
-                await plynlings.RebuildMascotCareAsync(guildId, DateTimeOffset.UtcNow);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Could not create {Name} in guild {GuildId}.", PlynlingMascot.Name, guildId);
-            }
-        }
-    }
+            await using var scope = _services.CreateAsyncScope();
+            var plynlings = scope.ServiceProvider.GetRequiredService<PlynlingService>();
+            if (await plynlings.EnsureMascotAsync(guildId, DateTimeOffset.UtcNow) is not null)
+                _logger.LogInformation("Created {Name} in guild {GuildId}.", PlynlingMascot.Name, guildId);
+            // Her past care counted once (CareRebuilt): here, because her owner id is bound only on Ready.
+            await plynlings.RebuildMascotCareAsync(guildId, DateTimeOffset.UtcNow);
+        });
 }

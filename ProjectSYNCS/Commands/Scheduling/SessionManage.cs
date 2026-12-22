@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using Discord;
+using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 
 namespace ProjectSYNCS.Commands;
@@ -8,6 +10,23 @@ namespace ProjectSYNCS.Commands;
 // public card carries none of these buttons. Every verb is its own (root CLAUDE.md, custom-ids).
 public static class SessionManage
 {
+    /// <summary>Whether <paramref name="user"/> may change this session, or what to tell them: gone, cancelled, not theirs.</summary>
+    public static bool CanEdit([NotNullWhen(true)] SessionEvent? session, ulong guildId, IUser user, out string refusal) =>
+        Can(session, guildId, user, "modifier", "Cette session est annulée et ne peut plus être modifiée.", out refusal);
+
+    /// <summary>The same, for cancelling it.</summary>
+    public static bool CanCancel([NotNullWhen(true)] SessionEvent? session, ulong guildId, IUser user, out string refusal) =>
+        Can(session, guildId, user, "annuler", "Cette session est déjà annulée.", out refusal);
+
+    private static bool Can([NotNullWhen(true)] SessionEvent? session, ulong guildId, IUser user, string what, string cancelled, out string refusal)
+    {
+        refusal = session is null || session.GuildId != guildId ? "Session introuvable."
+            : session.IsCancelled ? cancelled
+            : !SessionPermissions.CanManage(user, session) ? $"Seul l'organisateur ou un administrateur peut {what} cette session."
+            : string.Empty;
+        return refusal.Length == 0;
+    }
+
     public static string Panel(SessionEvent session) =>
         $"**⚙️ Gérer « {Format.Sanitize(session.Title)} »** (#{session.Id})";
 

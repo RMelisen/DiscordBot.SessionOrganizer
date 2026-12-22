@@ -40,12 +40,12 @@ public static class QuizCrown
         int sinceMonday = ((int)date.DayOfWeek + 6) % 7;   // Monday = 0
         var thisMonday = date.AddDays(-sinceMonday);
         bool crownedYet = sinceMonday > 0 || paris.Hour >= CrownHour;
-        return Key(thisMonday.AddDays(crownedYet ? -7 : -14));
+        return AppTime.DayKey(thisMonday.AddDays(crownedYet ? -7 : -14));
     }
 
     /// <summary>The week's first and last DayKeys, Monday to Sunday.</summary>
     public static (int From, int To) WeekRange(int weekStart) =>
-        (weekStart, Key(AppTime.FromDayKey(weekStart).AddDays(6)));
+        (weekStart, AppTime.DayKey(AppTime.FromDayKey(weekStart).AddDays(6)));
 
     /// <summary>
     /// Everyone tied for first: most wins, then most cailloux (harder questions pay more), then the
@@ -68,16 +68,5 @@ public static class QuizCrown
     }
 
     /// <summary>« 1 bonne réponse » / « 5 bonnes réponses ».</summary>
-    public static string WinsText(int wins) => wins == 1 ? "1 bonne réponse" : $"{wins} bonnes réponses";
-
-    /// <summary>« &lt;@a&gt; », « &lt;@a&gt; et &lt;@b&gt; », « &lt;@a&gt;, &lt;@b&gt; et &lt;@c&gt; ».</summary>
-    public static string JoinMentions(IReadOnlyList<ulong> ids)
-    {
-        var mentions = ids.Select(id => $"<@{id}>").ToList();
-        return mentions.Count <= 1
-            ? string.Concat(mentions)
-            : string.Join(", ", mentions.Take(mentions.Count - 1)) + " et " + mentions[^1];
-    }
-
-    private static int Key(DateTime date) => date.Year * 10000 + date.Month * 100 + date.Day;
+    public static string WinsText(int wins) => FrenchText.Count(wins, "bonne réponse", "bonnes réponses");
 }

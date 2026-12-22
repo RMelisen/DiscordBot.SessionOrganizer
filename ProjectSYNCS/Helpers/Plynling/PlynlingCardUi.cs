@@ -14,10 +14,7 @@ public static class PlynlingCardUi
     // The abandon confirmation: the typed name must be the Plynling's, ignoring case, the
     // spaces around it and how many spaces sit between its words — but not a missing space.
     public static bool NamesMatch(string typed, string name) =>
-        string.Equals(Normalize(typed), Normalize(name), StringComparison.OrdinalIgnoreCase);
-
-    private static string Normalize(string s) =>
-        string.Join(' ', s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        string.Equals(FrenchText.OneLine(typed), FrenchText.OneLine(name), StringComparison.OrdinalIgnoreCase);
 
     public static string Percent(double value) => $"{(int)Math.Round(value * 100)} %";
 
@@ -40,15 +37,14 @@ public static class PlynlingCardUi
     public static string Heading(Plynling p, DateTimeOffset now, string? partnerName = null, string? epithet = null, Outfit? outfit = null)
     {
         var info = PlynlingCatalog.Info(p.Species);
-        var age = LevelCardUi.Duration((long)PlynlingLife.Age(p, now).TotalMinutes);
+        var age = FrenchText.Duration((long)PlynlingLife.Age(p, now).TotalMinutes);
         var worn = outfit ?? Outfit.Of(p);
         // The gender sign sits on the species line, not in the heading: a "## " line renders
         // ♂/♀ at heading size, far too big beside the name.
         var title = worn.Title is { } t ? $"*« {CosmeticCatalog.TitleFor(t, p.Gender)} »*\n" : "";
         // « Porte A », « Porte A et B », « Porte A, B et C ».
         var items = worn.Items.Select(i => $"{i.Item.Emoji} {i.Item.Name}").ToList();
-        var accessory = items.Count == 0 ? ""
-            : "\nPorte " + (items.Count == 1 ? items[0] : string.Join(", ", items.Take(items.Count - 1)) + " et " + items[^1]);
+        var accessory = items.Count == 0 ? "" : "\nPorte " + FrenchText.JoinAnd(items);
         // « Entouré de bulles », « Entouré d'éclairs »: de elides before a vowel.
         var auraName = worn.Aura?.Name.ToLower(AppCulture.Fr);
         accessory += worn.Aura is { } au && auraName is not null
@@ -66,7 +62,7 @@ public static class PlynlingCardUi
     public static string PassionsLine(Plynling p)
     {
         var passions = PlynlingPassions.Of(p);
-        return $"**{(passions.Count > 1 ? "Passions" : "Passion")}** : " + string.Join(" · ", passions.Select(x => x.Display()));
+        return $"**{(passions.Count > 1 ? "Passions" : "Passion")}** : " + string.Join(" · ", passions.Select(x => x.Render()));
     }
 
     // Ping-Qilin's card: when SYNCS last fed and petted her (PlynlingLife.Tend), on a line of the status text —
@@ -91,7 +87,7 @@ public static class PlynlingCardUi
             var lived = PlynlingLife.Age(p, now);
             var memorial = PlynlingCatalog.MemorialName(PlynlingCatalog.MemorialTier(p));
             var cause = p.DeathCause == DeathCause.Illness ? " de maladie" : "";
-            return $"🪦 {p.Gender.Agree("Mort", "Morte")}{cause} <t:{died.ToUnixTimeSeconds()}:R>, après {LevelCardUi.Duration((long)lived.TotalMinutes)} de vie. " +
+            return $"🪦 {p.Gender.Agree("Mort", "Morte")}{cause} <t:{died.ToUnixTimeSeconds()}:R>, après {FrenchText.Duration((long)lived.TotalMinutes)} de vie. " +
                    $"{p.Gender.Agree("Il", "Elle")} repose sous {memorial}.";
         }
 
@@ -180,7 +176,7 @@ public static class PlynlingCardUi
 
     public static string GraveLine(Plynling p, DateTimeOffset now)
     {
-        var lived = LevelCardUi.Duration((long)PlynlingLife.Age(p, now).TotalMinutes);
+        var lived = FrenchText.Duration((long)PlynlingLife.Age(p, now).TotalMinutes);
         return $"{GraveFirstLine(p, CosmeticSlots.Worn(p, CosmeticSlot.Grave))}\n" +
                $"*a vécu {lived}* · {p.Gender.Agree("mort", "morte")} <t:{p.DiedAt!.Value.ToUnixTimeSeconds()}:R>";
     }

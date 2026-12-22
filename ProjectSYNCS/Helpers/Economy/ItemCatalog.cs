@@ -141,7 +141,7 @@ public static class ItemCatalog
     // else a bare number (the name is already on the line).
     public static string CountLabel(ItemInfo item, long n) =>
         item.Kind == ItemKind.Produce && GardenCatalog.Product(item.Key) is { Unit.IsPiece: false } product
-            ? $"{LevelCardUi.Xp(n)} {(n == 1 ? product.Unit.One : product.Unit.Many)}"
+            ? FrenchText.Count(n, product.Unit.One, product.Unit.Many)
             : n.ToString();
 
     // A line in an item picker (sell, give, trade): « 🥕 carotte · 16 kg », otherwise « 🪨 Galet ×3 ».

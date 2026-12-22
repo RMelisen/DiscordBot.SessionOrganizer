@@ -27,7 +27,7 @@ public class RecapService
     public async Task<RecapStats> GetAsync(ulong guildId, ulong userId, StatsPeriod period)
     {
         var allTime = period == StatsPeriod.AllTime;
-        var since = AppTime.KeyDaysAgo(period == StatsPeriod.Week ? 6 : 29);
+        var since = period.FirstDay();
         var now = DateTimeOffset.UtcNow;
         var sinceInstant = now.AddDays(period == StatsPeriod.Week ? -7 : -30);
 

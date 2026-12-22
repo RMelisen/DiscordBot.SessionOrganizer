@@ -52,22 +52,10 @@ internal sealed class SeasonalAvatarService : BackgroundService
         _ => "syncs-winter",
     } + extension);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _client.Ready += OnReadyAsync;
-        try
-        {
-            while (!stoppingToken.IsCancellationRequested)
-            {
-                await Task.Delay(CheckInterval, stoppingToken);
-                if (_client.ConnectionState != ConnectionState.Connected) continue;
-                await CheckAsync();
-            }
-        }
-        finally
-        {
-            _client.Ready -= OnReadyAsync;
-        }
+        return Loop.EveryAsync(_client, _logger, CheckInterval, CheckAsync, stoppingToken);
     }
 
     private Task OnReadyAsync()

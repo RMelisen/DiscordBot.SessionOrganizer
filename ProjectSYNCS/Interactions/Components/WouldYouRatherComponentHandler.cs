@@ -1,5 +1,6 @@
 using Discord.Interactions;
 using Discord.WebSocket;
+using ProjectSYNCS.Commands;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Interactions.Components;
@@ -7,7 +8,7 @@ namespace ProjectSYNCS.Interactions.Components;
 // /wouldyourather's 🅰️ / 🅱️. The vote is answered privately (the split stays hidden until the
 // end); the card's public count is then redrawn by the service, which never lets that redraw land
 // after the reveal.
-public class WouldYouRatherComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class WouldYouRatherComponentHandler : SyncsModuleBase
 {
     private readonly WouldYouRatherService _rounds;
 

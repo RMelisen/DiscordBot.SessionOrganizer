@@ -8,18 +8,18 @@ using ProjectSYNCS.Helpers;
 namespace ProjectSYNCS.Services;
 
 /// <summary>
-/// Runs the /arcade games past the click that started them: the timers (a duel nobody answers, a
-/// heist's departure), the reveal and the settlement. Singleton: it holds no state of its own —
-/// that's <see cref="ArcadeTables"/> — and opens a scope around each settlement, like every
-/// singleton here. Timers are fire-and-forget tasks that catch everything: a restart simply drops
-/// them along with the games.
+/// Runs the /arcade games past the click that started them: duels and heists, and what every game needs — its
+/// timers, its card redrawn, its messages, its settlement (PartyRunner has the other games). Singleton: it holds
+/// no state of its own, that's <see cref="ArcadeTables"/>, and opens a scope around each settlement, like every
+/// singleton here. Each ending is claimed with <see cref="ArcadeTables.End"/> first, so a timer and a click
+/// racing to end the same game can't both settle it.
 /// </summary>
 public sealed class ArcadeRunner
 {
     // Between two beats of a heist's narration: long enough to read, and well clear of the
     // message-edit rate limit.
     private static readonly TimeSpan BeatPause = TimeSpan.FromSeconds(4);
-    private static readonly TimeSpan DuelWatch = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan WatchEvery = TimeSpan.FromSeconds(30);
 
     private readonly ArcadeTables _tables;
     private readonly IServiceProvider _services;
@@ -31,126 +31,66 @@ public sealed class ArcadeRunner
     public ArcadeRunner(ArcadeTables tables, IServiceProvider services, DiscordSocketClient client,
         ResponsePicker picker, ILogger<ArcadeRunner> logger, BadgeAwarder badges)
     {
-        _badges = badges;
         _tables = tables;
         _services = services;
         _client = client;
         _picker = picker;
         _logger = logger;
+        _badges = badges;
     }
 
     // ---- Duels ------------------------------------------------------------------------------------
 
-    /// <summary>
-    /// Watches a duel until it ends: unanswered after <see cref="Duel.AcceptWindow"/>, it expires;
-    /// accepted but a move still missing after <see cref="Duel.PickWindow"/>, it's called off.
-    /// Nobody pays either way.
-    /// </summary>
-    public void WatchDuel(int id) => _ = Task.Run(async () =>
+    /// <summary>Unanswered, or accepted and a move still missing: called off, and nobody pays.</summary>
+    public void WatchDuel(DuelGame duel) => Watch(duel, d =>
+        CloseDuelAsync(d, _picker.Pick(d.Accepted ? BotResponses.DuelAbandonedLines : BotResponses.DuelExpiredLines)));
+
+    /// <summary>Both have played: settles the duel and shows both moves. The caller has claimed the end.</summary>
+    public async Task FinishDuelAsync(DuelGame duel)
     {
-        try
-        {
-            while (true)
-            {
-                await Task.Delay(DuelWatch);
-                var (gone, expired, accepted) = _tables.WithDuel(id, d =>
-                {
-                    if (d is null) return (true, false, false);
-                    var window = d.Accepted ? Duel.PickWindow : Duel.AcceptWindow;
-                    return (false, DateTimeOffset.UtcNow - d.PhaseStartedAt > window, d.Accepted);
-                });
-                if (gone) return;
-                if (!expired) continue;
+        var (challengerMove, opponentMove) = (duel.Picks[duel.ChallengerId], duel.Picks[duel.OpponentId]);
+        var winner = Duel.Compare(challengerMove, opponentMove) > 0 ? duel.ChallengerId : duel.OpponentId;
+        var broke = await SettleBetweenAsync(duel, winner);
 
-                var duel = _tables.GetDuel(id);
-                if (duel is null || !_tables.EndDuel(id)) return;
-                var line = _picker.Pick(accepted ? BotResponses.DuelAbandonedLines : BotResponses.DuelExpiredLines);
-                await RepostDuelAsync(duel, ArcadeCards.DuelClosedEmbed(duel, line), null);
-                return;
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Duel {DuelId} watcher failed.", id);
-        }
-    });
-
-    /// <summary>
-    /// Settles a finished duel and redraws its card. The caller has already taken it off the table
-    /// (<see cref="ArcadeTables.EndDuel"/>), so this runs once.
-    /// </summary>
-    public async Task FinishDuelAsync(DuelGame duel, DuelMove challengerMove, DuelMove opponentMove)
-    {
-        var verdict = duel.AgainstHer ? -1 : Duel.Compare(challengerMove, opponentMove);
-        var winner = verdict > 0 ? duel.ChallengerId : duel.OpponentId;
-        var loser = verdict > 0 ? duel.OpponentId : duel.ChallengerId;
-
-        await using var scope = _services.CreateAsyncScope();
-        var arcade = scope.ServiceProvider.GetRequiredService<ArcadeService>();
-
-        string line, outcome;
-        if (duel.AgainstHer)
-        {
-            var settled = await arcade.SettleAsync(duel.GuildId, new[] { duel.ChallengerId }, duel.Stake,
-                payers => payers.ToDictionary(p => p, _ => -duel.Stake));
-            line = string.Format(_picker.Pick(BotResponses.DuelHerWinLines), $"<@{duel.ChallengerId}>");
-            outcome = settled.Payers.Count == 1
-                ? $"-# <@{duel.ChallengerId}> perd **{PebbleEconomy.Cailloux(duel.Stake)}**."
-                : $"-# <@{duel.ChallengerId}> n'avait plus de quoi payer. Je te fais grâce, pour cette fois.";
-        }
-        else
-        {
-            var gain = Duel.WinnerGain(duel.Stake);
-            var settled = await arcade.SettleAsync(duel.GuildId, new[] { winner, loser }, duel.Stake,
-                payers => payers.Count < 2
-                    ? new Dictionary<ulong, long>()
-                    : new Dictionary<ulong, long> { [winner] = gain, [loser] = -duel.Stake });
-            if (settled.Payers.Count < 2)
-            {
-                line = _picker.Pick(BotResponses.DuelBrokeLines);
-                outcome = $"-# {string.Join(" et ", settled.Dropped.Select(id => $"<@{id}>"))} n'a plus la mise. Duel annulé, personne ne paie.";
-            }
-            else
-            {
-                _badges.Increment(duel.GuildId, winner, MemberBadges.Keys.Arcade);   // settled: a real duel with a winner
-                line = string.Format(_picker.Pick(BotResponses.DuelWinLines), $"<@{winner}>", $"<@{loser}>");
-                outcome = $"-# <@{winner}> gagne **{PebbleEconomy.Cailloux(gain)}** · <@{loser}> perd " +
-                          $"**{PebbleEconomy.Cailloux(duel.Stake)}** · l'arbitre garde {PebbleEconomy.Cailloux(Duel.Commission(duel.Stake))}.";
-            }
-        }
-
-        await RepostDuelAsync(duel, ArcadeCards.DuelResultEmbed(duel, challengerMove, opponentMove, line, outcome), null);
+        var line = duel.AgainstHer ? _picker.Format(BotResponses.DuelHerWinLines, $"<@{duel.ChallengerId}>")
+            : broke.Count > 0 ? _picker.Pick(BotResponses.DuelBrokeLines)
+            : _picker.Format(BotResponses.DuelWinLines, $"<@{winner}>", $"<@{duel.Other(winner)}>");
+        await RepostAsync(duel, ArcadeCards.DuelResult(duel, line, ArcadeCards.StakesLine(duel, winner, broke)));
     }
 
     /// <summary>
-    /// Every step of a duel (accepted, a move played, a tie, the end) moves its card to the bottom of
-    /// the channel: a new message, then the old one deleted, so the duel never ends up buried under
-    /// the conversation. A new message also notifies, which an edit never does: <paramref name="ping"/>
-    /// is who gets pinged (users only; nobody by default). Swallows and logs — a lost repost leaves
-    /// the old card, which still works.
+    /// The duel moved on (accepted, a move played, a tie): its card again, as it stands now, pinging
+    /// <paramref name="ping"/> with <paramref name="text"/> when there's news for them.
     /// </summary>
-    public async Task RepostDuelAsync(DuelGame duel, Embed embed, MessageComponent? components,
-        string? content = null, IReadOnlyCollection<ulong>? ping = null)
+    public async Task ShowDuelAsync(DuelGame duel, string? text = null, ulong? ping = null)
+    {
+        if (Draw(duel, ArcadeCards.DuelCard) is { } card) await RepostAsync(duel, card, text, ping);
+    }
+
+    /// <summary>The duel is over without a winner: <paramref name="line"/> says why. The caller has claimed the end.</summary>
+    public Task CloseDuelAsync(DuelGame duel, string line) => RepostAsync(duel, ArcadeCards.DuelClosed(duel, line));
+
+    // Every step of a duel moves its card to the bottom of the channel: a new message, then the old one deleted,
+    // so it never ends up buried under the conversation. A new message also notifies, which an edit never does.
+    // Swallows and logs: a lost repost leaves the old card, which still works.
+    private async Task RepostAsync(DuelGame duel, (Embed Embed, MessageComponent Buttons) card, string? text = null, ulong? ping = null)
     {
         await duel.CardGate.WaitAsync();
         try
         {
-            if (_client.GetGuild(duel.GuildId)?.GetTextChannel(duel.ChannelId) is not { } channel) return;
+            if (ChannelOf(duel) is not { } channel) return;
             var old = duel.MessageId;
-            var message = await channel.SendMessageAsync(content, embed: embed,
-                components: components ?? new ComponentBuilder().Build(),
-                allowedMentions: ping is null ? AllowedMentions.None : new AllowedMentions { UserIds = ping.ToList() });
+            var message = await channel.SendMessageAsync(text, embed: card.Embed, components: card.Buttons,
+                allowedMentions: ping is { } who ? new AllowedMentions { UserIds = new List<ulong> { who } } : AllowedMentions.None);
             duel.MessageId = message.Id;
-            if (old != 0)
+            if (old == 0) return;
+            try
             {
-                try
-                {
-                    await channel.DeleteMessageAsync(old);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogInformation(ex, "Old duel card {MessageId} not deleted.", old);
-                }
+                await channel.DeleteMessageAsync(old);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogInformation(ex, "Old duel card {MessageId} not deleted.", old);
             }
         }
         catch (Exception ex)
@@ -165,156 +105,177 @@ public sealed class ArcadeRunner
 
     // ---- Heists -----------------------------------------------------------------------------------
 
-    // The departure timer. The organizer's button may launch it first; TryLaunchHeist decides.
-    public void ScheduleHeist(HeistGame heist) => _ = Task.Run(async () =>
-    {
-        try
-        {
-            var wait = heist.EndsAt - DateTimeOffset.UtcNow;
-            if (wait > TimeSpan.Zero) await Task.Delay(wait);
-            await LaunchHeistAsync(heist.Id);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Heist {HeistId} timer failed.", heist.Id);
-        }
-    });
+    /// <summary>The crew leaves when the lobby closes, unless its organizer launches it first.</summary>
+    public void ScheduleHeist(HeistGame heist) => Run($"run heist {heist.Id}", () => LaunchHeistAsync(heist), heist.LobbyEndsAt);
 
-    // The organizer's « Lancer le casse »: off the click, which has already been answered.
-    public void LaunchHeistNow(int id) => _ = Task.Run(async () =>
-    {
-        try
-        {
-            await LaunchHeistAsync(id);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Heist {HeistId} launch failed.", id);
-        }
-    });
+    /// <summary>The organizer's « Lancer le casse »: off the click, which has already been answered.</summary>
+    public void LaunchHeistNow(HeistGame heist) => Run($"run heist {heist.Id}", () => LaunchHeistAsync(heist));
 
-    /// <summary>
-    /// Runs the heist once (the timer and the button race; the loser does nothing): three beats on
-    /// the card, then the roll, the settlement, the result, and a reply pinging the crew — they've
-    /// waited up to 25 minutes and may have wandered off.
-    /// </summary>
-    public async Task LaunchHeistAsync(int id)
+    // Three beats on the card, then the roll, the settlement, the result, and a reply pinging the crew: they've
+    // waited up to 25 minutes and may have wandered off.
+    private async Task LaunchHeistAsync(HeistGame heist)
     {
-        var heist = _tables.WithHeist(id, h => h);
-        var crew = _tables.TryLaunchHeist(id);
-        if (heist is null || crew is null) return;
+        // The timer and the button race: one of them launches it.
+        var crew = _tables.With<HeistGame, List<ulong>?>(heist.Id, h =>
+        {
+            if (h is null || h.Launched) return null;
+            h.Launched = true;
+            return h.Crew.ToList();
+        });
+        if (crew is null) return;
 
         try
         {
             foreach (var beat in new[] { BotResponses.HeistBeatOneLines, BotResponses.HeistBeatTwoLines, BotResponses.HeistBeatThreeLines })
             {
-                await EditAsync(heist.GuildId, heist.ChannelId, heist.MessageId,
-                    ArcadeCards.HeistStoryEmbed(_picker.Pick(beat), crew), new ComponentBuilder().Build());
+                await EditAsync(heist, ArcadeCards.HeistStory(_picker.Pick(beat), crew));
                 await Task.Delay(BeatPause);
             }
 
-            bool success = false;
-            ulong? blamed = null;
-            ArcadeSettlement settled;
-            await using (var scope = _services.CreateAsyncScope())
+            var success = false;
+            ulong blamed = 0;
+            var settled = await SettleAsync(heist, crew, Heist.Stake, payers =>
             {
-                var arcade = scope.ServiceProvider.GetRequiredService<ArcadeService>();
-                settled = await arcade.SettleAsync(heist.GuildId, crew, Heist.Stake, payers =>
-                {
-                    if (payers.Count == 0) return new Dictionary<ulong, long>();
-                    success = Random.Shared.NextDouble() < Heist.SuccessChance(payers.Count);
-                    var net = success ? Heist.Payout(payers.Count) - Heist.Stake : -Heist.Stake;
-                    if (!success) blamed = payers[Random.Shared.Next(payers.Count)];
-                    return payers.ToDictionary(p => p, _ => (long)net);
-                });
-            }
+                if (payers.Count == 0) return new Dictionary<ulong, long>();
+                success = Random.Shared.NextDouble() < Heist.SuccessChance(payers.Count);
+                var net = success ? Heist.Payout(payers.Count) - Heist.Stake : -Heist.Stake;
+                if (!success) blamed = payers[Random.Shared.Next(payers.Count)];
+                return payers.ToDictionary(p => p, _ => net);
+            });
 
             // Settled (saved) above: a successful heist is a win for each crew member who paid in.
             if (success)
                 foreach (var member in settled.Payers) _badges.Increment(heist.GuildId, member, MemberBadges.Keys.Arcade);
 
+            var loot = PebbleEconomy.Cailloux(Heist.Payout(settled.Payers.Count));
             var story = new System.Text.StringBuilder();
             if (settled.Payers.Count == 0)
                 story.Append(_picker.Pick(BotResponses.HeistBrokeLines));
             else if (success)
-                story.Append(string.Format(_picker.Pick(BotResponses.HeistSuccessLines),
-                    PebbleEconomy.Cailloux(Heist.Payout(settled.Payers.Count))));
+                story.Append(_picker.Format(BotResponses.HeistSuccessLines, loot));
             else
-                story.Append(string.Format(_picker.Pick(BotResponses.HeistFailLines), $"<@{blamed}>"));
+                story.Append(_picker.Format(BotResponses.HeistFailLines, $"<@{blamed}>"));
 
             if (settled.Dropped.Count > 0)
                 story.Append($"\n\n-# Restés à la maison faute de quoi payer leur cagoule : " +
-                             $"{string.Join(", ", settled.Dropped.Select(d => $"<@{d}>"))}.");
+                             $"{FrenchText.Mentions(settled.Dropped, ", ")}.");
             if (settled.Payers.Count > 0)
                 story.Append(success
-                    ? $"\n-# Chacun repart avec **{PebbleEconomy.Cailloux(Heist.Payout(settled.Payers.Count))}** (mise comprise)."
+                    ? $"\n-# Chacun repart avec **{loot}** (mise comprise)."
                     : $"\n-# Chacun perd sa mise de **{PebbleEconomy.Cailloux(Heist.Stake)}**.");
             story.Append($"\n-# Quokka renforce sa sécurité : prochain casse <t:{(DateTimeOffset.UtcNow + Heist.Cooldown).ToUnixTimeSeconds()}:R>.");
 
-            await EditAsync(heist.GuildId, heist.ChannelId, heist.MessageId,
-                ArcadeCards.HeistStoryEmbed(story.ToString(), settled.Payers, settled.Payers.Count == 0 ? null : success),
-                new ComponentBuilder().Build());
-            await PingCrewAsync(heist, settled.Payers, success);
+            await EditAsync(heist, ArcadeCards.HeistStory(story.ToString(), settled.Payers, settled.Payers.Count == 0 ? null : success));
+            if (settled.Payers.Count > 0)
+                await PostAsync(heist, $"{FrenchText.Mentions(settled.Payers)} " +
+                    (success ? "Le casse a réussi, venez voir." : "Le casse est terminé. Venez voir les dégâts."), settled.Payers);
         }
         finally
         {
-            _tables.EndHeist(id);
+            _tables.EndHeist(heist);
         }
     }
 
-    private async Task PingCrewAsync(HeistGame heist, IReadOnlyList<ulong> crew, bool success)
-    {
-        if (crew.Count == 0) return;
-        try
-        {
-            if (_client.GetGuild(heist.GuildId)?.GetTextChannel(heist.ChannelId) is not { } channel) return;
-            var mentions = string.Join(" ", crew.Select(id => $"<@{id}>"));
-            await channel.SendMessageAsync(
-                $"{mentions} {(success ? "Le casse a réussi, venez voir." : "Le casse est terminé. Venez voir les dégâts.")}",
-                allowedMentions: new AllowedMentions { UserIds = crew.ToList() },
-                messageReference: heist.MessageId == 0 ? null : new MessageReference(heist.MessageId));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to ping heist {HeistId}'s crew.", heist.Id);
-        }
-    }
+    // ---- Every game: timers -------------------------------------------------------------------------
 
-    // ---- Shared -----------------------------------------------------------------------------------
+    /// <summary>A game's timer or long narration, off the click that started it, at <paramref name="at"/> when that's still ahead.</summary>
+    public void Run(string what, Func<Task> work, DateTimeOffset? at = null) => Background.Run(_logger, what, work, at - DateTimeOffset.UtcNow);
 
     /// <summary>
-    /// Fire-and-forget for a game's timers and long narrations: off the click that started them,
-    /// and catching everything, so a failure is logged and never escapes onto the gateway.
+    /// Looks at a waiting game every half minute until it's over. When nobody has played for too long, it's taken
+    /// off the table and <paramref name="close"/> does the rest.
     /// </summary>
-    public void Run(string what, Func<Task> work) => _ = Task.Run(async () =>
+    public void Watch<T>(T game, Func<T, Task> close) where T : WaitingGame => Run($"watch {typeof(T).Name} {game.Id}", async () =>
     {
-        try
+        bool running;
+        do
         {
-            await work();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Arcade task failed: {What}.", what);
-        }
+            await Task.Delay(WatchEvery);
+            (running, var overdue) = _tables.EndIfOverdue<T>(game.Id, DateTimeOffset.UtcNow);
+            if (overdue is not null) await close(overdue);
+        } while (running);
     });
 
-    /// <summary><see cref="ArcadeService.SettleAsync(ulong, IReadOnlyList{ValueTuple{ulong, long}}, Func{IReadOnlyList{ulong}, IReadOnlyDictionary{ulong, long}})"/> in its own scope.</summary>
-    public async Task<ArcadeSettlement> SettleAsync(ulong guildId, IReadOnlyList<(ulong Player, long Stake)> stakes,
+    // ---- Every game: cailloux ------------------------------------------------------------------------
+
+    /// <summary><see cref="ArcadeService.SettleAsync"/> in its own scope, with a stake per player.</summary>
+    public async Task<ArcadeSettlement> SettleAsync(ArcadeGame game, IReadOnlyList<(ulong Player, long Stake)> stakes,
         Func<IReadOnlyList<ulong>, IReadOnlyDictionary<ulong, long>> decide)
     {
         await using var scope = _services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<ArcadeService>().SettleAsync(guildId, stakes, decide);
+        return await scope.ServiceProvider.GetRequiredService<ArcadeService>().SettleAsync(game.GuildId, stakes, decide);
+    }
+
+    /// <summary>The same, everybody having staked as much.</summary>
+    public Task<ArcadeSettlement> SettleAsync(ArcadeGame game, IEnumerable<ulong> players, long stake,
+        Func<IReadOnlyList<ulong>, IReadOnlyDictionary<ulong, long>> decide) =>
+        SettleAsync(game, players.Select(p => (p, stake)).ToList(), decide);
+
+    /// <summary>
+    /// A game between two: the loser's stake goes to the winner, less the referee's share. Against her only the
+    /// human's wallet moves: she pays from nowhere, and keeps nothing. Gives back who could no longer cover the
+    /// stake: nobody pays then. The winning human, once settled, counts for the badge; her own wins earn nothing.
+    /// </summary>
+    public async Task<IReadOnlyList<ulong>> SettleBetweenAsync(TwoPlayerGame game, ulong winner)
+    {
+        IReadOnlyList<ulong> broke = [];
+        if (game.Stake > 0)
+        {
+            ulong[] humans = game.AgainstHer ? [game.ChallengerId] : [winner, game.Other(winner)];
+            broke = (await SettleAsync(game, humans, game.Stake, payers => payers.Count < humans.Length
+                ? new Dictionary<ulong, long>()
+                : payers.ToDictionary(p => p, p => p == winner ? Duel.WinnerGain(game.Stake) : -game.Stake))).Dropped;
+        }
+        if (broke.Count == 0 && !(game.AgainstHer && winner == game.OpponentId))
+            _badges.Increment(game.GuildId, winner, MemberBadges.Keys.Arcade);
+        return broke;
+    }
+
+    /// <summary>A prize for something that cost nothing to try: a quote guessed, Quokka hit.</summary>
+    public Task RewardAsync(ArcadeGame game, ulong player, long amount) =>
+        SettleAsync(game, new[] { player }, 0, payers => payers.ToDictionary(p => p, _ => amount));
+
+    // Her own id: she can own a racer (Ping-Qilin) but never collects a bonus.
+    public ulong BotId => _client.CurrentUser?.Id ?? 0;
+
+    // ---- Every game: its card -----------------------------------------------------------------------
+
+    private SocketTextChannel? ChannelOf(ArcadeGame game) => _client.GetGuild(game.GuildId)?.GetTextChannel(game.ChannelId);
+
+    // Built under the lock, so what it shows is consistent; null once the game is over.
+    private (Embed Embed, MessageComponent Buttons)? Draw<T>(T game, Func<T, (Embed, MessageComponent)> draw) where T : ArcadeGame =>
+        _tables.With<T, (Embed, MessageComponent)?>(game.Id, g => g is null ? null : draw(g));
+
+    /// <summary>A running game's card, redrawn as it stands now.</summary>
+    public async Task RedrawAsync<T>(T game, Func<T, (Embed, MessageComponent)> draw) where T : ArcadeGame
+    {
+        if (Draw(game, draw) is { } card) await EditAsync(game, card);
+    }
+
+    /// <summary>Puts this card in place of the game's. Discord never breaks a game: a failed edit skips the frame and is logged.</summary>
+    public async Task EditAsync(ArcadeGame game, (Embed Embed, MessageComponent Buttons) card)
+    {
+        if (game.MessageId == 0) return;
+        try
+        {
+            if (ChannelOf(game) is { } channel)
+                await channel.ModifyMessageAsync(game.MessageId, m => m.Rewrite(embed: card.Embed, buttons: card.Buttons));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to edit arcade card {MessageId}.", game.MessageId);
+        }
     }
 
     /// <summary>
-    /// A new message in the game's channel (an edit never notifies), pinging exactly
-    /// <paramref name="ping"/> — users only. Swallows and logs.
+    /// A new message in the game's channel (an edit never notifies), pinging exactly <paramref name="ping"/> —
+    /// users only. Swallows and logs.
     /// </summary>
     public async Task PostAsync(ArcadeGame game, string text, IReadOnlyCollection<ulong> ping)
     {
         try
         {
-            if (_client.GetGuild(game.GuildId)?.GetTextChannel(game.ChannelId) is not { } channel) return;
+            if (ChannelOf(game) is not { } channel) return;
             await channel.SendMessageAsync(text,
                 allowedMentions: new AllowedMentions { UserIds = ping.ToList() },
                 messageReference: game.MessageId == 0 ? null : new MessageReference(game.MessageId));
@@ -322,35 +283,6 @@ public sealed class ArcadeRunner
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Failed to post for arcade game {GameId}.", game.Id);
-        }
-    }
-
-    /// <summary>Redraws a game's card; same contract as the duel and heist overload.</summary>
-    public Task EditAsync(ArcadeGame game, Embed embed, MessageComponent? components) =>
-        EditAsync(game.GuildId, game.ChannelId, game.MessageId, embed, components);
-
-    public ResponsePicker Picker => _picker;
-
-    // Her own id: she can own a racer (Ping-Qilin) but never collects a bonus.
-    public ulong BotId => _client.CurrentUser?.Id ?? 0;
-
-    // Discord side effects never break a game: a failed edit skips the frame and is logged.
-    public async Task EditAsync(ulong guildId, ulong channelId, ulong messageId, Embed embed, MessageComponent? components)
-    {
-        if (messageId == 0) return;
-        try
-        {
-            if (_client.GetGuild(guildId)?.GetTextChannel(channelId) is not { } channel) return;
-            if (await channel.GetMessageAsync(messageId) is not IUserMessage message) return;
-            await message.ModifyAsync(p =>
-            {
-                p.Embed = embed;
-                p.Components = components ?? new ComponentBuilder().Build();
-            });
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to edit arcade card {MessageId}.", messageId);
         }
     }
 }

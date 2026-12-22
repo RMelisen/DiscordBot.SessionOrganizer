@@ -19,34 +19,10 @@ public static class JarLotteryChecks
         if (!ok) _fail("jar/lottery: " + what);
     }
 
-    // A fresh database per scenario; the connection keeps the in-memory database alive.
-    private sealed class Db : IDisposable
+    private sealed class Db : TestDb
     {
-        public readonly Microsoft.Data.Sqlite.SqliteConnection Conn = new("DataSource=:memory:");
-        private readonly DbContextOptions<AppDbContext> _opts;
-
-        public Db()
-        {
-            Conn.Open();
-            _opts = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(Conn).Options;
-            using var c = New();
-            c.Database.EnsureCreated();
-        }
-
-        public AppDbContext New() => new(_opts);
-
-        public void Wallet(ulong user, long balance, ulong guild = G)
-        {
-            using var c = New();
-            c.PebbleWallets.Add(new PebbleWallet { GuildId = guild, UserId = user, Balance = balance });
-            c.SaveChanges();
-        }
-
-        public long Balance(ulong user, ulong guild = G)
-        {
-            using var c = New();
-            return c.PebbleWallets.Where(w => w.GuildId == guild && w.UserId == user).Select(w => w.Balance).FirstOrDefault();
-        }
+        public void Wallet(ulong user, long balance) => Wallet(G, user, balance);
+        public long Balance(ulong user) => Balance(G, user);
 
         public long Metric(string metric)
         {
@@ -65,8 +41,6 @@ public static class JarLotteryChecks
             using var c = New();
             return c.CaillouxJars.AsNoTracking().Single(j => j.GuildId == G);
         }
-
-        public void Dispose() => Conn.Dispose();
     }
 
     public static async Task Run(Action<string> fail)
@@ -568,8 +542,6 @@ public static class JarLotteryChecks
         Expect(Jar.Extend(0, 0, 20261119) == (20261119, 20261119), "Extend from nothing");
         Expect(Jar.Extend(20261119, 20261119, 20261119) == (20261119, 20261120), "Extend a pending day");
         Expect(Jar.Extend(20261110, 20261112, 20261119) == (20261119, 20261119), "Extend a spent range");
-        Expect(Jar.NextDay(20261130) == 20261201 && Jar.NextDay(20261231) == 20270101,
-            $"NextDay: {Jar.NextDay(20261130)} {Jar.NextDay(20261231)}");
         Expect(Jar.Covers(20261119, 20261120, 20261120) && !Jar.Covers(20261119, 20261120, 20261121)
                && !Jar.Covers(0, 0, 0), "Covers");
     }
@@ -612,7 +584,7 @@ public static class JarLotteryChecks
         {
             var gifts = c.JarGifts.Where(g => g.GuildId == G).ToDictionary(g => g.UserId, g => g.Total);
             Expect(gifts.GetValueOrDefault(A) == 1000 && gifts.GetValueOrDefault(B) == 600, "JarGift totals");
-            var s = await new JarService(c).StatusAsync(G, A, Now);
+            var s = await new JarService(c).StatusAsync(G, A);
             Expect(s.Top.Count == 2 && s.Top[0] == (A, 1000) && s.Top[1] == (B, 600), "status top");
             Expect(s.Mine == 1000 && s.Goal == 2000 && s.Next == JarReward.Feast && s.Filled == 100,
                 $"status: mine {s.Mine} goal {s.Goal} next {s.Next} filled {s.Filled}");
@@ -662,7 +634,7 @@ public static class JarLotteryChecks
             $"double daily: {doubled.Amount} vs {plain.Amount}, doubled {doubled.Doubled}");
         Expect(!plain.Doubled, "daily without a jar is doubled");
         Expect(!nextDay.Doubled && nextDay.Amount == plain.Amount, $"daily the next day: doubled {nextDay.Doubled}, {nextDay.Amount}");
-        var (text, _) = EconomyModule.DailyReply(doubled, A, false, new ResponsePicker());
+        var (text, _) = EarningService.DailyReply(doubled, A, false, new ResponsePicker());
         Expect(text.Contains("bocal"), "the doubled /daily reply doesn't name the jar");
     }
 

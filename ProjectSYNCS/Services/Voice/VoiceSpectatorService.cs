@@ -93,7 +93,7 @@ internal sealed class VoiceSpectatorService
         // Each pool gets its own order: the salt moves with the room.
         var line = string.Format(
             DailyRotation.Pick(pool, AppTime.DayNumber(DateTimeOffset.UtcNow), SpectatorSalt + (seated ? SeatedSalt : (ulong)room)),
-            LevelCardUi.Duration((long)together.TotalMinutes));
+            FrenchText.Duration((long)together.TotalMinutes));
         // A voice channel carries its own text chat: the line lands where the session was.
         if (_silence.IsSilent(channel.Guild.Id)) return;
         var sent = await BotChat.PostWithTypingAsync(channel, line, _logger, "voice spectator line", AllowedMentions.None);

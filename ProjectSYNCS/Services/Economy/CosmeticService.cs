@@ -40,14 +40,7 @@ public class CosmeticService
         if (await InventoryService.CountAsync(_db_context, guildId, userId, key) > 0) return new(CosmeticOutcome.AlreadyOwned, wallet.Balance);
         if (wallet.Balance < cosmetic.Price) return new(CosmeticOutcome.TooPoor, wallet.Balance);
 
-        wallet.Balance -= cosmetic.Price;
-        await InventoryService.AddAsync(_db_context, guildId, userId, key, 1, now);
-        await EconomyLog.AddAsync(_db_context, guildId, EconomyLog.SpendCosmetic, cosmetic.Price, now);
-        await EconomyLog.AddAsync(_db_context, guildId, EconomyLog.CosBought, 1, now);
-        await PlynlingScore.AddToLivingAsync(_db_context, guildId, userId, PlynlingScore.Cosmetic, now);
-        var (worn, change) = wear ? await PutOnAsync(guildId, userId, cosmetic) : (Worn: false, Change: (AccessoryChange?)null);
-        await _db_context.SaveChangesAsync();
-        return new(CosmeticOutcome.Done, wallet.Balance, worn, change);
+        return await ObtainAsync(wallet, cosmetic, EconomyLog.SpendCosmetic, EconomyLog.CosBought, now, wear);
     }
 
     /// <summary>
@@ -75,10 +68,18 @@ public class CosmeticService
                 await InventoryService.TakeAsync(_db_context, guildId, userId, itemKey, n);
                 held[itemKey] -= n;   // a later ingredient sees what this one took
             }
+        return await ObtainAsync(wallet, cosmetic, EconomyLog.SpendCraft, EconomyLog.CosCrafted, now, wear);
+    }
+
+    // What buying and crafting end on, in one save: paid, owned, counted, scored, and worn with `wear`.
+    private async Task<CosmeticResult> ObtainAsync(PebbleWallet wallet, CosmeticInfo cosmetic, string spent, string obtained,
+        DateTimeOffset now, bool wear)
+    {
+        var (guildId, userId) = (wallet.GuildId, wallet.UserId);
         wallet.Balance -= cosmetic.Price;
-        await InventoryService.AddAsync(_db_context, guildId, userId, key, 1, now);
-        await EconomyLog.AddAsync(_db_context, guildId, EconomyLog.SpendCraft, cosmetic.Price, now);
-        await EconomyLog.AddAsync(_db_context, guildId, EconomyLog.CosCrafted, 1, now);
+        await InventoryService.AddAsync(_db_context, guildId, userId, cosmetic.Key, 1, now);
+        await EconomyLog.AddAsync(_db_context, guildId, spent, cosmetic.Price, now);
+        await EconomyLog.AddAsync(_db_context, guildId, obtained, 1, now);
         await PlynlingScore.AddToLivingAsync(_db_context, guildId, userId, PlynlingScore.Cosmetic, now);
         var (worn, change) = wear ? await PutOnAsync(guildId, userId, cosmetic) : (Worn: false, Change: (AccessoryChange?)null);
         await _db_context.SaveChangesAsync();
@@ -109,7 +110,7 @@ public class CosmeticService
     /// which picker chose, and the third value says what happened to the slots (null for any other slot).
     /// </summary>
     public async Task<(CosmeticOutcome Outcome, Plynling? Plynling, AccessoryChange? Change)> WearAsync(
-        ulong guildId, ulong userId, CosmeticSlot slot, string? key, DateTimeOffset now, int picker = 0)
+        ulong guildId, ulong userId, CosmeticSlot slot, string? key, int picker = 0)
     {
         var plynling = await _db_context.Plynlings.FirstOrDefaultAsync(p => p.GuildId == guildId && p.OwnerId == userId && p.DiedAt == null);
         if (plynling is null) return (CosmeticOutcome.NoPlynling, null, null);
@@ -137,10 +138,10 @@ public class CosmeticService
     /// the style the Plynling remembers for it. Any other slot is a plain <see cref="WearAsync"/>.
     /// </summary>
     public async Task<(CosmeticOutcome Outcome, Plynling? Plynling, AccessoryChange? Change)> WearFittedAsync(
-        ulong guildId, ulong userId, string key, DateTimeOffset now)
+        ulong guildId, ulong userId, string key)
     {
         if (CosmeticCatalog.ByKey(key) is not { } cosmetic) return (CosmeticOutcome.UnknownItem, null, null);
-        if (cosmetic.Slot != CosmeticSlot.Accessory) return await WearAsync(guildId, userId, cosmetic.Slot, key, now);
+        if (cosmetic.Slot != CosmeticSlot.Accessory) return await WearAsync(guildId, userId, cosmetic.Slot, key);
         var plynling = await _db_context.Plynlings.FirstOrDefaultAsync(p => p.GuildId == guildId && p.OwnerId == userId && p.DiedAt == null);
         if (plynling is null) return (CosmeticOutcome.NoPlynling, null, null);
         if (await InventoryService.CountAsync(_db_context, guildId, userId, key) < 1) return (CosmeticOutcome.NotOwned, plynling, null);

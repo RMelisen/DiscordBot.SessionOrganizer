@@ -87,8 +87,9 @@ public class ShameService
     {
         var today = AppTime.TodayKey;
         await using var tx = await _db_context.Database.BeginTransactionAsync();
-        await GetOrCreateRecordAsync(guildId, userId);
-        await GetOrCreateDailyAsync(guildId, userId, today);
+        await _db_context.FindOrAddAsync(r => r.GuildId == guildId && r.UserId == userId, () => new ShameRecord { GuildId = guildId, UserId = userId });
+        await _db_context.FindOrAddAsync(b => b.GuildId == guildId && b.UserId == userId && b.Day == today,
+            () => new ShameDailyStat { GuildId = guildId, UserId = userId, Day = today });
         await _db_context.SaveChangesAsync();
 
         var record = _db_context.ShameRecords.Where(r => r.GuildId == guildId && r.UserId == userId);
@@ -231,10 +232,7 @@ public class ShameService
                 Rank(all.Select(r => (r.Id, r.UserId, r.AbandonHits))));
         }
 
-        // Inclusive lower bound: 6 days ago plus today is a week. Day is an int, so
-        // unlike every DateTimeOffset window in this project this really is filtered by
-        // the database rather than in memory.
-        var since = AppTime.KeyDaysAgo(period == StatsPeriod.Week ? 6 : 29);
+        var since = period.FirstDay();
 
         var buckets = await _db_context.ShameDailyStats
             .Where(b => b.GuildId == guildId && b.Day >= since)
@@ -262,30 +260,4 @@ public class ShameService
             .Take(TopCount)
             .Select(r => new ShameTally(r.UserId, r.Count))
             .ToList();
-
-    private async Task<ShameRecord> GetOrCreateRecordAsync(ulong guildId, ulong userId)
-    {
-        var row = await _db_context.ShameRecords
-            .FirstOrDefaultAsync(r => r.GuildId == guildId && r.UserId == userId);
-
-        if (row is null)
-        {
-            row = new ShameRecord { GuildId = guildId, UserId = userId };
-            _db_context.ShameRecords.Add(row);
-        }
-        return row;
-    }
-
-    private async Task<ShameDailyStat> GetOrCreateDailyAsync(ulong guildId, ulong userId, int day)
-    {
-        var row = await _db_context.ShameDailyStats.FirstOrDefaultAsync(b =>
-            b.GuildId == guildId && b.UserId == userId && b.Day == day);
-
-        if (row is null)
-        {
-            row = new ShameDailyStat { GuildId = guildId, UserId = userId, Day = day };
-            _db_context.ShameDailyStats.Add(row);
-        }
-        return row;
-    }
 }

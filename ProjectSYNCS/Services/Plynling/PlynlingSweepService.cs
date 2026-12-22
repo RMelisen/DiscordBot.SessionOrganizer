@@ -1,8 +1,8 @@
-using Discord;
 using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using ProjectSYNCS.Helpers;
 
 namespace ProjectSYNCS.Services;
 
@@ -49,20 +49,8 @@ public sealed class PlynlingSweepService : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        var delay = FirstDelay;
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            await Task.Delay(delay, stoppingToken);
-            delay = CheckInterval;
-
-            // Announcing into a stale gateway cache would fail every send.
-            if (_client.ConnectionState != ConnectionState.Connected) continue;
-
-            await RunPassAsync(wait: true);
-        }
-    }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Loop.EveryAsync(_client, _logger, CheckInterval, () => RunPassAsync(wait: true), stoppingToken, FirstDelay);
 
     // One pass now: how many Plynlings it looked at, or null when a pass was already running and
     // `wait` is false (/debug sweep says so rather than queueing a second one behind it).
@@ -82,87 +70,58 @@ public sealed class PlynlingSweepService : BackgroundService
 
     private async Task<int> SweepAsync()
     {
-        List<int> ids;
-        try
-        {
-            await using var scope = _services.CreateAsyncScope();
-            ids = await scope.ServiceProvider.GetRequiredService<PlynlingService>().GetSweepIdsAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to load Plynlings for the sweep.");
-            return 0;
-        }
-
         var now = DateTimeOffset.UtcNow;
-        foreach (var id in ids)
-        {
-            // Per item: one broken Plynling must not stop the others, and an exception
-            // escaping ExecuteAsync would stop the whole host. Each in its own scope, so its own
-            // AppDbContext: nothing it reads is served stale to a later Plynling (a care click or
-            // a pick made meanwhile), and a refused save dies with its scope instead of being
-            // retried by the next Plynling's.
-            try
-            {
-                await using var scope = _services.CreateAsyncScope();
-                var plynlings = scope.ServiceProvider.GetRequiredService<PlynlingService>();
-                // Everything stored first, as one unit (run again if a click changed the row meanwhile),
-                // with the notice's flag: at most one attempt at each, a failed post logged, never
-                // retried every hour.
-                if (await plynlings.SweepOneAsync(id, now) is not { } item) continue;   // abandoned meanwhile
-                var plynling = item.Plynling;
-                bool silent = _silence.IsSilent(plynling.GuildId);
-
-                switch (item.Notice)
-                {
-                    // Silence mode: the death is journaled and marked, never announced later.
-                    case SweepNotice.Death when !silent:
-                        await _announcer.AnnounceDeathAsync(plynling, now);
-                        break;
-                    case SweepNotice.Sick:
-                        await _announcer.WarnSickAsync(plynling);
-                        break;
-                    case SweepNotice.Warning:
-                        await _announcer.WarnOwnerAsync(plynling);
-                        break;
-                }
-
-                // Ping-Qilin's badges nobody saw earned, stamped in the unit above. Silence mode drops them,
-                // like a death's announcement: never posted later.
-                if (!silent && item.MascotBadges.Count > 0)
-                    await _announcer.AnnounceMascotBadgesAsync(plynling, item.MascotBadges);
-
-                // Told after the save; a failed post is logged by the announcer, never retried.
-                // Silence mode drops the stories, as a failed post would.
-                if (!silent) await _announcer.TellAsync(plynlings, item.Told, plynling.GuildId, now);
-
-                // Growing up, falling sick, recovering, a friend's death: their events, created after
-                // this Plynling's saves, each on its own (FlushOnActionsAsync swallows and logs). Then
-                // whatever the mascot decided at once, here or in a read earlier in this pass.
-                await plynlings.FlushOnActionsAsync(now);
-                var untold = plynlings.TakeUntold();
-                if (!silent) await _announcer.TellAsync(plynlings, untold, plynling.GuildId, now);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to sweep Plynling {PlynlingId}.", id);
-            }
-        }
+        // Each in its own scope: nothing it reads is served stale to a later one (a care click or a pick
+        // made meanwhile).
+        var swept = await Loop.SweepAsync(_services, _logger, s => s.GetRequiredService<PlynlingService>().GetSweepIdsAsync(),
+            id => $"sweep Plynling {id}", (services, id) => SweepOneAsync(services, id, now));
 
         // Last, after every death above is stamped: a Plynling that died this pass loses its owner
-        // the Plynling role in the same pass. Per guild, and SyncGuildAsync never throws — nothing
-        // may escape the hosted loop.
-        foreach (var guild in _client.Guilds)
+        // the Plynling role in the same pass.
+        await Loop.EachAsync(_logger, _client.Guilds, g => $"sync the Plynling role in guild {g.Id}", _roles.SyncGuildAsync);
+        return swept;
+    }
+
+    private async Task SweepOneAsync(IServiceProvider services, int id, DateTimeOffset now)
+    {
+        var plynlings = services.GetRequiredService<PlynlingService>();
+        // Everything stored first, as one unit (run again if a click changed the row meanwhile),
+        // with the notice's flag: at most one attempt at each, a failed post logged, never
+        // retried every hour.
+        if (await plynlings.SweepOneAsync(id, now) is not { } item) return;   // abandoned meanwhile
+        var plynling = item.Plynling;
+        bool silent = _silence.IsSilent(plynling.GuildId);
+
+        switch (item.Notice)
         {
-            try
-            {
-                await _roles.SyncGuildAsync(guild);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Plynling role sync failed for guild {GuildId}.", guild.Id);
-            }
+            // Silence mode: the death is journaled and marked, never announced later.
+            case SweepNotice.Death when !silent:
+                await _announcer.AnnounceDeathAsync(plynling, now);
+                break;
+            // Once per illness: it fell sick this morning, and what to do about it.
+            case SweepNotice.Sick:
+                await _announcer.DmOwnerAsync(plynling, BotResponses.PlynlingSickWarningLines);
+                break;
+            // Death seen coming (PlynlingLife.ShouldWarn); the lines say so without naming when.
+            case SweepNotice.Warning:
+                await _announcer.DmOwnerAsync(plynling, BotResponses.PlynlingWarningLines);
+                break;
         }
-        return ids.Count;
+
+        // Ping-Qilin's badges nobody saw earned, stamped in the unit above. Silence mode drops them,
+        // like a death's announcement: never posted later.
+        if (!silent && item.MascotBadges.Count > 0)
+            await _announcer.AnnounceMascotBadgesAsync(plynling, item.MascotBadges);
+
+        // Told after the save; a failed post is logged by the announcer, never retried.
+        // Silence mode drops the stories, as a failed post would.
+        if (!silent) await _announcer.TellAsync(plynlings, item.Told, plynling.GuildId, now);
+
+        // Growing up, falling sick, recovering, a friend's death: their events, created after
+        // this Plynling's saves, each on its own (FlushOnActionsAsync swallows and logs). Then
+        // whatever the mascot decided at once, here or in a read earlier in this pass.
+        await plynlings.FlushOnActionsAsync(now);
+        var untold = plynlings.TakeUntold();
+        if (!silent) await _announcer.TellAsync(plynlings, untold, plynling.GuildId, now);
     }
 }

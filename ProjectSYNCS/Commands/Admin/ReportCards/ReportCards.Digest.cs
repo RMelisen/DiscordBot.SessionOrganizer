@@ -1,5 +1,6 @@
 using Discord;
 using ProjectSYNCS.Helpers;
+using static ProjectSYNCS.Helpers.FrenchText;
 
 namespace ProjectSYNCS.Commands;
 
@@ -19,7 +20,7 @@ public static partial class ReportCards
         var c = commands.Current;
         embed.AddField("Commandes", c.Uses == 0
             ? "Aucune commande comptée."
-            : $"**{LevelCardUi.Xp(c.Uses)}** {Plural(c.Uses, "utilisation", "utilisations")}{TextChart.Trend(c.Uses, commands.Previous?.Uses, w.Pace(commands.FirstDay))}{DaysCounted(w, commands.FirstDay)}" +
+            : $"**{Number(c.Uses)}** {Plural(c.Uses, "utilisation", "utilisations")}{TextChart.Trend(c.Uses, commands.Previous?.Uses, w.Pace(commands.FirstDay))}{DaysCounted(w, commands.FirstDay)}" +
               (c.People.Count > 0 ? $" · par **{c.People.Count}** {Plural(c.People.Count, "personne", "personnes")}" : "") +
               $" · en erreur : **{c.Failures}** ({TextChart.Percent(c.Failures, c.Uses)})\n" +
               $"Pas utilisées : **{c.NeverUsed.Count}** · côté staff : **{c.NeverUsedStaff.Count}**");
@@ -29,8 +30,8 @@ public static partial class ReportCards
             var i = incidents.Current;
             embed.AddField("Les incidents", incidents.FirstDay is null
                 ? "Rien de compté pour l'instant."
-                : $"En échec : **{LevelCardUi.Xp(i.Failed)}** · trop lentes : **{LevelCardUi.Xp(i.Late)}** · erreurs au journal : **{LevelCardUi.Xp(i.LogErrors)}**" +
-                  (i.SqliteBusy > 0 ? $" · base occupée : **{LevelCardUi.Xp(i.SqliteBusy)}**" : "") + DaysCounted(w, incidents.FirstDay));
+                : $"En échec : **{Number(i.Failed)}** · trop lentes : **{Number(i.Late)}** · erreurs au journal : **{Number(i.LogErrors)}**" +
+                  (i.SqliteBusy > 0 ? $" · base occupée : **{Number(i.SqliteBusy)}**" : "") + DaysCounted(w, incidents.FirstDay));
         }
 
         var s = syncs.Current;
@@ -46,7 +47,7 @@ public static partial class ReportCards
         var p = syncs.Previous;
         embed.AddField("Messages sans réponse précise", s.Answers == 0
             ? "Personne ne m'a parlé."
-            : $"**{TextChart.Percent(s.Unrecognised, s.Answers)}** de mes réponses ({LevelCardUi.Xp(s.Unrecognised)} sur {LevelCardUi.Xp(s.Answers)})" +
+            : $"**{TextChart.Percent(s.Unrecognised, s.Answers)}** de mes réponses ({Number(s.Unrecognised)} sur {Number(s.Answers)})" +
               (p is { Answers: > 0 } ? $" · avant : {TextChart.Percent(p.Unrecognised, p.Answers)}" : "") + DaysCounted(w, s.AnswersSince));
 
         var q = quiz.Current;
@@ -61,8 +62,8 @@ public static partial class ReportCards
         var g = minecraft.Current;
         embed.AddField("Minecraft", !g.Played
             ? "Pas joué ce mois-ci."
-            : $"**{Duration(g.Minutes)}** en jeu{TextChart.Trend(g.Minutes, minecraft.Previous?.Minutes, w.Pace(minecraft.FirstDay))}" +
-              $" · {g.DaysPlayed} {Plural(g.DaysPlayed, "jour", "jours")}{DaysCounted(w, minecraft.FirstDay)}");
+            : $"**{Hours(g.Minutes)}** en jeu{TextChart.Trend(g.Minutes, minecraft.Previous?.Minutes, w.Pace(minecraft.FirstDay))}" +
+              $" · {Days(g.DaysPlayed)}{DaysCounted(w, minecraft.FirstDay)}");
 
         AddAlerts(embed, alerts, quietLine);
         return embed.WithFooter(Footer(w, "Le détail suit.")).Build();
@@ -84,7 +85,7 @@ public static partial class ReportCards
             $"**{m.ActiveMembers}** {Plural(m.ActiveMembers, "membre actif", "membres actifs")}{TextChart.Trend(m.ActiveMembers, community.Previous?.ActiveMembers)}" +
             $" · arrivées : **{m.Joins}** · départs : **{m.Leaves}**\n" +
             $"Sans signe de vie depuis {sleeping.Days} jours : **{sleeping.Sleepers.Count}**" +
-            (never > 0 ? $" (dont {never} {Plural(never, "jamais actif", "jamais actifs")})" : ""));
+            (never > 0 ? $" (dont {Count(never, "jamais actif", "jamais actifs")})" : ""));
 
         var d = sessions.Current;
         var best = DigestBrief.BestSessionDay(d);

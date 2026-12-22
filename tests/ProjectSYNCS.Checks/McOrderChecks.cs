@@ -88,7 +88,7 @@ public static class McOrderChecks
         // In-game orders (McCommand): her name is needed, a refusal is not an order, staying wins.
         void Order(string text, McOrder expected)
         {
-            var got = McCommand.Read(text, mcNames);
+            var got = McCommand.Parse(text, mcNames).Order;
             if (got != expected) Fail($"order « {text} »: got {got}, expected {expected}");
         }
         Order("syncs viens", McOrder.Come);
@@ -332,7 +332,7 @@ public static class McOrderChecks
         Crop("syncs ne nourris pas les cochons", McOrder.None);
         // Talk about one's own animals, and words one slip from an animal, are no ranch.
         foreach (var text in new[] { "syncs je nourris mes vaches", "syncs occupe-toi des sapins", "syncs enlève les cochons de là" })
-            if (McCommand.Read(text, mcNames) == McOrder.Ranch) Fail($"ranch: « {text} » is not one");
+            if (McCommand.Parse(text, mcNames).Order == McOrder.Ranch) Fail($"ranch: « {text} » is not one");
         // Her routine's places, by name (McRoutine): a pen word anywhere, a farm or fishing word first.
         foreach (var (keys, expected) in new (string[], string)[]
         {

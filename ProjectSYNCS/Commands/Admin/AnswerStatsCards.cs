@@ -52,7 +52,7 @@ internal static class AnswerStatsCards
             && !c.Kind.StartsWith("card:") && !c.Kind.StartsWith("fact:") && !c.Kind.StartsWith("streak:")
             && !MoodKinds.Contains(c.Kind)), "");
 
-        embed.AddField("Pistes", Cap(Leads(counts)));
+        embed.AddField("Pistes", FieldChunks.Cut(Leads(counts), MaxFieldLength));
         return embed.Build();
     }
 
@@ -69,7 +69,7 @@ internal static class AnswerStatsCards
 
         var lines = rows.Select(r =>
             $"`{r.Kind[prefix.Length..]}` — **{r.Total}** (r {r.Reply} · m {r.Mention} · n {r.Name})");
-        embed.AddField(title, Cap(string.Join('\n', lines)));
+        embed.AddField(title, FieldChunks.Cut(string.Join('\n', lines), MaxFieldLength));
     }
 
     private static long Sum(IEnumerable<ChatAnswerCount> counts, ChatPath path) =>
@@ -108,14 +108,6 @@ internal static class AnswerStatsCards
         _ => "Mon nom",
     };
 
-    // Cut on a line break when there is one, so no row is shown half.
-    private static string Cap(string text)
-    {
-        if (text.Length <= MaxFieldLength) return text;
-        var cut = text.LastIndexOf('\n', MaxFieldLength - 2);
-        return (cut > 0 ? text[..cut] : text[..(MaxFieldLength - 2)]) + "\n…";
-    }
-
     /// <summary>The unanswered messages as a text file, newest first, one per line, no author.</summary>
     public static string BuildExamples(IReadOnlyList<UnansweredMessage> messages, int days)
     {
@@ -124,7 +116,7 @@ internal static class AnswerStatsCards
         sb.AppendLine("Date · chemin · réponse donnée — message");
         sb.AppendLine();
         foreach (var m in messages)
-            sb.AppendLine($"[{AppTime.ToZoned(m.At):dd'/'MM HH:mm}] {m.Path} · {m.Kind} — « {m.Text} »");
+            sb.AppendLine($"[{AppTime.ToZoned(m.At):dd'/'MM HH':'mm}] {m.Path} · {m.Kind} — « {m.Text} »");
         return sb.ToString();
     }
 }

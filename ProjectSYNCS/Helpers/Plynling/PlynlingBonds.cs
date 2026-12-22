@@ -79,7 +79,7 @@ public static class PlynlingBonds
         }
     }
 
-    // Tuned by simulation (see docs/agents/plynling.md): BaseSceneChance sits a little above the
+    // Tuned by simulation (see docs/agents/plynling/relations.md): BaseSceneChance sits a little above the
     // ~51 % at which good (+12…17) and bad (−12…18) scenes cancel out, and AffinityPull draws a pair
     // back toward the middle, so where a pair settles is set by its compatibility — about
     // +17 + 4 × compatibility — with wide scatter,
@@ -103,11 +103,8 @@ public static class PlynlingBonds
         return Math.Clamp(chance, 0.05, 0.95);
     }
 
-    /// <summary>One visit's scene: whether it went well, and what it did to their affinity.</summary>
-    public static (bool Good, int Delta) RollScene(int compatibility, PlynlingBond bond, int affinity, Random rng) =>
-        rng.NextDouble() < GoodSceneChance(compatibility, bond, affinity)
-            ? (true, rng.Next(12, 18))
-            : (false, -rng.Next(12, 19));
+    /// <summary>What one visit's scene does to their affinity, gone well or not.</summary>
+    public static int SceneDelta(bool good, Random rng) => good ? rng.Next(12, 18) : -rng.Next(12, 19);
 
     /// <summary>
     /// The bond an affinity makes. A couple stays a couple until its affinity falls below

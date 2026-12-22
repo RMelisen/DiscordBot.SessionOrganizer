@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -125,6 +126,8 @@ public sealed partial class MinecraftBodyService : BackgroundService
     private readonly string _host;
     private readonly int _port;
     private readonly string _username;
+    // That name in what players write, when the chat cues wouldn't know it for hers.
+    private readonly Regex? _herOwnName;
     private readonly string _owner;
     // Tata's in-game name, for her lines only (McFamily). Empty: not configured.
     private readonly string _tata;
@@ -210,6 +213,7 @@ public sealed partial class MinecraftBodyService : BackgroundService
         _host = configuration["Minecraft:Host"]?.Trim() ?? "";
         _port = int.TryParse(configuration["Minecraft:Port"], out var port) && port is > 0 and < 65536 ? port : 25565;
         _username = configuration["Minecraft:Username"] is { Length: > 0 } name ? name.Trim() : "SYNCS";
+        _herOwnName = McTalkReader.IsHerName(_username) ? null : new Regex($@"(?<!\w){Regex.Escape(_username)}(?!\w)", RegexOptions.IgnoreCase);
         _owner = configuration["Minecraft:Owner"]?.Trim() ?? "";
         _tata = configuration["Minecraft:Tata"]?.Trim() ?? "";
         _node = configuration["Minecraft:Node"] is { Length: > 0 } node ? node : "node";
@@ -420,11 +424,11 @@ public sealed partial class MinecraftBodyService : BackgroundService
             if (_spawned) body.Send(new { op = "say", text = _picker.Pick(BotResponses.McLeavingLines, LineChoices) });
         }
         body.Send(new { op = "quit" });
-        _ = Task.Run(async () =>
+        Background.Run(_logger, "stop the Minecraft body", () =>
         {
-            await Task.Delay(QuitGrace);
             body.Kill();
-        });
+            return Task.CompletedTask;
+        }, QuitGrace);
     }
 
     private void OnExit(MinecraftBodyProcess body)
@@ -461,7 +465,7 @@ public sealed partial class MinecraftBodyService : BackgroundService
         _logger.LogInformation("Minecraft body: {Line}", line);
         lock (_gate)
         {
-            _bodyLog.Enqueue((DateTimeOffset.UtcNow, line.Length > BodyLogLineMax ? line[..BodyLogLineMax] + "…" : line));
+            _bodyLog.Enqueue((DateTimeOffset.UtcNow, FrenchText.Clip(line, BodyLogLineMax)));
             while (_bodyLog.Count > BodyLogKept) _bodyLog.Dequeue();
         }
     }

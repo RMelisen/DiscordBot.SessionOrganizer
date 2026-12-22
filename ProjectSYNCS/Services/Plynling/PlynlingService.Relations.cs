@@ -122,8 +122,7 @@ public partial class PlynlingService
         // A confession visit is a good scene, then the answer; otherwise the scene is rolled with both
         // choices' shift. Never a confession the visitor did not choose.
         var good = play.Confess || rng.NextDouble() < VisitOdds.GoodChance(compatibility, before, relation.Affinity, play.Shift);
-        var delta = good ? rng.Next(12, 18) : -rng.Next(12, 19);
-        relation.Affinity = Math.Clamp(relation.Affinity + delta, -100, 100);
+        relation.Affinity = Math.Clamp(relation.Affinity + PlynlingBonds.SceneDelta(good, rng), -100, 100);
         relation.Meetings++;
 
         var confession = !play.Confess ? Confession.None
@@ -312,13 +311,11 @@ public partial class PlynlingService
     }
 
     // The pair's relation row, created (acquaintances, from now) if they never met. Never saves.
-    private async Task<PlynlingRelation> RelationForAsync(int a, int b, DateTimeOffset now)
+    private Task<PlynlingRelation> RelationForAsync(int a, int b, DateTimeOffset now)
     {
-        if (await FindRelationAsync(a, b) is { } found) return found;
         var (lo, hi) = Pair(a, b);
-        var created = new PlynlingRelation { PlynlingAId = lo, PlynlingBId = hi, Bond = PlynlingBond.Acquaintances, Since = now };
-        _db_context.PlynlingRelations.Add(created);
-        return created;
+        return _db_context.FindOrAddAsync(r => r.PlynlingAId == lo && r.PlynlingBId == hi,
+            () => new PlynlingRelation { PlynlingAId = lo, PlynlingBId = hi, Bond = PlynlingBond.Acquaintances, Since = now });
     }
 
     // Care eases stress, by its coping traits (PlynlingStress.Relief). The traits are read only when

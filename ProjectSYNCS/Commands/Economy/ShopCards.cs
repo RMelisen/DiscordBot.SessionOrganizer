@@ -21,7 +21,13 @@ public static class ShopCards
     private const string PackName = "Sachet de collection";
     private static readonly string PackEffect = $"{ItemCatalog.PackSize} objets de collection au hasard, ouverts tout de suite";
 
-    public static (Embed Embed, MessageComponent Components) BuildShop(
+    /// <summary>The shop as this member sees it now: what they hold, what they can pay.</summary>
+    public static async Task<(Embed Embed, MessageComponent Buttons)> ShopAsync(InventoryService inventory, ulong guildId, ulong userId,
+        string? picked = null, string? notice = null) =>
+        BuildShop((await inventory.GetAllAsync(guildId, userId)).ToDictionary(i => i.Key, i => i.Quantity),
+            await inventory.BalanceAsync(guildId, userId), picked, notice);
+
+    public static (Embed Embed, MessageComponent Buttons) BuildShop(
         IReadOnlyDictionary<string, int> held, long balance, string? picked, string? notice)
     {
         int Held(string key) => held.GetValueOrDefault(key);

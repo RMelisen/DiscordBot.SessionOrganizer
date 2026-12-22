@@ -270,8 +270,8 @@ public readonly record struct McRequest(McOrder Order, int[]? Coordinates = null
 
 /// <summary>
 /// Reads in-game chat for an order addressed to her. Pure, so the checks walk every phrasing.
-/// The words go through <see cref="Rating.Normalize"/> first: lower case, no accents, punctuation
-/// collapsed, so « Suis-moi ! » and « suis moi » are the same words. Numbers are read from the raw text,
+/// The words go through <see cref="TypedText.Words"/> first: lower case, no accents, punctuation
+/// dropped, so « Suis-moi ! » and « suis moi » are the same words. Numbers are read from the raw text,
 /// where a minus sign still means something.
 /// </summary>
 /// <remarks>
@@ -290,9 +290,6 @@ public readonly record struct McRequest(McOrder Order, int[]? Coordinates = null
 /// </remarks>
 public static partial class McCommand
 {
-    /// <summary>The order alone, for callers that don't need its details.</summary>
-    public static McOrder Read(string text, IReadOnlyCollection<string> names) => Parse(text, names).Order;
-
     /// <param name="text">The chat message as typed.</param>
     /// <param name="names">Every name she answers to (her in-game name, « syncs »), any case.</param>
     /// <param name="called">The player called her just before (a bare « syncs »): her name isn't needed this time,
@@ -303,7 +300,7 @@ public static partial class McCommand
     public static McRequest Parse(string text, IReadOnlyCollection<string> names, bool called = false, IReadOnlyCollection<string>? places = null,
         IReadOnlyCollection<string>? players = null)
     {
-        var words = Clean(Rating.Normalize(Ligatures(SeeYou.Replace(text, " a plus "))));
+        var words = Clean(TypedText.Words(SeeYou().Replace(text, " a plus ")));
         if (words.Length == 0) return McRequest.Nothing;
         // Someone's place: their name taken out of the words, the place reads as usual (« chez X » as « à la maison »).
         // Only when both readings are about a place, or the plain one is nothing: « va chercher du bois chez X » is wood.
@@ -320,16 +317,16 @@ public static partial class McCommand
     {
 
         // Her name, or a one-letter slip of it (« sycns », « sincs ») when it's long enough not to be another word.
-        var nameWords = names.Select(Rating.Normalize).Where(n => n.Length > 0 && !n.Contains(' ')).ToHashSet();
+        var nameWords = names.Select(TypedText.Normalize).Where(n => n.Length > 0 && !n.Contains(' ')).ToHashSet();
         var at = Array.FindIndex(words, w => nameWords.Contains(w) || (w.Length >= 5 && nameWords.Any(n => n.Length >= 5 && Close(w, n))));
         if (at < 0 && !called) return McRequest.Nothing;
         var rest = words.Where((w, i) => i != at).ToArray();
         var calledOut = at >= 0 && (at == 0 || at == words.Length - 1);
-        var numbers = Coordinate.Matches(text)
+        var numbers = Coordinate().Matches(text)
             .Select(m => (int)Math.Floor(double.Parse(m.Value, CultureInfo.InvariantCulture))).ToArray();
-        var counts = StackCount.Match(text) is { Success: true } stacks
+        var counts = StackCount().Match(text) is { Success: true } stacks
             ? [int.Parse(stacks.Groups[1].Value) * 64]
-            : Count.Matches(text).Select(m => int.Parse(m.Groups[1].Value)).ToArray();
+            : Count().Matches(text).Select(m => int.Parse(m.Groups[1].Value)).ToArray();
         // Words other than numbers: « syncs 120 64 -300 » is coordinates and nothing else.
         var wordsOnly = rest.Where(w => !w.All(char.IsDigit) && !IsCountToken(w)).ToArray();
 

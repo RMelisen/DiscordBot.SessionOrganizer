@@ -6,7 +6,7 @@ using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 using ProjectSYNCS.Services;
 
-// 68. The Plynling score (docs/agents/plynling.md, *Score*): the point values, the hooks against an in-memory
+// 68. The Plynling score (docs/agents/plynling/score.md): the point values, the hooks against an in-memory
 // SQLite (a meal, someone else's meal, a refusal, the mascot, a drill, bonds once per pair, good mornings, the
 // staff cure, a good visit and a squabble, a run's end — short, long, continued, decided alone), the rebuild of a history kept before the score (floor, collections, once only), the tombstone,
 // and the /leaderboard Plynlings view at its fullest. The calibration is ScoreCalibrationChecks.
@@ -132,17 +132,11 @@ public static class ScoreChecks
 
     private static async Task ServiceAsync()
     {
-        using var conn = new Microsoft.Data.Sqlite.SqliteConnection("DataSource=:memory:");
-        conn.Open();
-        var opts = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options;
-        using (var c = new AppDbContext(opts)) c.Database.EnsureCreated();
-        var services = new ServiceCollection().AddDbContext<AppDbContext>(o => o.UseSqlite(conn)).BuildServiceProvider();
-        PlynlingService Service(AppDbContext c) => new(c, NullLogger<PlynlingService>.Instance, new PlynlingCooldowns(),
-            new BadgeAwarder(services, new Discord.WebSocket.DiscordSocketClient(), NullLogger<BadgeAwarder>.Instance));
+        using var db = new TestDb();
 
         int Add(ulong owner, string name, int ageDays, Action<Plynling>? set = null)
         {
-            using var c = new AppDbContext(opts);
+            using var c = db.New();
             var row = PlynlingLife.Create(G, owner, name, PlynlingSpecies.Cepe, PlynlingGender.Female, Now.AddDays(-ageDays));
             row.Hunger = 0.3;
             row.Happiness = row.Hygiene = 1;
@@ -153,17 +147,17 @@ public static class ScoreChecks
             c.SaveChanges();
             return row.Id;
         }
-        Plynling Read(int id) { using var c = new AppDbContext(opts); return c.Plynlings.AsNoTracking().Single(x => x.Id == id); }
-        long Bucket(int id) { using var c = new AppDbContext(opts); return c.PlynlingScoreDays.Where(b => b.PlynlingId == id).Sum(b => b.Points); }
-        long OwnerTotal(ulong user) { using var c = new AppDbContext(opts); return c.PlynlingOwnerScores.Where(o => o.UserId == user).Sum(o => o.Points); }
+        Plynling Read(int id) { using var c = db.New(); return c.Plynlings.AsNoTracking().Single(x => x.Id == id); }
+        long Bucket(int id) { using var c = db.New(); return c.PlynlingScoreDays.Where(b => b.PlynlingId == id).Sum(b => b.Points); }
+        long OwnerTotal(ulong user) { using var c = db.New(); return c.PlynlingOwnerScores.Where(o => o.UserId == user).Sum(o => o.Points); }
         // Badges score their reward too, and an action may earn one (a 20-day-old earns « Une semaine » on its first).
         long Badges(int id)
         {
-            using var c = new AppDbContext(opts);
+            using var c = db.New();
             return c.PlynlingBadges.Where(x => x.PlynlingId == id).Select(x => x.Key).ToList().Sum(k => PlynlingBadges.ByKey(k)!.Reward);
         }
 
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
             (await PebbleService.GetOrCreateWalletAsync(c, G, Owner)).Balance = 10_000;
             (await PebbleService.GetOrCreateWalletAsync(c, G, Other)).Balance = 10_000;
@@ -172,22 +166,22 @@ public static class ScoreChecks
 
         // A meal: its food's points, today's bucket and the owner's total, in the meal's save.
         var a = Add(Owner, "Alpha", 20);
-        using (var c = new AppDbContext(opts))
-            Expect((await Service(c).FeedAsync(a, Owner, PlynlingFood.Truffle, Now)).Outcome == CareOutcome.Done, "the owner feeds");
+        using (var c = db.New())
+            Expect((await db.Plynlings(c).FeedAsync(a, Owner, PlynlingFood.Truffle, Now)).Outcome == CareOutcome.Done, "the owner feeds");
         var truffle = PlynlingScore.Meal(PlynlingFood.Truffle);
         Expect(Read(a).Score == truffle + Badges(a) && Bucket(a) == Read(a).Score && OwnerTotal(Owner) == Read(a).Score,
             $"a truffle: score {Read(a).Score}, bucket {Bucket(a)}, owner {OwnerTotal(Owner)}");
 
         // Someone else's meal scores the Plynling, and so its owner, never the helper.
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
             var row = c.Plynlings.Single(x => x.Id == a);
             row.Hunger = 0.3;
             row.NeedsAsOf = Now;
             c.SaveChanges();
         }
-        using (var c = new AppDbContext(opts))
-            Expect((await Service(c).FeedAsync(a, Other, PlynlingFood.Mushroom, Now)).Outcome == CareOutcome.Done, "a friend feeds");
+        using (var c = db.New())
+            Expect((await db.Plynlings(c).FeedAsync(a, Other, PlynlingFood.Mushroom, Now)).Outcome == CareOutcome.Done, "a friend feeds");
         var afterFriend = truffle + PlynlingScore.Meal(PlynlingFood.Mushroom);
         Expect(Read(a).Score >= afterFriend && OwnerTotal(Owner) == Read(a).Score && OwnerTotal(Other) == 0,
             $"a friend's meal: score {Read(a).Score}, owner {OwnerTotal(Owner)}, helper {OwnerTotal(Other)}");
@@ -196,18 +190,18 @@ public static class ScoreChecks
 
         // A refusal scores nothing.
         var before = Read(a).Score;
-        using (var c = new AppDbContext(opts))
-            Expect((await Service(c).FeedAsync(a, Poor, PlynlingFood.Truffle, Now)).Outcome == CareOutcome.TooPoor, "too poor");
+        using (var c = db.New())
+            Expect((await db.Plynlings(c).FeedAsync(a, Poor, PlynlingFood.Truffle, Now)).Outcome == CareOutcome.TooPoor, "too poor");
         Expect(Read(a).Score == before, "a refused meal scores nothing");
 
         // A pet, a drill (an adulte trains).
-        using (var c = new AppDbContext(opts))
-            Expect((await Service(c).PetAsync(a, Owner, Now)).Outcome == CareOutcome.Done, "a pet");
+        using (var c = db.New())
+            Expect((await db.Plynlings(c).PetAsync(a, Owner, Now)).Outcome == CareOutcome.Done, "a pet");
         Expect(Read(a).Score == before + PlynlingScore.Pet, "a pet scores " + PlynlingScore.Pet);
         before = Read(a).Score;
         var badgesBefore = Badges(a);
-        using (var c = new AppDbContext(opts))
-            Expect((await Service(c).TrainAsync(G, Owner, PlynlingStat.Force, Now)).Outcome == TrainOutcome.Done, "a drill");
+        using (var c = db.New())
+            Expect((await db.Plynlings(c).TrainAsync(G, Owner, PlynlingStat.Force, Now)).Outcome == TrainOutcome.Done, "a drill");
         // The first drill also earns « Entraînement (Bronze) », which scores its own reward.
         Expect(Badges(a) > badgesBefore, "a first drill earns a badge");
         Expect(Read(a).Score == before + PlynlingScore.Drill + (Badges(a) - badgesBefore),
@@ -215,10 +209,10 @@ public static class ScoreChecks
 
         // The mascot is cared for like anyone, and never scores.
         var m = Add(Bot, PlynlingMascot.Name, 40);
-        using (var c = new AppDbContext(opts))
-            await Service(c).FeedAsync(m, Owner, PlynlingFood.Shiitake, Now);
-        using (var c = new AppDbContext(opts))
-            await Service(c).PetAsync(m, Owner, Now);
+        using (var c = db.New())
+            await db.Plynlings(c).FeedAsync(m, Owner, PlynlingFood.Shiitake, Now);
+        using (var c = db.New())
+            await db.Plynlings(c).PetAsync(m, Owner, Now);
         Expect(Read(m).Score == 0 && Bucket(m) == 0 && OwnerTotal(Bot) == 0, "the mascot never scores");
 
         // A bond scores each side once per pair: making up after drifting apart adds nothing.
@@ -226,8 +220,8 @@ public static class ScoreChecks
         long Pair() => Read(a).Score + Read(b).Score - Badges(a) - Badges(b);     // badges aside: they are the Plynling's firsts
         async Task Shift(int delta)
         {
-            using var c = new AppDbContext(opts);
-            var s = Service(c);
+            using var c = db.New();
+            var s = db.Plynlings(c);
             var pa = c.Plynlings.Single(x => x.Id == a);
             var pb = c.Plynlings.Single(x => x.Id == b);
             await s.ShiftAffinityAsync(pa, pb, delta, Now);
@@ -240,7 +234,7 @@ public static class ScoreChecks
         var drifted = Pair();
         await Shift(45);
         Expect(Pair() == drifted, $"friends again scores nothing: {Pair() - drifted}");
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
             Expect((c.PlynlingRelations.Single().ScoredBonds & PlynlingScore.BondBit(PlynlingBond.Friends)) != 0, "the pair's friends bit is set");
 
         // Good mornings: a list settles in memory and saves nothing; the real read then scores each once.
@@ -253,14 +247,14 @@ public static class ScoreChecks
         var copy = Read(g);
         PlynlingLife.Settle(copy, Now);
         var expected = copy.PendingScore.Sum(x => x.Points);
-        using (var c = new AppDbContext(opts))
-            await Service(c).GetLivingAsync(G, Now);
+        using (var c = db.New())
+            await db.Plynlings(c).GetLivingAsync(G, Now);
         Expect(Read(g).Score == 0, "a list's settle scores nothing");
-        using (var c = new AppDbContext(opts))
-            await Service(c).GetByIdAsync(g, Now);
+        using (var c = db.New())
+            await db.Plynlings(c).GetByIdAsync(g, Now);
         Expect(expected > 0 && Read(g).Score == expected, $"good mornings: {Read(g).Score} for {expected} expected");
-        using (var c = new AppDbContext(opts))
-            await Service(c).GetByIdAsync(g, Now);
+        using (var c = db.New())
+            await db.Plynlings(c).GetByIdAsync(g, Now);
         Expect(Read(g).Score == expected, "a morning scores once");
 
         // A frozen Plynling's mornings score nothing.
@@ -272,14 +266,14 @@ public static class ScoreChecks
             row.FrozenAt = Now.AddDays(-2);
             row.FrozenByStaff = true;
         });
-        using (var c = new AppDbContext(opts))
-            await Service(c).GetByIdAsync(f, Now);
+        using (var c = db.New())
+            await db.Plynlings(c).GetByIdAsync(f, Now);
         Expect(Read(f).Score == 0, "frozen mornings score nothing");
 
         // The staff cure writes « guéri » and scores nothing.
         var s2 = Add(Owner + 300, "Sick", 20, row => row.SickSince = Now.AddDays(-1));
-        using (var c = new AppDbContext(opts))
-            Expect((await Service(c).CureAsync(G, Owner + 300, Now)).Outcome == CureOutcome.Cured, "staff cure");
+        using (var c = db.New())
+            Expect((await db.Plynlings(c).CureAsync(G, Owner + 300, Now)).Outcome == CureOutcome.Cured, "staff cure");
         Expect(Read(s2).Score == 0, "the staff cure scores nothing");
 
         // The rebuild: a Plynling that died before the score, its history counted once, its old tombstone a floor;
@@ -295,19 +289,19 @@ public static class ScoreChecks
         });
         var d1 = Dead(Twin, "Old");
         var d2 = Dead(Twin + 1, "OldTwin");
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
             c.CollectionDailyStats.Add(new CollectionDailyStat { GuildId = G, UserId = Twin, Day = AppTime.DayKey(Now.AddDays(-30)), Completions = 2 });
             c.CollectionDailyStats.Add(new CollectionDailyStat { GuildId = G, UserId = Twin, Day = AppTime.DayKey(Now.AddDays(-5)), Completions = 7 });
             c.SaveChanges();
         }
         var living = Add(Owner + 400, "Living", 30, row => row.ScoreRebuilt = false);
-        using (var c = new AppDbContext(opts))
-            Expect((await Service(c).GetScoreRebuildIdsAsync()).OrderBy(x => x).SequenceEqual(new[] { d1, d2, living }.OrderBy(x => x)),
+        using (var c = db.New())
+            Expect((await db.Plynlings(c).GetScoreRebuildIdsAsync()).OrderBy(x => x).SequenceEqual(new[] { d1, d2, living }.OrderBy(x => x)),
                 "the rebuild takes the rows not yet rebuilt, the dead included");
         foreach (var id in new[] { d1, d2, living })
-            using (var c = new AppDbContext(opts))
-                Expect(await Service(c).RebuildScoreAsync(id, Now) > 0, $"rebuild {id}");
+            using (var c = db.New())
+                Expect(await db.Plynlings(c).RebuildScoreAsync(id, Now) > 0, $"rebuild {id}");
         var old = Read(d1);
         Expect(old.ScoreRebuilt && old.TombstoneFloor == PlynlingCatalog.MemorialTier(TimeSpan.FromDays(40)), $"the dead keep their old tombstone as a floor: {old.TombstoneFloor}");
         Expect(PlynlingCatalog.MemorialTier(old) >= old.TombstoneFloor, "never worse");
@@ -315,8 +309,8 @@ public static class ScoreChecks
         Expect(old.Score - Read(d2).Score == 2 * PlynlingScore.Collection, $"collections on its days only: {old.Score - Read(d2).Score}");
         Expect(OwnerTotal(Twin) == old.Score, "the rebuild adds to the owner's total");
         Expect(Bucket(d1) == 0, "the rebuild writes no bucket: the windows start on release day");
-        using (var c = new AppDbContext(opts))
-            Expect(await Service(c).RebuildScoreAsync(d1, Now) is null, "a second rebuild does nothing");
+        using (var c = db.New())
+            Expect(await db.Plynlings(c).RebuildScoreAsync(d1, Now) is null, "a second rebuild does nothing");
         Expect(Read(d1).Score == old.Score, "rebuilt once");
 
         // A visit scores both sides: Visit, plus the good-scene bonus when it went well. Fresh pairs, the same
@@ -326,8 +320,8 @@ public static class ScoreChecks
             var v = Add(Owner + 500 + (ulong)(roll * 100), "Visitor", 20);
             var h = Add(Owner + 600 + (ulong)(roll * 100), "Host", 20);
             long Net(int id) => Read(id).Score - Badges(id);
-            using var c = new AppDbContext(opts);
-            var o = await Service(c).VisitAsync(v, h, Now, new VisitPlay(0, Confess: false), new FixedRandom(roll), new FixedRandom(0.99));
+            using var c = db.New();
+            var o = await db.Plynlings(c).VisitAsync(v, h, Now, new VisitPlay(0, Confess: false), new FixedRandom(roll), new FixedRandom(0.99));
             Expect(o is { TooLate: false } && o.GoodScene == roll < 0.5, $"the visit played (roll {roll}): good {o?.GoodScene}");
             return (Net(v), Net(h));
         }
@@ -337,15 +331,15 @@ public static class ScoreChecks
         var badVisit = await VisitDelta(0.99);
         Expect(badVisit == (PlynlingScore.Visit, PlynlingScore.Visit), $"a squabble scores {PlynlingScore.Visit} each: {badVisit}");
 
-        await EventsAsync(opts, Service, Add, Read, Badges);
+        await EventsAsync(db, Add, Read, Badges);
 
         // The ranking: the dead included, the mascot never; a window reads the buckets.
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
-            var all = await Service(c).GetScoreRankingAsync(G, StatsPeriod.AllTime, Now);
+            var all = await db.Plynlings(c).GetScoreRankingAsync(G, StatsPeriod.AllTime, Now);
             Expect(all.Any(x => x.Plynling.Id == d1) && all.All(x => x.Plynling.Id != m), "all time: the dead in, the mascot out");
             Expect(all.Zip(all.Skip(1)).All(t => t.First.Points >= t.Second.Points), "ranked by points");
-            var week = await Service(c).GetScoreRankingAsync(G, StatsPeriod.Week, Now);
+            var week = await db.Plynlings(c).GetScoreRankingAsync(G, StatsPeriod.Week, Now);
             Expect(week.All(x => x.Plynling.Id != d1) && week.Any(x => x.Plynling.Id == a), "the week reads today's buckets, not the rebuilt history");
         }
     }
@@ -354,8 +348,8 @@ public static class ScoreChecks
     // 10, a step that queues a follow-up nothing, a step the sweep decides alone nothing. Real events from the
     // catalog: for each case, the first option an adult can pick (no roll, nothing that reaches another
     // Plynling, no trait change or item that would score on its own).
-    private static async Task EventsAsync(DbContextOptions<AppDbContext> opts, Func<AppDbContext, PlynlingService> service,
-        Func<ulong, string, int, Action<Plynling>?, int> add, Func<int, Plynling> read, Func<int, long> badges)
+    private static async Task EventsAsync(TestDb db, Func<ulong, string, int, Action<Plynling>?, int> add,
+        Func<int, Plynling> read, Func<int, long> badges)
     {
         static bool Plain(EventOption o) => o.Challenge is null && o.Gate is null && !o.OwnerOnly
             && o.OnSuccess.All(e => e is not (AskTarget or GainCoping or SwapTrait or Couple or Heartbreak or GiveItem
@@ -369,7 +363,7 @@ public static class ScoreChecks
         {
             var id = add(Owner + 1000 + (ulong)next++, "Eventful", 20, null);
             int instance;
-            using (var c = new AppDbContext(opts))
+            using (var c = db.New())
             {
                 var row = new PlynlingEventInstance
                 {
@@ -380,9 +374,9 @@ public static class ScoreChecks
                 c.SaveChanges();
                 instance = row.Id;
             }
-            using (var c = new AppDbContext(opts))
+            using (var c = db.New())
             {
-                var r = await service(c).PickEventAsync(instance, option.Key, Owner + 1000 + (ulong)(next - 1), Now);
+                var r = await db.Plynlings(c).PickEventAsync(instance, option.Key, Owner + 1000 + (ulong)(next - 1), Now);
                 if (r.Outcome != EventPickOutcome.Done) return null;
             }
             return read(id).Score - badges(id);
@@ -417,7 +411,7 @@ public static class ScoreChecks
         var alone = all.First(d => !PlynlingEventEngine.IsLong(d) && d.Options.Any(o => Plain(o) && !Continues(o)));
         var pid = add(Owner + 2000, "Alone", 20, null);
         int inst;
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
             var row = new PlynlingEventInstance
             {
@@ -428,9 +422,9 @@ public static class ScoreChecks
             c.SaveChanges();
             inst = row.Id;
         }
-        using (var c = new AppDbContext(opts))
-            await service(c).SweepOneAsync(pid, Now);
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
+            await db.Plynlings(c).SweepOneAsync(pid, Now);
+        using (var c = db.New())
             Expect(c.PlynlingEventInstances.Single(i => i.Id == inst) is { ResolvedAt: not null, DecidedAlone: true },
                 "the sweep decided the expired event alone");
         Expect(read(pid).Score - badges(pid) == 0, $"decided alone scores nothing: {read(pid).Score - badges(pid)}");

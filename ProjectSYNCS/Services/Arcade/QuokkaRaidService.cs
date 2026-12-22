@@ -65,42 +65,15 @@ public sealed class QuokkaRaidService : BackgroundService
         _lastActivityTicks.TryGetValue(guildId, out var ticks)
         && DateTimeOffset.UtcNow - new DateTimeOffset(ticks, TimeSpan.Zero) <= QuokkaRaid.ActiveWithin;
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            var now = DateTimeOffset.UtcNow;
-            var today = AppTime.DayKey(now);
-            var next = QuokkaRaid.SlotsFor(today).Concat(QuokkaRaid.SlotsFor(PlynlingLife.NextDay(today)))
-                .FirstOrDefault(t => t > now);
-            if (next == default)
-            {
-                await Task.Delay(TimeSpan.FromHours(1), stoppingToken);
-                continue;
-            }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => Loop.AtAsync(_client, _logger, QuokkaRaid.SlotsFor,
+        () => Loop.EachAsync(_logger, _client.Guilds, g => $"bring Quokka to guild {g.Id}", VisitAsync), stoppingToken);
 
-            await Task.Delay(next - now, stoppingToken);
-            if (_client.ConnectionState == ConnectionState.Connected)
-            {
-                // One try per server: an exception escaping ExecuteAsync stops the whole host.
-                foreach (var guild in _client.Guilds)
-                {
-                    try
-                    {
-                        // Silence mode skips the slot; /debug quokka still brings him (the owner's own call).
-                        if (RoomAwake(guild.Id) && !_silence.IsSilent(guild.Id)
-                            && (await _config.GetAsync(guild.Id)).IsOn(ServerFeatures.Quokka, guild.Id))
-                            await SpawnAsync(guild.Id);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "Quokka's visit failed in guild {GuildId}.", guild.Id);
-                    }
-                }
-            }
-            // Past this slot either way.
-            await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
-        }
+    // Silence mode skips the slot; /debug quokka still brings him (the owner's own call).
+    private async Task VisitAsync(SocketGuild guild)
+    {
+        if (RoomAwake(guild.Id) && !_silence.IsSilent(guild.Id)
+            && (await _config.GetAsync(guild.Id)).IsOn(ServerFeatures.Quokka, guild.Id))
+            await SpawnAsync(guild.Id);
     }
 
     /// <summary>Quokka shows up now (also /debug quokka). False when he couldn't (no channel, already there).</summary>
@@ -109,16 +82,16 @@ public sealed class QuokkaRaidService : BackgroundService
         var channel = await BotsChannel.ResolveAsync(_client, _config, _announcer, guildId);
         if (channel is null) return false;
 
-        var visit = new QuokkaVisit { GuildId = guildId, ChannelId = channel.Id, Reward = QuokkaRaid.Reward(Random.Shared) };
-        var (opened, _) = _tables.TryOpen(visit, g => g is QuokkaVisit && g.GuildId == guildId);
-        if (opened is null) return false;
+        var visit = new QuokkaVisit
+        {
+            GuildId = guildId, ChannelId = channel.Id, Reward = QuokkaRaid.Reward(Random.Shared), Line = _picker.Pick(BotResponses.QuokkaRaidLines),
+        };
+        if (_tables.Open(visit) is not null) return false;
 
         try
         {
-            visit.Line = _picker.Pick(BotResponses.QuokkaRaidLines);
-            var message = await channel.SendMessageAsync(embed: PartyCards.QuokkaCard(visit), components: PartyCards.QuokkaButtons(visit),
-                allowedMentions: AllowedMentions.None);
-            visit.MessageId = message.Id;
+            var (embed, buttons) = PartyCards.QuokkaCard(visit);
+            visit.MessageId = (await channel.SendMessageAsync(embed: embed, components: buttons, allowedMentions: AllowedMentions.None)).Id;
             _party.ScheduleQuokka(visit);
             return true;
         }

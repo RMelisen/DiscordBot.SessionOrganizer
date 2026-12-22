@@ -15,9 +15,6 @@ internal static class MilestoneCards
     // description's 4096 (checks section 49 measures it).
     public const int PageSize = 20;
 
-    /// <summary>How many pages <paramref name="reached"/> milestones take (at least one).</summary>
-    public static int PageCount(int reached) => Math.Max(1, (reached + PageSize - 1) / PageSize);
-
     /// <summary>
     /// The card at <paramref name="page"/>: 0 is the newest milestones, each page further back is
     /// older. Out-of-range pages are clamped.
@@ -25,13 +22,13 @@ internal static class MilestoneCards
     public static Embed Build(ulong guildId, string channelName, MilestoneView view, int page)
     {
         var total = view.Reached.Count;
-        page = Math.Clamp(page, 0, PageCount(total) - 1);
+        page = Paging.Of(total, PageSize, page).Page;
         // view.Reached is oldest first; page 0 ends at the newest.
         var end = total - page * PageSize;
         var start = Math.Max(0, end - PageSize);
 
         var text = new System.Text.StringBuilder();
-        text.Append($"**{ChannelMilestones.Format(view.Count)}** messages");
+        text.Append($"**{FrenchText.Number(view.Count)}** messages");
         text.AppendLine(view.CaughtUp ? "." : " pour l'instant : je lis encore l'historique de ce salon…");
         text.AppendLine();
         text.AppendLine("**Paliers atteints**");
@@ -39,14 +36,14 @@ internal static class MilestoneCards
         for (var i = start; i < end; i++)
         {
             var m = view.Reached[i];
-            text.AppendLine($"• **{ChannelMilestones.Format(m.Milestone)}** — {MentionUtils.MentionUser(m.AuthorId)} · "
+            text.AppendLine($"• **{FrenchText.Number(m.Milestone)}** — {MentionUtils.MentionUser(m.AuthorId)} · "
                             + $"<t:{m.ReachedAt.ToUnixTimeSeconds()}:D> · "
-                            + $"[voir](https://discord.com/channels/{guildId}/{m.ChannelId}/{m.MessageId}) · "
+                            + $"[voir]({MessageFormat.Link(guildId, m.ChannelId, m.MessageId)}) · "
                             + (m.Announced ? "annoncé" : "sans annonce"));
         }
         text.AppendLine();
-        text.Append($"Prochain palier : **{ChannelMilestones.Format(view.Next)}**, dans "
-                    + $"**{ChannelMilestones.Format(Math.Max(0, view.Next - view.Count))}** messages.");
+        text.Append($"Prochain palier : **{FrenchText.Number(view.Next)}**, dans "
+                    + $"**{FrenchText.Number(Math.Max(0, view.Next - view.Count))}** messages.");
 
         var embed = new EmbedBuilder()
             .WithTitle($"Paliers de #{channelName}")
@@ -63,9 +60,8 @@ internal static class MilestoneCards
     /// </summary>
     public static MessageComponent? BuildButtons(ulong channelId, int reached, int page)
     {
-        var pages = PageCount(reached);
+        (page, var pages) = Paging.Of(reached, PageSize, page);
         if (pages == 1) return null;
-        page = Math.Clamp(page, 0, pages - 1);
         return new ComponentBuilder()
             .WithButton("◀ Plus anciens", $"milestones:older:{channelId}:{page + 1}", ButtonStyle.Secondary,
                 disabled: page >= pages - 1)

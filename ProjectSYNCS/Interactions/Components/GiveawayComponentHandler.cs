@@ -6,13 +6,15 @@ namespace ProjectSYNCS.Interactions.Components;
 
 // The published giveaway card's button, kept here beside the other card handlers
 // rather than in GiveawayModule — the module owns the commands and the rendering.
-public class GiveawayComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class GiveawayComponentHandler : SyncsModuleBase
 {
     private readonly GiveawayService _giveaways;
+    private readonly PostedCards _cards;
 
-    public GiveawayComponentHandler(GiveawayService giveaways)
+    public GiveawayComponentHandler(GiveawayService giveaways, PostedCards cards)
     {
         _giveaways = giveaways;
+        _cards = cards;
     }
 
     // Two buttons, two handlers, neither a toggle: with an explicit "Ne plus
@@ -26,11 +28,7 @@ public class GiveawayComponentHandler : InteractionModuleBase<SocketInteractionC
 
     private async Task HandleAsync(string giveawayIdStr, bool entering)
     {
-        if (!int.TryParse(giveawayIdStr, out var giveawayId))
-        {
-            await RespondAsync("Tirage invalide.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Tirage invalide.", giveawayIdStr) is not [var giveawayId]) return;
 
         // A read and a write before the card can change: defer first (root CLAUDE.md, reliability).
         await DeferAsync();
@@ -56,11 +54,7 @@ public class GiveawayComponentHandler : InteractionModuleBase<SocketInteractionC
         var updated = await _giveaways.GetAsync(giveawayId);
         if (updated is null) return;
 
-        await ModifyOriginalResponseAsync(props =>
-        {
-            props.Embed = GiveawayModule.BuildEmbed(updated);
-            props.Components = GiveawayModule.BuildComponents(updated);
-        });
+        await _cards.RedrawClickedAsync(Context.Guild, updated, Context.Interaction);
 
         // The card lists everyone, but scanning it for your own name is work — and a
         // click that changed nothing has to say so, or it reads as broken.

@@ -23,39 +23,31 @@ internal sealed partial class AmbientService
     private Task OnReadyAsync()
     {
         if (Interlocked.Exchange(ref _woken, 1) == 0)
-            _ = Task.Run(WakeAsync);
+            Background.Run(_logger, "post a wake line", WakeAsync);
         return Task.CompletedTask;
     }
 
     private async Task WakeAsync()
     {
-        try
-        {
-            var now = DateTimeOffset.UtcNow;
-            var today = AppTime.DayKey(now);
-            // Only a power cut or a crash gets a wake line, whatever the hour, however many
-            // times today. An ordinary restart or update is silent.
-            var stop = _health.LastStop;
-            if (!PiHealth.IsAbrupt(stop)) return;
+        var now = DateTimeOffset.UtcNow;
+        // Only a power cut or a crash gets a wake line, whatever the hour, however many
+        // times today. An ordinary restart or update is silent.
+        var stop = _health.LastStop;
+        if (!PiHealth.IsAbrupt(stop)) return;
 
-            var day = AppTime.DayNumber(now);
-            // One roll for the whole wake: the same kind of waking on every server.
-            bool glitch = Random.Shared.NextDouble() < Ambient.GlitchWakeChance;
+        var day = AppTime.DayNumber(now);
+        // One roll for the whole wake: the same kind of waking on every server.
+        bool glitch = Random.Shared.NextDouble() < Ambient.GlitchWakeChance;
 
-            var wakes = (await WaitForMainChannelsAsync())
-                .Where(c => !_breakdown.IsActive(c.Channel.Id))
-                .Select(c => Task.Run(() => glitch
-                    ? GlitchWakeAsync(c.GuildId, c.Channel, day, today)
-                    : PlainWakeAsync(c.GuildId, c.Channel, stop, now, day, today)));
-            await Task.WhenAll(wakes);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Ambient: wake line failed.");
-        }
+        var wakes = (await WaitForMainChannelsAsync())
+            .Where(c => !_breakdown.IsActive(c.Channel.Id))
+            .Select(c => Task.Run(() => glitch
+                ? GlitchWakeAsync(c.GuildId, c.Channel, day)
+                : PlainWakeAsync(c.GuildId, c.Channel, stop, now, day)));
+        await Task.WhenAll(wakes);
     }
 
-    private async Task PlainWakeAsync(ulong guildId, IMessageChannel channel, StopKind stop, DateTimeOffset now, int day, int today)
+    private async Task PlainWakeAsync(ulong guildId, IMessageChannel channel, StopKind stop, DateTimeOffset now, int day)
     {
         try
         {
@@ -67,7 +59,6 @@ internal sealed partial class AmbientService
             var sent = await BotChat.PostWithTypingAsync(channel, line, _logger, "wake line", AllowedMentions.None);
             _herMessages.Remember(sent, ReplyContext.Wake);
             if (sent is null) return;
-            lock (_stateLock) SaveState(LoadState() with { LastVersion = AppInfo.Version, LastWakeDay = today });
             ArmFirstWake(guildId);
         }
         catch (Exception ex)
@@ -81,8 +72,8 @@ internal sealed partial class AmbientService
     // message is edited clean. The glitch strip follows the corrupted line and is deleted as she
     // snaps back, so nothing is left to prove it. It runs beside the wait, not before it, so
     // someone speaking during the upload still catches her. Off the gateway handler (WakeAsync
-    // runs in Task.Run), one per server, side by side.
-    private async Task GlitchWakeAsync(ulong guildId, IMessageChannel channel, int day, int today)
+    // runs in the background), one per server, side by side.
+    private async Task GlitchWakeAsync(ulong guildId, IMessageChannel channel, int day)
     {
         try
         {
@@ -90,7 +81,6 @@ internal sealed partial class AmbientService
             var sent = await BotChat.PostWithTypingAsync(channel, glitched, _logger, "glitch wake line", AllowedMentions.None);
             if (sent is null) return;
             _herMessages.Remember(sent, ReplyContext.Wake);
-            lock (_stateLock) SaveState(LoadState() with { LastVersion = AppInfo.Version, LastWakeDay = today });
             ArmFirstWake(guildId);
 
             var strip = Task.Run(async () =>

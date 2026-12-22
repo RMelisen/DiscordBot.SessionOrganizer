@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 using Poll = ProjectSYNCS.Models.Poll;
 
@@ -44,16 +45,12 @@ public sealed class ManageSnapshots
         return map.TryGetValue((userId, id), out var entry) ? entry.Row : null;
     }
 
-    private static void Drop<T>(ConcurrentDictionary<(ulong UserId, int Id), (T, DateTimeOffset)> map, int id)
-    {
-        foreach (var key in map.Keys)
-            if (key.Id == id) map.TryRemove(key, out _);
-    }
+    private static void Drop<T>(ConcurrentDictionary<(ulong UserId, int Id), (T, DateTimeOffset)> map, int id) =>
+        map.RemoveWhere((key, _) => key.Id == id);
 
     private static void Prune<T>(ConcurrentDictionary<(ulong, int), (T Row, DateTimeOffset At)> map)
     {
         var cutoff = DateTimeOffset.UtcNow - Ttl;
-        foreach (var (key, entry) in map)
-            if (entry.At < cutoff) map.TryRemove(key, out _);
+        map.RemoveWhere((_, entry) => entry.At < cutoff);
     }
 }

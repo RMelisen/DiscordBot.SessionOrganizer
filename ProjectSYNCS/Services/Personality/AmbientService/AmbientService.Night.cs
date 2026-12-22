@@ -17,7 +17,7 @@ internal sealed partial class AmbientService
         _badges.Award(guildId, message.Author.Id, MemberBadges.Keys.NightOwl);
         if (_breakdown.IsActive(message.Channel.Id)) return false;
 
-        var line = string.Format(_picker.Pick(BotResponses.NightScoldLines),
+        var line = _picker.Format(BotResponses.NightScoldLines,
             BotResponses.DisplayNameFor(message.Author));
         await BotChat.ReplyWithTypingAsync(message, line, _logger, "night scolding");
         _logger.LogInformation("Ambient: sent {UserId} to bed in guild {GuildId}.", message.Author.Id, guildId);

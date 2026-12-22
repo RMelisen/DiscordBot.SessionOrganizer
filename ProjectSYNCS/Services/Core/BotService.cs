@@ -157,12 +157,10 @@ internal sealed class BotService : IHostedService
         }
     }
 
-    // Fans a received message out to the emote tracker and the personality logic.
-    // BotFeedbackTracker is the only one that cares about the bot's *own* messages —
-    // it watches them to know when she last acted — so it must stay in the fan-out
-    // even though the other three ignore anything she wrote. A message carrying a
-    // "good bot" / "bad bot" verdict belongs to it alone; the other two skip those
-    // themselves rather than being routed around here.
+    // Hands a received message to everyone who reads them, in an order that matters where a comment below
+    // says so. Her own messages come through too: BotFeedbackTracker needs them, to know when she last acted,
+    // and the milestones count them; the others skip them. A "good bot" / "bad bot" verdict is
+    // BotFeedbackTracker's to answer; whoever would also have reacted to it skips it itself.
     private async Task HandleMessageAsync(SocketMessage rawMessage)
     {
         // Silence mode (/debug silence): the trackers still count, but nothing that can answer runs.

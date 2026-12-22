@@ -17,7 +17,7 @@ public sealed record SteamFreeGame(uint AppId, string Name, string Description, 
 /// « Free to keep » is a paid game at a 100 % discount. Free-to-play games never match: Steam lists
 /// them as free, not as discounted. DLC, soundtracks and bundles are dropped by the details check.
 /// </remarks>
-public static class SteamFreeGames
+public static partial class SteamFreeGames
 {
     /// <summary>Games only (category 998), discounted, priced free, French prices.</summary>
     public const string SearchUrl =
@@ -28,7 +28,8 @@ public static class SteamFreeGames
         $"https://store.steampowered.com/api/appdetails?appids={appId}&cc=fr&l=french";
 
     // One app per row. A bundle lists several ids comma-separated, which the closing quote excludes.
-    private static readonly Regex AppIdRegex = new("data-ds-appid=\"(\\d+)\"", RegexOptions.Compiled);
+    [GeneratedRegex("data-ds-appid=\"(\\d+)\"")]
+    private static partial Regex AppIdRegex();
 
     /// <summary>The app ids in a search response (its rows come as HTML inside the JSON).</summary>
     public static IReadOnlyList<uint> ParseSearch(string json)
@@ -37,7 +38,7 @@ public static class SteamFreeGames
         if (!doc.RootElement.TryGetProperty("results_html", out var html) || html.ValueKind != JsonValueKind.String)
             return Array.Empty<uint>();
 
-        return AppIdRegex.Matches(html.GetString() ?? "")
+        return AppIdRegex().Matches(html.GetString() ?? "")
             .Select(m => uint.TryParse(m.Groups[1].Value, out var id) ? id : 0)
             .Where(id => id != 0)
             .Distinct()

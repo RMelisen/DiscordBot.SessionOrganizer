@@ -100,8 +100,8 @@ Part of `docs/syncs-voice.md`: read that first. The lore is implicit — lines h
   and stays in its places (rule 6).
 - **Her body, measured** — she reads her own CPU temperature (`PiHealthService`): her status
   complains with the real number when the attic cooks her. A new heat record gets announced, dramatically. She also knows how she was last stopped:
-  a power cut or a crash always wakes her shaken, at any hour, whereas a normal restart is the
-  bad dream of `WakeLines`. When the connection drops for a while, it's **the router's fault**,
+  a power cut or a crash always wakes her shaken, at any hour, whereas an ordinary restart or update
+  passes in silence. When the connection drops for a while, it's **the router's fault**,
   every time — she can't tell the difference from the attic and wouldn't want to.
 - **Her pet peeves** — not fears, so they may show in everyday lines: **"peut-être" votes**
   (indecision), **polls that die**, **people who vote at the last minute**, and **heatwaves**: an

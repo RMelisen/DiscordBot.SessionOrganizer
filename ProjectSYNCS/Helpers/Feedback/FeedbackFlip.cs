@@ -1,5 +1,3 @@
-using ProjectSYNCS.Services;
-
 namespace ProjectSYNCS.Helpers;
 
 /// <summary>
@@ -27,9 +25,7 @@ public sealed class FeedbackFlip
 
         lock (_lock)
         {
-            foreach (var stale in _last.Where(e => now - e.Value.At >= Window).Select(e => e.Key).ToList())
-                _last.Remove(stale);
-
+            _last.RemoveWhere((_, verdictOf) => now - verdictOf.At >= Window);
             bool flipped = _last.TryGetValue(userId, out var previous) && previous.Verdict != verdict;
             _last[userId] = (verdict, now);
             return flipped;

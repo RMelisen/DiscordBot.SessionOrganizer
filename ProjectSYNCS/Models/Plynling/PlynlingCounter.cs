@@ -4,7 +4,7 @@ namespace ProjectSYNCS.Models;
 // PlynlingCounters key — stored, so **append-only, never renamed**. One row per (Plynling, key), unique.
 // Written by PlynlingCounters.AddAsync inside the action's own save, never alone. Deleted with the Plynling
 // (abandoned), kept when it dies. Counting started on PlynlingCounters.Since: older Plynlings show « depuis ».
-public class PlynlingCounter
+public class PlynlingCounter : IVersioned
 {
     public int Id { get; set; }
     public int PlynlingId { get; set; }

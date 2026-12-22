@@ -8,7 +8,7 @@ namespace ProjectSYNCS.Services;
 // Her robot heart (docs/syncs-voice.md): someone names WALL-E, EVE, GLaDOS, Wheatley, a robot
 // vacuum, Monika, 2B, Voyager 1 or JARVIS. The rules are Helpers/Personality/RobotHeart.
 //
-// - Named in passing (not aimed at her): an emote reaction, every time — taken back 5–7 s later
+// - Named in passing (not aimed at her): an emote reaction, every time — taken back a few seconds later
 //   for the ones she's in denial about — and 40% of the time the same words as below too (with no
 //   second reaction). Silent, it returns false: a reaction isn't an answer, so the message goes on
 //   to ChatterService (the absent-owner notice, the easter eggs) as usual. Speaking, true.
@@ -71,7 +71,7 @@ internal sealed class RobotHeartService
         {
             _logger.LogInformation("Robot heart: {Who} named in passing.", who);
             var emote = await ReactAsync(message, who);
-            if (emote is not null && RobotHeart.TakesBackReaction(who)) TakeBackLater(message, emote);
+            if (emote is not null && RobotHeart.TakesBackReaction(who)) SecondThoughts.TakeBack(message, emote, _client.CurrentUser, _logger);
             if (Random.Shared.NextDouble() >= RobotHeart.AmbientSpeakChance) return false;
             await SpeakAsync(message, who, alreadyReacted: true);
             return true;
@@ -91,14 +91,14 @@ internal sealed class RobotHeartService
         switch (act)
         {
             case HeartActKind.VanishLine:
-                await VanishLineAsync(message, who);
+                await SecondThoughts.SayThenDeleteAsync(message, _picker.Pick(BotResponses.HeartVanishLines[who]), _logger, "robot heart vanish line");
                 break;
             case HeartActKind.EditSlip:
                 await EditSlipAsync(message, who);
                 break;
             default:
                 if (!alreadyReacted && await ReactAsync(message, who) is { } emote && RobotHeart.HidesReactionWhenAimed(who))
-                    TakeBackLater(message, emote);
+                    SecondThoughts.TakeBack(message, emote, _client.CurrentUser, _logger);
                 await ReplyLineAsync(message, who, _picker.Pick(BotResponses.HeartLines[who]));
                 break;
         }
@@ -128,67 +128,14 @@ internal sealed class RobotHeartService
             _stickers.TryFollowUp(message.Channel, tag with { Sure = true });
     }
 
-    // The character's reaction on the message; the emote it used, or null when it failed.
-    private async Task<IEmote?> ReactAsync(SocketUserMessage message, HeartCharacter who)
-    {
-        var markup = _picker.Pick(BotResponses.HeartReactions[who]);
-        if (EmoteMarkup.Parse(markup) is not { } emote)
-        {
-            _logger.LogWarning("Robot heart: reaction failed to parse: {Markup}", markup);
-            return null;
-        }
-        try
-        {
-            await message.AddReactionAsync(emote);
-            return emote;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Robot heart: could not react.");
-            return null;
-        }
-    }
+    private Task<IEmote?> ReactAsync(SocketUserMessage message, HeartCharacter who) =>
+        BotChat.ReactAsync(message, _picker.Pick(BotResponses.HeartReactions[who]), _logger, "robot heart reaction");
 
-    // Her reaction, taken back two to four seconds later: she won't be caught.
-    private void TakeBackLater(SocketUserMessage message, IEmote emote) =>
-        Later(TimeSpan.FromMilliseconds(Random.Shared.Next(RobotHeart.TakeBackDelayMs.Min, RobotHeart.TakeBackDelayMs.Max)),
-            () => message.RemoveReactionAsync(emote, _client.CurrentUser), "take the reaction back");
-
-    // A line, deleted seven to nine seconds later.
-    private async Task VanishLineAsync(SocketUserMessage message, HeartCharacter who)
-    {
-        var line = _picker.Pick(BotResponses.HeartVanishLines[who]);
-        var sent = await BotChat.ReplyWithTypingAsync(message, line, _logger, "robot heart vanish line", AllowedMentions.None);
-        if (sent is null) return;
-        Later(TimeSpan.FromMilliseconds(Random.Shared.Next(RobotHeart.VanishDelayMs.Min, RobotHeart.VanishDelayMs.Max)),
-            () => sent.DeleteAsync(), "delete the line");
-    }
-
-    // A slip, edited into a denial about four seconds later. Picked by its slip, which is
-    // distinct across the pool, so ResponsePicker's memory applies.
-    private async Task EditSlipAsync(SocketUserMessage message, HeartCharacter who)
+    // Picked by its slip, which is distinct across the pool, so ResponsePicker's memory applies.
+    private Task EditSlipAsync(SocketUserMessage message, HeartCharacter who)
     {
         var pairs = BotResponses.HeartEditLines[who];
         var slip = _picker.Pick(pairs.Select(p => p.Slip).ToArray());
-        var denial = pairs.First(p => p.Slip == slip).Denial;
-        var sent = await BotChat.ReplyWithTypingAsync(message, slip, _logger, "robot heart slip", AllowedMentions.None);
-        if (sent is null) return;
-        Later(TimeSpan.FromMilliseconds(Random.Shared.Next(RobotHeart.EditDelayMs.Min, RobotHeart.EditDelayMs.Max)),
-            () => sent.ModifyAsync(p => p.Content = denial), "edit the slip");
+        return SecondThoughts.SayThenDenyAsync(message, slip, pairs.First(p => p.Slip == slip).Denial, _logger, "robot heart slip");
     }
-
-    // Off the gateway handler: the wait would hold up every handler after this one in the fan-out.
-    private void Later(TimeSpan wait, Func<Task> action, string what) =>
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(wait);
-                await action();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Robot heart: could not {What}.", what);
-            }
-        });
 }

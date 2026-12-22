@@ -27,8 +27,7 @@ public sealed class PlynlingCooldowns
 
     public bool TryClaimVisit(ulong a, ulong b, int day)
     {
-        foreach (var key in _visits.Keys)
-            if (key.Day < day) _visits.TryRemove(key, out _);            // yesterday's are done with
+        _visits.RemoveWhere((key, _) => key.Day < day);   // yesterday's are done with
         return _visits.TryAdd(Pair(a, b, day), 0);
     }
 
@@ -45,8 +44,7 @@ public sealed class PlynlingCooldowns
 
     public bool TryClaimOuting(ulong guildId, ulong hostOwnerId, int day)
     {
-        foreach (var key in _outings.Keys)
-            if (key.Day < day) _outings.TryRemove(key, out _);
+        _outings.RemoveWhere((key, _) => key.Day < day);
         return _outings.TryAdd((guildId, hostOwnerId, day), 0);
     }
 
@@ -58,8 +56,7 @@ public sealed class PlynlingCooldowns
 
     public void MarkAbandoned(ulong guildId, ulong userId, DateTimeOffset now)
     {
-        foreach (var (key, until) in _abandoned)
-            if (until <= now) _abandoned.TryRemove(key, out _);         // keep it from growing
+        _abandoned.RemoveWhere((_, until) => until <= now);   // keep it from growing
         _abandoned[(guildId, userId)] = now + PlynlingLife.AbandonCooldown;
     }
 

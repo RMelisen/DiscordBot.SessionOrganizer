@@ -1,3 +1,4 @@
+using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 
 namespace ProjectSYNCS.Services;
@@ -6,24 +7,24 @@ namespace ProjectSYNCS.Services;
 /// <param name="At">When she did it: past <see cref="ChatUndo.Window"/>, it can't be undone from chat.</param>
 /// <param name="AnswerId">Her answer's message, when it went out: « annule » replied under another of her
 /// messages is about that one, not this.</param>
-internal abstract record UndoEntry(DateTimeOffset At, ulong AnswerId);
+public abstract record UndoEntry(DateTimeOffset At, ulong AnswerId);
 
 /// <summary>A session answer from chat, and the one it replaced (null: none, the person is taken off).</summary>
-internal sealed record UndoSessionAnswer(DateTimeOffset At, ulong AnswerId, ulong GuildId, int EventId,
+public sealed record UndoSessionAnswer(DateTimeOffset At, ulong AnswerId, ulong GuildId, int EventId,
     ParticipantStatus? Previous, string Title) : UndoEntry(At, AnswerId);
 
 /// <summary>Reminders she saved (for them, for others, a snooze): cancelled.</summary>
-internal sealed record UndoRemindersSet(DateTimeOffset At, ulong AnswerId, IReadOnlyList<int> Ids) : UndoEntry(At, AnswerId);
+public sealed record UndoRemindersSet(DateTimeOffset At, ulong AnswerId, IReadOnlyList<int> Ids) : UndoEntry(At, AnswerId);
 
 /// <summary>Reminders she cancelled: saved again, as they were, if still ahead.</summary>
-internal sealed record UndoRemindersCancelled(DateTimeOffset At, ulong AnswerId, IReadOnlyList<PersonalReminder> Copies)
+public sealed record UndoRemindersCancelled(DateTimeOffset At, ulong AnswerId, IReadOnlyList<PersonalReminder> Copies)
     : UndoEntry(At, AnswerId);
 
 /// <summary>A reminder she moved: back to its time.</summary>
-internal sealed record UndoReminderMoved(DateTimeOffset At, ulong AnswerId, int Id, DateTimeOffset OldDue) : UndoEntry(At, AnswerId);
+public sealed record UndoReminderMoved(DateTimeOffset At, ulong AnswerId, int Id, DateTimeOffset OldDue) : UndoEntry(At, AnswerId);
 
 /// <summary>A vote from chat: the person's votes on that poll set back to what they were.</summary>
-internal sealed record UndoVote(DateTimeOffset At, ulong AnswerId, ulong GuildId, int PollId, IReadOnlyList<int> Previous,
+public sealed record UndoVote(DateTimeOffset At, ulong AnswerId, ulong GuildId, int PollId, IReadOnlyList<int> Previous,
     string Title) : UndoEntry(At, AnswerId);
 
 /// <summary>
@@ -32,7 +33,7 @@ internal sealed record UndoVote(DateTimeOffset At, ulong AnswerId, ulong GuildId
 /// a payment, a game and anything behind a button are not here: they have their own buttons, or
 /// can't be taken back. In memory, owned by ChatterService (a singleton); a restart forgets.
 /// </summary>
-internal sealed class ChatUndo
+public sealed class ChatUndo
 {
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(10);
 
@@ -45,17 +46,35 @@ internal sealed class ChatUndo
         {
             _last[userId] = entry;
             // Bounded: old entries go when anyone records.
-            if (_last.Count > 500)
-                foreach (var old in _last.Where(kv => kv.Value.At < entry.At - Window).Select(kv => kv.Key).ToList())
-                    _last.Remove(old);
+            if (_last.Count > 500) _last.RemoveWhere((_, old) => old.At < entry.At - Window);
         }
     }
 
     /// <summary>
-    /// Their last action, still within the window, taken out. <paramref name="repliedTo"/>: the message
-    /// of hers the undo replies under; it must be that action's answer, or nothing is taken.
+    /// Takes their last action back, with what <paramref name="undo"/> answers; null when there is
+    /// nothing to take back. The action leaves the list before <paramref name="undo"/> runs, so two
+    /// « annule » can't undo it twice, and comes back if <paramref name="undo"/> throws, so they can
+    /// ask again.
     /// </summary>
-    public UndoEntry? Take(ulong userId, ulong? repliedTo, DateTimeOffset now)
+    /// <param name="repliedTo">The message of hers the undo replies under: it must be that action's
+    /// answer, or nothing is taken.</param>
+    public async Task<T?> TakeBackAsync<T>(ulong userId, ulong? repliedTo, DateTimeOffset now, Func<UndoEntry, Task<T>> undo)
+        where T : struct
+    {
+        if (Take(userId, repliedTo, now) is not { } entry) return null;
+        try
+        {
+            return await undo(entry);
+        }
+        catch
+        {
+            // Never over a newer action of theirs, done meanwhile.
+            lock (_gate) _last.TryAdd(userId, entry);
+            throw;
+        }
+    }
+
+    private UndoEntry? Take(ulong userId, ulong? repliedTo, DateTimeOffset now)
     {
         lock (_gate)
         {
@@ -69,11 +88,5 @@ internal sealed class ChatUndo
             _last.Remove(userId);
             return entry;
         }
-    }
-
-    /// <summary>Puts a taken entry back, when undoing it failed for a reason that may pass.</summary>
-    public void PutBack(ulong userId, UndoEntry entry)
-    {
-        lock (_gate) _last.TryAdd(userId, entry);
     }
 }

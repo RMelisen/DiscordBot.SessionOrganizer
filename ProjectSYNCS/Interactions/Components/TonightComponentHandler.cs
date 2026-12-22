@@ -1,6 +1,5 @@
 using Discord;
 using Discord.Interactions;
-using Discord.WebSocket;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
@@ -10,26 +9,25 @@ using ProjectSYNCS.Services;
 namespace ProjectSYNCS.Interactions.Components;
 
 // /tonight's buttons. Every one touches the database before it can redraw, so each defers first.
-public class TonightComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class TonightComponentHandler : SyncsModuleBase
 {
     private readonly TonightService _tonight;
     private readonly EventService _events;
+    private readonly PostedCards _cards;
+    private readonly BadgeAwarder _badges;
     private readonly ResponsePicker _picker;
     private readonly ILogger<TonightComponentHandler> _logger;
 
-    private readonly BadgeAwarder _badges;
-
-    public TonightComponentHandler(TonightService tonight, EventService events, ResponsePicker picker,
-        ILogger<TonightComponentHandler> logger, BadgeAwarder badges)
+    public TonightComponentHandler(TonightService tonight, EventService events, PostedCards cards, BadgeAwarder badges,
+        ResponsePicker picker, ILogger<TonightComponentHandler> logger)
     {
-        _badges = badges;
         _tonight = tonight;
         _events = events;
+        _cards = cards;
+        _badges = badges;
         _picker = picker;
         _logger = logger;
     }
-
-    private SocketMessageComponent Component => (SocketMessageComponent)Context.Interaction;
 
     [ComponentInteraction("tonight:in:*")]
     public Task OnInAsync(string id) => AnswerAsync(id, TonightStatus.In);
@@ -42,8 +40,9 @@ public class TonightComponentHandler : InteractionModuleBase<SocketInteractionCo
 
     private async Task AnswerAsync(string idStr, TonightStatus status)
     {
+        if (await IdsOrRefuseAsync("Cet appel n'existe plus.", idStr) is not [var id]) return;
         await DeferAsync();
-        if (!int.TryParse(idStr, out var id) || await _tonight.GetAsync(id) is not { } call || call.GuildId != Context.Guild.Id)
+        if (await _tonight.GetAsync(id) is not { } call || call.GuildId != Context.Guild.Id)
         {
             await FollowupAsync("Cet appel n'existe plus.", ephemeral: true);
             return;
@@ -56,11 +55,7 @@ public class TonightComponentHandler : InteractionModuleBase<SocketInteractionCo
 
         var changed = await _tonight.AnswerAsync(id, Context.User.Id, status);
         var updated = (await _tonight.GetAsync(id))!;
-        await Component.ModifyOriginalResponseAsync(p =>
-        {
-            p.Embed = TonightModule.BuildEmbed(updated);
-            p.Components = TonightModule.BuildComponents(updated);
-        });
+        await RedrawHereAsync(updated);
 
         if (!changed)
         {
@@ -70,7 +65,7 @@ public class TonightComponentHandler : InteractionModuleBase<SocketInteractionCo
 
         // The minimum just got reached: one ping to the « chauds », once ever (the flag is written
         // before the message, so a crash costs the line, never a second ping).
-        if (TonightModule.CountIn(updated) >= updated.Minimum && await _tonight.ClaimThresholdAsync(id))
+        if (TonightRules.CountIn(updated) >= updated.Minimum && await _tonight.ClaimThresholdAsync(id))
         {
             _badges.Award(Context.Guild.Id, updated.OrganizerId, MemberBadges.Keys.Rallier);   // the claim is saved
             await AnnounceAsync(updated);
@@ -82,9 +77,9 @@ public class TonightComponentHandler : InteractionModuleBase<SocketInteractionCo
         try
         {
             var ids = call.Responses.Where(r => r.Status == TonightStatus.In).Select(r => r.UserId).ToList();
-            var line = string.Format(_picker.Pick(BotResponses.TonightThresholdLines), ids.Count);
+            var line = _picker.Format(BotResponses.TonightThresholdLines, ids.Count);
             await Context.Channel.SendMessageAsync(
-                $"{line}\n{string.Join(" ", ids.Select(u => $"<@{u}>"))}\n" +
+                $"{line}\n{FrenchText.Mentions(ids)}\n" +
                 $"-# <@{call.OrganizerId}> peut maintenant cliquer sur « Créer la session ».",
                 allowedMentions: new AllowedMentions { UserIds = ids },
                 messageReference: new MessageReference(call.MessageId));
@@ -98,11 +93,7 @@ public class TonightComponentHandler : InteractionModuleBase<SocketInteractionCo
     [ComponentInteraction("tonight:session:*")]
     public async Task OnSessionAsync(string idStr)
     {
-        if (!int.TryParse(idStr, out var id))
-        {
-            await RespondAsync("Cet appel n'existe plus.", ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync("Cet appel n'existe plus.", idStr) is not [var id]) return;
         await DeferAsync();
 
         var call = await _tonight.GetAsync(id);
@@ -130,53 +121,41 @@ public class TonightComponentHandler : InteractionModuleBase<SocketInteractionCo
         }
 
         SessionEvent session;
+        string? refusal;
         try
         {
-            var title = string.IsNullOrEmpty(call.Game)
-                ? $"Soirée du {AppTime.ToZoned(call.StartsAt):dd'/'MM}"
-                : call.Game;
             session = await _events.CreateEventAsync(call.GuildId, call.ChannelId, call.OrganizerId,
-                title, SessionCategory.Game, call.StartsAt, 0);
+                string.IsNullOrEmpty(call.Game) ? $"Soirée du {AppTime.ToZoned(call.StartsAt):dd'/'MM}" : call.Game,
+                SessionCategory.Game, call.StartsAt, maxPlayers: 0, participants: Participants(call));
+            refusal = await _cards.PublishAsync(Context.Guild, Context.Channel, session);
         }
         catch
         {
-            // The claim was taken for a session that doesn't exist: give it back.
+            // The close was taken for a session that isn't there: the call opens again.
             await _tonight.ReopenAsync(id);
             throw;
         }
-
-        foreach (var r in call.Responses.Where(r => r.Status != TonightStatus.Out))
+        if (refusal is not null)
         {
-            var username = Context.Guild.GetUser(r.UserId)?.Username ?? "";
-            var status = r.Status == TonightStatus.In ? ParticipantStatus.Joined : ParticipantStatus.Maybe;
-            await _events.UpsertParticipantAsync(session, r.UserId, username, status);
-        }
-        await _tonight.SetSessionAsync(id, session.Id);
-
-        var full = (await _events.GetEventWithParticipantsAsync(session.Id))!;
-        IUserMessage card;
-        try
-        {
-            card = await SessionCards.SendAsync(Context.Channel, full, Context.Guild);
-        }
-        catch (Exception ex)
-        {
-            // No card, no session: the call opens again, and the reason goes to whoever clicked.
-            _logger.LogWarning(ex, "Failed to post the session card for tonight call {CallId}; removing session {EventId}.", id, session.Id);
-            await _events.DeleteEventAsync(session.Id);
-            await _tonight.SetSessionAsync(id, 0);
             await _tonight.ReopenAsync(id);
-            await FollowupAsync(CardPostFailure.Explain(Context.Guild, Context.Channel, "la carte de la session"), ephemeral: true);
+            await FollowupAsync(refusal, ephemeral: true);
             return;
         }
-        await _events.SetMessageIdAsync(session.Id, card.Id);
 
+        await _tonight.SetSessionAsync(id, session.Id);
         call.Closed = true;
         call.SessionEventId = session.Id;
-        await Component.ModifyOriginalResponseAsync(p =>
-        {
-            p.Embed = TonightModule.BuildEmbed(call);
-            p.Components = TonightModule.BuildComponents(call);
-        });
+        await RedrawHereAsync(call);
     }
+
+    // Whoever said they were in, or maybe, is on the session from the start.
+    private IEnumerable<Participant> Participants(TonightCall call) =>
+        call.Responses.Where(r => r.Status != TonightStatus.Out).Select(r => new Participant
+        {
+            UserId = r.UserId,
+            Username = Context.Guild.GetUser(r.UserId)?.Username ?? string.Empty,
+            Status = r.Status == TonightStatus.In ? ParticipantStatus.Joined : ParticipantStatus.Maybe,
+        });
+
+    private Task RedrawHereAsync(TonightCall call) => _cards.RedrawClickedAsync(Context.Guild, call, Context.Interaction);
 }

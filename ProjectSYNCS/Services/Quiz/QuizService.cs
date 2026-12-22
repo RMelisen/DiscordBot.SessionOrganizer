@@ -93,24 +93,14 @@ public class QuizService
         wallet.Balance += round.Reward;
         await EconomyLog.AddAsync(_db_context, round.GuildId, EconomyLog.EarnQuiz, round.Reward, now);
 
-        var stat = await _db_context.QuizStats
-            .FirstOrDefaultAsync(s => s.GuildId == round.GuildId && s.UserId == userId);
-        if (stat is null)
-        {
-            stat = new QuizStat { GuildId = round.GuildId, UserId = userId };
-            _db_context.QuizStats.Add(stat);
-        }
+        var stat = await _db_context.FindOrAddAsync(s => s.GuildId == round.GuildId && s.UserId == userId,
+            () => new QuizStat { GuildId = round.GuildId, UserId = userId });
         stat.Wins++;
         if (stat.BestMs == 0 || elapsedMs < stat.BestMs) stat.BestMs = elapsedMs;
 
         var day = AppTime.DayKey(now);
-        var bucket = await _db_context.QuizDailyStats
-            .FirstOrDefaultAsync(b => b.GuildId == round.GuildId && b.UserId == userId && b.Day == day);
-        if (bucket is null)
-        {
-            bucket = new QuizDailyStat { GuildId = round.GuildId, UserId = userId, Day = day };
-            _db_context.QuizDailyStats.Add(bucket);
-        }
+        var bucket = await _db_context.FindOrAddAsync(b => b.GuildId == round.GuildId && b.UserId == userId && b.Day == day,
+            () => new QuizDailyStat { GuildId = round.GuildId, UserId = userId, Day = day });
         bucket.Wins++;
 
         await _db_context.SaveChangesAsync();
@@ -172,8 +162,7 @@ public class QuizService
                 .ToList();
         }
 
-        // Inclusive: 6 days ago plus today is a week. Day is an int, so this filters in SQL.
-        var since = AppTime.KeyDaysAgo(period == StatsPeriod.Week ? 6 : 29);
+        var since = period.FirstDay();
         var buckets = await _db_context.QuizDailyStats.AsNoTracking()
             .Where(b => b.GuildId == guildId && b.Day >= since)
             .ToListAsync();
@@ -194,7 +183,7 @@ public class QuizService
     /// </summary>
     private async Task<Dictionary<ulong, long>> GetAverageMsAsync(ulong guildId, StatsPeriod period)
     {
-        var since = period == StatsPeriod.AllTime ? 0 : AppTime.KeyDaysAgo(period == StatsPeriod.Week ? 6 : 29);
+        var since = period.FirstDay();
         var rows = await _db_context.QuizRounds.AsNoTracking()
             .Where(r => r.GuildId == guildId && r.Day >= since && r.WinnerId != 0 && r.WonAt != null)
             .Select(r => new { r.WinnerId, r.PostedAt, r.WonAt })

@@ -18,7 +18,7 @@ public static class PollPick
 
     public static IReadOnlyList<Match> Find(string said, IReadOnlyList<Candidate> polls, DateTimeOffset nowUtc)
     {
-        var pieces = Rating.Normalize(said)
+        var pieces = TypedText.Normalize(said)
             .Split(new[] { " et ", " puis ", " ou bien " }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(p => p.Length > 0).ToList();
         if (pieces.Count == 0) return Array.Empty<Match>();
@@ -40,7 +40,7 @@ public static class PollPick
     // The best tier with one option in it.
     private static int? ByLabel(string piece, IReadOnlyList<Option> options)
     {
-        var folded = options.Select(o => (o.Id, Label: Rating.Normalize(o.Label))).Where(o => o.Label.Length > 0).ToList();
+        var folded = options.Select(o => (o.Id, Label: TypedText.Normalize(o.Label))).Where(o => o.Label.Length > 0).ToList();
         var words = $" {piece} ";
         foreach (var tier in new Func<string, bool>[]
         {

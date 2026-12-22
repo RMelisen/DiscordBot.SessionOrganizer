@@ -1,19 +1,21 @@
 using System.Collections.Concurrent;
 using Discord;
 using Discord.Interactions;
+using Discord.WebSocket;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Commands;
 
 /// <summary>
-/// The base of every interaction module. It changes nothing, except for a command the premium
-/// easter egg caught (PremiumPrankService): that interaction's first answer is already spent on the
-/// paywall, now edited into « je rigole », so the command's own answers are rerouted —
-/// <c>RespondAsync</c> becomes a follow-up, <c>DeferAsync</c> does nothing, and the « original
-/// response » it edits, fetches or deletes is that follow-up, never the joke. Only the module's own
-/// methods are rerouted: a command answering through <c>Context.Interaction</c>, or with a modal,
-/// carries <see cref="NoPremiumPrankAttribute"/>.
+/// The base of every interaction class, slash commands and button handlers alike: the refusals they
+/// share, and how an answer is sent or edited — <c>SendCardAsync</c> and <c>ShowCardAsync</c>
+/// for a whole card, <see cref="RewriteAsync"/> for the pieces of a classic message. Discord.Net's own
+/// methods are left as they are, except for a command the premium easter egg caught
+/// (PremiumPrankService): that interaction's first answer is already spent on the paywall, now edited into
+/// « je rigole », so the command's own answers are rerouted — <c>RespondAsync</c> becomes a follow-up,
+/// <c>DeferAsync</c> does nothing, and the « original response » it edits, fetches or deletes is that
+/// follow-up, never the joke. What can't be rerouted carries <see cref="NoPremiumPrankAttribute"/>.
 /// </summary>
 public abstract class SyncsModuleBase : InteractionModuleBase<SocketInteractionContext>
 {
@@ -81,8 +83,8 @@ public abstract class SyncsModuleBase : InteractionModuleBase<SocketInteractionC
         var props = new MessageProperties();
         propBuilder(props);
         prank.Original = await base.FollowupAsync(
-            text: props.Content.GetValueOrDefault(),
-            embeds: props.Embeds.GetValueOrDefault(),
+            text: props.Content.GetValueOrDefault() is { Length: > 0 } text ? text : null,
+            embeds: props.Embeds.GetValueOrDefault() is { Length: > 0 } embeds ? embeds : null,
             ephemeral: prank.DeferredEphemeral,
             allowedMentions: props.AllowedMentions.GetValueOrDefault(),
             options: options,
@@ -116,13 +118,100 @@ public abstract class SyncsModuleBase : InteractionModuleBase<SocketInteractionC
     }
 
     /// <summary>
-    /// Refuses anyone but the owner, as the first answer: true when refused (the caller returns).
-    /// The check stays the plain <c>OwnerId</c> comparison (CLAUDE.md, Authorization).
+    /// Answers with this Components V2 card and the pictures it shows (<see cref="CardSend"/>): the first
+    /// answer, or a follow-up once there is one (a defer counts). Nobody is pinged unless
+    /// <paramref name="mentions"/> says who.
     /// </summary>
-    protected async Task<bool> RefuseUnlessOwnerAsync()
+    protected Task SendCardAsync(MessageComponent card, bool ephemeral = false, AllowedMentions? mentions = null) =>
+        CardSend.WithFilesAsync(card, async files =>
+        {
+            const MessageFlags v2 = MessageFlags.ComponentsV2;
+            if (files.Count == 0) await AnswerAsync(null, null, card, ephemeral, mentions, v2);
+            else if (Context.Interaction.HasResponded)
+                await FollowupWithFilesAsync(files, components: card, ephemeral: ephemeral, allowedMentions: mentions ?? AllowedMentions.None, flags: v2);
+            else await RespondWithFilesAsync(files, components: card, ephemeral: ephemeral, allowedMentions: mentions ?? AllowedMentions.None, flags: v2);
+        });
+
+    /// <summary>
+    /// The same with a classic card, its embed and its buttons drawn together, under <paramref name="text"/>.
+    /// </summary>
+    protected Task SendCardAsync((Embed Embed, MessageComponent Buttons) card, string? text = null,
+        bool ephemeral = false, AllowedMentions? mentions = null) =>
+        AnswerAsync(text, card.Embed, card.Buttons, ephemeral, mentions);
+
+    /// <summary>
+    /// The same, for a card redrawn later without its buttons being clicked (a game, a draw): gives its message
+    /// back, which costs a request when the card is the first answer.
+    /// </summary>
+    protected async Task<IUserMessage> PostCardAsync((Embed Embed, MessageComponent Buttons) card, string? text = null,
+        AllowedMentions? mentions = null) =>
+        await AnswerAsync(text, card.Embed, card.Buttons, ephemeral: false, mentions) ?? await GetOriginalResponseAsync();
+
+    // The message when it's a follow-up, null when it's the first answer.
+    private async Task<IUserMessage?> AnswerAsync(string? text, Embed? embed, MessageComponent components, bool ephemeral,
+        AllowedMentions? mentions, MessageFlags flags = MessageFlags.None)
     {
-        if (Context.User.Id == AvailabilityService.OwnerId) return false;
-        await RespondAsync(SessionPermissions.OwnerOnlyText, ephemeral: true);
+        mentions ??= AllowedMentions.None;
+        if (Context.Interaction.HasResponded)
+            return await FollowupAsync(text, embed: embed, components: components, ephemeral: ephemeral, allowedMentions: mentions, flags: flags);
+        await RespondAsync(text, embed: embed, components: components, ephemeral: ephemeral, allowedMentions: mentions, flags: flags);
+        return null;
+    }
+
+    /// <summary>
+    /// Rewrites the message this interaction is about (the one the button or the form sits on, or what the
+    /// command answered), as the first answer or after a defer. What it keeps: <see cref="MessageEdit.Rewrite"/>.
+    /// </summary>
+    protected Task RewriteAsync(string? text = null, Embed? embed = null, MessageComponent? buttons = null) =>
+        EditAsync(m => m.Rewrite(text, embed, buttons));
+
+    /// <summary>The same message, turned into this Components V2 card with the pictures it shows (<see cref="CardSend"/>).</summary>
+    protected Task ShowCardAsync(MessageComponent card) => CardSend.EditAsync(card, EditAsync);
+
+    /// <summary>The same message, with this classic card in place of its own, and <paramref name="text"/> when it changes too.</summary>
+    protected Task ShowCardAsync((Embed Embed, MessageComponent Buttons) card, string? text = null) =>
+        RewriteAsync(text, card.Embed, card.Buttons);
+
+    private Task EditAsync(Action<MessageProperties> edit) => Context.Interaction switch
+    {
+        { HasResponded: true } => ModifyOriginalResponseAsync(edit),
+        SocketMessageComponent click => click.UpdateAsync(edit),
+        SocketModal form => form.UpdateAsync(edit),
+        _ => ModifyOriginalResponseAsync(edit),
+    };
+
+    /// <summary>The button clicked sits on a private message (a panel, a confirmation), not on a public card.</summary>
+    protected bool OnEphemeral =>
+        Context.Interaction is SocketMessageComponent click && click.Message.Flags?.HasFlag(MessageFlags.Ephemeral) == true;
+
+    /// <summary>
+    /// A refusal, for them alone, whatever was answered so far. After a command's public defer a follow-up would
+    /// take the deferred answer's place, in front of everyone, so that one goes first; a button's defer shows
+    /// nothing, and what it calls its original response is the card clicked.
+    /// </summary>
+    protected async Task RefuseAsync(string text)
+    {
+        if (!Context.Interaction.HasResponded)
+        {
+            await RespondAsync(text, ephemeral: true, allowedMentions: AllowedMentions.None);
+            return;
+        }
+        if (Context.Interaction is not (SocketMessageComponent or SocketModal { Message: not null })) await DeleteOriginalResponseAsync();
+        await FollowupAsync(text, ephemeral: true, allowedMentions: AllowedMentions.None);
+    }
+
+    /// <summary>
+    /// Refuses anyone but the owner, as the first answer: true when refused (the caller returns). With
+    /// <paramref name="onServer"/>, a private message too. The check stays the plain <c>OwnerId</c> comparison
+    /// (CLAUDE.md, Authorization).
+    /// </summary>
+    protected async Task<bool> RefuseUnlessOwnerAsync(bool onServer = false)
+    {
+        var refusal = Context.User.Id != AvailabilityService.OwnerId ? SessionPermissions.OwnerOnlyText
+            : onServer && Context.Guild is null ? "Sur un serveur, pas en message privé."
+            : null;
+        if (refusal is null) return false;
+        await RespondAsync(refusal, ephemeral: true);
         return true;
     }
 

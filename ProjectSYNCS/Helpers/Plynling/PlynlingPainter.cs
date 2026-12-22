@@ -37,9 +37,7 @@ public static class PlynlingPainter
     /// <summary>Where a failed draw is reported, once per look (the checks capture it).</summary>
     public static Action<string> Log { get; set; } = m => Console.Error.WriteLine(m);
 
-    private static readonly object Gate = new();
-    private static readonly Dictionary<PlynlingLook, byte[]> Cache = new();
-    private static readonly Queue<PlynlingLook> Order = new();
+    private static readonly BoundedMap<PlynlingLook, byte[]> Cache = new(CacheSize);
     // Failures aren't cached (the art may appear after a redeploy); this only keeps the log quiet.
     private static readonly BoundedSet<PlynlingLook> Reported = new(CacheSize);
 
@@ -49,8 +47,7 @@ public static class PlynlingPainter
     /// </summary>
     public static byte[]? Draw(PlynlingLook look)
     {
-        lock (Gate)
-            if (Cache.TryGetValue(look, out var hit)) return hit;
+        if (Cache.TryGet(look, out var hit)) return hit;
         byte[] bytes;
         var timer = Stopwatch.StartNew();
         try
@@ -60,19 +57,13 @@ public static class PlynlingPainter
         catch (Exception ex)
         {
             bool first;
-            lock (Gate) first = Reported.Add(look);
+            lock (Reported) first = Reported.Add(look);
             if (first) Log($"[PlynlingPainter] could not draw {look.FileName}: {ex.GetType().Name}: {ex.Message}");
             return null;
         }
         // The first draw after a restart JIT-compiles the codec (no ReadyToRun on the Pi): worth a line.
         if (timer.ElapsedMilliseconds > SlowDrawMs) Log($"[PlynlingPainter] drew {look.FileName} in {timer.ElapsedMilliseconds} ms");
-        lock (Gate)
-        {
-            if (Cache.TryGetValue(look, out var raced)) return raced;
-            Cache[look] = bytes;
-            Order.Enqueue(look);
-            if (Order.Count > CacheSize) Cache.Remove(Order.Dequeue());
-        }
+        Cache.Set(look, bytes);
         return bytes;
     }
 

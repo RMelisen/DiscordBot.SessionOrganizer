@@ -7,7 +7,7 @@ internal static partial class MessageCues
     // ---- Intents ----------------------------------------------------------
     // What a message aimed at her is doing (ChatIntent). Phrases, not bare words, as on the mean
     // side: a phrase is nearly always meant, a bare word misfires. Every cue is lowercase,
-    // accent-stripped and survives TokenizeOrdered — the apostrophe becomes a space, so
+    // accent-stripped and survives TypedText.Words — the apostrophe becomes a space, so
     // « t'es qui » is "t es qui". Matched on adjacent tokens, raw or squashed.
     // Chat spellings included: the apostrophe dropped (« jtaime », « je taime »), glued (« jtm »),
     // SMS (« jt »), English. A negator inside a phrase breaks it (« je suis pas amoureux de toi »).

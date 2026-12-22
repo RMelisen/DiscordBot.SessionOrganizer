@@ -5,9 +5,6 @@ using ProjectSYNCS.Models;
 
 namespace ProjectSYNCS.Services;
 
-// One item found — by foraging, a gift, a game or a visit — and any collection it completed.
-public sealed record ItemFind(ItemInfo Item, IReadOnlyList<CollectionSet> Completed);
-
 public enum PackOutcome { Opened, TooPoor, BadQuantity }
 
 // Price is what was asked, even when refused; Balance the wallet after; Finds empty unless opened.
@@ -66,12 +63,8 @@ public class InventoryService
     /// </summary>
     public static async Task<List<CollectionSet>> AddAsync(AppDbContext db, ulong guildId, ulong userId, string key, int count, DateTimeOffset now)
     {
-        var row = await FindAsync(db, guildId, userId, key);
-        if (row is null)
-        {
-            row = new InventoryItem { GuildId = guildId, UserId = userId, Key = key, DiscoveredAt = now };
-            db.InventoryItems.Add(row);
-        }
+        var row = await db.FindOrAddAsync(i => i.GuildId == guildId && i.UserId == userId && i.Key == key,
+            () => new InventoryItem { GuildId = guildId, UserId = userId, Key = key, DiscoveredAt = now });
         row.Quantity += count;
 
         var completed = new List<CollectionSet>();
@@ -106,13 +99,8 @@ public class InventoryService
         await EconomyLog.AddAsync(db, guildId, EconomyLog.EarnCollection, set.Reward, now);
 
         var day = AppTime.DayKey(now);
-        var bucket = db.CollectionDailyStats.Local.FirstOrDefault(b => b.GuildId == guildId && b.UserId == userId && b.Day == day)
-                     ?? await db.CollectionDailyStats.FirstOrDefaultAsync(b => b.GuildId == guildId && b.UserId == userId && b.Day == day);
-        if (bucket is null)
-        {
-            bucket = new CollectionDailyStat { GuildId = guildId, UserId = userId, Day = day };
-            db.CollectionDailyStats.Add(bucket);
-        }
+        var bucket = await db.FindOrAddAsync(b => b.GuildId == guildId && b.UserId == userId && b.Day == day,
+            () => new CollectionDailyStat { GuildId = guildId, UserId = userId, Day = day });
         bucket.Completions++;
         await PlynlingScore.AddToLivingAsync(db, guildId, userId, PlynlingScore.Collection, now);
         return wallet.Balance;
@@ -297,7 +285,7 @@ public class InventoryService
         }
         else
         {
-            var since = AppTime.KeyDaysAgo(period == StatsPeriod.Week ? 6 : 29);
+            var since = period.FirstDay();
             var rows = await _db_context.CollectionDailyStats.Where(b => b.GuildId == guildId && b.Day >= since).ToListAsync();
             tallies = rows.GroupBy(b => b.UserId).Select(g => (g.Key, (long)g.Sum(b => b.Completions))).ToList();
         }

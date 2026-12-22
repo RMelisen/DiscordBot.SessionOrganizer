@@ -8,7 +8,7 @@ namespace ProjectSYNCS.Services;
 public enum JarGiveOutcome { Given, TooPoor }
 
 /// <param name="Reached">How many goals this gift reached; each left a reward pending.</param>
-public sealed record JarGiveResult(JarGiveOutcome Outcome, long Amount, long Balance, int Reached, JarStatus Jar);
+public sealed record JarGiveResult(JarGiveOutcome Outcome, long Balance, int Reached, JarStatus Jar);
 
 public sealed record JarStatus(int Level, long Filled, long Goal, JarReward Next,
     IReadOnlyList<(ulong UserId, long Total)> Top, long Mine,
@@ -42,30 +42,24 @@ public class JarService
     {
         var wallet = await PebbleService.GetOrCreateWalletAsync(_db, guildId, userId);
         if (wallet.Balance < amount)
-            return new JarGiveResult(JarGiveOutcome.TooPoor, amount, wallet.Balance, 0, await StatusAsync(guildId, userId, now));
+            return new JarGiveResult(JarGiveOutcome.TooPoor, wallet.Balance, 0, await StatusAsync(guildId, userId));
 
-        var jar = await GetOrCreateJarAsync(guildId);
+        var jar = await _db.FindOrAddAsync(j => j.GuildId == guildId, () => new CaillouxJar { GuildId = guildId });
         var before = jar.Level;
         (jar.Level, jar.Filled) = Jar.Fill(jar.Level, jar.Filled, amount);
         jar.Given += amount;
         wallet.Balance -= amount;
 
-        var gift = _db.JarGifts.Local.FirstOrDefault(g => g.GuildId == guildId && g.UserId == userId)
-                   ?? await _db.JarGifts.FirstOrDefaultAsync(g => g.GuildId == guildId && g.UserId == userId);
-        if (gift is null)
-        {
-            gift = new JarGift { GuildId = guildId, UserId = userId };
-            _db.JarGifts.Add(gift);
-        }
+        var gift = await _db.FindOrAddAsync(g => g.GuildId == guildId && g.UserId == userId, () => new JarGift { GuildId = guildId, UserId = userId });
         gift.Total += amount;
 
         await EconomyLog.AddAsync(_db, guildId, EconomyLog.SpendJar, amount, now);
         await Patronage.AddAsync(_db, guildId, userId, amount, now);
         await _db.SaveChangesAsync();
-        return new JarGiveResult(JarGiveOutcome.Given, amount, wallet.Balance, jar.Level - before, await StatusAsync(guildId, userId, now));
+        return new JarGiveResult(JarGiveOutcome.Given, wallet.Balance, jar.Level - before, await StatusAsync(guildId, userId));
     }
 
-    public async Task<JarStatus> StatusAsync(ulong guildId, ulong userId, DateTimeOffset now)
+    public async Task<JarStatus> StatusAsync(ulong guildId, ulong userId)
     {
         var jar = await _db.CaillouxJars.AsNoTracking().FirstOrDefaultAsync(j => j.GuildId == guildId)
                   ?? new CaillouxJar { GuildId = guildId };
@@ -113,7 +107,7 @@ public class JarService
 
         var level = jar.RewardsDone;
         var reward = Jar.RewardFor(level);
-        var tomorrow = Jar.NextDay(AppTime.DayKey(now));
+        var tomorrow = AppTime.NextDay(AppTime.DayKey(now));
         int day = 0, fed = 0;
         Giveaway? giveaway = null;
         switch (reward)
@@ -149,17 +143,5 @@ public class JarService
         jar.RewardsDone++;
         await _db.SaveChangesAsync();
         return new JarUnlock(reward, level, day, fed, giveaway);
-    }
-
-    private async Task<CaillouxJar> GetOrCreateJarAsync(ulong guildId)
-    {
-        var jar = _db.CaillouxJars.Local.FirstOrDefault(j => j.GuildId == guildId)
-                  ?? await _db.CaillouxJars.FirstOrDefaultAsync(j => j.GuildId == guildId);
-        if (jar is null)
-        {
-            jar = new CaillouxJar { GuildId = guildId };
-            _db.CaillouxJars.Add(jar);
-        }
-        return jar;
     }
 }

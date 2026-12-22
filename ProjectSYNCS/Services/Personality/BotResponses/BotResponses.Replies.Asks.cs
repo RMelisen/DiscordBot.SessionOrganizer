@@ -6,7 +6,7 @@ namespace ProjectSYNCS.Services;
 internal static partial class BotResponses
 {
     // /ship asked in chat (« ship X et Y », « X et moi ça match ? »): {2} = /ship's whole answer
-    // (ShipModule.Render: the quoted pair, the meter, the verdict), so chat and command agree. For
+    // (Verdicts.Ship: the quoted pair, the meter, the verdict), so chat and command agree. For
     // everyone, Papa included. Sent with mentions muted. Each line ends on its own line before {2}.
     public static readonly string[] ShipChatLines =
     {
@@ -40,7 +40,7 @@ internal static partial class BotResponses
         "Ne vous asseyez jamais côte à côte :\n{2}" + Sticker.Formal,
     };
 
-    // « T'en penses quoi de X ? » in chat: /rate's verdict on X (RateModule.Verdict), so the
+    // « T'en penses quoi de X ? » in chat: /rate's verdict on X (Verdicts.Rate), so the
     // command and the chat agree. {2} = the subject as they wrote it, {3} = the verdict line,
     // which carries its own score. For everyone, Papa included: the verdict is about the thing.
     // Sent with mentions muted (the subject may hold one). Tagged, ungendered.
@@ -124,7 +124,7 @@ internal static partial class BotResponses
     };
 
     // « tu me notes ? », « je suis beau ? », « tu me trouves comment ? »: /rate's verdict on « moi »,
-    // the asker (RateModule.Verdict), so chat and command agree. {2} = the verdict line, which carries
+    // the asker (Verdicts.Rate), so chat and command agree. {2} = the verdict line, which carries
     // its own score. For everyone, Papa included: he gets his fixed verdict. Tagged, ungendered.
     public static readonly string[] RateMeLines =
     {

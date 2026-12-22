@@ -12,7 +12,7 @@ public enum SetupPage { Channels, Optional, Roles, Life, Summary }
 /// the health check for the summary.
 /// </summary>
 public sealed record SetupView(
-    IReadOnlyDictionary<HealthSlot, ulong> Channels,
+    IReadOnlyDictionary<ChannelSlot, ulong> Channels,
     ulong ModeratorRoleId, ulong PlynlingRoleId, ulong QuizRoleId,
     IReadOnlyList<HealthLine> Health, IReadOnlyList<string> Unset,
     IReadOnlyDictionary<string, bool> FeaturesOn);
@@ -46,22 +46,22 @@ public static class ConfigSetupCards
                     "## Mise en place — les salons\n"
                     + "On s'installe ? Choisis où je poste : j'enregistre dès que tu choisis, et tout se change plus tard (˶ᵔ ᵕ ᵔ˶)\n"
                     + step));
-                Channel(builder, view, page, HealthSlot.Game,
+                Channel(builder, view, page, ChannelSlot.Game,
                     "**Salon de jeu** — les morts, les retours et les histoires des Plynlings.");
-                Channel(builder, view, page, HealthSlot.Bots,
+                Channel(builder, view, page, ChannelSlot.Bots,
                     "**Salon des bots** — ce que j'annonce et qui compte peu (les visites de Quokka). Vide : le salon de jeu.");
-                Channel(builder, view, page, HealthSlot.LevelUp,
+                Channel(builder, view, page, ChannelSlot.LevelUp,
                     "**Salon des niveaux** — les cartes de passage de niveau. Vide : le salon des bots.");
                 break;
 
             case SetupPage.Optional:
                 builder.AddComponent(new TextDisplayBuilder(
                     "## Mise en place — les salons en option\nLaisse vide ce que tu ne veux pas : c'est éteint.\n" + step));
-                Channel(builder, view, page, HealthSlot.Quiz,
+                Channel(builder, view, page, ChannelSlot.Quiz,
                     "**Salon du quiz** — jusqu'à quatre questions par jour (le salon des bots convient bien). Vide : pas de quiz.");
-                Channel(builder, view, page, HealthSlot.Confess,
+                Channel(builder, view, page, ChannelSlot.Confess,
                     "**Salon des confessions** — où `/confess` poste, anonymement. Vide : `/confess` est fermé.");
-                Channel(builder, view, page, HealthSlot.FreeGames,
+                Channel(builder, view, page, ChannelSlot.FreeGames,
                     "**Salon des jeux gratuits** — les jeux Steam gratuits à garder. Vide : pas d'annonces.");
                 break;
 
@@ -86,7 +86,7 @@ public static class ConfigSetupCards
             case SetupPage.Life:
                 builder.AddComponent(new TextDisplayBuilder(
                     "## Mise en place — la vie du serveur\nCe que je fais de moi-même. Rien ne s'allume sans toi.\n" + step));
-                Channel(builder, view, page, HealthSlot.Main,
+                Channel(builder, view, page, ChannelSlot.Main,
                     "**Salon principal** — mon bonjour du matin, ma vie ambiante, le sondage du week-end. Vide : rien de tout ça.");
                 builder.AddComponent(new TextDisplayBuilder("**Fonctionnalités** — coche ce que tu veux allumer ici."));
                 builder.AddComponent(new ActionRowBuilder().WithSelectMenu(Features(view, page)));
@@ -119,10 +119,10 @@ public static class ConfigSetupCards
         Enum.TryParse<SetupPage>(page, out var parsed) ? parsed : Order[0];
 
     /// <summary>The slot a channel select's custom-id names, or null.</summary>
-    public static HealthSlot? ParseSlot(string slot) =>
-        Enum.TryParse<HealthSlot>(slot, out var parsed) ? parsed : null;
+    public static ChannelSlot? ParseSlot(string slot) =>
+        Enum.TryParse<ChannelSlot>(slot, out var parsed) && Enum.IsDefined(parsed) ? parsed : null;
 
-    private static void Channel(ComponentBuilderV2 builder, SetupView view, SetupPage page, HealthSlot slot, string label)
+    private static void Channel(ComponentBuilderV2 builder, SetupView view, SetupPage page, ChannelSlot slot, string label)
     {
         var select = new SelectMenuBuilder()
             .WithType(ComponentType.ChannelSelect)

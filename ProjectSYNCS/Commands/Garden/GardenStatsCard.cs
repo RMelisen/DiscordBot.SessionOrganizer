@@ -20,8 +20,7 @@ public static partial class GardenCards
     {
         var ownerId = stats.UserId;
         tab = tab == 1 ? 1 : 0;
-        var pages = Math.Max(1, (stats.Crops.Count + StatsCropsPerPage - 1) / StatsCropsPerPage);
-        page = Math.Clamp(page, 0, pages - 1);
+        (page, var pages) = Paging.Of(stats.Crops.Count, StatsCropsPerPage, page);
 
         var container = new ContainerBuilder().WithAccentColor(Green)
             .AddComponent(new TextDisplayBuilder(
@@ -38,9 +37,7 @@ public static partial class GardenCards
 
         var card = new ComponentBuilderV2().AddComponent(container);
         if (tab == 1 && pages > 1)
-            card.AddComponent(new ActionRowBuilder()
-                .WithButton("◀", $"gdn:statpg:{ownerId}:1:{Math.Max(0, page - 1)}:{back}", ButtonStyle.Secondary, disabled: page == 0)
-                .WithButton("▶", $"gdn:statpg:{ownerId}:1:{Math.Min(pages - 1, page + 1)}:{back}", ButtonStyle.Secondary, disabled: page >= pages - 1));
+            card.AddComponent(new ActionRowBuilder().WithArrows(page, pages, n => $"gdn:statpg:{ownerId}:1:{n}:{back}"));
         return card.Build();
     }
 
@@ -48,15 +45,15 @@ public static partial class GardenCards
     // Visitors see it too, so nothing is said in the second person about the garden's owner.
     private static string Summary(GardenStatsView s)
     {
-        var lines = new List<string> { "### Récoltes", $"**{Count(s.Harvests, "récolte", "récoltes")}** en tout" };
+        var lines = new List<string> { "### Récoltes", $"**{FrenchText.Count(s.Harvests, "récolte", "récoltes")}** en tout" };
         if (s.CountedSince is null)
             lines.Add("Rien n'est encore compté : le détail commence au prochain semis ou au prochain achat.");
         else
         {
             lines.Add($"Valeur récoltée : **{PebbleEconomy.Cailloux(s.Value)}**");
-            lines.Add($"Cultures essayées : {LevelCardUi.Xp(s.CropsTried)} sur {LevelCardUi.Xp(s.CropsInCatalogue)}");
+            lines.Add($"Cultures essayées : {FrenchText.Number(s.CropsTried)} sur {FrenchText.Number(s.CropsInCatalogue)}");
             if (s.Favourite is { } fav)
-                lines.Add($"Culture préférée : {CropLabel(fav.ProductKey)} ({Count(fav.Harvests, "récolte", "récoltes")})");
+                lines.Add($"Culture préférée : {CropLabel(fav.ProductKey)} ({FrenchText.Count(fav.Harvests, "récolte", "récoltes")})");
             if (s.MostProfitable is { } best)
                 lines.Add($"La plus rentable : {CropLabel(best.ProductKey)} ({GardenText.Signed(best.Balance)})");
             lines.Add("### Dépenses");
@@ -68,12 +65,12 @@ public static partial class GardenCards
         }
 
         lines.Add("### Voisins");
-        lines.Add($"Coups de main reçus : {LevelCardUi.Xp(s.HelpsReceived)}{Saved(s.SecondsReceived, "d'attente en moins")}");
-        lines.Add($"Coups de main donnés : {LevelCardUi.Xp(s.HelpsGiven)}{Saved(s.SecondsGiven, "d'attente en moins pour les autres")}");
+        lines.Add($"Coups de main reçus : {FrenchText.Number(s.HelpsReceived)}{Saved(s.SecondsReceived, "d'attente en moins")}");
+        lines.Add($"Coups de main donnés : {FrenchText.Number(s.HelpsGiven)}{Saved(s.SecondsGiven, "d'attente en moins pour les autres")}");
         if (s.TopHelper is { } helper)
-            lines.Add($"Meilleur voisin : <@{helper.UserId}> ({Count(helper.Helps, "coup de main", "coups de main")})");
+            lines.Add($"Meilleur voisin : <@{helper.UserId}> ({FrenchText.Count(helper.Helps, "coup de main", "coups de main")})");
         if (s.TopHelped is { } helped)
-            lines.Add($"Voisin le plus aidé : <@{helped.UserId}> ({Count(helped.Helps, "coup de main", "coups de main")})");
+            lines.Add($"Voisin le plus aidé : <@{helped.UserId}> ({FrenchText.Count(helped.Helps, "coup de main", "coups de main")})");
         return string.Join("\n", lines);
     }
 
@@ -84,16 +81,14 @@ public static partial class GardenCards
         var lines = new List<string> { pages > 1 ? $"### Cultures · page {page + 1}/{pages}" : "### Cultures" };
         foreach (var c in s.Crops.Skip(page * StatsCropsPerPage).Take(StatsCropsPerPage))
         {
-            var amount = GardenCatalog.Product(c.ProductKey) is { } p ? GardenText.Amount(p, c.Units) : LevelCardUi.Xp(c.Units);
-            lines.Add($"{CropLabel(c.ProductKey)} · {Count(c.Harvests, "récolte", "récoltes")} · {amount} · " +
+            var amount = GardenCatalog.Product(c.ProductKey) is { } p ? GardenText.Amount(p, c.Units) : FrenchText.Number(c.Units);
+            lines.Add($"{CropLabel(c.ProductKey)} · {FrenchText.Count(c.Harvests, "récolte", "récoltes")} · {amount} · " +
                       $"valeur {PebbleEconomy.Cailloux(c.Value)} · graines {PebbleEconomy.Cailloux(c.Seeds)} · **{GardenText.Signed(c.Balance)}**");
         }
         return string.Join("\n", lines);
     }
 
     private static string CropLabel(string key) => GardenCatalog.Product(key) is { } p ? GardenText.ProductLabel(p) : key;
-
-    private static string Count(long n, string one, string many) => $"{LevelCardUi.Xp(n)} {(n == 1 ? one : many)}";
 
     private static string Saved(long seconds, string what) => seconds > 0 ? $" ({GardenText.SavedTime(seconds)} {what})" : "";
 }

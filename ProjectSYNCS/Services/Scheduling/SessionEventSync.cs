@@ -35,14 +35,13 @@ public static class SessionEventSync
     // and the current participant lists (by stored username, to avoid pinging).
     private static string BuildDescription(SessionEvent session)
     {
-        var jumpUrl = $"https://discord.com/channels/{session.GuildId}/{session.ChannelId}/{session.MessageId}";
         var joined = session.Participants.Where(p => p.Status == ParticipantStatus.Joined).Select(p => p.Username).ToList();
         var maybes = session.Participants.Where(p => p.Status == ParticipantStatus.Maybe).Select(p => p.Username).ToList();
 
         var sb = new StringBuilder();
         sb.AppendLine(SessionCategories.Label(session.Category));
         if (!string.IsNullOrWhiteSpace(session.Description)) sb.AppendLine(session.Description.Trim());
-        sb.AppendLine($"Détails et inscriptions : {jumpUrl}");
+        sb.AppendLine($"Détails et inscriptions : {MessageFormat.Link(session)}");
         sb.AppendLine();
         sb.AppendLine(joined.Count == 0
             ? "Inscrits : personne pour l'instant."

@@ -2,7 +2,6 @@ using Discord;
 using Discord.Net;
 using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
@@ -21,15 +20,11 @@ internal sealed partial class ChatterService
     private static string SessionLabel(SessionEvent session) =>
         $"**{Discord.Format.Sanitize(session.Title)}** (<t:{session.ScheduledAt.ToUnixTimeSeconds()}:f>)";
 
-    private static string SessionLink(SessionEvent session) =>
-        session.MessageId == 0 ? string.Empty
-            : $"https://discord.com/channels/{session.GuildId}/{session.ChannelId}/{session.MessageId}";
-
     // « Laquelle ? » and the sessions it could be, each with its card's link.
     private async Task<bool> AskWhichSessionAsync(SocketUserMessage message, ChatPath path, RequestTopic topic,
         IEnumerable<SessionEvent> sessions)
     {
-        var lines = sessions.Take(5).Select(s => $"- {SessionLabel(s)} {SessionLink(s)}".TrimEnd());
+        var lines = sessions.Take(5).Select(s => $"- {SessionLabel(s)} {MessageFormat.Link(s)}".TrimEnd());
         Count(message, path, AnswerKinds.Request(topic));
         await ReplyWithTypingAsync(message, _picker.Pick(BotResponses.SessionWhichLines) + "\n" + string.Join('\n', lines),
             "which session", RequestMentions);
@@ -85,18 +80,17 @@ internal sealed partial class ChatterService
             _ => ParticipantStatus.Declined,
         };
         var answers = scope.ServiceProvider.GetRequiredService<SessionAnswers>();
-        var cards = scope.ServiceProvider.GetRequiredService<CardUpdater>();
         var previous = sessions.First(s => s.Id == ids[0]).Participants.FirstOrDefault(p => p.UserId == message.Author.Id)?.Status;
-        var result = await answers.AnswerAsync(guild.Id, ids[0], message.Author, status, s => cards.RedrawSessionAsync(guild, s));
+        var result = await answers.AnswerAsync(guild, ids[0], message.Author, status);
 
         var session = result.Session ?? sessions.First(s => s.Id == ids[0]);
-        var line = result.Refusal ?? string.Format(_picker.Pick(status switch
+        var line = result.Refusal ?? _picker.Format(status switch
         {
             ParticipantStatus.Joined => BotResponses.SignupJoinLines,
             ParticipantStatus.Maybe => BotResponses.SignupMaybeLines,
             _ => BotResponses.SignupDeclineLines,
-        }), SessionLabel(session));
-        if (SessionLink(session) is { Length: > 0 } link) line += $"\n-# {link}";
+        }, SessionLabel(session));
+        if (MessageFormat.Link(session) is { Length: > 0 } link) line += $"\n-# {link}";
         var sent = await ReplyActionSentAsync(message, path, RequestTopic.Signup, line, "a session answer from chat");
         if (result.Refusal is null)
             _undo.Record(message.Author.Id, new UndoSessionAnswer(DateTimeOffset.UtcNow, sent?.Id ?? 0, guild.Id, session.Id, previous,
@@ -127,7 +121,7 @@ internal sealed partial class ChatterService
             foreach (var r in pending)
                 if (await store.CancelAsync(r.Id, message.Author.Id)) cancelled.Add(r);
             var sentAll = await ReplyActionSentAsync(message, path, RequestTopic.Reminders,
-                string.Format(_picker.Pick(BotResponses.RemindersAllCancelledLines), cancelled.Count), "all reminders cancelled");
+                _picker.Format(BotResponses.RemindersAllCancelledLines, cancelled.Count), "all reminders cancelled");
             if (cancelled.Count > 0)
                 _undo.Record(message.Author.Id, new UndoRemindersCancelled(DateTimeOffset.UtcNow, sentAll?.Id ?? 0, cancelled));
             return true;
@@ -167,17 +161,17 @@ internal sealed partial class ChatterService
     private async Task<bool> SendReminderListAsync(SocketUserMessage message, ChatPath path, PersonalReminderStore store,
         string[] pool)
     {
-        var (embed, components) = await RemindModule.BuildListAsync(store, message.Author.Id);
+        var (embed, buttons) = await RemindCards.BuildListAsync(store, message.Author.Id);
         if (message.Channel is IDMChannel dmHere)
         {
             Count(message, path, AnswerKinds.Request(RequestTopic.Reminders));
-            await dmHere.SendMessageAsync(embed: embed, components: components);
+            await dmHere.SendMessageAsync(embed: embed, components: buttons);
             return true;
         }
         try
         {
             var dm = await message.Author.CreateDMChannelAsync();
-            await dm.SendMessageAsync(embed: embed, components: components);
+            await dm.SendMessageAsync(embed: embed, components: buttons);
         }
         catch (HttpException ex) when (ex.DiscordCode == DiscordErrorCode.CannotSendMessageToUser)
         {
@@ -209,7 +203,7 @@ internal sealed partial class ChatterService
 
         if (ask.Kind == ChatActionKind.CancelSession)
         {
-            var cancelLine = string.Format(_picker.Pick(BotResponses.SessionCancelOfferLines), SessionLabel(session));
+            var cancelLine = _picker.Format(BotResponses.SessionCancelOfferLines, SessionLabel(session));
             var cancel = new ComponentBuilder()
                 .WithButton("Annuler la session", $"chatreq:scancel:{session.Id}:{author.Id}", ButtonStyle.Danger).Build();
             return await SendActionAsync(message, path, RequestTopic.SessionChange, cancelLine, cancel);
@@ -217,10 +211,10 @@ internal sealed partial class ChatterService
 
         if (move?.NewTime(session.ScheduledAt) is not { } at || at <= now || at == session.ScheduledAt)
             return await ReplyActionAsync(message, path, RequestTopic.SessionChange,
-                string.Format(_picker.Pick(BotResponses.SessionMoveWhenLines), SessionLabel(session)), "a session move with no time");
+                _picker.Format(BotResponses.SessionMoveWhenLines, SessionLabel(session)), "a session move with no time");
 
         var offer = _offers.Add(new ChatOffer(author.Id, session.Title, at, Array.Empty<string>(), SessionId: session.Id));
-        var line = string.Format(_picker.Pick(BotResponses.SessionMoveOfferLines), SessionLabel(session),
+        var line = _picker.Format(BotResponses.SessionMoveOfferLines, SessionLabel(session),
             $"<t:{at.ToUnixTimeSeconds()}:F>");
         var components = new ComponentBuilder()
             .WithButton("Décaler la session", $"chatreq:smove:{offer}", ButtonStyle.Primary).Build();
@@ -237,11 +231,11 @@ internal sealed partial class ChatterService
             return await ReplyActionAsync(message, path, RequestTopic.Giveaway, _picker.Pick(BotResponses.GiveawayWhatLines),
                 "a giveaway with no prize");
 
-        var summary = $"**{Discord.Format.Sanitize(ask.Prize)}**, {ask.Winners} gagnant{(ask.Winners > 1 ? "s" : "")}, "
+        var summary = $"**{Discord.Format.Sanitize(ask.Prize)}**, {FrenchText.Count(ask.Winners, "gagnant", "gagnants")}, "
                       + $"pendant {SessionTime.DurationLabel(ask.Minutes)}";
         var id = _offers.Add(new ChatOffer(author.Id, ask.Prize, null, Array.Empty<string>(), Minutes: ask.Minutes,
             Winners: ask.Winners));
-        var line = string.Format(_picker.Pick(BotResponses.GiveawayOfferLines), summary);
+        var line = _picker.Format(BotResponses.GiveawayOfferLines, summary);
         var components = new ComponentBuilder()
             .WithButton("Lancer le giveaway", $"chatreq:giveaway:{id}", ButtonStyle.Success).Build();
         return await SendActionAsync(message, path, RequestTopic.Giveaway, line, components);
@@ -273,45 +267,38 @@ internal sealed partial class ChatterService
         if (ReminderSnooze.Read(message.Content ?? string.Empty, now) is not { } due) return false;
         var text = ReminderSnooze.Quoted(her);
         if (text.Length == 0) return false;
-        _ = Task.Run(() => SnoozeAsync(message, text, due, now));
+        Background.Run(_logger, $"snooze a reminder for {message.Author.Id}", () => SnoozeAsync(message, text, due, now));
         return true;
     }
 
     private async Task SnoozeAsync(SocketUserMessage message, string text, DateTimeOffset due, DateTimeOffset now)
     {
-        try
+        var kind = AnswerKinds.Request(RequestTopic.Reminder);
+        if (due - now < ReminderTime.Min || due - now > ReminderTime.Max)
         {
-            var kind = AnswerKinds.Request(RequestTopic.Reminder);
-            if (due - now < ReminderTime.Min || due - now > ReminderTime.Max)
-            {
-                Count(message, ChatPath.Reply, kind);
-                await ReplyWithTypingAsync(message, "Entre une minute et 60 jours, s'il te plaît. J'ai des limites, moi.",
-                    "a snooze out of range", RequestMentions);
-                return;
-            }
-            await using var scope = _services.CreateAsyncScope();
-            var store = scope.ServiceProvider.GetRequiredService<PersonalReminderStore>();
-            if (await store.CountPendingAsync(message.Author.Id) >= PersonalReminderStore.MaxPending)
-            {
-                Count(message, ChatPath.Reply, kind);
-                await ReplyWithTypingAsync(message,
-                    $"Tu as déjà {PersonalReminderStore.MaxPending} rappels en attente. Annule-en un avec `/reminders`.",
-                    "a snooze past the cap", RequestMentions);
-                return;
-            }
-            var guildId = (message.Channel as SocketGuildChannel)?.Guild.Id ?? 0;
-            var reminder = await store.AddAsync(guildId, message.Channel.Id, message.Author.Id, text, due);
-            var unix = due.ToUnixTimeSeconds();
-            var line = $"{_picker.Pick(BotResponses.SnoozeLines)}\n<t:{unix}:F> (<t:{unix}:R>)\n"
-                       + MessageFormat.Quote(text, InputCaps.Reminder);
-            var components = new ComponentBuilder()
-                .WithButton("Annuler", $"chatreq:remundo:{reminder.Id}:{message.Author.Id}", ButtonStyle.Danger).Build();
-            var sent = await SendActionSentAsync(message, ChatPath.Reply, RequestTopic.Reminder, line, components);
-            _undo.Record(message.Author.Id, new UndoRemindersSet(DateTimeOffset.UtcNow, sent?.Id ?? 0, new[] { reminder.Id }));
+            Count(message, ChatPath.Reply, kind);
+            await ReplyWithTypingAsync(message, "Entre une minute et 60 jours, s'il te plaît. J'ai des limites, moi.",
+                "a snooze out of range", RequestMentions);
+            return;
         }
-        catch (Exception ex)
+        await using var scope = _services.CreateAsyncScope();
+        var store = scope.ServiceProvider.GetRequiredService<PersonalReminderStore>();
+        if (await store.CountPendingAsync(message.Author.Id) >= PersonalReminderStore.MaxPending)
         {
-            _logger.LogWarning(ex, "Could not snooze a reminder for {UserId}.", message.Author.Id);
+            Count(message, ChatPath.Reply, kind);
+            await ReplyWithTypingAsync(message,
+                $"Tu as déjà {PersonalReminderStore.MaxPending} rappels en attente. Annule-en un avec `/reminders`.",
+                "a snooze past the cap", RequestMentions);
+            return;
         }
+        var guildId = (message.Channel as SocketGuildChannel)?.Guild.Id ?? 0;
+        var reminder = await store.AddAsync(guildId, message.Channel.Id, message.Author.Id, text, due);
+        var unix = due.ToUnixTimeSeconds();
+        var line = $"{_picker.Pick(BotResponses.SnoozeLines)}\n<t:{unix}:F> (<t:{unix}:R>)\n"
+                   + MessageFormat.Quote(text, InputCaps.Reminder);
+        var components = new ComponentBuilder()
+            .WithButton("Annuler", $"chatreq:remundo:{reminder.Id}:{message.Author.Id}", ButtonStyle.Danger).Build();
+        var sent = await SendActionSentAsync(message, ChatPath.Reply, RequestTopic.Reminder, line, components);
+        _undo.Record(message.Author.Id, new UndoRemindersSet(DateTimeOffset.UtcNow, sent?.Id ?? 0, new[] { reminder.Id }));
     }
 }

@@ -12,7 +12,7 @@ public static class SessionSeats
 {
     /// <summary>
     /// Names per roster field on the session card. 20 mentions of up to 23 characters, one per
-    /// line, plus the « … et N autre(s) » tail stay far under the 1024 a field holds; MaxPlayers
+    /// line, plus the « … et N autres » tail stay far under the 1024 a field holds; MaxPlayers
     /// goes up to 67, and an unlimited session can draw any crowd.
     /// </summary>
     public const int MaxCardNames = 20;
@@ -98,16 +98,5 @@ public static class SessionSeats
         var lead = start - now;
         bool hasRoom = maxPlayers == 0 || joined < maxPlayers;
         return hasRoom && lead >= NudgeLeadMin && lead <= NudgeLeadMax;
-    }
-
-    /// <summary>
-    /// The first <paramref name="max"/> mentions, joined by <paramref name="separator"/>, then
-    /// « … et N autre(s) » for the rest. Empty for none.
-    /// </summary>
-    public static string Mentions(IReadOnlyList<ulong> ids, int max, string separator = "\n")
-    {
-        if (ids.Count == 0) return string.Empty;
-        var shown = string.Join(separator, ids.Take(max).Select(id => $"<@{id}>"));
-        return ids.Count > max ? $"{shown}{separator}… et {ids.Count - max} autre(s)" : shown;
     }
 }

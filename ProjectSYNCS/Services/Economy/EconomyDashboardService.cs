@@ -58,10 +58,10 @@ public class EconomyDashboardService
         {
             DashboardWindow.Week => 7,
             DashboardWindow.Month => 30,
-            _ => firstDay is { } f ? Math.Max(1, (int)(today - FromKey(f)).TotalDays + 1) : 1,
+            _ => firstDay is { } f ? Math.Max(1, (int)(today - AppTime.FromDayKey(f)).TotalDays + 1) : 1,
         };
-        var days = Enumerable.Range(0, length).Select(i => Key(today.AddDays(i - length + 1))).ToList();
-        var previousFrom = window == DashboardWindow.All ? days[0] : Key(today.AddDays(-2 * length + 1));
+        var days = Enumerable.Range(0, length).Select(i => AppTime.DayKey(today.AddDays(i - length + 1))).ToList();
+        var previousFrom = window == DashboardWindow.All ? days[0] : AppTime.DayKey(today.AddDays(-2 * length + 1));
 
         var rows = await _db_context.EconomyDailyStats.AsNoTracking()
             .Where(r => r.GuildId == guildId && r.Day >= previousFrom)
@@ -84,8 +84,4 @@ public class EconomyDashboardService
         }
         return new DashboardData(window, days, series, previous, firstDay);
     }
-
-    public static int Key(DateTime date) => date.Year * 10000 + date.Month * 100 + date.Day;
-
-    public static DateTime FromKey(int key) => new(key / 10000, key / 100 % 100, key % 100);
 }

@@ -57,7 +57,7 @@ public static class HealthCards
         if (t.WeekHottest is { } w)
             yield return $"7 derniers jours : max {PiHealth.Celsius(w.MaxMilli)} ({Day(w.Day)})";
         if (t.Record is { } r)
-            yield return $"Record : {PiHealth.Celsius(r.MaxMilli)} ({Day(r.Day)}), sur {Plural(t.DaysMeasured, "jour")} de mesures";
+            yield return $"Record : {PiHealth.Celsius(r.MaxMilli)} ({Day(r.Day)}), sur {FrenchText.Days(t.DaysMeasured)} de mesures";
     }
 
     private static IEnumerable<string> Pi(PiReading p)
@@ -105,7 +105,7 @@ public static class HealthCards
     private static IEnumerable<string> Gateway(GatewayReading g)
     {
         yield return $"{(g.Connected ? "Connectée" : "Déconnectée")} · latence {g.LatencyMs} ms · " +
-                     $"{Plural(g.Disconnects, "déconnexion")} depuis le démarrage";
+                     $"{FrenchText.Count(g.Disconnects, "déconnexion", "déconnexions")} depuis le démarrage";
         if (g.OutageSince is { } o)
             yield return $"Coupure en cours, commencée <t:{o.ToUnixTimeSeconds()}:R>";
         if (g.MembersCached is { } cached && g.MemberCount is { } count)
@@ -138,7 +138,7 @@ public static class HealthCards
             : $"30 derniers jours : {string.Join(", ", tally)}, {PiHealth.Duration(o.MonthDown)} hors ligne";
 
         foreach (var e in o.Recent)
-            yield return $"- {Capitalise(KindLabel(e.Kind, 1))}, <t:{e.StartedAt.ToUnixTimeSeconds()}:f>, " +
+            yield return $"- {FrenchText.Capitalise(KindLabel(e.Kind, 1))}, <t:{e.StartedAt.ToUnixTimeSeconds()}:f>, " +
                          PiHealth.Duration(e.EndedAt - e.StartedAt);
     }
 
@@ -154,11 +154,7 @@ public static class HealthCards
 
     private static string Day(int dayKey) => AppTime.FromDayKey(dayKey).ToString("d MMMM", AppCulture.Fr);
 
-    private static string Plural(int n, string noun) => $"{n} {noun}{(n > 1 ? "s" : "")}";
-
     private static string Decimal(double value, string format) => value.ToString(format, AppCulture.Fr);
-
-    private static string Capitalise(string text) => char.ToUpper(text[0], AppCulture.Fr) + text[1..];
 
     // French units: Mo up to a gigabyte, Go beyond, one decimal under ten.
     public static string Bytes(long bytes)

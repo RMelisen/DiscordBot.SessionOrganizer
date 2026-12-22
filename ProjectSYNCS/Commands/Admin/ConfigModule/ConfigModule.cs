@@ -72,12 +72,8 @@ public partial class ConfigModule : SyncsModuleBase
             : RoleMirror.Problem(Context.Guild, Context.Guild.GetRole(config.QuizRoleId), adopting: false, RoleKind.QuizCrown);
 
         var (health, unset) = ServerHealthProbe.Check(Context.Guild, config);
-        await FollowupAsync(
-            components: ConfigCards.Build(config, Context.Guild.Id == HomeGuild.Id, defaultGameHere, defaultBotsHere,
-                roleProblem, quizRoleProblem, health, unset, LevelRoleProblems(Context.Guild, config)),
-            flags: MessageFlags.ComponentsV2,
-            ephemeral: true,
-            allowedMentions: AllowedMentions.None);
+        await SendCardAsync(ConfigCards.Build(config, Context.Guild.Id == HomeGuild.Id, defaultGameHere, defaultBotsHere,
+            roleProblem, quizRoleProblem, health, unset, LevelRoleProblems(Context.Guild, config)), ephemeral: true);
     }
 
     /// <summary>Why she can't manage each level tier's role, by level (the tiers she can are absent).</summary>
@@ -95,10 +91,14 @@ public partial class ConfigModule : SyncsModuleBase
 
     /// <summary>What /config needs to drive one mirrored role.</summary>
     /// <param name="Label">How replies name it: « un rôle {Label} ».</param>
+    /// <param name="Created">What she says once she made it, after « est créé ».</param>
+    /// <param name="Current">The one configured now (zero for none).</param>
     /// <param name="Store">Saves the role id (zero clears it).</param>
     /// <param name="LoadHolders">Who should hold it now.</param>
-    internal sealed record ManagedRole(RoleKind Kind, string Label, string DefaultName,
+    internal sealed record ManagedRole(RoleKind Kind, string Label, string DefaultName, string Created, Func<GuildConfig, ulong> Current,
         Func<ulong, Task> Store, Func<Task<HashSet<ulong>>> LoadHolders);
+
+    private const string RenameFreely = "Renomme-le ou change sa couleur comme tu veux : moi, je ne fais que le donner et le retirer ദ്ദി◝ ⩊ ◜.ᐟ";
 
     // A role created over REST reaches the gateway cache a moment later; a pass before that would
     // find "no such role" and log a problem that isn't one.
@@ -109,9 +109,10 @@ public partial class ConfigModule : SyncsModuleBase
         preview is { } p ? " " + RoleMirrorRules.Counts(p.ToAdd, p.ToRemove) : "";
 
     internal static async Task CreateManagedRoleAsync(SocketInteractionContext context, RoleMirror mirror,
-        ILogger logger, ManagedRole setup, ulong currentId, string? name, string doneTail)
+        ILogger logger, ManagedRole setup, GuildConfig config, string? name)
     {
         var guild = context.Guild;
+        var currentId = setup.Current(config);
 
         // A configured role that was deleted in Discord counts as none.
         if (currentId != 0 && guild.GetRole(currentId) is not null)
@@ -166,14 +167,15 @@ public partial class ConfigModule : SyncsModuleBase
         }
 
         var preview = await mirror.PreviewAsync(guild, role.Id, setup.LoadHolders);
-        await SayAsync(context, $"<@&{role.Id}> est créé.{CountsLine(preview)} {doneTail}");
+        await SayAsync(context, $"<@&{role.Id}> est créé.{CountsLine(preview)} {setup.Created}");
         var roleId = role.Id;
         mirror.StartMirror(FirstPassDelay, () => mirror.MirrorGuildAsync(guild, setup.Kind, roleId, setup.LoadHolders));
     }
 
+    /// <param name="note">What follows « est maintenant le rôle … », with its leading space.</param>
     /// <param name="conflict">Why this role is someone else's already (another mirror owns it), or null.</param>
     internal static async Task SetManagedRoleAsync(SocketInteractionContext context, RoleMirror mirror,
-        ManagedRole setup, IRole role, string doneLead, string? conflict = null)
+        ManagedRole setup, IRole role, string note = "", string? conflict = null)
     {
         var guild = context.Guild;
         if (conflict is not null)
@@ -189,7 +191,7 @@ public partial class ConfigModule : SyncsModuleBase
 
         await setup.Store(role.Id);
         var preview = await mirror.PreviewAsync(guild, role.Id, setup.LoadHolders);
-        await SayAsync(context, $"<@&{role.Id}> {doneLead}{CountsLine(preview)}");
+        await SayAsync(context, $"<@&{role.Id}> est maintenant le rôle {setup.Label}.{note}{CountsLine(preview)}");
         var roleId = role.Id;
         mirror.StartMirror(TimeSpan.Zero, () => mirror.MirrorGuildAsync(guild, setup.Kind, roleId, setup.LoadHolders));
     }

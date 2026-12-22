@@ -15,10 +15,10 @@ public enum ChannelNeed
 }
 
 /// <summary>A channel she is configured to use (or uses by default) on a server.</summary>
-public enum HealthSlot { Game, Bots, LevelUp, Quiz, Confess, FreeGames, Main }
+public enum ChannelSlot { Game, Bots, LevelUp, Quiz, Confess, FreeGames, Main }
 
 /// <summary>One slot's channel as seen from the gateway: 0 when nothing is set (nor defaults) here.</summary>
-public readonly record struct SlotFacts(HealthSlot Slot, ulong ChannelId, bool Exists, ChannelNeed Have);
+public readonly record struct SlotFacts(ChannelSlot Slot, ulong ChannelId, bool Exists, ChannelNeed Have);
 
 /// <summary>Her server-wide standing, as plain values.</summary>
 /// <param name="PlynlingRoleProblem">Why she can't manage the configured Plynling role (RoleMirror.Problem), or null.</param>
@@ -58,42 +58,42 @@ public static class ServerHealth
         "Pour donner une permission : clic droit sur le salon → Modifier le salon → Permissions → mon rôle.";
 
     /// <summary>What each slot's channel needs. Pictures (Plynlings, level cards) need files; her lines carry her own emotes.</summary>
-    public static ChannelNeed NeedsOf(HealthSlot slot) => slot switch
+    public static ChannelNeed NeedsOf(ChannelSlot slot) => slot switch
     {
-        HealthSlot.Game => ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed | ChannelNeed.Attach | ChannelNeed.ExternalEmojis,
-        HealthSlot.Bots => ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed | ChannelNeed.Attach | ChannelNeed.ExternalEmojis,
-        HealthSlot.LevelUp => ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed | ChannelNeed.Attach | ChannelNeed.ExternalEmojis,
-        HealthSlot.Quiz => ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed | ChannelNeed.ExternalEmojis,
-        HealthSlot.Confess => ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed,
-        HealthSlot.FreeGames => ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed,
+        ChannelSlot.Game => ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed | ChannelNeed.Attach | ChannelNeed.ExternalEmojis,
+        ChannelSlot.Bots => ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed | ChannelNeed.Attach | ChannelNeed.ExternalEmojis,
+        ChannelSlot.LevelUp => ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed | ChannelNeed.Attach | ChannelNeed.ExternalEmojis,
+        ChannelSlot.Quiz => ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed | ChannelNeed.ExternalEmojis,
+        ChannelSlot.Confess => ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed,
+        ChannelSlot.FreeGames => ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed,
         // Her hello, her idle lines, her late « vu » reactions; she reads its recent history on start.
-        HealthSlot.Main => ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed | ChannelNeed.React
+        ChannelSlot.Main => ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed | ChannelNeed.React
                            | ChannelNeed.ExternalEmojis | ChannelNeed.History,
         _ => ChannelNeed.View | ChannelNeed.Send,
     };
 
-    public static string LabelOf(HealthSlot slot) => slot switch
+    public static string LabelOf(ChannelSlot slot) => slot switch
     {
-        HealthSlot.Game => "Salon de jeu",
-        HealthSlot.Bots => "Salon des bots",
-        HealthSlot.LevelUp => "Salon des niveaux",
-        HealthSlot.Quiz => "Salon du quiz",
-        HealthSlot.Confess => "Salon des confessions",
-        HealthSlot.FreeGames => "Salon des jeux gratuits",
-        HealthSlot.Main => "Salon principal",
+        ChannelSlot.Game => "Salon de jeu",
+        ChannelSlot.Bots => "Salon des bots",
+        ChannelSlot.LevelUp => "Salon des niveaux",
+        ChannelSlot.Quiz => "Salon du quiz",
+        ChannelSlot.Confess => "Salon des confessions",
+        ChannelSlot.FreeGames => "Salon des jeux gratuits",
+        ChannelSlot.Main => "Salon principal",
         _ => slot.ToString(),
     };
 
     // The /config subgroup that sets each slot, for the fix.
-    public static string CommandOf(HealthSlot slot) => slot switch
+    public static string CommandOf(ChannelSlot slot) => slot switch
     {
-        HealthSlot.Game => "game-channel",
-        HealthSlot.Bots => "bots-channel",
-        HealthSlot.LevelUp => "levelup-channel",
-        HealthSlot.Quiz => "quiz-channel",
-        HealthSlot.Confess => "confess-channel",
-        HealthSlot.FreeGames => "freegames-channel",
-        HealthSlot.Main => "main-channel",
+        ChannelSlot.Game => "game-channel",
+        ChannelSlot.Bots => "bots-channel",
+        ChannelSlot.LevelUp => "levelup-channel",
+        ChannelSlot.Quiz => "quiz-channel",
+        ChannelSlot.Confess => "confess-channel",
+        ChannelSlot.FreeGames => "freegames-channel",
+        ChannelSlot.Main => "main-channel",
         _ => "setup",
     };
 
@@ -118,12 +118,7 @@ public static class ServerHealth
     private static string NameOf(ChannelNeed need) => PermissionNames.First(p => p.Need == need).Name;
 
     /// <summary>« « A » et « B » », « « A », « B » et « C » ».</summary>
-    public static string JoinNames(IReadOnlyList<string> names)
-    {
-        var quoted = names.Select(n => $"« {n} »").ToList();
-        return quoted.Count <= 1 ? string.Concat(quoted)
-            : string.Join(", ", quoted.Take(quoted.Count - 1)) + " et " + quoted[^1];
-    }
+    public static string JoinNames(IEnumerable<string> names) => FrenchText.JoinAnd(names.Select(n => $"« {n} »"));
 
     /// <summary>
     /// The health lines: every set channel, then the announcements' fallback, the Events tab and the
@@ -157,7 +152,7 @@ public static class ServerHealth
 
         // Plynling news and Quokka's visits fall back game → bots, level-up cards levelup → bots → game.
         bool announcements = slots.Any(s => s.ChannelId != 0 && s.Exists
-                                            && s.Slot is HealthSlot.Game or HealthSlot.Bots);
+                                            && s.Slot is ChannelSlot.Game or ChannelSlot.Bots);
         if (!announcements)
             lines.Add(new(false, "Aucun salon de jeu ni des bots : mes annonces n'ont nulle part où aller, et les "
                                  + "cartes de niveau tombent là où l'XP est gagnée. Choisis-en un avec `/config setup`."));

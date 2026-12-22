@@ -8,16 +8,13 @@ namespace ProjectSYNCS.Models;
 // CreatedAt are UTC DateTimeOffsets, which SQLite cannot compare in a query: every
 // read that filters on them pulls the open rows first and applies the cutoff in
 // memory. See GiveawayService.
-public class Giveaway
+public class Giveaway : ICardRow
 {
     public int Id { get; set; }
 
     public ulong GuildId { get; set; }
     public ulong ChannelId { get; set; }
     public ulong MessageId { get; set; }
-
-    // Named to match SessionEvent and Poll so SessionPermissions.CanManage can treat
-    // all three the same way.
     public ulong OrganizerId { get; set; }
 
     public string Prize { get; set; } = string.Empty;

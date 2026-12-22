@@ -4,7 +4,7 @@ using ProjectSYNCS.Models;
 
 namespace ProjectSYNCS.Services;
 
-// /plynling stats' read (docs/agents/plynling.md, *Stats*): one sheet per Plynling, everything loaded untracked,
+// /plynling stats' read (docs/agents/plynling/stats.md): one sheet per Plynling, everything loaded untracked,
 // nothing written. The counters are written by the actions themselves (PlynlingCounters).
 public partial class PlynlingService
 {

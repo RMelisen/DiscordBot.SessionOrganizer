@@ -15,7 +15,7 @@ public readonly record struct StickerTag(string Mood, bool Sure);
 // carries its leading space, and has no braces, so string.Format passes it through. There is
 // deliberately no glitch tag: that picture belongs to two hand-placed moments (the breakdown's
 // cut and the glitched wake), never to a line, so it is GlitchMood and stays out of Moods.
-public static class Sticker
+public static partial class Sticker
 {
     public const string Bargain = " ⟪bargain⟫";
     public const string Bored = " ⟪bored⟫";
@@ -103,7 +103,8 @@ public static class Sticker
     private static readonly HashSet<string> Known = new(Moods);
 
     // Any marker, known or not, with the one space before it.
-    private static readonly Regex Marker = new(@" ?⟪([a-z_]+)(!?)⟫", RegexOptions.Compiled);
+    [GeneratedRegex(@" ?⟪([a-z_]+)(!?)⟫")]
+    private static partial Regex Marker();
 
     /// <summary>
     /// The line without any marker, and the last known marker as the tag (null: untagged).
@@ -117,7 +118,7 @@ public static class Sticker
         if (!line.Contains('⟪')) return (line, null);
 
         StickerTag? tag = null;
-        var text = Marker.Replace(line, m =>
+        var text = Marker().Replace(line, m =>
         {
             if (Known.Contains(m.Groups[1].Value))
                 tag = new StickerTag(m.Groups[1].Value, m.Groups[2].Value == "!");

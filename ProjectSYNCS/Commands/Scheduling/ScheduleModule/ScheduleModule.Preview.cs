@@ -34,7 +34,7 @@ public partial class ScheduleModule : SyncsModuleBase
             head.Append($"\n⚠️ En même temps que **{Format.Sanitize(other.Title)}** (<t:{start}:t>–<t:{end}:t>, <t:{start}:D>).");
         }
         if (clashes.Count > MaxClashesShown)
-            head.Append($"\n⚠️ Et {clashes.Count - MaxClashesShown} autre(s) session(s) au même moment.");
+            head.Append($"\n⚠️ Et {FrenchText.Count(clashes.Count - MaxClashesShown, "autre session", "autres sessions")} au même moment.");
 
         var places = new SelectMenuBuilder().WithCustomId("schedule:rv:places");
         foreach (var n in PlacesChoices.Append(draft.MaxPlayers).Distinct().Order())
@@ -157,7 +157,7 @@ public partial class ScheduleModule : SyncsModuleBase
     public async Task OnPreviewTimeAsync()
     {
         if (await PreviewDraftAsync() is not { } draft) return;
-        await UpdateStepAsync(TimeStep(draft));
+        await ShowCardAsync(TimeStep(draft));
     }
 
     // Back to the modal, pre-filled; its submit lands on the preview again.
@@ -172,7 +172,7 @@ public partial class ScheduleModule : SyncsModuleBase
     public async Task OnPreviewCancelAsync()
     {
         _drafts.Remove(Context.User.Id);
-        await UpdateStepAsync(Step("Session abandonnée, rien n'a été publié."));
+        await ShowCardAsync(Step("Session abandonnée, rien n'a été publié."));
     }
 
     [ComponentInteraction("schedule:rv:publish", ignoreGroupNames: true)]
@@ -224,20 +224,6 @@ public partial class ScheduleModule : SyncsModuleBase
         return builder.Build();
     }
 
-    // V2 on every edit (root CLAUDE.md): the flag re-asserted, no content, no embeds, no pings.
-    private static void ApplyStep(MessageProperties msg, MessageComponent components)
-    {
-        msg.Content = string.Empty;
-        msg.Embeds = Array.Empty<Embed>();
-        msg.Components = components;
-        msg.Flags = MessageFlags.ComponentsV2;
-        msg.AllowedMentions = AllowedMentions.None;
-    }
-
-    // A button or select on the wizard message: that message becomes the next step.
-    private async Task UpdateStepAsync(MessageComponent components) =>
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(msg => ApplyStep(msg, components));
-
     // After a defer: the wizard message edited in place. A modal opened straight from the command
     // has no message, and a poll's « Créer une session » steps are not V2 (a message may refuse
     // the switch): a new private message then.
@@ -253,7 +239,7 @@ public partial class ScheduleModule : SyncsModuleBase
         {
             try
             {
-                await Context.Interaction.ModifyOriginalResponseAsync(msg => ApplyStep(msg, components));
+                await ShowCardAsync(components);
                 return;
             }
             catch (HttpException ex)
@@ -261,8 +247,7 @@ public partial class ScheduleModule : SyncsModuleBase
                 _logger.LogDebug(ex, "The wizard message refused the session preview; sending a new one.");
             }
         }
-        await FollowupAsync(components: components, flags: MessageFlags.ComponentsV2, ephemeral: true,
-            allowedMentions: AllowedMentions.None);
+        await SendCardAsync(components, ephemeral: true);
     }
 
     // A poll's « Créer une session » made this one: the poll remembers it, and its card links to it.
@@ -272,7 +257,7 @@ public partial class ScheduleModule : SyncsModuleBase
         {
             await _polls.SetSessionAsync(pollId, session.Id);
             if (await _polls.GetPollWithVotesAsync(pollId) is { } poll)
-                await _cards.RedrawPollAsync(Context.Guild, poll, SessionCards.Link(session));
+                await _cards.RedrawAsync(Context.Guild, poll, MessageFormat.Link(session));
         }
         catch (Exception ex)
         {
@@ -280,20 +265,20 @@ public partial class ScheduleModule : SyncsModuleBase
         }
     }
 
-    // Whoever voted for the session's slot is on it as « peut-être » before its card goes out, so the
-    // card already lists them. A failure costs the signups, never the session.
-    private async Task SignUpVotersAsync(int pollId, SessionEvent session)
+    // Whoever voted for the session's slot is on it as « peut-être » from the start, its card listing them.
+    // A failure costs the sign-ups, never the session.
+    private async Task<IEnumerable<Participant>> VotersAsync(int pollId, DateTimeOffset at)
     {
         try
         {
-            if (await _polls.GetPollWithVotesAsync(pollId) is not { } poll) return;
-            var voters = PollRules.VotersAt(poll, session.ScheduledAt).Where(v => v.UserId != Context.User.Id);
-            await _eventService.AddMaybesAsync(session, voters);
+            if (await _polls.GetPollWithVotesAsync(pollId) is { } poll)
+                return PollRules.VotersAt(poll, at).Where(p => p.UserId != Context.User.Id);
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to sign up the voters of poll {PollId} on session {EventId}.", pollId, session.Id);
+            _logger.LogWarning(ex, "Failed to read the voters of poll {PollId}.", pollId);
         }
+        return [];
     }
 
     /// <summary>
@@ -335,29 +320,17 @@ public partial class ScheduleModule : SyncsModuleBase
             durationMinutes: draft.DurationMinutes,
             description: draft.Description,
             voiceChannelId: draft.VoiceChannelId,
-            recurringSessionId: series?.Id);
+            recurringSessionId: series?.Id,
+            participants: draft.PollId is { } pollId ? await VotersAsync(pollId, scheduledAt) : null);
 
-        if (draft.PollId is { } pollId) await SignUpVotersAsync(pollId, session);
-
-        try
-        {
-            var message = await SessionCards.SendAsync(Context.Channel, session, Context.Guild);
-            await _eventService.SetMessageIdAsync(session.Id, message.Id);
-            session.MessageId = message.Id;
-            return (session, null);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to post the card of session {EventId}; removing it.", session.Id);
-            await _eventService.DeleteEventAsync(session.Id);
-            if (series is not null) await _eventService.DeleteSeriesAsync(series.Id);
-            return (null, CardPostFailure.Explain(Context.Guild, Context.Channel, "la carte de la session"));
-        }
+        if (await _cards.PublishAsync(Context.Guild, Context.Channel, session) is not { } refusal) return (session, null);
+        if (series is not null) await _eventService.DeleteSeriesAsync(series.Id);
+        return (null, refusal);
     }
 
     private static string Created(SessionEvent session)
     {
-        var line = $"Session **#{session.Id}** créée : {SessionCards.Link(session)}";
+        var line = $"Session **#{session.Id}** créée : {MessageFormat.Link(session)}";
         if (session.RecurringSessionId is not null)
             line += $"\n🔁 Elle reviendra chaque {Recurrence.DayName(AppTime.ToZoned(session.ScheduledAt).DayOfWeek)}, "
                 + $"postée {RecurringSession.DefaultLeadDays} jours avant. « ⚙️ Gérer » sur la carte pour arrêter la série.";

@@ -24,10 +24,6 @@ public static class ArcadeGuessChecks
         Expect(NumberGuess.CountsForBadge(true, 100) && NumberGuess.CountsForBadge(true, 3) && !NumberGuess.CountsForBadge(true, 2)
             && !NumberGuess.CountsForBadge(true, 1) && !NumberGuess.CountsForBadge(true, 0) && !NumberGuess.CountsForBadge(false, 100),
             "only a win that actually gains cailloux feeds the badge");
-        var touched = New(5);
-        touched.LastActionAt = DateTimeOffset.UnixEpoch;
-        touched.Touch();
-        Expect(DateTimeOffset.UtcNow - touched.LastActionAt < TimeSpan.FromMinutes(1), "Touch (the modal opening) resets the idle clock");
         Expect(NumberGuess.Parse(" 42 ") == 42 && NumberGuess.Parse("100") == 100 && NumberGuess.Parse("0") is null
             && NumberGuess.Parse("101") is null && NumberGuess.Parse("abc") is null, "Parse takes 1–100 only");
 
@@ -61,7 +57,7 @@ public static class ArcadeGuessChecks
         // Prod runs with no culture set (invariant): the footer must not depend on it.
         var culture = System.Globalization.CultureInfo.CurrentCulture;
         System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
-        try { Expect(PartyCards.GuessCard(New(1)).Footer!.Value.Text.Contains("×1,4"), "the footer writes ×1,4 the French way"); }
+        try { Expect(PartyCards.GuessCard(New(1)).Embed.Footer!.Value.Text.Contains("×1,4"), "the footer writes ×1,4 the French way"); }
         finally { System.Globalization.CultureInfo.CurrentCulture = culture; }
 
         // The card: fresh, after two guesses, won, lost.
@@ -84,8 +80,7 @@ public static class ArcadeGuessChecks
 
     private static void Card(GuessGame g, string? result, string what)
     {
-        var embed = PartyCards.GuessCard(g, result);
-        var buttons = PartyCards.GuessButtons(g, over: result is not null);
+        var (embed, buttons) = PartyCards.GuessCard(g, result);
         Expect(embed.Description.Length <= 4096 && !string.IsNullOrEmpty(embed.Title), $"{what}: card text");
         var ids = buttons.Components.SelectMany(r => ((Discord.ActionRowComponent)r).Components).OfType<Discord.ButtonComponent>().ToList();
         Expect(result is null ? ids.Count == 1 && ids[0].Style == Discord.ButtonStyle.Primary : ids.Count == 0,

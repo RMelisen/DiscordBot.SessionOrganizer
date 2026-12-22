@@ -1,7 +1,6 @@
 using Discord;
 using Discord.Interactions;
 using Discord.Net;
-using Discord.WebSocket;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Commands;
@@ -24,25 +23,20 @@ public class PollComponentHandler : SyncsModuleBase
     private readonly PollService _pollService;
     private readonly SchedulingLocks _locks;
     private readonly ManageSnapshots _snapshots;
-    private readonly CardUpdater _cards;
-    private readonly CardRepost _repost;
+    private readonly PostedCards _cards;
     private readonly ILogger<PollComponentHandler> _logger;
 
     public PollComponentHandler(PollService pollService, SchedulingLocks locks, ManageSnapshots snapshots,
-        CardUpdater cards, CardRepost repost, ILogger<PollComponentHandler> logger)
+        PostedCards cards, ILogger<PollComponentHandler> logger)
     {
         _pollService = pollService;
         _locks = locks;
         _snapshots = snapshots;
         _cards = cards;
-        _repost = repost;
         _logger = logger;
     }
 
-    private bool OnEphemeral =>
-        Context.Interaction is SocketMessageComponent c && c.Message.Flags?.HasFlag(MessageFlags.Ephemeral) == true;
-
-    private static string What(Poll poll) => poll.Kind == PollKind.Text ? "ce vote" : "ce sondage";
+    private static string What(Poll poll) => $"ce {PollRules.Noun(poll.Kind)}";
 
     [ComponentInteraction("poll:vote:*:*")]
     public async Task OnVoteAsync(string pollIdStr, string optionIdStr)
@@ -58,7 +52,7 @@ public class PollComponentHandler : SyncsModuleBase
             // Closed, or past its deadline and waiting for the next auto-close pass.
             if (!PollRules.IsOpen(poll, DateTimeOffset.UtcNow))
             {
-                await FollowupAsync($"{Capitalized(What(poll))} est clôturé.", ephemeral: true);
+                await FollowupAsync($"{FrenchText.Capitalise(What(poll))} est clôturé.", ephemeral: true);
                 return;
             }
 
@@ -114,7 +108,7 @@ public class PollComponentHandler : SyncsModuleBase
         if (await LoadHereAsync(pollId) is not { } poll) return;
         if (!SessionPermissions.CanManage(Context.User, poll))
         {
-            await FollowupAsync($"{Capitalized(What(poll))} n'est pas à toi : seul l'organisateur ou un administrateur peut le gérer.",
+            await FollowupAsync($"{FrenchText.Capitalise(What(poll))} n'est pas à toi : seul l'organisateur ou un administrateur peut le gérer.",
                 ephemeral: true);
             return;
         }
@@ -135,21 +129,15 @@ public class PollComponentHandler : SyncsModuleBase
         Poll poll;
         using (await _locks.Polls.AcquireAsync(pollId))
         {
-            var found = await LoadManagedAsync(pollId, panel);
-            if (found is null) return;
+            if (await LoadOpenAsync(pollId, panel, "est déjà clôturé.") is not { } found) return;
             poll = found;
-            if (poll.IsClosed)
-            {
-                await Refuse($"{Capitalized(What(poll))} est déjà clôturé.", panel);
-                return;
-            }
 
             // A manual close says nothing in the channel: the organiser knows (ReminderService
             // announces the auto-closes).
             await _pollService.ClosePollAsync(pollId);
             poll.IsClosed = true;
             _snapshots.ForgetPoll(pollId);
-            if (panel) await _cards.RedrawPollAsync(Context.Guild, poll);
+            if (panel) await _cards.RedrawAsync(Context.Guild, poll);
             else await RedrawHereAsync(poll);
         }
         if (panel) await PanelAsync(poll, "🔒 Clôturé.");
@@ -164,19 +152,13 @@ public class PollComponentHandler : SyncsModuleBase
         Poll poll;
         using (await _locks.Polls.AcquireAsync(pollId))
         {
-            var found = await LoadManagedAsync(pollId, panel: true);
-            if (found is null) return;
+            if (await LoadOpenAsync(pollId, panel: true, "est clôturé : plus rien à prolonger.") is not { } found) return;
             poll = found;
-            if (poll.IsClosed)
-            {
-                await Refuse($"{Capitalized(What(poll))} est clôturé : plus rien à prolonger.", panel: true);
-                return;
-            }
 
             var endsAt = PollRules.Extend(poll, TimeSpan.FromHours(hours), DateTimeOffset.UtcNow);
             await _pollService.SetEndsAtAsync(pollId, endsAt);
             poll.EndsAt = endsAt;
-            await _cards.RedrawPollAsync(Context.Guild, poll);
+            await _cards.RedrawAsync(Context.Guild, poll);
         }
         await PanelAsync(poll, $"⏳ Se termine maintenant <t:{poll.ClosesAt.ToUnixTimeSeconds()}:R>.");
     }
@@ -188,8 +170,8 @@ public class PollComponentHandler : SyncsModuleBase
 
         await DeferAsync();
         if (await LoadManagedAsync(pollId, panel: true) is not { } poll) return;
-        var result = await _repost.RepostAsync(Context.Guild, Context.Channel, new CardRef(CardKind.Poll, pollId));
-        await PanelAsync(poll, result == RepostResult.Reposted ? "📌 Carte republiée ici." : $"{Capitalized(What(poll))} est clôturé.");
+        var result = await _cards.RepostAsync(Context.Guild, Context.Channel, new CardRef(CardKind.Poll, pollId));
+        await PanelAsync(poll, result == RepostResult.Reposted ? "📌 Carte republiée ici." : $"{FrenchText.Capitalise(What(poll))} est clôturé.");
     }
 
     // ---- Renommer ---------------------------------------------------------
@@ -221,16 +203,11 @@ public class PollComponentHandler : SyncsModuleBase
         }
         using (await _locks.Polls.AcquireAsync(pollId))
         {
-            if (await LoadManagedAsync(pollId, panel: false) is not { } poll) return;
-            if (poll.IsClosed)
-            {
-                await FollowupAsync($"{Capitalized(What(poll))} est clôturé.", ephemeral: true);
-                return;
-            }
+            if (await LoadOpenAsync(pollId, panel: false) is not { } poll) return;
             await _pollService.RenameAsync(pollId, title);
             poll.Title = title;
             _snapshots.ForgetPoll(pollId);
-            await _cards.RedrawPollAsync(Context.Guild, poll);
+            await _cards.RedrawAsync(Context.Guild, poll);
         }
         await FollowupAsync("Renommé ✅", ephemeral: true);
     }
@@ -284,12 +261,7 @@ public class PollComponentHandler : SyncsModuleBase
 
         using (await _locks.Polls.AcquireAsync(pollId))
         {
-            if (await LoadManagedAsync(pollId, panel: false) is not { } poll) return;
-            if (poll.IsClosed)
-            {
-                await FollowupAsync($"{Capitalized(What(poll))} est clôturé.", ephemeral: true);
-                return;
-            }
+            if (await LoadOpenAsync(pollId, panel: false) is not { } poll) return;
             if (poll.Options.Count >= PollRules.MaxOptions)
             {
                 await FollowupAsync($"{PollRules.MaxOptions} options au maximum.", ephemeral: true);
@@ -302,7 +274,7 @@ public class PollComponentHandler : SyncsModuleBase
             }
             var updated = (await _pollService.GetPollWithVotesAsync(pollId))!;
             _snapshots.ForgetPoll(pollId);
-            await _cards.RedrawPollAsync(Context.Guild, updated);
+            await _cards.RedrawAsync(Context.Guild, updated);
         }
         await FollowupAsync("Ajouté ✅", ephemeral: true);
     }
@@ -324,11 +296,8 @@ public class PollComponentHandler : SyncsModuleBase
 
         if (option.Votes.Count > 0)
         {
-            await ModifyOriginalResponseAsync(p =>
-            {
-                p.Content = $"Retirer {PollCards.OptionText(poll, option)} ? Ses **{option.Votes.Count}** vote(s) partent avec.";
-                p.Components = PollManage.RemoveConfirm(pollId, optionId);
-            });
+            await RewriteAsync($"Retirer {PollCards.OptionText(poll, option)} ? Votes qui partent avec : **{option.Votes.Count}**.",
+                buttons: PollManage.RemoveConfirm(pollId, optionId));
             return;
         }
         await RemoveAsync(pollId, optionId);
@@ -355,13 +324,8 @@ public class PollComponentHandler : SyncsModuleBase
         Poll updated;
         using (await _locks.Polls.AcquireAsync(pollId))
         {
-            if (await LoadManagedAsync(pollId, panel: true) is not { } poll) return;
-            if (poll.IsClosed)
-            {
-                await Refuse($"{Capitalized(What(poll))} est clôturé.", panel: true);
-                return;
-            }
-            if (poll.Options.Count <= PollManage.MinOptions(poll))
+            if (await LoadOpenAsync(pollId, panel: true) is not { } poll) return;
+            if (poll.Options.Count <= PollRules.MinOptions(poll.Kind))
             {
                 await PanelAsync(poll, "Il ne resterait pas assez d'options : rien n'est retiré.");
                 return;
@@ -369,7 +333,7 @@ public class PollComponentHandler : SyncsModuleBase
             await _pollService.RemoveOptionAsync(pollId, optionId);
             updated = (await _pollService.GetPollWithVotesAsync(pollId))!;
             _snapshots.ForgetPoll(pollId);
-            await _cards.RedrawPollAsync(Context.Guild, updated);
+            await _cards.RedrawAsync(Context.Guild, updated);
         }
         await PanelAsync(updated, "➖ Option retirée.");
     }
@@ -402,37 +366,23 @@ public class PollComponentHandler : SyncsModuleBase
         return poll;
     }
 
+    // The same, still open; closed, it says so and what that rules out.
+    private async Task<Poll?> LoadOpenAsync(int pollId, bool panel, string closed = "est clôturé.")
+    {
+        var poll = await LoadManagedAsync(pollId, panel);
+        if (poll is not { IsClosed: true }) return poll;
+        await Refuse($"{FrenchText.Capitalise(What(poll))} {closed}", panel);
+        return null;
+    }
+
     private Task Refuse(string text, bool panel) =>
         panel
-            ? ModifyOriginalResponseAsync(p =>
-            {
-                p.Content = text;
-                p.Components = new ComponentBuilder().Build();
-            })
+            ? RewriteAsync(text)
             : FollowupAsync(text, ephemeral: true);
 
     // Redraws the panel the click came from, with a line saying what just happened.
     private Task PanelAsync(Poll poll, string note) =>
-        ModifyOriginalResponseAsync(p =>
-        {
-            p.Content = PollManage.Panel(poll, note);
-            p.Components = PollManage.PanelComponents(poll);
-        });
+        RewriteAsync(PollManage.Panel(poll, note), buttons: PollManage.PanelComponents(poll));
 
-    // Redraws the card this button is on. A legacy embed card that refuses the V2 edit is reposted
-    // instead, so the click is never lost.
-    private async Task RedrawHereAsync(Poll poll)
-    {
-        try
-        {
-            await ModifyOriginalResponseAsync(p => PollCards.ApplyTo(p, poll));
-        }
-        catch (HttpException ex) when (!poll.IsClosed)
-        {
-            _logger.LogWarning(ex, "Poll card {PollId} refused the edit; reposting it.", poll.Id);
-            await _repost.RepostAsync(Context.Guild, Context.Channel, new CardRef(CardKind.Poll, poll.Id));
-        }
-    }
-
-    private static string Capitalized(string text) => text.Length == 0 ? text : char.ToUpper(text[0]) + text[1..];
+    private Task RedrawHereAsync(Poll poll) => _cards.RedrawClickedAsync(Context.Guild, poll, Context.Interaction);
 }

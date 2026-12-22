@@ -31,7 +31,4 @@ public static class ChannelMilestones
         while (reached.Contains(next)) next = NextAfter(next);
         return next;
     }
-
-    /// <summary>The number written the French way, digits grouped by thousands (« 10 000 »).</summary>
-    public static string Format(long n) => n.ToString("N0", AppCulture.Fr);
 }

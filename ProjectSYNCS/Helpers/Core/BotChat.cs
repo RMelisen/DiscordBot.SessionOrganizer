@@ -1,4 +1,5 @@
 using Discord;
+using Discord.Net;
 using Microsoft.Extensions.Logging;
 
 namespace ProjectSYNCS.Helpers;
@@ -123,6 +124,49 @@ public static class BotChat
         }
         if (sticker is { } tag) FollowUp?.Invoke(channel, tag);
         return sent;
+    }
+
+    /// <summary>
+    /// Adds a reaction written as pool markup (<see cref="EmoteMarkup"/>). Returns the emote, for a caller that takes
+    /// it back later, or null if it couldn't be added.
+    /// </summary>
+    public static async Task<IEmote?> ReactAsync(IUserMessage message, string markup, ILogger logger, string what)
+    {
+        if (EmoteMarkup.Parse(markup) is not { } emote) return null;
+        try
+        {
+            await message.AddReactionAsync(emote);
+            return emote;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to add the {What} in channel {ChannelId}.", what, message.Channel.Id);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Sends someone a private message, at once and pinging nobody else. Returns it, or null when it didn't go out:
+    /// closed DMs, or no server shared any more, are an ordinary answer, and anything else is logged.
+    /// </summary>
+    public static async Task<IUserMessage?> DmAsync(IDiscordClient client, ulong userId, string line, ILogger logger, string what,
+        MessageComponent? components = null, Embed? embed = null)
+    {
+        try
+        {
+            if (await client.GetUserAsync(userId) is { } user)
+                return await user.SendMessageAsync(Sticker.Strip(line), embed: embed, allowedMentions: AllowedMentions.None, components: components);
+            logger.LogInformation("User {UserId} can't be found; {What} not sent.", userId, what);
+        }
+        catch (HttpException ex) when (ex.DiscordCode == DiscordErrorCode.CannotSendMessageToUser)
+        {
+            logger.LogInformation("User {UserId} takes no DMs; {What} not sent.", userId, what);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to send {What} to user {UserId}.", what, userId);
+        }
+        return null;
     }
 
     // How long to "type" a chat line before sending it. Much snappier than

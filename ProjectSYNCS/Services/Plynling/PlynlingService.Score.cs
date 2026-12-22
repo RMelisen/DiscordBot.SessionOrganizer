@@ -8,7 +8,7 @@ namespace ProjectSYNCS.Services;
 // the window shown.
 public sealed record PlynlingStanding(Plynling Plynling, long Points);
 
-// The hidden score's reads and its one-off rebuild (docs/agents/plynling.md, *Score*). The writes are spread
+// The hidden score's reads and its one-off rebuild (docs/agents/plynling/score.md). The writes are spread
 // over the actions themselves (PlynlingScore.AddAsync, in each action's save).
 public partial class PlynlingService
 {

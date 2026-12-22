@@ -6,7 +6,7 @@ namespace ProjectSYNCS.Models;
 // pair that has met, the lower id always first, so a pair has exactly one row whichever of the
 // two visited — enforced by a unique index. Deleted with either Plynling (abandoned); kept when
 // one dies, so the living one still remembers.
-public class PlynlingRelation
+public class PlynlingRelation : IVersioned
 {
     public int Id { get; set; }
     public int PlynlingAId { get; set; }

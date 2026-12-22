@@ -1,8 +1,7 @@
 using Discord;
 using Discord.WebSocket;
-using ProjectSYNCS.Services;
 
-namespace ProjectSYNCS.Helpers;
+namespace ProjectSYNCS.Services;
 
 /// <summary>
 /// Where she posts what she announces unprompted that doesn't matter much (Quokka's visits). A

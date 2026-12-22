@@ -22,9 +22,6 @@ public sealed class ReplyWatchService
     /// <summary>How long after her reply an edit or a deletion still counts.</summary>
     public static readonly TimeSpan Window = TimeSpan.FromHours(1);
 
-    // Plenty for an hour of her replies; past it the oldest go first.
-    private const int Capacity = 300;
-
     // The pause before she rewrites, so it reads as noticing rather than a trigger.
     private const int MinPauseMs = 1500;
     private const int MaxPauseMs = 3500;
@@ -32,9 +29,8 @@ public sealed class ReplyWatchService
     private sealed record Watched(
         IUserMessage Hers, string HerLine, string Name, string Content, bool WasMean, bool IsOwner, DateTimeOffset At);
 
-    private readonly object _lock = new();
-    private readonly Dictionary<ulong, Watched> _byTheirs = new();
-    private readonly Queue<ulong> _order = new();
+    // Plenty for an hour of her replies; past it the oldest go first.
+    private readonly BoundedMap<ulong, Watched> _byTheirs = new(300);
 
     private readonly ResponsePicker _picker;
     private readonly BreakdownService _breakdown;
@@ -55,30 +51,17 @@ public sealed class ReplyWatchService
     public void Watch(IUserMessage theirs, IUserMessage hers, string herLine, string name, bool wasMean, bool isOwner)
     {
         if (theirs.Author.IsBot || theirs.Channel is not IGuildChannel) return;
-        lock (_lock)
-        {
-            if (!_byTheirs.ContainsKey(theirs.Id)) _order.Enqueue(theirs.Id);
-            _byTheirs[theirs.Id] = new Watched(hers, herLine, name, theirs.Content ?? string.Empty, wasMean, isOwner,
-                DateTimeOffset.UtcNow);
-            while (_order.Count > Capacity) _byTheirs.Remove(_order.Dequeue());
-        }
+        _byTheirs.Set(theirs.Id, new Watched(hers, herLine, name, theirs.Content ?? string.Empty, wasMean, isOwner, DateTimeOffset.UtcNow));
     }
 
     /// <summary>BotService's <c>MessageUpdated</c>: a watched message edited for real.</summary>
     public Task HandleUpdatedAsync(Cacheable<IMessage, ulong> before, SocketMessage after, ISocketMessageChannel channel)
     {
-        if (after.Author.IsBot) return Task.CompletedTask;
-        Watched? watched;
-        EditKind kind;
-        lock (_lock)
-        {
-            if (!_byTheirs.TryGetValue(after.Id, out watched)) return Task.CompletedTask;
-            var content = after.Content ?? string.Empty;
-            kind = EditReading.Read(watched.Content, content, watched.WasMean, ChatterService.IsMean(content));
-            // A link preview or a typo: keep watching, the next edit may be the real one.
-            if (kind == EditKind.None) return Task.CompletedTask;
-            _byTheirs.Remove(after.Id);
-        }
+        if (after.Author.IsBot || !_byTheirs.TryGet(after.Id, out var watched)) return Task.CompletedTask;
+        var content = after.Content ?? string.Empty;
+        var kind = EditReading.Read(watched.Content, content, watched.WasMean, MessageCues.IsMean(content));
+        // A link preview or a typo: keep watching, the next edit may be the real one.
+        if (kind == EditKind.None || !_byTheirs.TryTake(after.Id, out _)) return Task.CompletedTask;
         Rewrite(watched, LinesFor(kind, watched.IsOwner), $"edit ({kind})");
         return Task.CompletedTask;
     }
@@ -86,10 +69,8 @@ public sealed class ReplyWatchService
     /// <summary>BotService's <c>MessageDeleted</c>: a watched message gone.</summary>
     public Task HandleDeletedAsync(Cacheable<IMessage, ulong> message, Cacheable<IMessageChannel, ulong> channel)
     {
-        Watched? watched;
-        lock (_lock)
-            if (!_byTheirs.Remove(message.Id, out watched)) return Task.CompletedTask;
-        Rewrite(watched, watched.IsOwner ? BotResponses.OwnerEditLines : BotResponses.EditDeletedLines, "deletion");
+        if (_byTheirs.TryTake(message.Id, out var watched))
+            Rewrite(watched, watched.IsOwner ? BotResponses.OwnerEditLines : BotResponses.EditDeletedLines, "deletion");
         return Task.CompletedTask;
     }
 
@@ -106,25 +87,16 @@ public sealed class ReplyWatchService
     // logged: a reply already deleted by a moderator, or a lost permission, changes nothing.
     private void Rewrite(Watched watched, string[] pool, string what)
     {
-        if (DateTimeOffset.UtcNow - watched.At > Window) return;
-        _ = Task.Run(async () =>
+        if (DateTimeOffset.UtcNow - watched.At > Window || _breakdown.IsActive(watched.Hers.Channel.Id)) return;
+        Background.Run(_logger, $"rewrite her reply after an {what}", async () =>
         {
-            try
+            var line = Sticker.Strip(_picker.Format(pool, watched.Name));
+            await watched.Hers.ModifyAsync(p =>
             {
-                if (_breakdown.IsActive(watched.Hers.Channel.Id)) return;
-                await Task.Delay(Random.Shared.Next(MinPauseMs, MaxPauseMs));
-                var line = Sticker.Strip(string.Format(_picker.Pick(pool), watched.Name));
-                await watched.Hers.ModifyAsync(p =>
-                {
-                    p.Content = EditReading.Struck(watched.HerLine, line);
-                    p.AllowedMentions = AllowedMentions.None;
-                });
-                _logger.LogInformation("Rewrote her reply after an {What} of the message she answered.", what);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not rewrite her reply after an {What}.", what);
-            }
-        });
+                p.Content = EditReading.Struck(watched.HerLine, line);
+                p.AllowedMentions = AllowedMentions.None;
+            });
+            _logger.LogInformation("Rewrote her reply after an {What} of the message she answered.", what);
+        }, Background.Within((MinPauseMs, MaxPauseMs)));
     }
 }

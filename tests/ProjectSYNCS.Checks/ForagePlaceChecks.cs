@@ -38,7 +38,7 @@ public static class ForagePlaceChecks
         var done = new List<ProjectSYNCS.Models.CollectionCompletion>();
         foreach (var set in ItemCatalog.Sets)
         {
-            var (page, _) = ProjectSYNCS.Commands.InventoryModule.BuildCollectionPage(1, none, done, set.Key, ProjectSYNCS.Commands.CollectionFilter.All);
+            var (page, _) = ProjectSYNCS.Commands.InventoryCards.BuildCollectionPage(1, none, done, set.Key, ProjectSYNCS.Commands.CollectionFilter.All);
             foreach (var place in ItemCatalog.InSet(set.Key).SelectMany(ForagePlaces.Of).Distinct())
                 Expect(page.Description.Contains(ForagePlaces.At(place)), $"book page {set.Key} does not say « {ForagePlaces.At(place)} »");
             // The book hides what was never found (« ??? »): the where-line must not name it.

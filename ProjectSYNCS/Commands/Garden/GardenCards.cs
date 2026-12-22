@@ -34,7 +34,7 @@ public static partial class GardenCards
 
     private static readonly Color Green = new(0x5F, 0xA8, 0x5F);
 
-    public static int Pages(int plots) => Math.Max(1, (plots + PlotsPerPage - 1) / PlotsPerPage);
+    public static int Pages(int plots) => Paging.Count(plots, PlotsPerPage);
 
     /// <summary>The page a plot is on, for redrawing after acting on it.</summary>
     public static int PageOf(GardenView view, int plotId) =>
@@ -51,8 +51,7 @@ public static partial class GardenCards
     {
         var ownerId = view.Profile.UserId;
         var isOwner = viewerId == ownerId;
-        var pages = Pages(view.Plots.Count);
-        page = Math.Clamp(page, 0, pages - 1);
+        (page, var pages) = Paging.Of(view.Plots.Count, PlotsPerPage, page);
         var onPage = view.Plots.Skip(page * PlotsPerPage).Take(PlotsPerPage).ToList();
 
         var container = new ContainerBuilder().WithAccentColor(Green);
@@ -86,9 +85,7 @@ public static partial class GardenCards
 
         var card = new ComponentBuilderV2().AddComponent(container);
         if (pages > 1)
-            card.AddComponent(new ActionRowBuilder()
-                .WithButton("◀", $"gdn:page:{ownerId}:{Math.Max(0, page - 1)}", ButtonStyle.Secondary, disabled: page == 0)
-                .WithButton("▶", $"gdn:page:{ownerId}:{Math.Min(pages - 1, page + 1)}", ButtonStyle.Secondary, disabled: page >= pages - 1));
+            card.AddComponent(new ActionRowBuilder().WithArrows(page, pages, n => $"gdn:page:{ownerId}:{n}"));
         return card.Build();
     }
 
@@ -123,10 +120,10 @@ public static partial class GardenCards
             lines.Add($"{GardenText.ProductEmoji(crop)} {GardenText.Amount(crop, plot.Units)}");
             var sown = plot.SownAt is { } s ? $"Semé <t:{s.ToUnixTimeSeconds()}:R>" : null;
             var when = ripe ? "**prêt à récolter**" : plot.ReadyAt is { } at ? $"prêt <t:{at.ToUnixTimeSeconds()}:R>" : "en terre";
-            lines.Add(sown is null ? Upper(when) : $"{sown} · {when}");
+            lines.Add(sown is null ? FrenchText.Capitalise(when) : $"{sown} · {when}");
             // Helpers are the previous sowing's too on an idle plot: only a crop in the ground lists them.
             var helpers = view.HelpersByPlot.TryGetValue(plot.Id, out var h) && h.Count > 0
-                ? " · " + string.Join(", ", h.Select(id => $"<@{id}>")) : "";
+                ? " · " + FrenchText.Mentions(h, ", ") : "";
             lines.Add($"🤝 Coups de main : {plot.Helps}/{GardenRules.MaxHelps}{helpers}");
         }
         var helpable = !isOwner && growing && plot.Helps < GardenRules.MaxHelps;
@@ -221,8 +218,6 @@ public static partial class GardenCards
             .WithOptions(options);
     }
 
-    private static string Upper(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
-
     // A buy option's line: the area, then what grows there, whole names only, cut with « … » to fit 100.
     // A guest type's crops are named once (« les cultures du Potager »), so the Champ's own still show.
     private static string BuyDescription(PlotType t, int level)
@@ -237,8 +232,6 @@ public static partial class GardenCards
             var text = head + string.Join(", ", items.Take(n)) + (n == items.Count ? "." : "…");
             if (text.Length <= 100) return text;
         }
-        return Cap(head.TrimEnd(' ', ':'), 100);
+        return FrenchText.Clip(head.TrimEnd(' ', ':'), 100);
     }
-
-    private static string Cap(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
 }

@@ -1,10 +1,12 @@
+using ProjectSYNCS.Helpers;
+
 namespace ProjectSYNCS.Services;
 
 // Reading a reply to her morning hello's fun fact: ReactsToFact.
 internal static partial class MessageCues
 {
     // Struck by the fact: interest, surprise, « I didn't know », « is that true? », thanks for it.
-    // Accent-stripped tokens, as TokenizeOrdered gives them. Bare enough to mean nothing elsewhere,
+    // Accent-stripped tokens, as TypedText.Words gives them. Bare enough to mean nothing elsewhere,
     // which is why this is only read under the hello: « wow » under the late call is not about a fact.
     private static readonly string[] _factReactionPhrases =
     {
@@ -61,8 +63,8 @@ internal static partial class MessageCues
     public static bool ReactsToFact(string content)
     {
         if (string.IsNullOrWhiteSpace(content)) return false;
-        var text = StripAddress(_link.Replace(_customEmote.Replace(_mentionMarkup.Replace(content, " "), " "), " "));
-        var t = TokenizeOrdered(text);
+        var text = StripAddress(LinkRegex().Replace(CustomEmoteRegex().Replace(MentionMarkupRegex().Replace(content, " "), " "), " "));
+        var t = TypedText.Words(text);
         if (t.Count > MaxFactReactionTokens) return false;
         var squashed = t.Select(Squash).ToList();
         if (squashed.Any(w => _factDismissals.Contains(w))) return false;

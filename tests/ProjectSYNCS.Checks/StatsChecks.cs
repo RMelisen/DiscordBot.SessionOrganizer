@@ -7,7 +7,7 @@ using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 using ProjectSYNCS.Services;
 
-// 74. /plynling stats (docs/agents/plynling.md, *Stats*): the counter keys and writers, each action's counting
+// 74. /plynling stats (docs/agents/plynling/stats.md): the counter keys and writers, each action's counting
 // against an in-memory SQLite, the pure paths (sick days, frozen time), the sheet and its ranks, the tab and
 // duel lines, and the cards at their fullest.
 public static class StatsChecks
@@ -43,26 +43,8 @@ public static class StatsChecks
 
     // ---- The harness: one in-memory database per run -------------------------------------------------------------
 
-    internal sealed class Db : IDisposable
+    internal sealed class Db : TestDb
     {
-        private readonly Microsoft.Data.Sqlite.SqliteConnection _conn;
-        public readonly DbContextOptions<AppDbContext> Opts;
-        private readonly ServiceProvider _services;
-
-        public Db()
-        {
-            _conn = new Microsoft.Data.Sqlite.SqliteConnection("DataSource=:memory:");
-            _conn.Open();
-            Opts = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_conn).Options;
-            using (var c = New()) c.Database.EnsureCreated();
-            _services = new ServiceCollection().AddDbContext<AppDbContext>(o => o.UseSqlite(_conn)).BuildServiceProvider();
-        }
-
-        public AppDbContext New() => new(Opts);
-
-        public PlynlingService Service(AppDbContext c) => new(c, NullLogger<PlynlingService>.Instance, new PlynlingCooldowns(),
-            new BadgeAwarder(_services, new Discord.WebSocket.DiscordSocketClient(), NullLogger<BadgeAwarder>.Instance));
-
         public int Add(ulong owner, string name, DateTimeOffset adopted, Action<Plynling>? set = null)
         {
             using var c = New();
@@ -87,12 +69,6 @@ public static class StatsChecks
         {
             using var c = New();
             return c.PlynlingCarers.AsNoTracking().SingleOrDefault(x => x.PlynlingId == id && x.UserId == user);
-        }
-
-        public void Dispose()
-        {
-            _services.Dispose();
-            _conn.Dispose();
         }
     }
 
@@ -183,7 +159,7 @@ public static class StatsChecks
 
         // The owner pays for a Truffle.
         using (var c = db.New())
-            Expect((await db.Service(c).FeedAsync(a, Owner, PlynlingFood.Truffle, Now)).Outcome == CareOutcome.Done, "the owner feeds");
+            Expect((await db.Plynlings(c).FeedAsync(a, Owner, PlynlingFood.Truffle, Now)).Outcome == CareOutcome.Done, "the owner feeds");
         var price = PlynlingLife.FeedPrice(PlynlingCatalog.Info(PlynlingFood.Truffle), true);
         Expect(db.Count(a, PlynlingCounters.Food(PlynlingFood.Truffle)) == 1, "a truffle eaten");
         Expect(db.Count(a, PlynlingCounters.MealSpentOwner) == price, $"spent by the owner: {db.Count(a, PlynlingCounters.MealSpentOwner)} for {price}");
@@ -192,7 +168,7 @@ public static class StatsChecks
         // Someone else serves from their pantry (two of the food for someone else's).
         Hungry(db, a);
         using (var c = db.New())
-            Expect((await db.Service(c).FeedAsync(a, Other, PlynlingFood.Mushroom, Now)).Outcome == CareOutcome.Done, "a friend feeds");
+            Expect((await db.Plynlings(c).FeedAsync(a, Other, PlynlingFood.Mushroom, Now)).Outcome == CareOutcome.Done, "a friend feeds");
         Expect(db.Count(a, PlynlingCounters.MealPantry) == 1, "from the pantry");
         Expect(db.Count(a, PlynlingCounters.MealSpentOthers) == 0, "the pantry costs no cailloux");
         Expect(db.Carer(a, Other)?.Meals == 1, "the friend is a carer");
@@ -207,21 +183,21 @@ public static class StatsChecks
         }
         Hungry(db, a);
         using (var c = db.New())
-            Expect((await db.Service(c).FeedAsync(a, Other, PlynlingFood.Truffle, Now)).Outcome == CareOutcome.TooPoor, "too poor");
+            Expect((await db.Plynlings(c).FeedAsync(a, Other, PlynlingFood.Truffle, Now)).Outcome == CareOutcome.TooPoor, "too poor");
         Expect(db.Count(a, PlynlingCounters.Food(PlynlingFood.Truffle)) == before, "a refused meal counts nothing");
 
         // Pets, by someone else and by the owner.
         using (var c = db.New())
-            Expect((await db.Service(c).PetAsync(a, Other, Now)).Outcome == CareOutcome.Done, "a friend pets");
+            Expect((await db.Plynlings(c).PetAsync(a, Other, Now)).Outcome == CareOutcome.Done, "a friend pets");
         using (var c = db.New())
-            Expect((await db.Service(c).PetAsync(a, Owner, Now)).Outcome == CareOutcome.Done, "the owner pets");
+            Expect((await db.Plynlings(c).PetAsync(a, Owner, Now)).Outcome == CareOutcome.Done, "the owner pets");
         Expect(db.Count(a, PlynlingCounters.PetOthers) == 1 && db.Count(a, PlynlingCounters.PetOwner) == 1, "pets split by petter");
         Expect(db.Carer(a, Other)?.Pets == 1, "the friend's pet");
 
         // A free bath.
         Hungry(db, a, r => r.Hygiene = 0.2);
         using (var c = db.New())
-            Expect((await db.Service(c).BathAsync(a, Owner, Now, free: true, soapOffered: false)).Outcome == CareOutcome.Done, "a bath");
+            Expect((await db.Plynlings(c).BathAsync(a, Owner, Now, free: true, soapOffered: false)).Outcome == CareOutcome.Done, "a bath");
         Expect(db.Count(a, PlynlingCounters.BathFree) == 1 && db.Count(a, PlynlingCounters.BathSoap) == 0, "a free bath");
     }
 
@@ -242,9 +218,9 @@ public static class StatsChecks
         var b = db.Add(Other, "Beta", Now.AddDays(-3));
 
         using (var c = db.New())
-            Expect((await db.Service(c).FinishPlayAsync(a, Owner, PlynlingGame.Memory, true, 5, Now, new FixedRandom(0.99))).Plynling is not null, "a won game");
+            Expect((await db.Plynlings(c).FinishPlayAsync(a, Owner, PlynlingGame.Memory, true, 5, Now, new FixedRandom(0.99))).Plynling is not null, "a won game");
         using (var c = db.New())
-            await db.Service(c).FinishPlayAsync(a, Owner, PlynlingGame.RockPaperScissors, false, 0, Now, new FixedRandom(0.99));
+            await db.Plynlings(c).FinishPlayAsync(a, Owner, PlynlingGame.RockPaperScissors, false, 0, Now, new FixedRandom(0.99));
         Expect(db.Count(a, PlynlingCounters.Game(PlynlingGame.Memory)) == 1 && db.Count(a, PlynlingCounters.GameWon(PlynlingGame.Memory)) == 1, "memory won");
         Expect(db.Count(a, PlynlingCounters.Game(PlynlingGame.RockPaperScissors)) == 1
                && db.Count(a, PlynlingCounters.GameWon(PlynlingGame.RockPaperScissors)) == 0, "rps lost");
@@ -253,7 +229,7 @@ public static class StatsChecks
         // A good visit, nothing found.
         VisitOutcome? o;
         using (var c = db.New())
-            o = await db.Service(c).VisitAsync(a, b, Now, new VisitPlay(0, Confess: false), new FixedRandom(0.0), new FixedRandom(0.99));
+            o = await db.Plynlings(c).VisitAsync(a, b, Now, new VisitPlay(0, Confess: false), new FixedRandom(0.0), new FixedRandom(0.99));
         Expect(o is { GoodScene: true }, "a good visit");
         Expect(db.Count(a, PlynlingCounters.VisitMade) == 1, "the visitor's visit");
         Expect(db.Count(b, PlynlingCounters.VisitMade) == 0, "the host made no visit");
@@ -262,14 +238,14 @@ public static class StatsChecks
 
         // A forage always finds something.
         using (var c = db.New())
-            Expect((await db.Service(c).ForageAsync(G, Owner, Now, new Random(1))).Outcome == CareOutcome.Done, "a forage");
+            Expect((await db.Plynlings(c).ForageAsync(G, Owner, Now, new Random(1))).Outcome == CareOutcome.Done, "a forage");
         Expect(db.Count(a, PlynlingCounters.Forage) == 1 && db.Count(a, PlynlingCounters.FindForage) == 1, "forage counted");
 
         // A drill counts under its stat (old enough to train, full of Énergie, awake at 13:00 Paris).
         var t = db.Add(5, "Sportif", Now.AddDays(-60), r => { r.Energy = 100; r.EnergyAsOf = Now; });
         TrainResult trained;
         using (var c = db.New())
-            trained = await db.Service(c).TrainAsync(G, 5, PlynlingStat.Agility, Now);
+            trained = await db.Plynlings(c).TrainAsync(G, 5, PlynlingStat.Agility, Now);
         Expect(trained.Outcome == TrainOutcome.Done, "a drill: " + trained.Outcome);
         Expect(db.Count(t, PlynlingCounters.Drill(PlynlingStat.Agility)) == 1 && db.Count(t, PlynlingCounters.Drill(PlynlingStat.Force)) == 0,
             "the drill counted under Agilité");
@@ -310,9 +286,9 @@ public static class StatsChecks
         using var db = new Db();
         var a = db.Add(Owner, "Alpha", Now.AddDays(-3), r => r.Hunger = 1);
         using (var c = db.New())
-            Expect((await db.Service(c).FreezeAsync(G, Owner, byStaff: true, Now)).Outcome == FreezeOutcome.Frozen, "staff freeze");
+            Expect((await db.Plynlings(c).FreezeAsync(G, Owner, byStaff: true, Now)).Outcome == FreezeOutcome.Frozen, "staff freeze");
         using (var c = db.New())
-            Expect((await db.Service(c).ThawAsync(G, Owner, byStaff: true, Now.AddDays(2))).Outcome == ThawOutcome.Thawed, "staff thaw");
+            Expect((await db.Plynlings(c).ThawAsync(G, Owner, byStaff: true, Now.AddDays(2))).Outcome == ThawOutcome.Thawed, "staff thaw");
         Expect(db.Count(a, PlynlingCounters.FrozenSeconds) == 172_800, "a stored freeze: " + db.Count(a, PlynlingCounters.FrozenSeconds));
     }
 
@@ -410,9 +386,9 @@ public static class StatsChecks
         NewLines();
         Expect(labels.Count(l => l.Contains("Souvenirs")) <= 1, "« Souvenirs » twice: " + string.Join(", ", labels.Where(l => l.Contains("Souvenirs"))));
 
-        // Every /plynling command that answers through Context.Interaction (a card through CardSend, a modal) must be
-        // left alone by the Premium prank (docs/agents/personality/easter-eggs.md, rule 2). Keep this list in step with
-        // the module: a new command answering that way joins it.
+        // Every /plynling command that opens a form or can show a dressed Plynling must be left alone by the Premium
+        // prank (docs/agents/personality/easter-eggs.md, rule 2). Keep this list in step with the module: a new
+        // command doing either joins it.
         foreach (var method in new[] { "AdoptAsync", "AbandonAsync", "PlayAsync", "VisitAsync", "JournalAsync", "StatsAsync",
                      "ViewAsync", "FreezeAsync", "ThawAsync", "WardrobeAsync", "PassionAsync" })
         {
@@ -626,7 +602,7 @@ public static class StatsChecks
     private static async Task<PlynlingStatSheet> SheetOf(Db db, int id)
     {
         using var c = db.New();
-        var service = db.Service(c);
+        var service = db.Plynlings(c);
         var p = (await service.GetByIdAsync(id, Now))!;
         return await service.GetStatSheetAsync(p, Now);
     }
@@ -717,7 +693,7 @@ public static class StatsChecks
 
         using (var c = db.New())
         {
-            var service = db.Service(c);
+            var service = db.Plynlings(c);
             var pa = (await service.GetByIdAsync(a, Now))!;
             var pc = (await service.GetByIdAsync(c3, Now))!;
             var pm = (await service.GetByIdAsync(m, Now))!;

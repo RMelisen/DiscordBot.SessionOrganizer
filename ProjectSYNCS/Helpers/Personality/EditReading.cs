@@ -53,7 +53,7 @@ public static class EditReading
         var (a, b) = (Normalize(before), Normalize(after));
         if (a == b) return false;
         if (!Flips(a).SetEquals(Flips(b))) return true;
-        var distance = Distance(a, b);
+        var distance = TypedText.Distance(a, b);
         var cut = Math.Max(MinChanged, (int)Math.Ceiling(Math.Max(a.Length, b.Length) * ChangedShare));
         return distance >= cut;
     }
@@ -80,27 +80,7 @@ public static class EditReading
 
     private static string Normalize(string text)
     {
-        var folded = new string(text.ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD)
-            .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c)
-                        != System.Globalization.UnicodeCategory.NonSpacingMark).ToArray());
-        var spaced = string.Join(' ', folded.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return spaced.Length <= CompareCap ? spaced : spaced[..CompareCap];
-    }
-
-    // Levenshtein, two rows.
-    private static int Distance(string a, string b)
-    {
-        var previous = new int[b.Length + 1];
-        var current = new int[b.Length + 1];
-        for (var j = 0; j <= b.Length; j++) previous[j] = j;
-        for (var i = 1; i <= a.Length; i++)
-        {
-            current[0] = i;
-            for (var j = 1; j <= b.Length; j++)
-                current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1),
-                    previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
-            (previous, current) = (current, previous);
-        }
-        return previous[b.Length];
+        var line = FrenchText.OneLine(TypedText.Fold(text));
+        return line.Length <= CompareCap ? line : line[..CompareCap];
     }
 }

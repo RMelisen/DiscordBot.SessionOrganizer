@@ -29,14 +29,15 @@ public partial class ScheduleModule : SyncsModuleBase
 
         var sb = new StringBuilder();
         // Capped like the select below: the list must stay inside one embed description.
-        foreach (var e in events.Take(25))
+        foreach (var e in events.Take(RepublishMenu.MaxCards))
         {
             int joined = e.Participants.Count(p => p.Status == ParticipantStatus.Joined);
             string places = e.MaxPlayers == 0 ? $"{joined}" : $"{joined}/{e.MaxPlayers}";
             var weekly = e.RecurringSessionId is null ? "" : " 🔁";
             sb.AppendLine($"**#{e.Id}** {SessionCategories.Emoji(e.Category)} {Format.Sanitize(e.Title)}{weekly} — <t:{e.ScheduledAt.ToUnixTimeSeconds()}:F> — 👥 {places}");
         }
-        if (events.Count > 25) sb.AppendLine($"… et {events.Count - 25} autre(s).");
+        if (events.Count > RepublishMenu.MaxCards)
+            sb.AppendLine($"… et {FrenchText.Count(events.Count - RepublishMenu.MaxCards, "autre", "autres")}.");
 
         if (series.Count > 0)
         {
@@ -52,45 +53,10 @@ public partial class ScheduleModule : SyncsModuleBase
             .WithColor(Color.Blue)
             .Build();
 
-        if (events.Count == 0)
-        {
-            await FollowupAsync(embed: embed, ephemeral: true, allowedMentions: AllowedMentions.None);
-            return;
-        }
-
-        // Up to 25 options in a select menu.
-        var menu = new SelectMenuBuilder()
-            .WithCustomId("schedule:republish")
-            .WithPlaceholder("Republier une carte dans ce salon");
-        foreach (var e in events.Take(25))
-        {
-            string label = $"#{e.Id} — {e.Title}";
-            if (label.Length > 100) label = label[..100];
-            menu.AddOption(label, e.Id.ToString());
-        }
-
-        var components = new ComponentBuilder().WithSelectMenu(menu).Build();
-        await FollowupAsync(embed: embed, components: components, ephemeral: true, allowedMentions: AllowedMentions.None);
-    }
-
-    [ComponentInteraction("schedule:republish", ignoreGroupNames: true)]
-    public async Task OnRepublishAsync(string[] values)
-    {
-        await DeferAsync(ephemeral: true);
-
-        if (!int.TryParse(values[0], out int eventId))
-        {
-            await FollowupAsync("ID de session invalide.", ephemeral: true);
-            return;
-        }
-
-        var result = await _repost.RepostAsync(Context.Guild, Context.Channel, new CardRef(CardKind.Session, eventId));
-        await FollowupAsync(result switch
-        {
-            RepostResult.NotFound => "Session introuvable.",
-            RepostResult.Closed => "Cette session est annulée.",
-            _ => $"Session **#{eventId}** republiée ici.",
-        }, ephemeral: true);
+        await FollowupAsync(embed: embed, ephemeral: true, allowedMentions: AllowedMentions.None,
+            components: events.Count == 0
+                ? null
+                : RepublishMenu.Build(CardKind.Session, "une carte", events.Select(e => (e.Id, e.Title))));
     }
 
     // ---- /schedule cancel and /schedule edit ------------------------------
@@ -101,27 +67,15 @@ public partial class ScheduleModule : SyncsModuleBase
     {
         await DeferAsync(ephemeral: true);
 
-        var gameEvent = await _eventService.GetEventWithParticipantsAsync(eventId);
-        if (gameEvent is null || gameEvent.GuildId != Context.Guild.Id)
+        var session = await _eventService.GetEventWithParticipantsAsync(eventId);
+        if (!SessionManage.CanCancel(session, Context.Guild.Id, Context.User, out var refusal))
         {
-            await FollowupAsync("Session introuvable.", ephemeral: true);
-            return;
-        }
-
-        if (!SessionPermissions.CanManage(Context.User, gameEvent))
-        {
-            await FollowupAsync("Seul l'organisateur ou un administrateur peut annuler cette session.", ephemeral: true);
-            return;
-        }
-
-        if (gameEvent.IsCancelled)
-        {
-            await FollowupAsync("Cette session est déjà annulée.", ephemeral: true);
+            await FollowupAsync(refusal, ephemeral: true);
             return;
         }
 
         // The same confirmation as the card's « Annuler » (EventComponentHandler does the rest).
-        await FollowupAsync(SessionManage.CancelPrompt(gameEvent), components: SessionManage.CancelConfirm(gameEvent.Id),
+        await FollowupAsync(SessionManage.CancelPrompt(session), components: SessionManage.CancelConfirm(session.Id),
             ephemeral: true);
     }
 
@@ -130,38 +84,21 @@ public partial class ScheduleModule : SyncsModuleBase
     public async Task ScheduleEditAsync(
         [Summary("event-id", "La session à modifier"), Autocomplete(typeof(SessionIdAutocompleteHandler))] int eventId)
     {
-        var gameEvent = await _eventService.GetEventWithParticipantsAsync(eventId);
-        if (gameEvent is null || gameEvent.GuildId != Context.Guild.Id)
+        var session = await _eventService.GetEventWithParticipantsAsync(eventId);
+        if (!SessionManage.CanEdit(session, Context.Guild.Id, Context.User, out var refusal))
         {
-            await RespondAsync("Session introuvable.", ephemeral: true);
+            await RespondAsync(refusal, ephemeral: true);
             return;
         }
 
-        if (gameEvent.IsCancelled)
-        {
-            await RespondAsync("Cette session est annulée et ne peut plus être modifiée.", ephemeral: true);
-            return;
-        }
-
-        if (!SessionPermissions.CanManage(Context.User, gameEvent))
-        {
-            await RespondAsync("Seul l'organisateur ou un administrateur peut modifier cette session.", ephemeral: true);
-            return;
-        }
-
-        await RespondWithModalAsync(BuildEditModal(gameEvent));
+        await RespondWithModalAsync(BuildEditModal(session));
     }
 
     [ModalInteraction("event:editmodal:*", ignoreGroupNames: true)]
     public async Task OnEditModalSubmittedAsync(string eventIdStr, EditSessionModal modal)
     {
+        if (await IdsOrRefuseAsync("ID de session invalide.", eventIdStr) is not [var eventId]) return;
         await DeferAsync(ephemeral: true);
-
-        if (!int.TryParse(eventIdStr, out int eventId))
-        {
-            await FollowupAsync("ID de session invalide.", ephemeral: true);
-            return;
-        }
 
         if (!SessionSeats.TryParseCap(modal.MaxPlayers, out var maxPlayers))
         {
@@ -183,22 +120,10 @@ public partial class ScheduleModule : SyncsModuleBase
         using (await _locks.Sessions.AcquireAsync(eventId))
         {
             var gameEvent = await _eventService.GetEventWithParticipantsAsync(eventId);
-            if (gameEvent is null || gameEvent.GuildId != Context.Guild.Id)
+            // Checked again: it may have been cancelled while the form was open.
+            if (!SessionManage.CanEdit(gameEvent, Context.Guild.Id, Context.User, out var refusal))
             {
-                await FollowupAsync("Session introuvable.", ephemeral: true);
-                return;
-            }
-
-            if (!SessionPermissions.CanManage(Context.User, gameEvent))
-            {
-                await FollowupAsync("Seul l'organisateur ou un administrateur peut modifier cette session.", ephemeral: true);
-                return;
-            }
-
-            // Cancelled while the form was open.
-            if (gameEvent.IsCancelled)
-            {
-                await FollowupAsync("Cette session a été annulée entre-temps : rien n'a été modifié.", ephemeral: true);
+                await FollowupAsync(refusal, ephemeral: true);
                 return;
             }
 
@@ -230,7 +155,7 @@ public partial class ScheduleModule : SyncsModuleBase
                 duration ?? gameEvent.DurationMinutes, modal.Description.Trim());
             updated = (await _eventService.GetEventWithParticipantsAsync(eventId))!;
             _snapshots.Forget(eventId);
-            await _cards.RedrawSessionAsync(Context.Guild, updated);
+            await _cards.RedrawAsync(Context.Guild, updated);
         }
 
         // Keep the linked native Discord event in sync with the new details.

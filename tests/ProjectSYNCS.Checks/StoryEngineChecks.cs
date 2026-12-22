@@ -43,8 +43,8 @@ public static class StoryEngineChecks
     private static EventDef StakesDef(params EventOption[] options) =>
         new("t.def", EventType.Pulse, [PlynlingStage.Baby], "T", "Scène", options);
 
-    private static string Stake(EventOption o, EventContext? ctx = null, EventDef? def = null) =>
-        PlynlingEventStakes.Line(o, def ?? StakesDef(o), ctx ?? Ctx(), PlynlingGender.Female, null);
+    private static string Stake(EventOption o, EventContext? ctx = null) =>
+        PlynlingEventStakes.Line(o, ctx ?? Ctx(), PlynlingGender.Female, null);
 
     // The catalog is story files only. Removed keys keep their titles and are never reused; the old keys
     // the files claim (was:) still find their titles. The pulses that hand a decision to the other owner
@@ -113,15 +113,15 @@ public static class StoryEngineChecks
         var words = Stake(Fx("l", [], gate: new StoryGate([C(ConditionKind.Trait, "rowdy")], null, false)));
         Expect(words.StartsWith("🔒 ") && words.Length > 3, "stakes: locked without a lock text says its need: " + words);
         var keep = PlynlingEvents.ByKey("arrival.the_pebble")!;
-        Expect(Stake(keep.Options.Single(o => o.Key == "keep"), def: keep).Contains("🎁 un souvenir à garder"), "stakes: the keepsake ending");
-        Expect(Stake(keep.Options.Single(o => o.Key == "nod_up"), def: keep).Contains("🏷️ un titre"), "stakes: the epithet ending");
+        Expect(Stake(keep.Options.Single(o => o.Key == "keep")).Contains("🎁 un souvenir à garder"), "stakes: the keepsake ending");
+        Expect(Stake(keep.Options.Single(o => o.Key == "nod_up")).Contains("🏷️ un titre"), "stakes: the epithet ending");
         var stat = Stake(Fx("g", [new GrowStat(PlynlingStat.Courage), new ApplyModifier("inspired")]));
         Expect(stat.Contains(PlynlingStats.Emoji(PlynlingStat.Courage)) && stat.Contains(" · "), "stakes: a lesson and a modifier: " + stat);
         Expect(Stake(Fx("x", [new SetFlag("f")])) == "", "stakes: nothing to say, nothing said");
         Expect(Stake(Fx("r", [new StressChange(-20)])) == "😌 −20 stress" && Stake(Fx("r", [new StressChange(20)])) == "",
             "stakes: relief shows, a gain does not: " + Stake(Fx("r", [new StressChange(-20)])));
         var spiral = PlynlingEvents.ByKey("break_spiral")!;
-        var journal = Stake(spiral.Options.Single(o => o.Key == "journal"), def: spiral);
+        var journal = Stake(spiral.Options.Single(o => o.Key == "journal"));
         Expect(journal.Contains("😌 −75 stress") && journal.Contains(PlynlingTraits.ByKey("journaller")!.Emoji)
                && Stake(PlynlingEvents.ByKey("break_cloud")!.Options.Single(o => o.Key == "tell")).Contains("🌀 une nouvelle manie"),
             "stakes: a break shows its relief and its coping trait: " + journal);
@@ -457,7 +457,7 @@ public static class StoryEngineChecks
                && PlynlingBonds.FriendsFrom + PlynlingBonds.BondMargin == 30, "[bond friends] lifts affinity to 30");
         Expect(opts.GetValueOrDefault("later")?.OnSuccess.SequenceEqual([new FollowUp(h + ".more", 24, 72)]) == true, "pace: 24h-72h is a follow-up in that range");
         Expect(Def(defs, h + ".more")?.Options.Single(o => o.Key == "stay").OnSuccess.SequenceEqual([new SetAffinityAtLeast(0)]) == true, "[bond peace] lifts affinity to 0");
-        TargetInfo T(PlynlingBond bond, int affinity, bool couple) => new(new Plynling(), bond, affinity, 0, false, couple);
+        TargetInfo T(PlynlingBond bond, int affinity, bool couple) => new(new Plynling(), bond, affinity, 0, couple);
         Expect(ask is { Target: TargetKind.Known, TargetCondition: { } tc } && !tc(T(PlynlingBond.Acquaintances, 0, false))
                && tc(T(PlynlingBond.Acquaintances, 0, true)) && !tc(T(PlynlingBond.Acquaintances, -1, true)),
             "other: known + other_if: [can_couple] [affinity >= 0] filters the candidates");
@@ -693,7 +693,8 @@ public static class StoryEngineChecks
         Expect(ended.SetEquals(["arrival.kept_pebble"]) && arcFlags.SetEquals(["arrival.came_to_her", "arrival.dug"]),
             "finished runs: arc.ending and arc.flag, only from a run that reached an ending: " + string.Join(",", ended.Concat(arcFlags)));
 
-        var shipped = StoryRuns.Openers(PlynlingEvents.All);
+        var noAliases = new Dictionary<string, EventDef>();
+        var shipped = StoryRuns.Openers(PlynlingEvents.All, noAliases);
         Expect(shipped.ContainsKey("arrival.first_steps") && !shipped.ContainsKey("arrival.the_village") && shipped.Keys.All(k => k.Contains('.')),
             "openers: each arc's first scene, no C# key");
         // An arc started under its old key (on_teen) counts as started.
@@ -702,7 +703,7 @@ public static class StoryEngineChecks
         var started = Now.AddDays(-3);
         Expect(StoryRuns.Starts([("on_teen", started)], withOld).LastStarted.GetValueOrDefault("teen") == started, "LastStarted: read through an old key");
         if (_fixture is null || _fixture.Errors.Count > 0) return;
-        var openers = StoryRuns.Openers(StoryCompiler.Compile(_fixture));
+        var openers = StoryRuns.Openers(StoryCompiler.Compile(_fixture), noAliases);
         var t0 = Now.AddDays(-40);
         var (last, lastLong) = StoryRuns.Starts([("test_short.only", t0), ("test_short.only", t0.AddDays(5)), ("test_everything.start", t0.AddDays(2)),
             ("test_everything.answer", t0.AddDays(9)), ("on_welcome", t0.AddDays(9))], openers);
@@ -738,7 +739,7 @@ public static class StoryEngineChecks
         Expect(!StoryConditions.Holds(neg, yes) && StoryConditions.Holds(neg, no), what + " negated");
     }
 
-    private static TargetInfo Other(PlynlingBond bond) => new(new Plynling(), bond, 0, 0, false);
+    private static TargetInfo Other(PlynlingBond bond) => new(new Plynling(), bond, 0, 0);
 
     private static void Conditions()
     {

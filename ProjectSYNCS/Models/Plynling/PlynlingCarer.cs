@@ -4,7 +4,7 @@ namespace ProjectSYNCS.Models;
 // pets, the owner included. One row per (Plynling, person), unique. Written by PlynlingCounters.AddCarerAsync in
 // the meal's or pet's own save. Deleted with the Plynling (abandoned), kept when it dies. Counted from
 // PlynlingCounters.Since.
-public class PlynlingCarer
+public class PlynlingCarer : IVersioned
 {
     public int Id { get; set; }
     public int PlynlingId { get; set; }

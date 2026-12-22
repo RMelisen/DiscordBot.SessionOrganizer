@@ -3,7 +3,6 @@ using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 
@@ -41,56 +40,13 @@ internal sealed class GiveawayDrawService : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => Loop.EveryAsync(_client, _logger, CheckInterval,
+        () => Loop.SweepAsync(_services, _logger, s => s.GetRequiredService<GiveawayService>().GetDueAsync(),
+            g => $"draw giveaway {g.Id}", DrawAsync), stoppingToken);
+
+    private async Task DrawAsync(IServiceProvider services, Giveaway giveaway)
     {
-        _logger.LogInformation("GiveawayDrawService started. Checking every {Interval} minute(s).",
-            CheckInterval.TotalMinutes);
-
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            await Task.Delay(CheckInterval, stoppingToken);
-
-            // Sweeping while disconnected would read a stale gateway cache and fail
-            // every edit; the giveaway keeps until the next pass.
-            if (_client.ConnectionState != ConnectionState.Connected) continue;
-
-            await SweepAsync();
-        }
-    }
-
-    private async Task SweepAsync()
-    {
-        // Singletons never hold a DB service: a scope per pass, like ReminderService.
-        await using var scope = _services.CreateAsyncScope();
-        var giveaways = scope.ServiceProvider.GetRequiredService<GiveawayService>();
-
-        List<Giveaway> due;
-        try
-        {
-            due = await giveaways.GetDueAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to query giveaways due for a draw.");
-            return;
-        }
-
-        foreach (var giveaway in due)
-        {
-            try
-            {
-                await DrawAsync(giveaways, giveaway);
-            }
-            catch (Exception ex)
-            {
-                // One broken giveaway must not stop the others from being drawn.
-                _logger.LogError(ex, "Failed to draw giveaway {GiveawayId}.", giveaway.Id);
-            }
-        }
-    }
-
-    private async Task DrawAsync(GiveawayService giveaways, Giveaway giveaway)
-    {
+        var giveaways = services.GetRequiredService<GiveawayService>();
         // Decides and records in one call. Returns null if it was already drawn, which
         // is what makes the whole pass safe to repeat after a crash.
         var winners = await giveaways.TryDrawAsync(giveaway.Id);
@@ -105,8 +61,7 @@ internal sealed class GiveawayDrawService : BackgroundService
         var drawn = await giveaways.GetAsync(giveaway.Id);
         if (drawn is null) return;
 
-        var channel = _client.GetGuild(drawn.GuildId)?.GetTextChannel(drawn.ChannelId);
-        if (channel is null)
+        if (_client.GetGuild(drawn.GuildId) is not { } guild || guild.GetTextChannel(drawn.ChannelId) is not { } channel)
         {
             // The channel is gone. The draw stands — it is recorded — and there is
             // simply nowhere left to say so.
@@ -114,39 +69,18 @@ internal sealed class GiveawayDrawService : BackgroundService
             return;
         }
 
-        await UpdateCardAsync(channel, drawn);
+        await services.GetRequiredService<PostedCards>().RedrawAsync(guild, drawn);
         await AnnounceAsync(channel, drawn, winners);
-    }
-
-    private async Task UpdateCardAsync(SocketTextChannel channel, Giveaway giveaway)
-    {
-        if (giveaway.MessageId == 0) return;
-
-        try
-        {
-            if (await channel.GetMessageAsync(giveaway.MessageId) is not IUserMessage message) return;
-
-            await message.ModifyAsync(props =>
-            {
-                props.Embed = GiveawayModule.BuildEmbed(giveaway);
-                props.Components = GiveawayModule.BuildComponents(giveaway);
-            });
-        }
-        catch (Exception ex)
-        {
-            // A card that can't be edited is not worth losing the announcement over.
-            _logger.LogWarning(ex, "Failed to close the card for giveaway {GiveawayId}.", giveaway.Id);
-        }
     }
 
     private async Task AnnounceAsync(SocketTextChannel channel, Giveaway giveaway, List<ulong> winners)
     {
         var line = winners.Count == 0
-            ? string.Format(
-                _picker.Pick(BotResponses.GiveawayEmptyLines), giveaway.Prize)
-            : string.Format(
-                _picker.Pick(BotResponses.GiveawayDrawLines),
-                string.Join(", ", winners.Select(id => $"<@{id}>")),
+            ? _picker.Format(
+                BotResponses.GiveawayEmptyLines, giveaway.Prize)
+            : _picker.Format(
+                BotResponses.GiveawayDrawLines,
+                FrenchText.Mentions(winners, ", "),
                 giveaway.Prize);
 
         // The one line in the project that is *meant* to ping — winners should know.

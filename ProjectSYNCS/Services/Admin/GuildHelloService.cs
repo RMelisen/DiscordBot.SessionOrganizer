@@ -42,30 +42,20 @@ internal sealed class GuildHelloService : IHostedService
     private Task OnJoinedGuildAsync(SocketGuild guild)
     {
         if (HomeGuild.Is(guild.Id)) return Task.CompletedTask;
-        _ = Task.Run(() => HelloAsync(guild));
+        Background.Run(_logger, $"say hello in guild {guild.Id}", () => HelloAsync(guild));
         return Task.CompletedTask;
     }
 
     private async Task HelloAsync(SocketGuild guild)
     {
-        try
+        if (Destination(guild) is not { } channel)
         {
-            if (Destination(guild) is not { } channel)
-            {
-                _logger.LogWarning("Joined guild {GuildId} but found no channel to say hello in.", guild.Id);
-                return;
-            }
+            _logger.LogWarning("Joined guild {GuildId} but found no channel to say hello in.", guild.Id);
+            return;
+        }
 
-            await channel.SendMessageAsync(
-                components: GuildHelloCards.Build(_picker.Pick(BotResponses.GuildHelloLines)),
-                flags: MessageFlags.ComponentsV2,
-                allowedMentions: AllowedMentions.None);
-            _logger.LogInformation("Joined guild {GuildId}; hello posted in channel {ChannelId}.", guild.Id, channel.Id);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to say hello in guild {GuildId}.", guild.Id);
-        }
+        await channel.SendCardAsync(GuildHelloCards.Build(_picker.Pick(BotResponses.GuildHelloLines)));
+        _logger.LogInformation("Joined guild {GuildId}; hello posted in channel {ChannelId}.", guild.Id, channel.Id);
     }
 
     // The system channel first (where Discord itself greets), else the first text channel in the

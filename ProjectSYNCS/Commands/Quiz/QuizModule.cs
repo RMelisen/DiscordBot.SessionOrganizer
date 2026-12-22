@@ -1,5 +1,6 @@
 using Discord;
 using Discord.Interactions;
+using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Commands;
@@ -31,10 +32,7 @@ public class QuizModule : SyncsModuleBase
     {
         await DeferAsync();
         var board = await _quiz.GetBoardAsync(Context.Guild.Id, DefaultPeriod);
-        await FollowupAsync(
-            components: QuizCards.BuildBoard(board, DefaultPeriod, Context.User.Id),
-            flags: MessageFlags.ComponentsV2,
-            allowedMentions: AllowedMentions.None);
+        await SendCardAsync(QuizCards.BuildBoard(board, DefaultPeriod, Context.User.Id));
     }
 
     // Its own verb (`:win:`), never the round buttons' `:pick:`. ignoreGroupNames because
@@ -43,17 +41,10 @@ public class QuizModule : SyncsModuleBase
     [ComponentInteraction("quiz:win:*:*", ignoreGroupNames: true)]
     public async Task OnPeriodAsync(string periodStr, string _)
     {
-        if (!Enum.TryParse<StatsPeriod>(periodStr, out var period)) period = DefaultPeriod;
+        var period = StatsPeriodUi.Parse(periodStr, DefaultPeriod);
 
         await DeferAsync();
         var board = await _quiz.GetBoardAsync(Context.Guild.Id, period);
-        var components = QuizCards.BuildBoard(board, period, Context.User.Id);
-
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Components = components;
-            m.Flags = MessageFlags.ComponentsV2;
-            m.AllowedMentions = AllowedMentions.None;
-        });
+        await ShowCardAsync(QuizCards.BuildBoard(board, period, Context.User.Id));
     }
 }

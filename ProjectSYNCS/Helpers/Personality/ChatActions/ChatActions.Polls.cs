@@ -42,7 +42,7 @@ public static partial class ChatActions
             var text = Fold(content);
             if (VoteRegex().Match(text) is not { Success: true } m) return null;
             if (m.Groups["ask"].Success && !m.Groups["me"].Success) return null;
-            if (m.Groups["say"].Success && !NamedRegex().IsMatch(Rating.Normalize(content))) return null;
+            if (m.Groups["say"].Success && !NamedRegex().IsMatch(TypedText.Normalize(content))) return null;
             var said = m.Groups["x"].Value.Trim();
             if (said.Length == 0 || said.Length > 80 || NotVoteFirst.Contains(said.Split(' ')[0])) return null;
             return said;
@@ -114,10 +114,6 @@ public static partial class ChatActions
 
     private static bool IsSlotAsk(string text) => SlotAskRegex().IsMatch(text);
 
-    /// <summary>Whether a message asks her for a /when poll (« trouve un créneau… »).</summary>
-    public static bool AsksForSlots(string content) =>
-        !string.IsNullOrWhiteSpace(content) && content.Length <= MaxLength && Read(content)?.Kind == ChatActionKind.FindSlot;
-
     // A day she can put in a poll: the weekdays (whole, or ven / sam / dim: « jeu », « mer », « mar »
     // are words), demain, ce soir, with a date after a weekday (« samedi 12 décembre »).
     [GeneratedRegex(@"\b(?<d>lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ven|sam|dim|apres demain|demain|ce soir|aujourd hui)(?:\s+(?<dn>\d{1,2})(?:\s+(?<m>janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre))?)?\b",
@@ -182,9 +178,9 @@ public static partial class ChatActions
             for (var t = SlotTitleRegex().Match(plain); t.Success; t = SlotTitleRegex().Match(plain, t.Index + 4))
             {
                 var said = t.Groups["t"].Value.Trim(' ', '-', '\'', '’');
-                var folded = Rating.Normalize(said);
+                var folded = TypedText.Normalize(said);
                 if (folded.Length < 2 || NotSlotTitle.Contains(folded.Split(' ')[0]) || folded.Contains(" pour ")) continue;
-                title = char.ToUpper(said[0], CultureInfo.InvariantCulture) + said[1..];
+                title = FrenchText.Capitalise(said);
                 break;
             }
 

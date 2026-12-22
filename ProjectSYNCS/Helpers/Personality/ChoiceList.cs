@@ -90,9 +90,6 @@ public static partial class ChoiceList
     }
 
     /// <summary>The options not picked, quoted as one phrase: « LoL », « CS » et « Valo ».</summary>
-    public static string Others(IReadOnlyList<string> options, int picked)
-    {
-        var rest = options.Where((_, i) => i != picked).Select(o => $"« {o} »").ToList();
-        return rest.Count == 1 ? rest[0] : string.Join(", ", rest.Take(rest.Count - 1)) + " et " + rest[^1];
-    }
+    public static string Others(IReadOnlyList<string> options, int picked) =>
+        FrenchText.JoinAnd(options.Where((_, i) => i != picked).Select(o => $"« {o} »"));
 }

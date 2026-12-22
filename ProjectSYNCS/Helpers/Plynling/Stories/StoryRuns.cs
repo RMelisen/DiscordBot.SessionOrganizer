@@ -50,13 +50,10 @@ public static class StoryRuns
         return (ended, arcFlags);
     }
 
-    /// <summary>Each story arc's first scene key → its arc. Built from the arc, not the defs' types, so a stored key always counts.</summary>
-    public static IReadOnlyDictionary<string, StoryArc> Openers(IEnumerable<EventDef> defs) =>
-        Openers(defs, new Dictionary<string, EventDef>());
-
     /// <summary>
     /// Each story arc's first scene key → its arc, plus every alias (an old C# key, `was:`) of a first scene:
-    /// an arc started under its old key counts as started.
+    /// an arc started under its old key counts as started. Built from the arc, not the defs' types, so a
+    /// stored key always counts.
     /// </summary>
     public static IReadOnlyDictionary<string, StoryArc> Openers(IEnumerable<EventDef> defs, IReadOnlyDictionary<string, EventDef> aliases)
     {

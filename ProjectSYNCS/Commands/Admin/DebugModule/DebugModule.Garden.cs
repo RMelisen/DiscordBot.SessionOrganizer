@@ -25,11 +25,11 @@ public partial class DebugModule
         [SlashCommand("show", "Les chiffres bruts d'un potager : XP, parcelles, dates, coups de main")]
         public async Task ShowAsync([Summary("user", "Le potager de qui (par défaut : le tien)")] IUser? user = null)
         {
-            if (!await GateAsync()) return;
+            if (await RefuseUnlessOwnerAsync(onServer: true)) return;
             await DeferAsync(ephemeral: true);
             var target = user ?? Context.User;
             var now = DateTimeOffset.UtcNow;
-            var view = await _garden.PeekAsync(Context.Guild!.Id, target.Id, now);
+            var view = await _garden.PeekAsync(Context.Guild!.Id, target.Id);
             var given = await _garden.HelpsGivenOnAsync(Context.Guild!.Id, target.Id, now);
             await FollowupAsync(Describe(view, BotResponses.DisplayNameFor(target), given, now), ephemeral: true, allowedMentions: AllowedMentions.None);
         }
@@ -37,10 +37,10 @@ public partial class DebugModule
         [SlashCommand("ripen", "Rendre mûres tout de suite toutes les cultures en terre d'un potager")]
         public async Task RipenAsync([Summary("user", "Le potager de qui (par défaut : le tien)")] IUser? user = null)
         {
-            if (!await GateAsync()) return;
+            if (await RefuseUnlessOwnerAsync(onServer: true)) return;
             await DeferAsync(ephemeral: true);
             var n = await _garden.DebugRipenAsync(Context.Guild!.Id, (user ?? Context.User).Id, DateTimeOffset.UtcNow);
-            await FollowupAsync(n == 0 ? "🔧 Rien ne poussait : rien à faire mûrir." : $"🔧 {n} culture(s) mûre(s). Rouvre la carte (ou clique « Tout récolter ») pour récolter.",
+            await FollowupAsync(n == 0 ? "🔧 Rien ne poussait : rien à faire mûrir." : $"🔧 {FrenchText.Count(n, "culture mûre", "cultures mûres")}. Rouvre la carte (ou clique « Tout récolter ») pour récolter.",
                 ephemeral: true);
         }
 
@@ -49,7 +49,7 @@ public partial class DebugModule
             [Summary("level", "Le niveau voulu")][MinValue(1), MaxValue(GardenRules.LevelCeiling)] int level,
             [Summary("user", "Le potager de qui (par défaut : le tien)")] IUser? user = null)
         {
-            if (!await GateAsync()) return;
+            if (await RefuseUnlessOwnerAsync(onServer: true)) return;
             await DeferAsync(ephemeral: true);
             var before = await _garden.DebugSetLevelAsync(Context.Guild!.Id, (user ?? Context.User).Id, level);
             await FollowupAsync($"🔧 Niveau {GardenRules.LevelFor(before)} ({before} XP) → niveau {level} ({GardenRules.XpFor(level)} XP).", ephemeral: true);
@@ -58,10 +58,10 @@ public partial class DebugModule
         [SlashCommand("helps", "Oublier les coups de main donnés aujourd'hui (pour retester la règle du jour et le plafond d'XP)")]
         public async Task HelpsAsync([Summary("user", "Qui a aidé (par défaut : toi)")] IUser? user = null)
         {
-            if (!await GateAsync()) return;
+            if (await RefuseUnlessOwnerAsync(onServer: true)) return;
             await DeferAsync(ephemeral: true);
             var n = await _garden.DebugForgetHelpsTodayAsync(Context.Guild!.Id, (user ?? Context.User).Id, DateTimeOffset.UtcNow);
-            await FollowupAsync($"🔧 {n} coup(s) de main d'aujourd'hui oublié(s). Les cultures gardent leur temps gagné et leur compteur (3 au plus).",
+            await FollowupAsync($"🔧 {FrenchText.Count(n, "coup de main d'aujourd'hui oublié", "coups de main d'aujourd'hui oubliés")}. Les cultures gardent leur temps gagné et leur compteur (3 au plus).",
                 ephemeral: true);
         }
 
@@ -70,7 +70,7 @@ public partial class DebugModule
             [Summary("confirm", "Oui, effacer ce potager")] bool confirm,
             [Summary("user", "Le potager de qui (par défaut : le tien)")] IUser? user = null)
         {
-            if (!await GateAsync()) return;
+            if (await RefuseUnlessOwnerAsync(onServer: true)) return;
             if (!confirm)
             {
                 await RespondAsync("🔧 Rien d'effacé : mets `confirm` à True.", ephemeral: true);
@@ -78,40 +78,29 @@ public partial class DebugModule
             }
             await DeferAsync(ephemeral: true);
             var n = await _garden.DebugResetAsync(Context.Guild!.Id, (user ?? Context.User).Id);
-            await FollowupAsync($"🔧 Potager effacé ({n} parcelle(s)). Récoltes en inventaire, cailloux et badge restent. Le prochain `/garden view` le recommence.",
+            await FollowupAsync($"🔧 Potager effacé ({FrenchText.Count(n, "parcelle", "parcelles")}). Récoltes en inventaire, cailloux et badge restent. Le prochain `/garden view` le recommence.",
                 ephemeral: true);
-        }
-
-        private async Task<bool> GateAsync()
-        {
-            if (await RefuseUnlessOwnerAsync()) return false;
-            if (Context.Guild is null)
-            {
-                await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
-                return false;
-            }
-            return true;
         }
 
         // The raw garden, under Discord's 2000: the profile, then one line per plot (a long garden is cut).
         public static string Describe(GardenView? view, string ownerName, int helpsGivenToday, DateTimeOffset now)
         {
-            var cap = $"aujourd'hui {helpsGivenToday} coup(s) de main donné(s), {Math.Min(helpsGivenToday, GardenRules.HelpXpPerDay)}/{GardenRules.HelpXpPerDay} avec XP";
-            if (view is null) return $"🔧 {GardenText.Safe(ownerName)} n'a pas de potager. {Upper(cap)}.";
+            var cap = $"aujourd'hui {FrenchText.Count(helpsGivenToday, "coup de main donné", "coups de main donnés")}, {Math.Min(helpsGivenToday, GardenRules.HelpXpPerDay)}/{GardenRules.HelpXpPerDay} avec XP";
+            if (view is null) return $"🔧 {GardenText.Safe(ownerName)} n'a pas de potager. {FrenchText.Capitalise(cap)}.";
 
             var p = view.Profile;
             var level = GardenRules.LevelFor(p.Xp);
             var next = $", niveau {level + 1} à {GardenRules.XpFor(level + 1)}";
             var sb = new StringBuilder()
                 .AppendLine($"🔧 **Potager de {GardenText.Safe(ownerName)}** · niveau {level} ({p.Xp} XP{next})")
-                .AppendLine($"{p.Harvests} récolte(s) · {p.HelpsGiven} coup(s) de main donné(s) en tout · {cap}");
+                .AppendLine($"{FrenchText.Count(p.Harvests, "récolte", "récoltes")} · {FrenchText.Count(p.HelpsGiven, "coup de main donné", "coups de main donnés")} en tout · {cap}");
             var shown = 0;
             foreach (var plot in view.Plots)
             {
                 var line = PlotLine(plot, view, now);
                 if (sb.Length + line.Length > 1900)
                 {
-                    sb.Append($"… et {view.Plots.Count - shown} parcelle(s) de plus.");
+                    sb.Append($"… et {FrenchText.Count(view.Plots.Count - shown, "parcelle", "parcelles")} de plus.");
                     break;
                 }
                 sb.AppendLine(line);
@@ -128,10 +117,9 @@ public partial class DebugModule
             var crop = GardenCatalog.Product(plot.CropKey) is { } p ? GardenText.Amount(p, plot.Units) : $"{plot.CropKey} ×{plot.Units}";
             var sown = plot.SownAt is { } s ? $"<t:{s.ToUnixTimeSeconds()}:R>" : "?";
             var ready = plot.ReadyAt is { } r ? $"<t:{r.ToUnixTimeSeconds()}:R>{(GardenRules.IsReady(r, now) ? " (mûr)" : "")}" : "?";
-            var helpers = view.HelpersByPlot.TryGetValue(plot.Id, out var h) && h.Count > 0 ? " " + string.Join(" ", h.Select(id => $"<@{id}>")) : "";
+            var helpers = view.HelpersByPlot.TryGetValue(plot.Id, out var h) && h.Count > 0 ? " " + FrenchText.Mentions(h) : "";
             return $"{head} · {crop} · semé {sown} · prêt {ready} · aides {plot.Helps}/{GardenRules.MaxHelps}{helpers}";
         }
 
-        private static string Upper(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
     }
 }

@@ -1,7 +1,6 @@
 using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
-using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Commands;
 
@@ -16,14 +15,9 @@ public partial class ScheduleModule : SyncsModuleBase
     [ComponentInteraction("chatreq:session:*", ignoreGroupNames: true)]
     public async Task OnChatSessionAsync(string idText)
     {
-        if (!int.TryParse(idText, out var id) || !_offers.TryGet(id, out var offer))
+        if (_offers.Open(idText, Context.User.Id, "`/schedule create`", out var offer) is { } refusal)
         {
-            await RespondAsync(ChatOfferText.Expired("`/schedule create`"), ephemeral: true);
-            return;
-        }
-        if (offer.AskerId != Context.User.Id)
-        {
-            await RespondAsync(_picker.Pick(BotResponses.RequestNotYoursLines), ephemeral: true);
+            await RespondAsync(refusal, ephemeral: true);
             return;
         }
 
@@ -54,8 +48,7 @@ public partial class ScheduleModule : SyncsModuleBase
             ? Step($"**Nouvelle session** · <t:{known.ToUnixTimeSeconds()}:F> — comment elle s'appelle ?",
                 new ActionRowBuilder().WithButton("Lui donner un nom", "schedule:chatname", ButtonStyle.Primary))
             : TimeStep(draft);
-        await RespondAsync(components: step, flags: MessageFlags.ComponentsV2, ephemeral: true,
-            allowedMentions: AllowedMentions.None);
+        await SendCardAsync(step, ephemeral: true);
     }
 
     [ComponentInteraction("schedule:chatname", ignoreGroupNames: true)]

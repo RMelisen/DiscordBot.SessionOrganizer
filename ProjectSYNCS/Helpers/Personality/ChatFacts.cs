@@ -43,9 +43,9 @@ public static class ChatFacts
         var candidates = new List<ChatFactPick>();
 
         if (s.SessionsMissed >= 2)
-            candidates.Add(new(ChatFact.MissedSessions, Count(s.SessionsMissed, "session", "sessions"), s.SessionsJoined.ToString()));
+            candidates.Add(new(ChatFact.MissedSessions, FrenchText.Count(s.SessionsMissed, "session", "sessions"), s.SessionsJoined.ToString()));
         if (s.SessionsAttended >= 3 && s.SessionsMissed == 0)
-            candidates.Add(new(ChatFact.PerfectRecord, Count(s.SessionsAttended, "session", "sessions"), ""));
+            candidates.Add(new(ChatFact.PerfectRecord, FrenchText.Count(s.SessionsAttended, "session", "sessions"), ""));
         if (s.BadBot >= 1)
             candidates.Add(new(ChatFact.BadBotGiven, $"{s.BadBot} bad bot", ""));
         if (s.GoodBot >= 3 && s.GoodBot > s.BadBot)
@@ -57,7 +57,7 @@ public static class ChatFacts
         if (!string.IsNullOrWhiteSpace(s.PlynlingName))
             candidates.Add(new(ChatFact.LivingPlynling, Format.Sanitize(s.PlynlingName), ""));
         if (s.Graves >= 1)
-            candidates.Add(new(ChatFact.Graves, Count(s.Graves, "Plynling", "Plynlings"), ""));
+            candidates.Add(new(ChatFact.Graves, FrenchText.Count(s.Graves, "Plynling", "Plynlings"), ""));
         if (s.ShamePoints >= 5)
             candidates.Add(new(ChatFact.WallOfShame, s.ShamePoints.ToString(), ""));
         if (s.Rank is { } rank and <= 3)
@@ -67,6 +67,4 @@ public static class ChatFacts
 
         return candidates.Count == 0 ? null : candidates[rng.Next(candidates.Count)];
     }
-
-    private static string Count(long n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
 }

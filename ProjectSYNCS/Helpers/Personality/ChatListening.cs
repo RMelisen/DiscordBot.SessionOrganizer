@@ -77,7 +77,6 @@ public sealed class ChatListening
             (e.CalledAt ?? DateTimeOffset.MinValue) > (e.AnsweredAt ?? DateTimeOffset.MinValue)
                 ? e.CalledAt!.Value
                 : e.AnsweredAt ?? DateTimeOffset.MinValue;
-        foreach (var key in _entries.Where(kv => now - Latest(kv.Value) > Window).Select(kv => kv.Key).ToList())
-            _entries.Remove(key);
+        _entries.RemoveWhere((_, e) => now - Latest(e) > Window);
     }
 }

@@ -39,17 +39,7 @@ public class BribeModule : SyncsModuleBase
     private async Task AnswerAsync(BribeResult result, ShameCategory? category)
     {
         var text = Reply(result, Context.User.Id, category);
-        if (result.Outcome != BribeOutcome.Done)
-        {
-            await DeleteOriginalResponseAsync();
-            await FollowupAsync(text, ephemeral: true, allowedMentions: AllowedMentions.None);
-            return;
-        }
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Content = text;
-            m.AllowedMentions = AllowedMentions.None;
-        });
+        await (result.Outcome == BribeOutcome.Done ? RewriteAsync(text) : RefuseAsync(text));
     }
 
     // What /bribe answers. A purchase names what was bought, its price and the next one this week;

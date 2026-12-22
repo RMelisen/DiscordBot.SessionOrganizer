@@ -48,7 +48,7 @@ public class BlameModule : SyncsModuleBase
         };
 
         // The pick first, the format second; the Quokka pools ignore {0}.
-        var verdict = string.Format(_picker.Pick(pool), $"<@{result.TargetId}>");
+        var verdict = _picker.Format(pool, $"<@{result.TargetId}>");
 
         if (!Blame.IsPapaSlip(result.Kind))
         {
@@ -58,30 +58,18 @@ public class BlameModule : SyncsModuleBase
 
         // The slip: his name goes out first, plainly, and the correction replaces it a few seconds
         // later. Mentions off throughout: he keeps his pill, unpinged.
-        var slip = string.Format(_picker.Pick(BotResponses.BlameOnPapaLines), $"<@{AvailabilityService.OwnerId}>");
+        var slip = _picker.Format(BotResponses.BlameOnPapaLines, $"<@{AvailabilityService.OwnerId}>");
         await RespondAsync(WithWhat(what, slip), allowedMentions: AllowedMentions.None);
 
         var correction = WithWhat(what, verdict);
-        var delay = Random.Shared.Next(Blame.SlipDelayMs.Min, Blame.SlipDelayMs.Max);
-        var interaction = Context.Interaction;
         // Off the handler: the reply is already sent, and the edit only needs the interaction's
         // token (valid 15 minutes). A failed edit leaves the slip standing, which is just logged.
-        _ = Task.Run(async () =>
+        var interaction = Context.Interaction;
+        Background.Run(_logger, "correct a /blame slip", () => interaction.ModifyOriginalResponseAsync(m =>
         {
-            try
-            {
-                await Task.Delay(delay);
-                await interaction.ModifyOriginalResponseAsync(m =>
-                {
-                    m.Content = correction;
-                    m.AllowedMentions = AllowedMentions.None;
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Failed to correct a /blame slip.");
-            }
-        });
+            m.Content = correction;
+            m.AllowedMentions = AllowedMentions.None;
+        }), SecondThoughts.BeforeDenial);
     }
 
     // What it's about is quoted on top, like /rate's subject, so it never reads as her own words.

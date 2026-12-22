@@ -58,8 +58,4 @@ public static class LevelCurve
 
     /// <summary>How far into the current level this total already is.</summary>
     public static long XpIntoLevel(long totalXp) => totalXp - ThresholdForLevel(LevelForXp(totalXp));
-
-    /// <summary>How much more XP is needed to reach the next level.</summary>
-    public static long XpForNextLevel(long totalXp) =>
-        ThresholdForLevel(LevelForXp(totalXp) + 1) - totalXp;
 }

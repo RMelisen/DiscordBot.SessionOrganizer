@@ -123,7 +123,7 @@ public static class CardReplyChecks
         CardIs(["event:join:3", "event:sub:3"], new CardRef(CardKind.Session, 3));
         CardIs(["tonight:in:5"], new CardRef(CardKind.Tonight, 5));
         CardIs(["giveaway:enter:9"], new CardRef(CardKind.Giveaway, 9));
-        CardIs(["poll:republish"], null);
+        CardIs(["card:republish:Poll"], null);
         CardIs(["arcade:play:4"], null);
         CardIs([], null);
 

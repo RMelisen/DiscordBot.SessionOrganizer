@@ -1,11 +1,10 @@
-using Discord;
-using Discord.Net;
 using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
+using ProjectSYNCS.Models;
 
 namespace ProjectSYNCS.Services;
 
@@ -36,66 +35,23 @@ public class WorkReminderService : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => Loop.EveryAsync(_client, _logger, Interval,
+        () => Loop.SweepAsync(_services, _logger, FindDueAsync, w => $"send the /work reminder for wallet {w.Id}", RemindAsync), stoppingToken);
+
+    private static async Task<List<PebbleWallet>> FindDueAsync(IServiceProvider services)
     {
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            await Task.Delay(Interval, stoppingToken);
-            if (_client.ConnectionState != ConnectionState.Connected) continue;
-
-            var now = DateTimeOffset.UtcNow;
-            List<(int Id, ulong GuildId, ulong UserId)> due;
-            try
-            {
-                await using var scope = _services.CreateAsyncScope();
-                var wallets = await scope.ServiceProvider.GetRequiredService<PebbleService>().GetReminderWalletsAsync();
-                due = wallets
-                    .Where(w => PebbleEconomy.WorkReminderDue(w.LastWorkAt, w.WorkRemindedAt, now))
-                    .Select(w => (w.Id, w.GuildId, w.UserId))
-                    .ToList();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to read the /work reminders.");
-                continue;
-            }
-
-            foreach (var (id, guildId, userId) in due)
-            {
-                try
-                {
-                    await RemindAsync(id, guildId, userId);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to send the /work reminder for wallet {WalletId}.", id);
-                }
-            }
-        }
+        var now = DateTimeOffset.UtcNow;
+        return (await services.GetRequiredService<PebbleService>().GetReminderWalletsAsync())
+            .Where(w => PebbleEconomy.WorkReminderDue(w.LastWorkAt, w.WorkRemindedAt, now))
+            .ToList();
     }
 
-    private async Task RemindAsync(int walletId, ulong guildId, ulong userId)
+    private async Task RemindAsync(IServiceProvider services, PebbleWallet wallet)
     {
         // The Plynling is read before the claim: a failed read retries next pass instead of costing the DM.
-        bool hasPlynling;
-        await using (var scope = _services.CreateAsyncScope())
-        {
-            hasPlynling = await scope.ServiceProvider.GetRequiredService<PlynlingService>()
-                .HasLivingAsync(guildId, userId, DateTimeOffset.UtcNow);
-            if (!await scope.ServiceProvider.GetRequiredService<PebbleService>().ClaimWorkReminderAsync(walletId))
-                return;
-        }
-
-        try
-        {
-            var user = await _client.GetUserAsync(userId);
-            if (user is null) return;
-            await user.SendMessageAsync(_picker.Pick(BotResponses.WorkReadyLines), allowedMentions: AllowedMentions.None,
-                components: EconomyModule.WorkReadyComponents(guildId, hasPlynling));
-        }
-        catch (HttpException ex) when (ex.DiscordCode == DiscordErrorCode.CannotSendMessageToUser)
-        {
-            _logger.LogDebug("/work reminder for {UserId} not delivered: their DMs are closed.", userId);
-        }
+        var hasPlynling = await services.GetRequiredService<PlynlingService>().HasLivingAsync(wallet.GuildId, wallet.UserId, DateTimeOffset.UtcNow);
+        if (!await services.GetRequiredService<PebbleService>().ClaimWorkReminderAsync(wallet.Id)) return;
+        await BotChat.DmAsync(_client, wallet.UserId, _picker.Pick(BotResponses.WorkReadyLines), _logger, "/work reminder",
+            EconomyCards.WorkReadyComponents(wallet.GuildId, hasPlynling));
     }
 }

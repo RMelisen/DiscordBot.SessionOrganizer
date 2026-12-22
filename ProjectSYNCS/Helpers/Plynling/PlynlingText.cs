@@ -1,6 +1,5 @@
 using ProjectSYNCS.Models;
 
-using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Helpers;
 
@@ -42,7 +41,7 @@ public static class PlynlingText
         $"-# 🧼 1 savon utilisé — il t'en reste {left} · bain gratuit <t:{freeAt.ToUnixTimeSeconds()}:R>.";
 
     public static string SoapOffer(DateTimeOffset freeAt, int held) =>
-        $"🧼 Bain gratuit <t:{freeAt.ToUnixTimeSeconds()}:R>, mais tu as {held} savon{(held > 1 ? "s" : "")} : " +
+        $"🧼 Bain gratuit <t:{freeAt.ToUnixTimeSeconds()}:R>, mais tu as {FrenchText.Count(held, "savon", "savons")} : " +
         "« Laver » s'en sert maintenant. Reclique pour en utiliser un.";
 
     public static string AlreadyClean(PlynlingGender g) =>
@@ -52,6 +51,9 @@ public static class PlynlingText
         $"{g.Agree("Ce Plynling n'est pas le tien", "Cette Plynling n'est pas la tienne")} : seul son propriétaire peut faire ça.";
 
     public static string NoneFor(ulong userId) => $"<@{userId}> n'a pas de Plynling.";
+
+    /// <summary>The same, told to <paramref name="readerId"/>, who may be the one without.</summary>
+    public static string NoneFor(ulong userId, ulong readerId) => userId == readerId ? NoPlynling : NoneFor(userId);
 
     // /plynling stats: a duel of one Plynling against itself; and a stats card whose Plynling was abandoned since.
     public const string StatsSamePlynling = "C'est le même Plynling des deux côtés : choisis quelqu'un d'autre pour `vs`.";
@@ -247,7 +249,7 @@ public static class PlynlingText
     public static string NowReady(PlynlingGender g, IReadOnlyList<CosmeticInfo>? ready)
     {
         if (ready is not { Count: > 0 }) return "";
-        var more = ready.Count > 1 ? $" (et {ready.Count - 1} {(ready.Count > 2 ? "autres" : "autre")})" : "";
+        var more = ready.Count > 1 ? $" (et {FrenchText.Count(ready.Count - 1, "autre", "autres")})" : "";
         return $"\n✨ {g.Agree("Il", "Elle")} a tout pour fabriquer *{CosmeticCatalog.Label(ready[0])}*{more} !" +
                "\n-# `/inventory cosmetics` → Fabrication";
     }

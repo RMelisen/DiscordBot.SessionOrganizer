@@ -165,14 +165,14 @@ public static class CosmeticCatalog
     {
         CosmeticSlot.Theme => $"Thème {c.Name}",
         CosmeticSlot.Title => $"Titre « {c.Name} / {c.NameF} »",
-        CosmeticSlot.Accessory => Capitalize(WithoutArticle(c.Name)),
+        CosmeticSlot.Accessory => FrenchText.Capitalise(WithoutArticle(c.Name)),
         CosmeticSlot.Aura => $"Aura {c.Name}",
         _ => $"Cadre {c.Name}",
     };
 
     // The short name for a list — the Garde-robe: the thème or cadre name, the masculine title
     // (text about a person, not a Plynling, stays in the generic masculine), the accessory bare.
-    public static string ShortName(CosmeticInfo c) => c.Slot == CosmeticSlot.Accessory ? Capitalize(WithoutArticle(c.Name)) : c.Name;
+    public static string ShortName(CosmeticInfo c) => c.Slot == CosmeticSlot.Accessory ? FrenchText.Capitalise(WithoutArticle(c.Name)) : c.Name;
 
     public static string SlotPlural(CosmeticSlot slot) => slot switch
     {
@@ -189,8 +189,6 @@ public static class CosmeticCatalog
             if (name.StartsWith(article, StringComparison.Ordinal)) return name[article.Length..];
         return name;
     }
-
-    private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpper(s[0], AppCulture.Fr) + s[1..];
 
     // ---- the weekly shop ----------------------------------------------------------------------
 

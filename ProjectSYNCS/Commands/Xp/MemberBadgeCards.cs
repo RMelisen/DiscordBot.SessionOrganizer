@@ -122,9 +122,9 @@ public static class MemberBadgeCards
     // Hours: the raw value is minutes. Days print as they are. Counts group like an XP figure.
     private static string Amount(long value, BadgeUnit unit) => unit switch
     {
-        BadgeUnit.Hours => $"{LevelCardUi.Xp(value / 60)} h",
-        BadgeUnit.Days => $"{LevelCardUi.Xp(value)} j",
-        _ => LevelCardUi.Xp(value),
+        BadgeUnit.Hours => $"{FrenchText.Number(value / 60)} h",
+        BadgeUnit.Days => $"{FrenchText.Number(value)} j",
+        _ => FrenchText.Number(value),
     };
 
     private static IEnumerable<(CollectionSet Set, CollectionTier Tier)> CompletedSets(IReadOnlyCollection<Models.CollectionCompletion> completions)

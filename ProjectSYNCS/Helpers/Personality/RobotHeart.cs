@@ -29,13 +29,6 @@ public static class RobotHeart
     /// <summary>Of an act in words: the share that is a performance; the rest is line + emote.</summary>
     public const double PerformanceShare = 0.40;
 
-    // How long she leaves it before changing her mind, drawn in [Min, Max) milliseconds. Longer
-    // than the Synthia flinch's on purpose: these are things she half-means, and people should
-    // get the time to read them.
-    public static readonly (int Min, int Max) TakeBackDelayMs = (2000, 4000);
-    public static readonly (int Min, int Max) VanishDelayMs = (4000, 6000);
-    public static readonly (int Min, int Max) EditDelayMs = (3500, 5000);
-
     /// <summary>
     /// Named in a message not aimed at her: whether her reaction is taken back. The ones she's in
     /// denial about — her loves and her shameful soft spots. Mentors, friends, EVE and JARVIS keep

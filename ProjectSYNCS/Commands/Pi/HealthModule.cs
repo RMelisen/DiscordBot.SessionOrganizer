@@ -62,9 +62,6 @@ public class HealthModule : SyncsModuleBase
             _ => BotResponses.HealthFineLines,
         };
 
-        await FollowupAsync(
-            components: HealthCards.Build(report, _picker.Pick(pool), isOwner),
-            flags: MessageFlags.ComponentsV2,
-            allowedMentions: AllowedMentions.None);
+        await SendCardAsync(HealthCards.Build(report, _picker.Pick(pool), isOwner));
     }
 }

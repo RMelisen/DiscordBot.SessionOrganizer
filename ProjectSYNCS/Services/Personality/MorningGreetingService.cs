@@ -18,8 +18,7 @@ namespace ProjectSYNCS.Services;
 // Each server has its own slot and its own claim (GuildMorning). Someone greeting the channel
 // before the slot can draw the hello out early (HandleMessageAsync, fed by BotService). Both paths
 // claim the day through TryClaimDay / TryClaimEarly under one lock, so whichever comes first is
-// the only hello of the morning there. Registered as a singleton and as the hosted service, so
-// BotService and the host share this one instance.
+// the only hello of the morning there.
 public sealed class MorningGreetingService : BackgroundService
 {
     // Where she says hello on the home server unless it configured another main channel
@@ -106,20 +105,10 @@ public sealed class MorningGreetingService : BackgroundService
             var wake = now + MaxSleep;
 
             if (_client.ConnectionState == ConnectionState.Connected)
-            {
-                // One try per server: an exception escaping a hosted loop stops the whole bot.
-                foreach (var guild in _client.Guilds)
+                await Loop.EachAsync(_logger, _client.Guilds, g => $"greet guild {g.Id}", async g =>
                 {
-                    try
-                    {
-                        if (await TickAsync(guild, now) is { } next && next < wake) wake = next;
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogWarning(ex, "Morning greeting failed in guild {GuildId}.", guild.Id);
-                    }
-                }
-            }
+                    if (await TickAsync(g, now) is { } next && next < wake) wake = next;
+                });
 
             var wait = wake - DateTimeOffset.UtcNow;
             if (wait > TimeSpan.Zero)

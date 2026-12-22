@@ -25,7 +25,7 @@ public sealed record CosmeticScreenData(
 
 // The cosmetics screen — wardrobe, shop and recipes in one ephemeral Components V2 message, opened
 // by /inventory cosmetics (on the shop) and /plynling wardrobe (on the wardrobe), redrawn in place by
-// CosmeticComponentHandler. Its top is the Plynling's own card head (PlynlingModule.CardHead) with
+// CosmeticComponentHandler. Its top is the Plynling's own card head (PlynlingCards.CardHead) with
 // what is picked put on a copy of its Outfit: the try-on is the real card, never a look-alike.
 // Static and Context-free, so the checks measure it.
 //
@@ -81,7 +81,15 @@ public static class CosmeticCards
     public static string TakenOff(CosmeticSlot slot) =>
         $"{CosmeticCatalog.SlotLabel(slot)} {(slot == CosmeticSlot.Aura ? "retirée" : "retiré")}.";
 
-    public static async Task<CosmeticScreenData> LoadAsync(PlynlingService plynlings, CosmeticService cosmetics, ulong guildId, ulong userId,
+    /// <summary>The screen as it is now: /inventory cosmetics opens it on the shop, /plynling wardrobe on the wardrobe.</summary>
+    public static async Task<MessageComponent> ScreenAsync(PlynlingService plynlings, CosmeticService cosmetics, ulong guildId, ulong userId,
+        CosmeticView view, string? notice = null)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return Build(view, await LoadAsync(plynlings, cosmetics, guildId, userId, now), now, notice);
+    }
+
+    private static async Task<CosmeticScreenData> LoadAsync(PlynlingService plynlings, CosmeticService cosmetics, ulong guildId, ulong userId,
         DateTimeOffset now)
     {
         var p = await plynlings.GetCurrentAsync(guildId, userId, now);
@@ -137,7 +145,7 @@ public static class CosmeticCards
         var worn = Outfit.Of(p);
         var saved = SavedStyles.Parse(p.SavedAccessoryStyles);
         var tried = picked is null ? worn : worn.TryOn(picked, saved);       // an accessory goes where it fits, in its remembered style
-        var container = PlynlingModule.CardHead(p, now, data.PartnerName, data.Epithet, tried);
+        var container = PlynlingCards.CardHead(p, now, data.PartnerName, data.Epithet, tried);
         if (picked is not null && !Wears(worn, picked))
             container.AddComponent(new TextDisplayBuilder(
                 $"-# Essai : {picked.Emoji} {Shown(picked, p)} — {(data.Owns(picked) ? "à toi, pas encore porté" : "pas encore à toi")}" +
@@ -347,7 +355,7 @@ public static class CosmeticCards
             var have = Recipes.Have(r.ItemKey, data.Held);
             var where = Recipes.Where(r.ItemKey);
             var name = Recipes.Name(r.ItemKey, r.Count);   // « champignons communs » starts a line here: capitalise it
-            return $"{(have >= r.Count ? "✅" : "❌")} {Recipes.Emoji(r.ItemKey)} {char.ToUpperInvariant(name[0])}{name[1..]} {Math.Min(have, r.Count)}/{r.Count}" +
+            return $"{(have >= r.Count ? "✅" : "❌")} {Recipes.Emoji(r.ItemKey)} {FrenchText.Capitalise(name)} {Math.Min(have, r.Count)}/{r.Count}" +
                    (where.Length > 0 ? $" — {where}" : "");
         }).Append($"{(data.Balance >= picked.Price ? "✅" : "❌")} 🪨 {PebbleEconomy.Cailloux(picked.Price)}");
         container.AddComponent(new TextDisplayBuilder(
@@ -382,7 +390,7 @@ public static class CosmeticCards
         var check = mark ? $" {UiIcons.Check}" : "";
         if (data.Owns(c)) return "déjà à toi" + check;
         var missing = Missing(c, data).Count;
-        return missing == 0 ? "prêt" + check : $"il manque {missing} {(missing > 1 ? "choses" : "chose")}";
+        return missing == 0 ? "prêt" + check : $"il manque {FrenchText.Count(missing, "chose", "choses")}";
     }
 
     // ---- shared pieces -------------------------------------------------------------------------

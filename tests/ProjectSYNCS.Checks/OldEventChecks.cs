@@ -89,7 +89,7 @@ public static class OldEventChecks
         foreach (var bond in Enum.GetValues<PlynlingBond>())
             foreach (var affinity in new[] { -1, 0, 1 })
                 foreach (var couple in new[] { false, true })
-                    bits.Append(condition(new TargetInfo(new Plynling(), bond, affinity, 0, false, couple)) ? '1' : '0');
+                    bits.Append(condition(new TargetInfo(new Plynling(), bond, affinity, 0, couple)) ? '1' : '0');
         return bits.ToString();
     }
 

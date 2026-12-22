@@ -72,14 +72,14 @@ public static class MascotWardrobeChecks
     // Ten years of mornings from today's.
     private static void Days()
     {
-        var day = DateOnly.FromDateTime(DateTime.UtcNow.Date);
+        var day = DateTime.UtcNow.Date;
         MascotWardrobe.Look? previous = null;
         var seen = new HashSet<string>();
         for (var i = 0; i < 3653; i++, day = day.AddDays(1))
         {
-            var key = day.Year * 10000 + day.Month * 100 + day.Day;
+            var key = AppTime.DayKey(day);
             var look = MascotWardrobe.For(key);
-            var season = ItemCatalog.SeasonAt(new DateTimeOffset(day.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero));
+            var season = ItemCatalog.SeasonAt(new DateTimeOffset(day.AddHours(12), TimeSpan.Zero));
             Expect(look.Season == Season.None || look.Season == season, $"{key}: « {look.Name} » out of season ({season})");
             Expect(look != previous, $"{key}: « {look.Name} » two days running");
             Expect(MascotWardrobe.For(key) == look, $"{key}: two reads disagree");
@@ -89,8 +89,8 @@ public static class MascotWardrobeChecks
         Expect(seen.SetEquals(MascotWardrobe.All.Select(l => l.Name)), $"never worn in ten years: {string.Join(", ", MascotWardrobe.All.Select(l => l.Name).Except(seen))}");
 
         // Every week wears each of its pool's looks once (a week inside one season).
-        var monday = new DateOnly(2027, 1, 4);
-        var week = Enumerable.Range(0, 7).Select(d => monday.AddDays(d)).Select(d => MascotWardrobe.For(d.Year * 10000 + d.Month * 100 + d.Day).Name).ToList();
+        var monday = new DateTime(2027, 1, 4);
+        var week = Enumerable.Range(0, 7).Select(d => monday.AddDays(d)).Select(d => MascotWardrobe.For(AppTime.DayKey(d)).Name).ToList();
         Expect(week.Distinct().Count() == 7, $"the week of {monday} repeats a look: {string.Join(", ", week)}");
     }
 

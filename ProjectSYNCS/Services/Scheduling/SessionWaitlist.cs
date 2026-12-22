@@ -1,5 +1,4 @@
 using Discord;
-using Discord.Net;
 using Discord.WebSocket;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Helpers;
@@ -40,28 +39,10 @@ public sealed class SessionWaitlist
         if (maybes.Count == 0 || !_gate.TryClaim(session.Id)) return;
 
         var ts = session.ScheduledAt.ToUnixTimeSeconds();
-        var link = $"https://discord.com/channels/{session.GuildId}/{session.ChannelId}/{session.MessageId}";
-        var line = string.Format(_picker.Pick(BotResponses.SessionSpotFreedLines),
-            Format.Sanitize(session.Title), $"<t:{ts}:F>", link);
+        var line = _picker.Format(BotResponses.SessionSpotFreedLines,
+            Format.Sanitize(session.Title), $"<t:{ts}:F>", MessageFormat.Link(session));
 
-        foreach (var participant in maybes)
-        {
-            try
-            {
-                var user = await _client.GetUserAsync(participant.UserId);
-                if (user is null) continue;
-                var dm = await user.CreateDMChannelAsync();
-                await dm.SendMessageAsync(line, allowedMentions: AllowedMentions.None);
-            }
-            catch (HttpException ex) when (ex.DiscordCode == DiscordErrorCode.CannotSendMessageToUser)
-            {
-                _logger.LogInformation("User {UserId} has DMs disabled; no waiting-list notice.", participant.UserId);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Waiting-list notice for session {EventId} not sent to {UserId}.", session.Id, participant.UserId);
-            }
-        }
+        foreach (var maybe in maybes) await BotChat.DmAsync(_client, maybe.UserId, line, _logger, $"waiting-list notice of session {session.Id}");
         _logger.LogInformation("A place opened in session {EventId}; told {Count} « peut-être ».", session.Id, maybes.Count);
     }
 }

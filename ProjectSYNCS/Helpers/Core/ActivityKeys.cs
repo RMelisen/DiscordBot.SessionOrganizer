@@ -11,7 +11,7 @@ public static class ActivityKeys
     public static (int Day, int Hour) DayHour(DateTimeOffset instant)
     {
         var zoned = AppTime.ToZoned(instant);
-        return (zoned.Year * 10000 + zoned.Month * 100 + zoned.Day, zoned.Hour);
+        return (AppTime.DayKey(zoned.DateTime), zoned.Hour);
     }
 }
 
@@ -76,7 +76,7 @@ public static class CommandPath
         _ => key,
     };
 
-    /// <summary>A custom-id's first two parts (« poll:republish:42 » is « poll:republish »): the rest is state.</summary>
+    /// <summary>A custom-id's first two parts (« poll:vote:12:40 » is « poll:vote »): the rest is state.</summary>
     public static string Verb(string customId)
     {
         var first = customId.IndexOf(':');

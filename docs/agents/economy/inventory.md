@@ -53,8 +53,8 @@ at its own price goes through `UnitSellPrice`, never a second branch in `SellOnc
 **Trade offers are in memory** (`TradeOffers` singleton): a restart drops them and their buttons say
 so. One open offer per proposer (a new one replaces the old). `Take` removes atomically, so two
 clicks on « Accepter » can't both swap; the swap re-checks both sides inside one save. If the
-*recipient* lacks the items the offer is restored (they may still get them); if the *proposer* does,
-it's withdrawn.
+*recipient* lacks the items, or the swap fails, the offer is restored (they may still get them, or click
+again); if the *proposer* lacks them, it's withdrawn.
 
 ## Sets and the Champignons set
 

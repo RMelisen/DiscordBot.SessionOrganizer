@@ -10,7 +10,6 @@ namespace ProjectSYNCS.Services;
 public sealed class WyrRound
 {
     public int Id { get; init; }
-    public ulong GuildId { get; init; }
     public ulong ChannelId { get; init; }
     // Set once the card is up; until then a click can't reach it anyway.
     public ulong MessageId { get; set; }
@@ -51,13 +50,13 @@ public sealed class WouldYouRatherService
         _logger = logger;
     }
 
-    public WyrRound Open(ulong guildId, ulong channelId, string a, string b, string intro)
+    public WyrRound Open(ulong channelId, string a, string b, string intro)
     {
         lock (_lock)
         {
             var round = new WyrRound
             {
-                Id = ++_nextId, GuildId = guildId, ChannelId = channelId, A = a, B = b, Intro = intro,
+                Id = ++_nextId, ChannelId = channelId, A = a, B = b, Intro = intro,
                 EndsAt = DateTimeOffset.UtcNow + Window,
             };
             _rounds[round.Id] = round;
@@ -87,97 +86,46 @@ public sealed class WouldYouRatherService
     }
 
     /// <summary>Redraws the open card's vote count. Skipped once the reveal has started.</summary>
-    public async Task RefreshCountAsync(WyrRound round, IUserMessage message)
+    public Task RefreshCountAsync(WyrRound round, IUserMessage message) => EditAsync(round, () =>
     {
-        await round.Edits.WaitAsync();
-        try
-        {
-            if (round.Closed) return;
-            int total;
-            lock (_lock) total = round.Votes.Count;
-            await message.ModifyAsync(p => p.Embed = WouldYouRatherModule.Card(round, total));
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to update the would-you-rather count on {MessageId}.", message.Id);
-        }
-        finally
-        {
-            round.Edits.Release();
-        }
-    }
-
-    public void ScheduleClose(WyrRound round) => _ = Task.Run(async () =>
-    {
-        try
-        {
-            var wait = round.EndsAt - DateTimeOffset.UtcNow;
-            if (wait > TimeSpan.Zero) await Task.Delay(wait);
-            await CloseAsync(round.Id);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Would-you-rather {RoundId} failed to close.", round.Id);
-        }
+        if (round.Closed) return Task.CompletedTask;
+        int votes;
+        lock (_lock) votes = round.Votes.Count;
+        var (embed, buttons) = WouldYouRatherCards.Open(round, votes);
+        return message.ModifyAsync(m => m.Rewrite(embed: embed, buttons: buttons));
     });
 
-    private async Task CloseAsync(int id)
+    public void ScheduleClose(WyrRound round) => Background.Run(_logger, $"close would-you-rather {round.Id}",
+        () => CloseAsync(round), round.EndsAt - DateTimeOffset.UtcNow);
+
+    private Task CloseAsync(WyrRound round)
     {
-        WyrRound? round;
-        Dictionary<ulong, int> votes;
-        lock (_lock)
+        // Out of the table, no vote can reach it any more.
+        lock (_lock) _rounds.Remove(round.Id);
+        var (embed, buttons) = WouldYouRatherCards.Result(round, _picker);
+        return EditAsync(round, async () =>
         {
-            if (!_rounds.Remove(id, out round)) return;
-            votes = new Dictionary<ulong, int>(round.Votes);
-        }
+            round.Closed = true;
+            if (_client.GetChannel(round.ChannelId) is IMessageChannel channel)
+                await channel.ModifyMessageAsync(round.MessageId, m => m.Rewrite(embed: embed, buttons: buttons));
+        });
+    }
 
-        var forA = votes.Where(v => v.Value == 0).Select(v => v.Key).ToList();
-        var forB = votes.Where(v => v.Value == 1).Select(v => v.Key).ToList();
-        var comment = _picker.Pick(CommentPool(forA.Count, forB.Count));
-        var herPick = string.Format(_picker.Pick(BotResponses.WyrHerPickLines), HerPick(round));
-
-        var embed = WouldYouRatherModule.ResultCard(round, forA, forB, comment, herPick);
-        var buttons = WouldYouRatherModule.Buttons(round.Id, disabled: true);
-
-        // A Discord side effect never breaks anything: a card deleted in the meantime is just logged.
+    // One edit of a card at a time. A card deleted in the meantime is only logged.
+    private async Task EditAsync(WyrRound round, Func<Task> edit)
+    {
         await round.Edits.WaitAsync();
         try
         {
-            round.Closed = true;
-            if (_client.GetChannel(round.ChannelId) is not IMessageChannel channel) return;
-            if (await channel.GetMessageAsync(round.MessageId) is not IUserMessage message) return;
-            await message.ModifyAsync(p =>
-            {
-                p.Embed = embed;
-                p.Components = buttons;
-                p.AllowedMentions = AllowedMentions.None;
-            });
+            await edit();
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Failed to reveal would-you-rather {RoundId}.", id);
+            _logger.LogWarning(ex, "Failed to update would-you-rather {RoundId}.", round.Id);
         }
         finally
         {
             round.Edits.Release();
         }
-    }
-
-    private static string[] CommentPool(int a, int b)
-    {
-        var (min, max) = (Math.Min(a, b), Math.Max(a, b));
-        if (max == 0) return BotResponses.WyrNobodyLines;
-        if (a == b) return BotResponses.WyrTieLines;
-        if (min == 0) return BotResponses.WyrUnanimousLines;
-        if (max >= 3 * min) return BotResponses.WyrLandslideLines;
-        return BotResponses.WyrCloseLines;
-    }
-
-    // Her own choice: stable for the same dilemma, so asking the same thing twice gets the same
-    // answer from her, whatever the room voted.
-    private static string HerPick(WyrRound round)
-    {
-        var a = StableRoll.Unit(Rating.Hash($"{round.A}\u0001{round.B}"), 9201, 0) < 0.5;
-        return a ? $"🅰️ « {round.A} »" : $"🅱️ « {round.B} »";
     }
 }

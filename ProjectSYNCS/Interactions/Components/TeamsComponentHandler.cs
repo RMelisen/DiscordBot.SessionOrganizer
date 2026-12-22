@@ -1,5 +1,4 @@
 using Discord.Interactions;
-using Discord.WebSocket;
 using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Services;
@@ -8,7 +7,7 @@ namespace ProjectSYNCS.Interactions.Components;
 
 // /teams' « Remélanger »: a fresh draw from whoever is in voice right now, redrawn in place.
 // Everything it needs is in its custom-id, so it survives restarts.
-public class TeamsComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class TeamsComponentHandler : SyncsModuleBase
 {
     private readonly XpService _xp;
     private readonly ResponsePicker _picker;
@@ -29,17 +28,8 @@ public class TeamsComponentHandler : InteractionModuleBase<SocketInteractionCont
             return;
         }
 
-        var (embed, components, refusal) = await TeamsModule.DrawAsync(voice, teams, (TeamMode)mode, _xp, _picker);
-        if (refusal is not null)
-        {
-            await RespondAsync(refusal, ephemeral: true);
-            return;
-        }
-
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(p =>
-        {
-            p.Embed = embed;
-            p.Components = components;
-        });
+        await DeferAsync();
+        var (card, refusal) = await TeamCards.DrawAsync(voice, teams, (TeamMode)mode, _xp, _picker);
+        await (refusal is null ? ShowCardAsync(card) : FollowupAsync(refusal, ephemeral: true));
     }
 }

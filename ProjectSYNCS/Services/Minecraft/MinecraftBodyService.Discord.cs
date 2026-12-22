@@ -162,13 +162,13 @@ public sealed partial class MinecraftBodyService
                     : $"Avec elle ({_players.Count}) : {string.Join(", ", _players.Select(Format.Sanitize))}");
             if (_fewSince is { } few) sb.AppendLine($"Peu de monde depuis {Stamp(few)} (départ après {McPresence.Linger.TotalMinutes:0} min)");
             var now = DateTimeOffset.UtcNow;
-            if (_retryAfter > now) sb.AppendLine($"Nouvel essai {Stamp(_retryAfter)} ({_failures} échec(s) d'affilée)");
+            if (_retryAfter > now) sb.AppendLine($"Nouvel essai {Stamp(_retryAfter)} ({FrenchText.Count(_failures, "échec", "échecs")} d'affilée)");
             if (_holdUntil > now) sb.AppendLine($"Tenue à l'écart jusqu'à {Stamp(_holdUntil)}");
             if (_lastKick is { } kick)
-                sb.AppendLine($"Dernière expulsion {Stamp(_lastKickAt!.Value)} : {Format.Sanitize(kick.Length > 300 ? kick[..300] + "…" : kick)}");
+                sb.AppendLine($"Dernière expulsion {Stamp(_lastKickAt!.Value)} : {Format.Sanitize(FrenchText.Clip(kick, 300))}");
             if (_lastExit is { } exit)
                 sb.AppendLine($"Dernier arrêt du corps {Stamp(exit.At)} : {(exit.Planned ? "prévu" : "imprévu")}"
-                              + (exit.Reason is { Length: > 0 } why ? $" ({Code(why.Length > 120 ? why[..120] + "…" : why)})" : ""));
+                              + (exit.Reason is { Length: > 0 } why ? $" ({Code(FrenchText.Clip(why, 120))})" : ""));
             // The newest first, as many as fit in Discord's 2000 (each one capped at BodyLogLineMax when it came).
             if (_bodyLog.Count > 0)
             {

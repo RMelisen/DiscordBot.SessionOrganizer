@@ -19,16 +19,18 @@ public class JarModule : SyncsModuleBase
     private const int BarWidth = 10;
 
     private readonly JarService _jar;
+    private readonly PostedCards _cards;
     private readonly IServiceProvider _services;
     private readonly GuildConfigService _config;
     private readonly PlynlingAnnouncer _announcer;
     private readonly ResponsePicker _picker;
     private readonly ILogger<JarModule> _logger;
 
-    public JarModule(JarService jar, IServiceProvider services, GuildConfigService config, PlynlingAnnouncer announcer,
-        ResponsePicker picker, ILogger<JarModule> logger)
+    public JarModule(JarService jar, PostedCards cards, IServiceProvider services, GuildConfigService config,
+        PlynlingAnnouncer announcer, ResponsePicker picker, ILogger<JarModule> logger)
     {
         _jar = jar;
+        _cards = cards;
         _services = services;
         _config = config;
         _announcer = announcer;
@@ -40,13 +42,8 @@ public class JarModule : SyncsModuleBase
     public async Task StatusAsync()
     {
         await DeferAsync(ephemeral: true);
-        var now = DateTimeOffset.UtcNow;
-        var status = await _jar.StatusAsync(Context.Guild.Id, Context.User.Id, now);
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Embed = BuildCard(status, now);
-            m.AllowedMentions = AllowedMentions.None;
-        });
+        var status = await _jar.StatusAsync(Context.Guild.Id, Context.User.Id);
+        await RewriteAsync(embed: BuildCard(status, DateTimeOffset.UtcNow));
     }
 
     [SlashCommand("give", "Verser des cailloux dans le bocal")]
@@ -58,18 +55,12 @@ public class JarModule : SyncsModuleBase
         var result = await _jar.GiveAsync(Context.Guild.Id, Context.User.Id, amount, now);
         if (result.Outcome == JarGiveOutcome.TooPoor)
         {
-            await DeleteOriginalResponseAsync();
-            await FollowupAsync($"Tu as {PebbleEconomy.Cailloux(result.Balance)}, pas assez pour en verser {PebbleEconomy.Cailloux(amount)}.",
-                ephemeral: true);
+            await RefuseAsync($"Tu as {PebbleEconomy.Cailloux(result.Balance)}, pas assez pour en verser {PebbleEconomy.Cailloux(amount)}.");
             return;
         }
 
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Content = $"🫙 <@{Context.User.Id}> verse **{PebbleEconomy.Cailloux(amount)}** dans le bocal.";
-            m.Embed = BuildCard(result.Jar, now);
-            m.AllowedMentions = AllowedMentions.None;
-        });
+        await RewriteAsync($"🫙 <@{Context.User.Id}> verse **{PebbleEconomy.Cailloux(amount)}** dans le bocal.",
+            BuildCard(result.Jar, now));
 
         await ResolveRewardsAsync(Context.User.Id, now);
     }
@@ -108,11 +99,7 @@ public class JarModule : SyncsModuleBase
         if (unlock.Giveaway is not { } giveaway) return;
         try
         {
-            var card = await channel.SendMessageAsync(embed: GiveawayModule.BuildEmbed(giveaway),
-                components: GiveawayModule.BuildComponents(giveaway), allowedMentions: AllowedMentions.None);
-            await using var scope = _services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<GiveawayService>()
-                .SetMessageLocationAsync(giveaway.Id, channel.Id, card.Id);
+            await _cards.PostAsync(Context.Guild, channel, giveaway);
         }
         catch (Exception ex)
         {
@@ -127,7 +114,7 @@ public class JarModule : SyncsModuleBase
     public static Embed BuildCard(JarStatus s, DateTimeOffset now)
     {
         var text = new StringBuilder()
-            .AppendLine($"`{TextChart.Bar(s.Filled, s.Goal, BarWidth)}` **{LevelCardUi.Xp(s.Filled)}** / {PebbleEconomy.Cailloux(s.Goal)}")
+            .AppendLine($"`{TextChart.Bar(s.Filled, s.Goal, BarWidth)}` **{FrenchText.Number(s.Filled)}** / {PebbleEconomy.Cailloux(s.Goal)}")
             .AppendLine($"Prochaine récompense : **{RewardTitle(s.Next)}**");
 
         var today = AppTime.DayKey(now);
@@ -171,9 +158,9 @@ public class JarModule : SyncsModuleBase
         var giver = $"<@{giverId}>";
         return unlock.Reward switch
         {
-            JarReward.DoubleDaily => string.Format(picker.Pick(BotResponses.JarDoubleDailyLines), giver, Date(unlock.Day)),
-            JarReward.Feast => string.Format(picker.Pick(BotResponses.JarFeastLines), giver, unlock.Fed),
-            _ => string.Format(picker.Pick(BotResponses.JarGiveawayLines), giver),
+            JarReward.DoubleDaily => picker.Format(BotResponses.JarDoubleDailyLines, giver, Date(unlock.Day)),
+            JarReward.Feast => picker.Format(BotResponses.JarFeastLines, giver, unlock.Fed),
+            _ => picker.Format(BotResponses.JarGiveawayLines, giver),
         };
     }
 }

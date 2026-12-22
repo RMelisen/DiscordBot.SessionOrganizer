@@ -100,14 +100,14 @@ public class ReportService
             ReportKind.Community => ReportCards.BuildCommunity(await _community.GetAsync(guildId, window), window, names, who),
             ReportKind.Syncs => ReportCards.BuildSyncs(await _syncs.GetAsync(guildId, window, now), window, await _syncs.RecordAsync(), names, who),
             ReportKind.Activity => ReportCards.BuildActivity(
-                await _activity.GetActivityAsync(guildId, window, await ChannelsAsync(guildId)), window, names),
+                await _activity.GetActivityAsync(guildId, window, await ChannelsAsync(guildId)), window),
             ReportKind.Commands => ReportCards.BuildCommands(
-                await _activity.GetCommandsAsync(guildId, window, RegisteredCommands()), window, names),
+                await _activity.GetCommandsAsync(guildId, window, RegisteredCommands()), window),
             ReportKind.Quiz => ReportCards.BuildQuiz(await _quiz.GetAsync(guildId, window), window, names, who),
             ReportKind.Plynlings => ReportCards.BuildPlynlings(await _plynlings.GetAsync(guildId, window, now), window, names, who),
-            ReportKind.Emotes => ReportCards.BuildEmotes(await _emotes.GetAsync(guildId, window, ServerEmotes(guildId)), window, names),
+            ReportKind.Emotes => ReportCards.BuildEmotes(await _emotes.GetAsync(guildId, window, ServerEmotes(guildId)), window),
             ReportKind.Minecraft => ReportCards.BuildMinecraft(await _minecraft.ReportAsync(window), window, names),
-            ReportKind.Incidents => ReportCards.BuildIncidents(await _incidents.GetAsync(window), window, names),
+            ReportKind.Incidents => ReportCards.BuildIncidents(await _incidents.GetAsync(window), window),
             // No window: a stray period button on it opens the default silence.
             ReportKind.Sleeping => await BuildSleepingAsync(guildId, SleepingReport.Choices[0]),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "No report for this kind."),

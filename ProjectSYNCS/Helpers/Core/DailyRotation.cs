@@ -59,20 +59,12 @@ public static class DailyRotation
         var order = new int[count];
         for (var i = 0; i < count; i++) order[i] = i;
 
-        var state = salt ^ ((ulong)pass * 0x9E3779B97F4A7C15UL);
+        var state = salt ^ ((ulong)pass * StableRoll.Step);
         for (var i = count - 1; i > 0; i--)
         {
-            var j = (int)(Next(ref state) % (ulong)(i + 1));
+            var j = (int)(StableRoll.Mix(state += StableRoll.Step) % (ulong)(i + 1));
             (order[i], order[j]) = (order[j], order[i]);
         }
         return order;
-    }
-
-    private static ulong Next(ref ulong state)
-    {
-        var z = state += 0x9E3779B97F4A7C15UL;
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-        return z ^ (z >> 31);
     }
 }

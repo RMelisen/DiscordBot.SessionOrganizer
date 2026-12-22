@@ -513,9 +513,8 @@ public sealed partial class MinecraftBodyService
             SendRoutineLocked(body);
         }
         _logger.LogInformation("Minecraft body spawned on {Host}:{Port}.", _host, _port);
-        _ = Task.Run(async () =>
+        Background.Run(_logger, "arrive on the Minecraft server", async () =>
         {
-            await Task.Delay(ArrivalPause);
             lock (_gate)
                 if (ReferenceEquals(_body, body) && !_leaving)
                 {
@@ -530,7 +529,7 @@ public sealed partial class MinecraftBodyService
             lock (_gate)
                 if (ReferenceEquals(_body, body) && !_leaving)
                     SeekFamilyLocked(body);
-        });
+        }, ArrivalPause);
     }
 
     private void OnSystem(string key, IReadOnlyList<McArg> args)

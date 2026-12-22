@@ -171,24 +171,24 @@ public static class MultiServerChecks
     private static void Health()
     {
         var all = (ChannelNeed)0x7F;
-        SlotFacts Slot(HealthSlot s, ulong id, ChannelNeed have, bool exists = true) => new(s, id, exists, have);
+        SlotFacts Slot(ChannelSlot s, ulong id, ChannelNeed have, bool exists = true) => new(s, id, exists, have);
         var fine = new GuildFacts(ManageEvents: true, PlynlingRoleSet: false, null, QuizRoleSet: false, null);
 
-        var ok = ServerHealth.Judge(new[] { Slot(HealthSlot.Game, 1, all), Slot(HealthSlot.Bots, 2, all), Slot(HealthSlot.Quiz, 0, 0) }, fine);
+        var ok = ServerHealth.Judge(new[] { Slot(ChannelSlot.Game, 1, all), Slot(ChannelSlot.Bots, 2, all), Slot(ChannelSlot.Quiz, 0, 0) }, fine);
         Expect(ok.All(l => l.Ok) && ok.Count == 3, "every permission given: all ✅, an unset quiz says nothing: " + string.Join(" | ", ok));
 
-        var noEmbed = ServerHealth.Judge(new[] { Slot(HealthSlot.Bots, 2, all & ~ChannelNeed.Embed) }, fine);
+        var noEmbed = ServerHealth.Judge(new[] { Slot(ChannelSlot.Bots, 2, all & ~ChannelNeed.Embed) }, fine);
         Expect(noEmbed.Any(l => !l.Ok && l.Text.Contains("« Intégrer des liens »") && l.Text.Contains("<#2>")),
             "a bots channel without Embed Links names « Intégrer des liens »");
 
         var twoMissing = ServerHealth.Judge(new[]
         {
-            Slot(HealthSlot.Main, 3, ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed | ChannelNeed.ExternalEmojis),
+            Slot(ChannelSlot.Main, 3, ChannelNeed.View | ChannelNeed.Send | ChannelNeed.Embed | ChannelNeed.ExternalEmojis),
         }, fine);
         Expect(twoMissing.Any(l => l.Text.Contains("« Ajouter des réactions » et « Voir les anciens messages »")),
             "two missing permissions are joined with « et », in Discord's order");
 
-        var gone = ServerHealth.Judge(new[] { Slot(HealthSlot.Game, 9, 0, exists: false) }, fine);
+        var gone = ServerHealth.Judge(new[] { Slot(ChannelSlot.Game, 9, 0, exists: false) }, fine);
         Expect(gone.Any(l => !l.Ok && l.Text.Contains("n'existe plus") && l.Text.Contains("/config game-channel set")),
             "a deleted channel says so and names its command");
         Expect(gone.Any(l => !l.Ok && l.Text.StartsWith("Aucun salon de jeu ni des bots", StringComparison.Ordinal)),
@@ -199,17 +199,17 @@ public static class MultiServerChecks
         Expect(fresh.Any(l => !l.Ok && l.Text == "Rôle Plynling : " + RoleMirrorRules.NoManageRoles), "a role problem reuses RoleMirror's text");
         Expect(fresh.Any(l => l.Ok && l.Text == "Rôle Grosse tête"), "a role she can manage is ✅");
 
-        var unset = ServerHealth.Unset(new[] { Slot(HealthSlot.Game, 1, all), Slot(HealthSlot.Quiz, 0, 0) }, moderatorRoleSet: false);
+        var unset = ServerHealth.Unset(new[] { Slot(ChannelSlot.Game, 1, all), Slot(ChannelSlot.Quiz, 0, 0) }, moderatorRoleSet: false);
         Expect(unset.SequenceEqual(new[] { "salon du quiz", "rôle modérateur" }),
             "Unset names what has no channel and the moderator role: " + string.Join(", ", unset));
 
-        Expect(ServerHealth.Missing(ServerHealth.NeedsOf(HealthSlot.Main), ChannelNeed.None).SequenceEqual(new[] { "Voir le salon" }),
+        Expect(ServerHealth.Missing(ServerHealth.NeedsOf(ChannelSlot.Main), ChannelNeed.None).SequenceEqual(new[] { "Voir le salon" }),
             "a channel she can't see names « Voir le salon » alone (Discord denies the rest there)");
-        Expect(ServerHealth.Missing(ServerHealth.NeedsOf(HealthSlot.Game), ChannelNeed.View)
+        Expect(ServerHealth.Missing(ServerHealth.NeedsOf(ChannelSlot.Game), ChannelNeed.View)
                 .SequenceEqual(new[] { "Envoyer des messages", "Utiliser des émojis externes" }),
             "a channel she can't write in: no links or files named (Discord drops them without Send)");
         Expect(ServerHealth.PermissionNames.Select(p => p.Need).Distinct().Count() == 7, "seven permissions, each named once");
-        foreach (var s in Enum.GetValues<HealthSlot>())
+        foreach (var s in Enum.GetValues<ChannelSlot>())
             Expect(ServerHealth.NeedsOf(s).HasFlag(ChannelNeed.View | ChannelNeed.Send), $"{s} needs at least view and send");
     }
 
@@ -220,11 +220,11 @@ public static class MultiServerChecks
         // The worst /config show: every slot broken, both roles broken, everything unset, six of each list,
         // every level tier set and broken.
         var broken = ServerHealth.Judge(
-            Enum.GetValues<HealthSlot>().Select(s => new SlotFacts(s, 100_000_000_000_000_000UL + (ulong)s, true, ChannelNeed.View)).ToList(),
+            Enum.GetValues<ChannelSlot>().Select(s => new SlotFacts(s, 100_000_000_000_000_000UL + (ulong)s, true, ChannelNeed.View)).ToList(),
             new GuildFacts(false, true,
                 "Ce rôle est au-dessus du mien, ou au même niveau : monte mon rôle plus haut dans la liste (Paramètres du serveur → Rôles).",
                 true, RoleMirrorRules.NoManageRoles));
-        var everything = Enum.GetValues<HealthSlot>().Select(s => ServerHealth.LabelOf(s).ToLowerInvariant()).Append("rôle modérateur").ToList();
+        var everything = Enum.GetValues<ChannelSlot>().Select(s => ServerHealth.LabelOf(s).ToLowerInvariant()).Append("rôle modérateur").ToList();
         // Every tier, each of its own problem kind, with the longest ids.
         var problems = new[]
         {
@@ -257,7 +257,7 @@ public static class MultiServerChecks
         Expect(list.Length <= 2000, $"/config level-roles list at worst: {list.Length} of 2000 characters");
         Console.WriteLine($"/config level-roles list at worst: {list.Length} characters");
 
-        var view = new SetupView(new Dictionary<HealthSlot, ulong> { [HealthSlot.Game] = 1, [HealthSlot.Quiz] = 2 },
+        var view = new SetupView(new Dictionary<ChannelSlot, ulong> { [ChannelSlot.Game] = 1, [ChannelSlot.Quiz] = 2 },
             3, 0, 0, broken, everything,
             ServerFeatures.All.ToDictionary(f => f.Key, f => f.Key != ServerFeatures.Quokka));
         var ids = new HashSet<string>();
@@ -277,7 +277,7 @@ public static class MultiServerChecks
         }
         Expect(ids.Contains("cfgsetup:done") && ids.Contains($"cfgsetup:ch:Game:{SetupPage.Channels}")
                && ids.Contains("cfgsetup:create:plynling:Roles"), "the setup pages carry the ids the handler listens for");
-        Expect(ids.Contains($"cfgsetup:feat:{SetupPage.Life}") && ids.Contains($"cfgsetup:ch:{HealthSlot.Main}:{SetupPage.Life}"),
+        Expect(ids.Contains($"cfgsetup:feat:{SetupPage.Life}") && ids.Contains($"cfgsetup:ch:{ChannelSlot.Main}:{SetupPage.Life}"),
             "the life page carries the main-channel select and the features select");
         Expect(ConfigSetupCards.Index(SetupPage.Life) == ConfigSetupCards.Index(SetupPage.Summary) - 1,
             "the life page comes just before the summary");

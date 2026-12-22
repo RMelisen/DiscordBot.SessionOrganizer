@@ -120,7 +120,7 @@ public static class PlynlingGameUi
             return text + last + $"Plus de coups de pelle… Le gland était là 🌰. **{name}** l'avait bien caché, son trésor.";
         if (s.LastDig is null)
             return text + $"**{name}** a enterré un gland quelque part dans le carré, et sifflote. Tu as {left} coups de pelle." + legend;
-        return text + last + $"Encore {left} coup{(left > 1 ? "s" : "")} de pelle." + legend;
+        return text + last + $"Encore {FrenchText.Count(left, "coup", "coups")} de pelle." + legend;
     }
 
     private static string HintWord(DigHint h) => h switch

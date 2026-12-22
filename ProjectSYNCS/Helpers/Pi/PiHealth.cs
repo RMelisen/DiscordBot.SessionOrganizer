@@ -79,7 +79,7 @@ public static class PiHealth
     /// <summary>A duration as she says it (« 14 min », « 2 h 05 », « 1 j 3 h »), or the unknown wording.</summary>
     public static string Duration(TimeSpan? span) =>
         span is { } s && s > TimeSpan.Zero
-            ? LevelCardUi.Duration(Math.Max(1, (long)Math.Round(s.TotalMinutes)))
+            ? FrenchText.Duration(Math.Max(1, (long)Math.Round(s.TotalMinutes)))
             : UnknownDowntime;
 
     /// <summary>
@@ -87,7 +87,7 @@ public static class PiHealth
     /// 95 messages » when the history she read didn't reach back to the start of the outage.
     /// </summary>
     public static string Missed(int count, bool more) =>
-        more ? $"plus de {count} messages" : count == 1 ? "1 message" : $"{count} messages";
+        (more ? "plus de " : "") + FrenchText.Count(count, "message", "messages");
 
     public static bool IsRecordHours(DateTimeOffset now)
     {

@@ -1,7 +1,6 @@
 using Discord;
 using Discord.WebSocket;
 using Microsoft.Extensions.Logging;
-using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
 
 namespace ProjectSYNCS.Services;
@@ -44,7 +43,7 @@ internal sealed partial class ChatterService
 
     // The template is picked first, formatted second: {0} the name, {1} the weekday, {2}/{3} the pick's.
     private string Format(IntentPick pick, string name, string weekday) =>
-        string.Format(_picker.Pick(pick.Pool), name, weekday, pick.A, pick.B);
+        _picker.Format(pick.Pool, name, weekday, pick.A, pick.B);
 
     // Sends a pick's answer; the badge a pick carries (a ship with her) is earned only once the
     // answer is actually out, never when the pick was merely built and a later branch cut it off.
@@ -90,8 +89,7 @@ internal sealed partial class ChatterService
         if (intent == ChatIntent.RateMe)
         {
             // /rate's verdict on « moi », the asker: Papa and Tata get their fixed verdicts, as /rate gives them.
-            var verdict = RateModule.Verdict(Rating.Rate("moi", message.Author.Id, _client.CurrentUser.Id, OwnerId,
-                BotResponses.TataId), _picker);
+            var verdict = Verdicts.Rate("moi", message.Author.Id, _client.CurrentUser.Id, _picker);
             pick = new IntentPick(BotResponses.RateMeLines, verdict, string.Empty, null, AnswerKinds.Intent(intent));
             return true;
         }
@@ -184,24 +182,6 @@ internal sealed partial class ChatterService
         return true;
     }
 
-    // A mean reading, unless the message is calling her a liar (« t'es une menteuse », « pourquoi tu
-    // mens ? »): « menteuse » is an insult cue, but short and aimed at her it is teasing, and Disbelief
-    // answers it — from Papa too, whose mean pool would take it as hurt. Longer insults stay mean
-    // (Disbelief is six words at most).
-    // Feeling down is let through the same way when it speaks to nobody: « journée de merde » swears
-    // at the day, not at her, while « j'en ai marre de toi » stays an insult.
-    // A relay is never mean in itself: the words are someone else's, and TryRelay refuses to carry an
-    // insult rather than roasting the one who asked.
-    // Asking whether she hates them, or whether they are ugly, is a worry, not an insult: « tu me
-    // hais ? », « je suis moche ? » get their intent's answer, not a roast.
-    private static bool IsMean(MessageMood mood, string content)
-    {
-        if (mood.Emotion != EmotionKind.Mean) return false;
-        var intent = MessageCues.ReadIntent(content);
-        return intent is not (ChatIntent.Disbelief or ChatIntent.Relay or ChatIntent.DoYouLoveMe or ChatIntent.RateMe)
-               && !(intent == ChatIntent.Down && !MessageCues.SpeaksToSomeone(content));
-    }
-
     // « dis à @Luca que c'est un caca », « dis bonjour à @Luca »: she passes it on, pinging that one
     // person and nobody else (whatever the words tag), the words sanitised and quoted as theirs. The
     // same for everyone, Papa included. An insult she refuses to carry (RelayRefusedLines): she is
@@ -230,10 +210,6 @@ internal sealed partial class ChatterService
         pick = new IntentPick(pool, $"<@{ask.TargetId}>", Discord.Format.Sanitize(said), only, kind);
         return true;
     }
-
-    // The same reading from the text alone, for ReplyWatchService: an edit is judged as she judged
-    // the message she answered.
-    internal static bool IsMean(string content) => IsMean(MessageCues.Analyze(content), content);
 
     // « je devrais y aller ? »: /yesno's coin flip and its pools, so chat and the command agree.
     // « Valo ou LoL ? », « je joue ou je dors ? »: the same flip between the two sides, quoted as
@@ -269,7 +245,7 @@ internal sealed partial class ChatterService
         return true;
     }
 
-    // « qui a raison, moi ou @Luca ? »: the side /rate ranks higher (Opinion.Prefers), so Papa wins
+    // « qui a raison, moi ou @Luca ? »: the side /rate ranks higher (Verdicts.Prefer), so Papa wins
     // every argument and Quokka none. With one side only (« qui a raison ? », « dis-lui que j'ai
     // raison »), the asker faces whoever the message tags or replies to; nobody there, and she asks
     // against whom (IntentLines). The sides are shown as written, « moi » as the asker, muted.
@@ -280,22 +256,20 @@ internal sealed partial class ChatterService
 
         var kind = AnswerKinds.Intent(ChatIntent.TakeSides);
         var (asker, self) = (message.Author.Id, _client.CurrentUser.Id);
-        if ((ask.B ?? Opponent(message, self)) is not { } b)
+        if ((ask.B ?? OtherPerson(message, self)) is not { } b)
         {
             pick = IntentPick.Of(BotResponses.IntentLines[ChatIntent.TakeSides], kind);
             return true;
         }
 
-        RatingResult Rate(string side) => Rating.Rate(side, asker, self, OwnerId, BotResponses.TataId);
-        var aWins = Opinion.Prefers(Rate(ask.A), Rate(b), Rating.Key(ask.A, asker), Rating.Key(b, asker));
-        var (winner, loser) = aWins ? (ask.A, b) : (b, ask.A);
+        var (winner, loser) = Verdicts.Prefer(ask.A, b, asker, self);
         pick = new IntentPick(BotResponses.TakeSidesLines, SideName(winner, asker), SideName(loser, asker), QuotedMentions, kind);
         return true;
     }
 
-    // The other side of « qui a raison ? »: the person tagged (not her, not the asker, not a bot), else
-    // the person replied to. Null when there is nobody.
-    private static string? Opponent(SocketUserMessage message, ulong selfId)
+    // Who else a message is about (« qui a raison ? », « on irait bien ensemble ? »): the person tagged (not
+    // her, not the asker, not a bot), else the person replied to. Null when there is nobody.
+    private static string? OtherPerson(SocketUserMessage message, ulong selfId)
     {
         if (message.MentionedUsers.FirstOrDefault(u => u.Id != selfId && u.Id != message.Author.Id && !u.IsBot) is { } tagged)
             return $"<@{tagged.Id}>";
@@ -305,7 +279,7 @@ internal sealed partial class ChatterService
     }
 
     // A side as she says it: « moi » is the asker's tag, « toi » is her name, anything else as written.
-    private static string SideName(string side, ulong askerId) => Rating.Normalize(side) switch
+    private static string SideName(string side, ulong askerId) => TypedText.Normalize(side) switch
     {
         "moi" or "moi meme" or "je" => $"<@{askerId}>",
         "toi" or "tu" or "toi meme" => "SYNCS",
@@ -363,7 +337,7 @@ internal sealed partial class ChatterService
     // TryIntent would hush the channel before the answer goes out.
     private bool AsksHer(string content, SocketUserMessage message, bool isOwner)
     {
-        if (IsMean(MessageCues.Analyze(content), content)) return false;
+        if (MessageCues.IsMean(content)) return false;
         var intent = MessageCues.ReadIntent(content);
         if (RoomIntents.Contains(intent)) return false;
         return intent == ChatIntent.ShutUp || TryIntent(intent, message, isOwner, out _);

@@ -12,7 +12,7 @@ public sealed record WornAccessory(string Key, string? Style);
 /// the picture on the larger visit canvas (<see cref="PlynlingArt.VisitSprite"/>), for the side-by-side
 /// galleries. The record is the painter's cache key (<see cref="PlynlingPainter"/>).
 /// </summary>
-public sealed record PlynlingLook(string Shape, string Face, bool Dirty, WornAccessory? First, WornAccessory? Second, string? Aura,
+public sealed partial record PlynlingLook(string Shape, string Face, bool Dirty, WornAccessory? First, WornAccessory? Second, string? Aura,
     WornAccessory? Third = null, bool Visit = false)
 {
     private const string Prefix = "pl", Extension = ".webp", AccessoryPrefix = "cos.accessory.", AuraTag = "aura-", VisitTag = "visit";
@@ -46,10 +46,11 @@ public sealed record PlynlingLook(string Shape, string Face, bool Dirty, WornAcc
     }
 
     // One name part: letters and digits in runs joined by single « _ » (no dots, no dashes, no slashes).
-    private static readonly Regex Token = new("^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*$", RegexOptions.CultureInvariant);
+    [GeneratedRegex("^[A-Za-z0-9]+(?:_[A-Za-z0-9]+)*$", RegexOptions.CultureInvariant)]
+    private static partial Regex Token();
 
     /// <summary>Whether <paramref name="s"/> is safe as one part of a look's name and of a layer's path.</summary>
-    public static bool IsToken(string? s) => s is not null && Token.IsMatch(s);
+    public static bool IsToken(string? s) => s is not null && Token().IsMatch(s);
 
     /// <summary>The look <paramref name="fileName"/> names (the inverse of <see cref="FileName"/>); null for anything else.</summary>
     public static PlynlingLook? Parse(string? fileName)

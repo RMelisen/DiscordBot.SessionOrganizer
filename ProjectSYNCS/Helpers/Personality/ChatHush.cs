@@ -22,7 +22,7 @@ public sealed class ChatHush
         {
             _until[channelId] = now + Quiet;
             // The map only ever holds channels told recently: anything past its time goes.
-            foreach (var stale in _until.Where(e => e.Value <= now).Select(e => e.Key).ToList()) _until.Remove(stale);
+            _until.RemoveWhere((_, until) => until <= now);
         }
     }
 

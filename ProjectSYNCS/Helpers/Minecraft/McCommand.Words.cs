@@ -273,11 +273,14 @@ public static partial class McCommand
 
     // A coordinate standing alone: « 120 », « -300 », « x:120 », or F3's « 120.523 » (floored to the block).
     // Not the digits inside a name (Bob123).
-    private static readonly Regex Coordinate = new(@"(?<![\w.])-?\d{1,8}(?:\.\d+)?(?![\w.])", RegexOptions.Compiled);
+    [GeneratedRegex(@"(?<![\w.])-?\d{1,8}(?:\.\d+)?(?![\w.])")]
+    private static partial Regex Coordinate();
     // A count: « 10 », « x10 », « 10x ».
-    private static readonly Regex Count = new(@"(?<![\w.])x?(\d{1,4})x?(?![\w.])", RegexOptions.Compiled);
+    [GeneratedRegex(@"(?<![\w.])x?(\d{1,4})x?(?![\w.])")]
+    private static partial Regex Count();
     // A count in stacks: « 2 stacks », « 1 stack » (64 each), before the count itself, which would read « 2 ».
-    private static readonly Regex StackCount = new(@"(?<![\w.])(\d{1,3})\s*stacks?\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    [GeneratedRegex(@"(?<![\w.])(\d{1,3})\s*stacks?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex StackCount();
 
     // Quantities in words, read only right before the resource (« dix bûches », « une stack de pierre »),
     // so « du bois pour une maison » isn't one log. Two-word ones are tried first.

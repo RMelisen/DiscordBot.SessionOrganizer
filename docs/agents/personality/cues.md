@@ -18,7 +18,7 @@ scored over the whole message.
 3. **Mean beats nice on margin**, not absolutely: "super nul" is mean, "merci, t'es pas nulle" is
    nice. Greeting is a separate axis; callers wanting "a mean word cancels the greeting" check
    `Emotion` themselves.
-4. **Every cue must survive `TokenizeOrdered` unchanged** or it is unreachable (`"3.0"` tokenizes
+4. **Every cue must survive `TypedText.Words` unchanged** or it is unreachable (`"3.0"` tokenizes
    to `["3","0"]`). Cues are stored lowercase and accent-stripped. Mood-carrying custom emotes are
    matched by **id** (`_niceEmoteIds`, `GreetingEmoteId`), never by name.
 5. **Said to the listener, a word counts in full** (`YouAreScore`, `MessageCues.Mood.cs`). After a

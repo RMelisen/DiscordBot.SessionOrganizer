@@ -36,7 +36,7 @@ public static class QuizCards
             .WithAccentColor(AccentFor(question.Difficulty))
             .AddComponent(new TextDisplayBuilder(
                 $"### 🧠 Quiz · {QuizBank.Label(question.Category)}\n"
-                + $"-# {Capitalize(QuizBank.Label(question.Difficulty))} · {PebbleEconomy.Cailloux(round.Reward)} au premier qui trouve"));
+                + $"-# {FrenchText.Capitalise(QuizBank.Label(question.Difficulty))} · {PebbleEconomy.Cailloux(round.Reward)} au premier qui trouve"));
 
         // Discord rejects an empty TextDisplay, so an open card without an intro skips it.
         var lead = open ? intro : Outcome(round);
@@ -139,7 +139,7 @@ public static class QuizCards
 
     private static string Row(QuizTally tally, int rank, StatsPeriod period)
     {
-        var line = $"{LevelCardUi.RankMarker(rank)} <@{tally.UserId}> — **{tally.Wins}** {(tally.Wins == 1 ? "victoire" : "victoires")}";
+        var line = $"{LevelCardUi.RankMarker(rank)} <@{tally.UserId}> — **{tally.Wins}** {FrenchText.Plural(tally.Wins, "victoire", "victoires")}";
         var fr = AppCulture.Fr;
         if (period == StatsPeriod.AllTime && tally.BestMs > 0)
             line += $" · record {(tally.BestMs / 1000.0).ToString("0.0", fr)} s";
@@ -154,7 +154,4 @@ public static class QuizCards
         QuizDifficulty.Medium => Color.Orange,
         _ => Color.Red,
     };
-
-    private static string Capitalize(string text) =>
-        text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 }

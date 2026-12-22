@@ -72,13 +72,8 @@ public static class McBodyReport
         return sb.ToString().TrimEnd();
     }
 
-    /// <summary>« 3 h 05 min », « 4 min », « 12 s ».</summary>
-    public static string Duration(int seconds)
-    {
-        if (seconds < 60) return $"{seconds} s";
-        var t = TimeSpan.FromSeconds(seconds);
-        return t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes:00} min" : $"{t.Minutes} min";
-    }
+    // « 3 h 05 », « 4 min », « 12 s ».
+    private static string Duration(int seconds) => seconds < 60 ? $"{seconds} s" : FrenchText.Hours(seconds / 60);
 
     private static string? Str(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

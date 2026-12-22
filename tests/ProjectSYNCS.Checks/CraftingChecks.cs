@@ -17,26 +17,12 @@ public static class CraftingChecks
         if (!ok) _fail("crafting: " + what);
     }
 
-    // A fresh database per scenario; the connection keeps the in-memory database alive.
-    private sealed class Db : IDisposable
+    private sealed class Db : TestDb
     {
-        private readonly Microsoft.Data.Sqlite.SqliteConnection _conn = new("DataSource=:memory:");
-        private readonly DbContextOptions<AppDbContext> _opts;
-
-        public Db()
-        {
-            _conn.Open();
-            _opts = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_conn).Options;
-            using var c = New();
-            c.Database.EnsureCreated();
-        }
-
-        public AppDbContext New() => new(_opts);
-
         public void Give(long balance, IReadOnlyDictionary<string, int> items)
         {
+            Wallet(G, Me, balance);
             using var c = New();
-            c.PebbleWallets.Add(new PebbleWallet { GuildId = G, UserId = Me, Balance = balance });
             foreach (var (key, n) in items)
                 c.InventoryItems.Add(new InventoryItem { GuildId = G, UserId = Me, Key = key, Quantity = n, DiscoveredAt = DateTimeOffset.UnixEpoch });
             c.SaveChanges();
@@ -47,8 +33,6 @@ public static class CraftingChecks
             using var c = New();
             return c.InventoryItems.Where(i => i.GuildId == G && i.UserId == Me).ToList().ToDictionary(i => i.Key, i => i.Quantity);
         }
-
-        public void Dispose() => _conn.Dispose();
     }
 
     public static async Task Run(Action<string> fail)

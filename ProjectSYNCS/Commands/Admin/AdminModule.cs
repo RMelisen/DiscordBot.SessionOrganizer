@@ -60,8 +60,7 @@ public class AdminModule : SyncsModuleBase
         if (await RefuseUnlessStaffAsync()) return;
         await DeferAsync(ephemeral: true);
         var data = await _dashboard.GetAsync(Context.Guild.Id, DashboardWindow.Week, DateTimeOffset.UtcNow);
-        var (embed, components) = AdminCards.BuildDashboard(data);
-        await FollowupAsync(embed: embed, components: components, ephemeral: true, allowedMentions: AllowedMentions.None);
+        await SendCardAsync(AdminCards.BuildDashboard(data), ephemeral: true);
     }
 
     // Discord's own ceiling for a timeout.
@@ -226,8 +225,9 @@ public class AdminModule : SyncsModuleBase
         await DeferAsync(ephemeral: true);
         var (warning, active) = await _warnings.AddAsync(Context.Guild.Id, user.Id, Context.User.Id, reason, DateTimeOffset.UtcNow);
 
-        var line = string.Format(_picker.Pick(BotResponses.WarnDmLines), Format.Sanitize(Context.Guild.Name));
-        var dmSent = await TryDmAsync(target!, AdminCards.BuildWarnDm(line, reason, active));
+        var line = _picker.Format(BotResponses.WarnDmLines, Format.Sanitize(Context.Guild.Name));
+        // Closed DMs change nothing to the warning, on record either way: the confirmation tells staff.
+        var dmSent = await BotChat.DmAsync(Context.Client, user.Id, AdminCards.BuildWarnDm(line, reason, active), _logger, "warning") is not null;
 
         await FollowupAsync(AdminCards.BuildWarnConfirmation(warning, active, dmSent),
             components: AdminCards.BuildWarnMuteOffer(user.Id, active),
@@ -283,28 +283,6 @@ public class AdminModule : SyncsModuleBase
         if (OutranksInvoker(guild, invoker, target))
             return $"{target.Mention} a un rôle aussi haut que le tien ou plus haut : je ne le fais pas à ta place.";
         return null;
-    }
-
-    // Closed DMs are an expected answer, not a failure: the warning is recorded either way, and
-    // the confirmation tells staff it wasn't delivered.
-    private async Task<bool> TryDmAsync(IUser user, string text)
-    {
-        try
-        {
-            var dm = await user.CreateDMChannelAsync();
-            await dm.SendMessageAsync(text, allowedMentions: AllowedMentions.None);
-            return true;
-        }
-        catch (HttpException ex) when (ex.DiscordCode == DiscordErrorCode.CannotSendMessageToUser)
-        {
-            _logger.LogInformation("User {UserId} does not accept DMs; warning not delivered.", user.Id);
-            return false;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to DM a warning to user {UserId}.", user.Id);
-            return false;
-        }
     }
 
     // Manual XP adjustment. Kept apart from LevelModule, which owns the player-facing surfaces
@@ -373,8 +351,8 @@ public class AdminModule : SyncsModuleBase
                 : $" — toujours niveau **{newLevel}**";
 
             await FollowupAsync(
-                $"{LevelCardUi.Xp(Math.Abs(delta))} XP {verb} à {target.Mention}. "
-                + $"Total : **{LevelCardUi.Xp(total)}** XP{levelNote}.",
+                $"{FrenchText.Number(Math.Abs(delta))} XP {verb} à {target.Mention}. "
+                + $"Total : **{FrenchText.Number(total)}** XP{levelNote}.",
                 ephemeral: true,
                 allowedMentions: AllowedMentions.None);
         }
@@ -429,16 +407,13 @@ public class AdminModule : SyncsModuleBase
     public class PlynlingAdminModule : SyncsModuleBase
     {
         private readonly PlynlingService _plynlings;
-        private readonly ResponsePicker _picker;
         private readonly PlynlingAnnouncer _announcer;
         private readonly PlynlingRoleService _roles;
 
-        public PlynlingAdminModule(PlynlingService plynlings, ResponsePicker picker, PlynlingAnnouncer announcer,
-            PlynlingRoleService roles)
+        public PlynlingAdminModule(PlynlingService plynlings, PlynlingAnnouncer announcer, PlynlingRoleService roles)
         {
             _roles = roles;
             _plynlings = plynlings;
-            _picker = picker;
             _announcer = announcer;
         }
 
@@ -471,9 +446,7 @@ public class AdminModule : SyncsModuleBase
             await RespondAsync($"✏️ **{PlynlingCardUi.SafeName(oldName)}** s'appelle désormais **{PlynlingCardUi.SafeName(plynling.Name)}**.",
                 ephemeral: true, allowedMentions: AllowedMentions.None);
             if (user.Id != Context.User.Id)   // after the reply — see PlynlingModule.FreezeAsync
-                await _announcer.DmOwnerAsync(plynling.OwnerId, string.Format(
-                    _picker.Pick(BotResponses.PlynlingStaffRenameDms.For(plynling.Gender)),
-                    PlynlingCardUi.SafeName(oldName), PlynlingCardUi.SafeName(plynling.Name)));
+                await _announcer.DmOwnerAsync(plynling, BotResponses.PlynlingStaffRenameDms, formerName: oldName);
         }
 
         // Staff only in v1 (a rare self-service item comes later, through the same
@@ -546,9 +519,7 @@ public class AdminModule : SyncsModuleBase
             await RespondAsync(PlynlingText.PassionResetDone(PlynlingCardUi.SafeName(plynling.Name)),
                 ephemeral: true, allowedMentions: AllowedMentions.None);
             if (user.Id != Context.User.Id)   // after the reply — see PlynlingModule.FreezeAsync
-                await _announcer.DmOwnerAsync(plynling.OwnerId, string.Format(
-                    _picker.Pick(BotResponses.PlynlingStaffPassionResetDms.For(plynling.Gender)),
-                    PlynlingCardUi.SafeName(plynling.Name)));
+                await _announcer.DmOwnerAsync(plynling, BotResponses.PlynlingStaffPassionResetDms);
         }
     }
 }

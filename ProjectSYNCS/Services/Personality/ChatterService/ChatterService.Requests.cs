@@ -103,7 +103,7 @@ internal sealed partial class ChatterService
     {
         var now = DateTimeOffset.UtcNow;
         var ask = ChatRequest.ReadTonight(message.Content ?? string.Empty, now);
-        var at = ask.At ?? (TonightModule.TryParseTonight(TonightModule.DefaultHour, now, out var nine) ? nine : null);
+        var at = ask.At ?? (TonightRules.TryParseHour(TonightRules.DefaultHour, now, out var nine) ? nine : null);
         // Too late for tonight: the pointer line says how to call one at another hour.
         if (at is not { } startsAt || startsAt <= now) return false;
 
@@ -122,7 +122,7 @@ internal sealed partial class ChatterService
             ? $"le vote **{Discord.Format.Sanitize(ask.Title)}**"
             : shown.Count == 0
                 ? "un vote"
-                : "un vote entre " + string.Join(", ", shown.Take(shown.Count - 1)) + " et " + shown[^1];
+                : "un vote entre " + FrenchText.JoinAnd(shown);
         var id = _offers.Add(new ChatOffer(message.Author.Id, ask.Title, null, ask.Options));
         return await OfferAsync(message, path, RequestTopic.Poll, name, weekday, summary,
             new ButtonBuilder("Préparer le vote", $"chatreq:vote:{id}", ButtonStyle.Primary));
@@ -133,7 +133,7 @@ internal sealed partial class ChatterService
         string weekday, string summary, ButtonBuilder button)
     {
         var pool = message.Author.Id == OwnerId ? BotResponses.OwnerRequestActionLines : BotResponses.RequestActionLines[topic];
-        var line = string.Format(_picker.Pick(pool), name, weekday, summary, string.Empty);
+        var line = _picker.Format(pool, name, weekday, summary, string.Empty);
         var components = new ComponentBuilder().WithButton(button).Build();
         return await SendActionAsync(message, path, topic, line, components);
     }
@@ -214,7 +214,7 @@ internal sealed partial class ChatterService
             {
                 Count(message, path, kind);
                 var pool = found.Count == 0 ? BotResponses.ReminderForUnknownLines : BotResponses.ReminderForAmbiguousLines;
-                await ReplyWithTypingAsync(message, string.Format(_picker.Pick(pool), Discord.Format.Sanitize(typed)),
+                await ReplyWithTypingAsync(message, _picker.Format(pool, Discord.Format.Sanitize(typed)),
                     found.Count == 0 ? "a reminder for nobody known" : "a reminder for an ambiguous name", RequestMentions);
                 return true;
             }
@@ -245,8 +245,7 @@ internal sealed partial class ChatterService
         var unix = due.ToUnixTimeSeconds();
         var head = others.Count == 0
             ? _picker.Pick(BotResponses.ReminderSetLines)
-            : string.Format(_picker.Pick(BotResponses.ReminderForSetLines),
-                others.Count == 1 ? others[0] : string.Join(", ", others.Take(others.Count - 1)) + " et " + others[^1]);
+            : _picker.Format(BotResponses.ReminderForSetLines, FrenchText.JoinAnd(others));
         if (others.Count > 0 && targets.Contains(message.Author.Id)) head += " Toi aussi, au passage.";
         var line = $"{head}\n<t:{unix}:F> (<t:{unix}:R>)\n" + MessageFormat.Quote(text, InputCaps.Reminder);
         var components = new ComponentBuilder()
@@ -282,14 +281,14 @@ internal sealed partial class ChatterService
         if ((message.Author as SocketGuildUser)?.VoiceChannel is not { } voice)
         {
             Count(message, path, kind);
-            await ReplyWithTypingAsync(message, string.Format(_picker.Pick(BotResponses.TeamsNoVoiceLines), name, weekday),
+            await ReplyWithTypingAsync(message, _picker.Format(BotResponses.TeamsNoVoiceLines, name, weekday),
                 "teams asked from outside voice", RequestMentions);
             return true;
         }
 
         var ask = ChatRequest.ReadTeams(message.Content ?? string.Empty);
         await using var scope = _services.CreateAsyncScope();
-        var (embed, components, refusal) = await TeamsModule.DrawAsync(voice, ask.Count,
+        var (card, refusal) = await TeamCards.DrawAsync(voice, ask.Count,
             ask.Balanced ? TeamMode.Balanced : TeamMode.Random, scope.ServiceProvider.GetRequiredService<XpService>(), _picker);
         Count(message, path, kind);
         if (refusal is not null)
@@ -298,8 +297,8 @@ internal sealed partial class ChatterService
             return true;
         }
         _listening.Answered(message.Channel.Id, message.Author.Id, DateTimeOffset.UtcNow);
-        await BotChat.PostEmbedWithTypingAsync(message.Channel, embed!, embed!.Description ?? string.Empty, _logger,
-            "teams dealt from chat", components: components, replyTo: new MessageReference(message.Id),
+        await BotChat.PostEmbedWithTypingAsync(message.Channel, card.Embed, card.Embed.Description ?? string.Empty, _logger,
+            "teams dealt from chat", components: card.Buttons, replyTo: new MessageReference(message.Id),
             allowedMentions: RequestMentions);
         return true;
     }

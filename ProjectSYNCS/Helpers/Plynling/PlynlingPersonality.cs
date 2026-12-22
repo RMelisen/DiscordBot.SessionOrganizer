@@ -52,9 +52,7 @@ public static class PlynlingPersonality
             .Select(kv => Adjectives[(kv.Key, kv.Value > 0)])
             .Select(a => gender == PlynlingGender.Female ? a.F : a.M)
             .ToList();
-        if (words.Count == 0) return null;
-        var first = char.ToUpperInvariant(words[0][0]) + words[0][1..];
-        return words.Count == 1 ? first : $"{first} et {words[1]}";
+        return words.Count == 0 ? null : FrenchText.Capitalise(FrenchText.JoinAnd(words));
     }
 
     // Childhood first, then personality in the order acquired, then coping.
@@ -134,7 +132,7 @@ public static class PlynlingPersonality
             if (length + line.Length + 1 > cap)
             {
                 // The first line alone is too long: cut that line rather than show only the count.
-                if (kept.Count == 0) { kept.Add(line[..(cap - 1)].TrimEnd() + "…"); length = cap; }
+                if (kept.Count == 0) { kept.Add(FrenchText.Clip(line, cap)); length = cap; }
                 break;
             }
             kept.Add(line);

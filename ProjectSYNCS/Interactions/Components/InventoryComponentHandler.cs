@@ -1,27 +1,28 @@
 using Discord;
 using Discord.Interactions;
-using Discord.WebSocket;
 using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Interactions.Components;
 
-// /inventory collection's controls (the category menu, the filter buttons, « Déposer ») and /inventory
-// view's two pages. Anyone may flip through someone's book — it is public, like the message — and
+// /inventory collection's controls (the category menu, the filter buttons, « Déposer »), /inventory view's
+// two pages and /inventory trade's two buttons. Anyone may flip through someone's book — it is public, like the message — and
 // every click re-reads the inventory, so the page shows the book as it is now.
-public class InventoryComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class InventoryComponentHandler : SyncsModuleBase
 {
     private readonly InventoryService _inventory;
+    private readonly TradeOffers _trades;
 
-    public InventoryComponentHandler(InventoryService inventory)
+    public InventoryComponentHandler(InventoryService inventory, TradeOffers trades)
     {
         _inventory = inventory;
+        _trades = trades;
     }
 
     [ComponentInteraction("col:set:*:*", ignoreGroupNames: true)]
     public Task OnSetAsync(string user, string filter, string[] selected) =>
-        ShowAsync(user, selected.FirstOrDefault() ?? InventoryModule.OverviewPage, filter);
+        ShowAsync(user, selected.FirstOrDefault() ?? InventoryCards.OverviewPage, filter);
 
     [ComponentInteraction("col:fil:*:*:*", ignoreGroupNames: true)]
     public Task OnFilterAsync(string user, string page, string filter) => ShowAsync(user, page, filter);
@@ -42,7 +43,7 @@ public class InventoryComponentHandler : InteractionModuleBase<SocketInteraction
         var embed = TurnInConfirmation(set, held);
         await FollowupAsync(embed: embed, ephemeral: true, components: new ComponentBuilder()
             .WithButton("Confirmer le dépôt", $"col:depok:{set.Key}", ButtonStyle.Success, new Emoji("📥"),
-                disabled: !InventoryModule.CanTurnIn(set.Key, held))
+                disabled: !InventoryCards.CanTurnIn(set.Key, held))
             .Build());
     }
 
@@ -62,11 +63,11 @@ public class InventoryComponentHandler : InteractionModuleBase<SocketInteraction
             InventoryService.TurnInOutcome.NotCompleted => "Cette collection n'est pas encore complète : découvre d'abord chaque objet.",
             _ => "Cette collection n'existe pas.",
         };
+        // The one edit that also takes the embed off: what the turn-in would spend is spent.
         await ModifyOriginalResponseAsync(m =>
         {
-            m.Content = notice;
-            m.Embed = null;
-            m.Components = new ComponentBuilder().Build();
+            m.Rewrite(notice);
+            m.Embeds = Array.Empty<Embed>();
         });
         if (result.Outcome == InventoryService.TurnInOutcome.TurnedIn && result.NewTier != result.OldTier)
             await FollowupAsync(PlynlingText.SetTierUp(Context.User.Id, result.Set!, result.NewTier), allowedMentions: AllowedMentions.None);
@@ -96,30 +97,75 @@ public class InventoryComponentHandler : InteractionModuleBase<SocketInteraction
     public async Task OnInventoryPageAsync(string pageStr)
     {
         if (!Enum.TryParse<InventoryPage>(pageStr, out var page)) page = InventoryPage.Items;
-        var userId = Context.User.Id;
-        var held = await _inventory.GetAllAsync(Context.Guild.Id, userId);
-        var completions = await _inventory.GetCompletionsAsync(Context.Guild.Id, userId);
-        var balance = await _inventory.BalanceAsync(Context.Guild.Id, userId);
-        var (embed, components) = InventoryModule.BuildInventoryPage(held, completions.Count, balance, page);
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
+        await DeferAsync();
+        await ShowCardAsync(await InventoryCards.PageAsync(_inventory, Context.Guild.Id, Context.User.Id, page));
+    }
+
+    // ---- /inventory trade: « Accepter » for the recipient only; « Refuser » for the recipient (declining) or
+    // the proposer (withdrawing). The card is rewritten with the result and loses its buttons; nobody is pinged
+    // again, everyone concerned was when the offer was made.
+    [ComponentInteraction("plyn:tacc:*", ignoreGroupNames: true)]
+    public async Task OnTradeAcceptAsync(string id)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (await TakeOfferAsync(id, now, o => Context.User.Id == o.ToId) is not { } offer) return;
+        var (give, want) = InventoryCards.TradeSides(offer);
+        InventoryService.TradeOutcome outcome;
+        IReadOnlyList<CollectionSet> fromSets, toSets;
+        try
         {
-            m.Embed = embed;
-            m.Components = components;
-        });
+            await DeferAsync();
+            (outcome, fromSets, toSets) = await _inventory.TradeAsync(offer, now);
+        }
+        catch
+        {
+            _trades.Restore(offer);     // nothing moved: the offer stands
+            throw;
+        }
+        switch (outcome)
+        {
+            case InventoryService.TradeOutcome.TargetLacks:
+                _trades.Restore(offer);
+                await RefuseAsync(PlynlingText.TradeYouLack);
+                return;
+            case InventoryService.TradeOutcome.OfferorLacks:
+                await RewriteAsync(PlynlingText.TradeFailed(offer.FromId, give, want));
+                return;
+        }
+        var text = PlynlingText.TradeDone(offer.FromId, offer.ToId, give, want);
+        foreach (var set in toSets) text += "\n" + PlynlingText.SetCompleted(offer.ToId, set);
+        foreach (var set in fromSets) text += "\n" + PlynlingText.SetCompleted(offer.FromId, set);
+        await RewriteAsync(text);
+    }
+
+    [ComponentInteraction("plyn:tdec:*", ignoreGroupNames: true)]
+    public async Task OnTradeDeclineAsync(string id)
+    {
+        if (await TakeOfferAsync(id, DateTimeOffset.UtcNow, o => Context.User.Id == o.ToId || Context.User.Id == o.FromId) is not { } offer) return;
+        var (give, want) = InventoryCards.TradeSides(offer);
+        await RewriteAsync(Context.User.Id == offer.FromId
+            ? PlynlingText.TradeCancelled(offer.FromId, give, want)
+            : PlynlingText.TradeDeclined(offer.FromId, offer.ToId, give, want));
+    }
+
+    // The offer clicked, taken off the table; null once the click is answered.
+    private async Task<TradeOffer?> TakeOfferAsync(string id, DateTimeOffset now, Func<TradeOffer, bool> theirs)
+    {
+        if (_trades.Get(id, now) is not { } open)
+        {
+            await RewriteAsync(PlynlingText.TradeGone);
+            return null;
+        }
+        if (theirs(open) && _trades.Take(id, now) is { } offer) return offer;
+        await RefuseAsync(theirs(open) ? PlynlingText.TradeGone : PlynlingText.TradeNotYours);     // gone: a double click
+        return null;
     }
 
     private async Task ShowAsync(string userStr, string page, string filterStr)
     {
         if (!ulong.TryParse(userStr, out var userId)) return;
         if (!Enum.TryParse<CollectionFilter>(filterStr, out var filter)) filter = CollectionFilter.All;
-        var held = await _inventory.GetAllAsync(Context.Guild.Id, userId);
-        var completions = await _inventory.GetCompletionsAsync(Context.Guild.Id, userId);
-        var (embed, components) = InventoryModule.BuildCollectionPage(userId, held, completions, page, filter);
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(m =>
-        {
-            m.Embed = embed;
-            m.Components = components;
-            m.AllowedMentions = AllowedMentions.None;
-        });
+        await DeferAsync();
+        await ShowCardAsync(await InventoryCards.BookAsync(_inventory, Context.Guild.Id, userId, page, filter));
     }
 }

@@ -96,10 +96,6 @@ public sealed class CooldownGate<TKey> where TKey : notnull
 
     private void ForgetStale(DateTimeOffset now)
     {
-        if (_forget is not { } forget || _last.Count < SweepThreshold) return;
-
-        var cutoff = now - forget;
-        foreach (var key in _last.Where(kv => kv.Value < cutoff).Select(kv => kv.Key).ToList())
-            _last.Remove(key);
+        if (_forget is { } forget && _last.Count >= SweepThreshold) _last.RemoveWhere((_, at) => at < now - forget);
     }
 }

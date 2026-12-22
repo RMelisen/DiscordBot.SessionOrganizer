@@ -166,14 +166,14 @@ public static class ChatActionChecks
             ("inscris-moi", new[] { 10, 11, 12 }),
         })
         {
-            var got = SessionPick.Match(text, sessions, now).OrderBy(i => i).ToArray();
+            var got = SessionPick.Match(text, sessions, now, out _).OrderBy(i => i).ToArray();
             if (!got.SequenceEqual(expected)) Fail($"SessionPick.Match(« {text} ») = [{string.Join(", ", got)}], expected [{string.Join(", ", expected)}]");
         }
         SessionPick.Match("ajoute-moi au valo", sessions, now, out var titled);
         if (!titled) Fail("SessionPick.Match(« au valo »): the title not reported as matched");
         SessionPick.Match("ajoute-moi au groupe de samedi", sessions, now, out titled);
         if (titled) Fail("SessionPick.Match(« au groupe de samedi »): a title reported as matched");
-        if (SessionPick.Match("inscris-moi", sessions.Take(1).ToList(), now) is not [10])
+        if (SessionPick.Match("inscris-moi", sessions.Take(1).ToList(), now, out _) is not [10])
             Fail("SessionPick.Match: the only session isn't picked");
 
         // SessionPick.ReadMove: what names it, and where it goes from Saturday 21:00.

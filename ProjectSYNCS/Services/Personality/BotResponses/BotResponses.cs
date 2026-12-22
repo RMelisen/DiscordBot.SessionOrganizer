@@ -261,6 +261,7 @@ namespace ProjectSYNCS.Services;
 //     DuelChallengeLines · DuelOwnerWarningLines · DuelHerAcceptLines · DuelAcceptedLines
 //     DuelDeclinedLines · DuelWithdrawnLines · DuelTieLines · DuelDrawLines
 //     DuelWinLines · DuelHerWinLines · DuelBrokeLines · DuelExpiredLines · DuelAbandonedLines ... /arcade duel
+//     ChallengeSelfLines · ChallengeBotLines .......................... a duel or a board nobody can play
 //     HeistIntroLines · HeistBeatOneLines · HeistBeatTwoLines · HeistBeatThreeLines
 //     HeistSuccessLines · HeistFailLines · HeistBrokeLines · HeistCooldownLines ... /arcade heist
 //     RaceIntroLines · RaceStartLines · RaceLeadLines · RaceWinLines · RaceNoRunnersLines · RaceAsleepLines ... /arcade race

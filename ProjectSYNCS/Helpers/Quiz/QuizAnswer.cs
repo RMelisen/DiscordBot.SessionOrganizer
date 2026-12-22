@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Text;
-
 namespace ProjectSYNCS.Helpers;
 
 // Does a chat message answer an open quiz question? Pure, so it can be checked without a
@@ -26,7 +23,7 @@ public static class QuizAnswer
     public const int MaxExtraWords = 2;
 
     // Words that say nothing about which answer was meant. Accent-stripped, lowercase,
-    // as Tokenize produces them ("c'est" arrives as "c" + "est").
+    // as TypedText.Words gives them ("c'est" arrives as "c" + "est").
     private static readonly HashSet<string> Filler = new(StringComparer.Ordinal)
     {
         "je", "j", "pense", "crois", "dirais", "dis", "que", "qu", "c", "est", "ce", "cest", "ca",
@@ -47,12 +44,12 @@ public static class QuizAnswer
     /// </summary>
     public static bool Matches(string message, IReadOnlyList<string> accepted)
     {
-        var words = Tokenize(message);
+        var words = TypedText.Words(message);
         if (words.Count == 0) return false;
 
         foreach (var answer in accepted)
         {
-            var target = Tokenize(answer);
+            var target = TypedText.Words(answer);
             while (target.Count > 1 && Articles.Contains(target[0])) target.RemoveAt(0);
             if (target.Count == 0) continue;
 
@@ -76,7 +73,7 @@ public static class QuizAnswer
             {
                 var window = string.Concat(words.Skip(start).Take(size));
                 if (Math.Abs(window.Length - squashed.Length) > tolerance) continue;
-                if (Distance(window, squashed) > tolerance) continue;
+                if (TypedText.Distance(window, squashed) > tolerance) continue;
 
                 var extra = words
                     .Where((_, i) => i < start || i >= start + size)
@@ -93,52 +90,5 @@ public static class QuizAnswer
         if (squashed.Length >= 10) return 2;
         if (squashed.Length >= 5) return 1;
         return 0;
-    }
-
-    /// <summary>Lowercase, accent-free words of letters and digits; everything else splits.</summary>
-    public static List<string> Tokenize(string text)
-    {
-        var decomposed = text.ToLowerInvariant()
-            .Replace("œ", "oe").Replace("æ", "ae")
-            .Normalize(NormalizationForm.FormD);
-
-        var words = new List<string>();
-        var current = new StringBuilder();
-        foreach (var c in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
-            if (char.IsLetterOrDigit(c))
-            {
-                current.Append(c);
-                continue;
-            }
-            if (current.Length > 0)
-            {
-                words.Add(current.ToString());
-                current.Clear();
-            }
-        }
-        if (current.Length > 0) words.Add(current.ToString());
-        return words;
-    }
-
-    // Plain Levenshtein: answers are a few dozen characters at most.
-    private static int Distance(string a, string b)
-    {
-        var previous = new int[b.Length + 1];
-        var current = new int[b.Length + 1];
-        for (var j = 0; j <= b.Length; j++) previous[j] = j;
-
-        for (var i = 1; i <= a.Length; i++)
-        {
-            current[0] = i;
-            for (var j = 1; j <= b.Length; j++)
-            {
-                var cost = a[i - 1] == b[j - 1] ? 0 : 1;
-                current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + cost);
-            }
-            (previous, current) = (current, previous);
-        }
-        return previous[b.Length];
     }
 }

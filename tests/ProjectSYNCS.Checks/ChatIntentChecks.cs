@@ -187,7 +187,7 @@ public static class ChatIntentChecks
 
         // The mood still reads « menteuse » as mean (ReactionService, the backbite roast); ChatterService
         // lets Disbelief through only when the intent says so. Pin both halves.
-        if (Mood("t'es une menteuse") != "Mean") Fail("« t'es une menteuse » no longer reads mean: ChatterService.IsMean relies on it");
+        if (Mood("t'es une menteuse") != "Mean") Fail("« t'es une menteuse » no longer reads mean: MessageCues.IsMean relies on it");
         if (Mood("t'es une menteuse et une idiote en plus") != "Mean") Fail("a long insult with « menteuse » no longer reads mean");
         // A hush is not an insult: a mean mood reads no intent, so « tais-toi » would be roasted, not obeyed.
         foreach (var hush in new[] { "tais-toi", "TAIS-TOI !", "tais-toi syncs", "oh tais-toi un peu", "taisez-vous", "chut !", "la ferme", "ferme-la", "ferme ta bouche" })

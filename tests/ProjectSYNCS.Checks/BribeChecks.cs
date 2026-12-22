@@ -25,41 +25,11 @@ public static class BribeChecks
     private static T Field<T>(string name) =>
         (T)(Br.GetField(name)?.GetValue(null) ?? throw new InvalidOperationException("no BotResponses." + name));
 
-    // A fresh database per scenario; the connection keeps the in-memory database alive.
-    private sealed class Db : IDisposable
+    private sealed class Db : TestDb
     {
-        public readonly Microsoft.Data.Sqlite.SqliteConnection Conn = new("DataSource=:memory:");
-        private readonly DbContextOptions<AppDbContext> _opts;
-
-        public Db()
-        {
-            Conn.Open();
-            _opts = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(Conn).Options;
-            using var c = New();
-            c.Database.EnsureCreated();
-        }
-
-        public AppDbContext New() => new(_opts);
-
-        public void Wallet(ulong user, long balance)
-        {
-            using var c = New();
-            c.PebbleWallets.Add(new PebbleWallet { GuildId = G, UserId = user, Balance = balance });
-            c.SaveChanges();
-        }
-
-        public long Balance(ulong user)
-        {
-            using var c = New();
-            return c.PebbleWallets.Single(w => w.UserId == user).Balance;
-        }
-
-        public IServiceProvider Services() =>
-            new ServiceCollection().AddDbContext<AppDbContext>(o => o.UseSqlite(Conn)).BuildServiceProvider();
-
-        public BribeService Bribes(AppDbContext c) => new(c, new ChouchouBook(Services()));
-
-        public void Dispose() => Conn.Dispose();
+        public void Wallet(ulong user, long balance) => Wallet(G, user, balance);
+        public long Balance(ulong user) => Balance(G, user);
+        public BribeService Bribes(AppDbContext c) => new(c, new ChouchouBook(Services));
     }
 
     public static async Task Run(Action<string> fail)
@@ -145,7 +115,7 @@ public static class BribeChecks
             c.SaveChanges();
         }
         // A fresh book, as after a restart: it reads the wallets.
-        var book = new ChouchouBook(db.Services());
+        var book = new ChouchouBook(db.Services);
         Expect(await book.IsFavouriteAsync(G, A, Now), "an active chouchou forgotten after a restart");
         Expect(!await book.IsFavouriteAsync(G, B, Now), "an expired chouchou still warm");
         Expect(!await book.IsFavouriteAsync(G, A, Now.AddHours(6)), "a chouchou past its end still warm");
@@ -339,7 +309,7 @@ public static class BribeChecks
         // Raising your own lead costs only the difference: the refusal names that, not the whole bid.
         var poorRaise = ProjectSYNCS.Commands.ShoutoutModule.BidReply(new BidResult(BidOutcome.TooPoor, 20261119, 300, 210, 40, null, 100), A);
         Expect(poorRaise.Contains(PebbleEconomy.Cailloux(100)) && poorRaise.Contains(PebbleEconomy.Cailloux(40)), "too poor to raise does not name the difference: " + poorRaise);
-        var open = ProjectSYNCS.Commands.ShoutoutModule.StatusText(new ShoutoutStatus(20261119, Shoutouts.ClosesAt(20261119), null, 0, 50, 0));
+        var open = ProjectSYNCS.Commands.ShoutoutModule.StatusText(new ShoutoutStatus(20261119, null, 0, 50, 0));
         Expect(open.Contains(PebbleEconomy.Cailloux(50)), "an empty auction does not name the opening bid: " + open);
     }
 

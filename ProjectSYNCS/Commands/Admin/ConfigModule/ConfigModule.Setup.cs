@@ -1,4 +1,3 @@
-using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
 using ProjectSYNCS.Helpers;
@@ -16,11 +15,7 @@ public partial class ConfigModule
         if (!await BeginAsync(Context)) return;
 
         var config = await _config.GetAsync(Context.Guild.Id);
-        await FollowupAsync(
-            components: ConfigSetupCards.Build(ConfigSetupCards.Order[0], SetupViewOf(Context.Guild, config)),
-            flags: MessageFlags.ComponentsV2,
-            ephemeral: true,
-            allowedMentions: AllowedMentions.None);
+        await SendCardAsync(ConfigSetupCards.Build(ConfigSetupCards.Order[0], SetupViewOf(Context.Guild, config)), ephemeral: true);
     }
 
     /// <summary>What the setup pages show of this server.</summary>

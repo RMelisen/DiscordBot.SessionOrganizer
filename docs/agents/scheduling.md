@@ -1,18 +1,22 @@
 # Scheduling — sessions, polls, votes, giveaways
 
 `ScheduleModule`, `PollModule`, `VoteModule`, `GiveawayModule` are group modules (so
-`ignoreGroupNames: true` on every component/modal attribute). `PollCards` renders both poll kinds,
-branching on `Poll.Kind`, so `/vote` cards go through it too.
+`ignoreGroupNames: true` on every component/modal attribute). `/when` and `/vote` make one kind of row:
+`PollCards` draws both, branching on `Poll.Kind`, and `PollModuleBase` publishes, lists and deletes both.
 
 ## The cards — Components V2
 
 `SessionCards` and `PollCards` (static, Context-free, in `Commands/Scheduling/`) build the session
 and poll cards as Components V2 (root `CLAUDE.md`: no content, no embeds, the flag on every edit,
-`AllowedMentions.None`). Every send goes through their `SendAsync`, every edit through `ApplyTo`.
+`AllowedMentions.None`).
 
-- **A card from before V2 is an embed card.** `ApplyTo` clears content and embeds, so an edit
-  converts it; if Discord refuses the edit anyway, `CardUpdater` reposts it through `CardRepost`.
-  `CardUpdater` is the one way a background job or a panel redraws a public card.
+- **`PostedCards`** (`Services/Scheduling/`) posts, redraws, moves and removes them, the giveaway and
+  `/tonight` cards too, and keeps where each one is on its row. `PublishAsync` takes a new row away with
+  the card it couldn't post and says why (the missing permission); `PostAsync` throws and leaves the row
+  (a weekly occurrence, a reward already paid for). `RedrawClickedAsync` redraws the card a click came
+  from, `RedrawAsync` any card from anywhere else. A new kind of card is one more `…Card` method there.
+- **A card from before V2 is an embed card.** An edit clears content and embeds, which
+  converts it; if Discord refuses the edit anyway, `PostedCards.RedrawAsync` reposts it.
 - **Budgets**: 40 components in the whole tree, 4000 characters of text. The session card is about
   15 components, the poll card 21 (ten vote buttons). Rosters cap at `SessionSeats.MaxCardNames` (20)
   names, polls at `MaxPollVoterNames` (8) per option, a closed card's tie line at three options. The
@@ -35,8 +39,7 @@ not only on « Gérer ».
   Anything that changes the row forgets its snapshot.
 - Cancelling and removing an option ask for confirmation in the panel (`event:cancelyes|no`,
   `poll:rmoptyes|no`).
-- A panel click redraws the public card through `CardUpdater`; a click on the card itself redraws
-  through `ModifyOriginalResponseAsync`. `OnEphemeral` in each handler tells them apart.
+- `SyncsModuleBase.OnEphemeral` tells a click in the panel from one on the card itself.
 
 ## Sessions
 
@@ -64,7 +67,7 @@ closes the gap. Clicking the status you already have says so instead of rewritin
 **One path for an answer: `SessionAnswers`** (transient). The card's Rejoindre / Peut-être / Refuser
 (`EventComponentHandler`) and chat (« inscris-moi samedi », `personality/listening.md`) both call
 `AnswerAsync` (lock, `CanRespond`, same-status, cap, upsert, reload, redraw — the caller passes the
-redraw: in place for a button, `CardUpdater` from chat), then `AfterAsync` off the lock (native event
+redraw: in place for a button, `PostedCards.RedrawAsync` from chat), then `AfterAsync` off the lock (native event
 sync, waiting list). A rule about answering goes there, once. `MoveAsync` is the chat move
 (« décale la session à 22h », behind `chatreq:smove`): the edit form's checks, the time only.
 
@@ -136,9 +139,8 @@ show a remembered choice before the card is out), but still records its habits.
 If the wizard message can't be edited into the preview (a poll's steps are not V2, and Discord may
 refuse to switch a message to V2), the preview goes out as a new private message.
 
-A card that fails to post deletes what was created for it (the session and its series, the poll),
-and `CardPostFailure.Explain` names the missing permission (Voir le salon, Envoyer des messages,
-Intégrer des liens).
+A card that can't be posted takes its session and its series with it, and the person is told which
+permission is missing.
 
 ## Polls — deadline, single choice, anonymous
 
@@ -153,10 +155,9 @@ Intégrer des liens).
 - **« Créer une session »** stores the link (`Poll.SessionEventId`); the closed card then links to
   the session, and a second click gets « existe déjà » with the link.
 - **Its voters come along as « peut-être »**: whoever voted for the session's slot
-  (`PollRules.VotersAt`, the organiser aside) is signed up through `EventService.AddMaybesAsync`
-  before the card goes out, so the card lists them. **No DM** (the owner's call): they asked for
-  nothing. The usual « peut-être » nudge before the start still reaches them. A failure costs the
-  signups, never the session.
+  (`PollRules.VotersAt`, the organiser aside) is saved with the session
+  (`EventService.CreateEventAsync`'s `participants`), so the card lists them. **No DM** (the owner's call): they asked for
+  nothing. The usual « peut-être » nudge before the start still reaches them. One save: both land or neither does.
 
 ## The waiting list — `SessionWaitlist`
 
@@ -173,8 +174,8 @@ on « Rejoindre » takes it. **Nobody is promoted automatically**: « peut-être
 
 ## `ReminderService` — one 5-minute loop, independent jobs
 
-Weekly series, reminder DMs, the « peut-être » nudge, session lifecycle re-renders, poll
-auto-close, `/tonight` expiry. Each item is guarded separately (root `CLAUDE.md`, reliability).
+Reminder DMs, the « peut-être » nudge, session lifecycle re-renders, poll auto-close, `/tonight`
+expiry, weekly series: each job, and each item in it, fails alone.
 **The timing constants are coupled to the 5-minute interval**:
 
 - The reminder window in `EventService.GetEventsNeedingReminderAsync` is **5–35 minutes** before
@@ -201,7 +202,7 @@ auto-close, `/tonight` expiry. Each item is guarded separately (root `CLAUDE.md`
 
 `/schedule create weekly:True` stores a `RecurringSession` (day and minute **in Paris wall-clock
 time**, so 21:00 stays 21:00 across the changes of time) and posts its first session. Each pass,
-`ReminderService.ProcessRecurringAsync` posts the next one `LeadDays` (3) ahead
+`ReminderService.PostOccurrenceAsync` posts the next one `LeadDays` (3) ahead
 (`Recurrence.NextOccurrence`, `DueToPost`; pure, the checks cover both DST changes).
 
 - **`LastOccurrence` is the claim**: `EventService.CreateOccurrenceAsync` creates the session and
@@ -210,8 +211,8 @@ time**, so 21:00 stays 21:00 across the changes of time) and posts its first ses
   never comes back. If the card fails to post, `UndoOccurrenceAsync` gives the claim back.
 - Each occurrence is an ordinary session (edit, cancel, roster), linked by `RecurringSessionId`;
   its card says « 🔁 chaque jeudi ». « Arrêter la série » in the panel stops the series and keeps
-  the sessions already posted. A series whose channel is gone stops itself; a guild that is missing
-  (disconnected) is skipped. The series runs only while the gateway is connected.
+  the sessions already posted. A series whose channel is gone stops itself; a guild not loaded yet
+  waits for the next pass.
 
 ## Roll call — `SessionAttendanceService`
 
@@ -293,9 +294,10 @@ the card redrawn), as is « syncs je vote pizza » anywhere against the open pol
 (`Helpers/Scheduling/PollPick`); « syncs trouve un créneau ce week-end » offers a `/when` with
 `PollSettings.Default` (`chatreq:when:*`). Details: `personality/requests.md`.
 
-**`CardRepost` is the one way a card moves**: the `/… list` republish menus, « Republier » in the
-panel, « remonte-le » and `CardUpdater`'s fallback all go through it (delete the old card, redraw through the static builders, store the new location,
-repoint a session's native event). A new card kind that can be republished goes there.
+**`PostedCards.RepostAsync` is the one way a card moves**: the republish menus of the four lists,
+« Republier » in the panel, « remonte-le » and a refused redraw all go through it. The new card is
+posted first (its location stored, a session's native event pointed at it), then the old one is
+deleted: a repost that fails keeps the old card.
 
 ## The two wizards keep state differently
 
@@ -336,7 +338,7 @@ only the saved run counts.
 giveaway). `EndsAt` is absolute, so a restart simply resumes. `GiveawayService` = transient DB
 wrapper, `GiveawayDrawService` = hosted sweep.
 
-**The card caps its entrant list** at 20 names then "… et N autre(s)" (worst case 499 chars of the
+**The card** (`GiveawayCards`) **caps its entrant list** at 20 names then "… et N autres" (worst case 499 chars of the
 1024 field). Mentions in an embed don't ping.
 
 **Entering is add/remove, never a toggle** — the card has both "Participer" and "Ne plus
@@ -347,8 +349,8 @@ can say so. A drawn card drops its buttons entirely.
 
 ## `/tonight` — « qui est chaud ce soir ? »
 
-`TonightModule` (command + static card), `TonightComponentHandler` (buttons), `TonightService`
-(EF). Stored in `TonightCall` / `TonightResponse` (`TonightStatus` is stored as int — append-only).
+`TonightModule` (command), `TonightComponentHandler` (buttons), `TonightCards`, `TonightRules` (pure: the
+hour, the minimum, the expiry), `TonightService` (EF). Stored in `TonightCall` / `TonightResponse` (`TonightStatus` is stored as int — append-only).
 
 - **One open call per guild**; a second `/tonight` gets the link. The organizer is « In » from the
   start. Buttons add or switch an answer, never toggle; they carry **no emotes** (the owner's call).
@@ -357,16 +359,16 @@ can say so. A drawn card drops its buttons entirely.
 - **« Créer la session »** (organizer or staff, `SessionPermissions.CanManage(IUser, TonightCall)`)
   claims the close first (`ClaimCloseAsync`, so a double click or the midnight sweep can't make two),
   creates a Game `SessionEvent` at the call's hour, signs up In → Joined and Maybe → Maybe, and posts
-  the session card through `SessionCards`. If creating the session or posting its card throws, the
-  session is deleted and the claim given back (`ReopenAsync`). No native event: that stays the organizer's opt-in on the card.
-- **Expiry** is `ReminderService`'s fourth job: midnight Paris, or an hour after the start for a
+  its card. If either fails, the claim is given back (`ReopenAsync`) and the call opens again. No
+  native event: that stays the organizer's opt-in on the card.
+- **Expiry** is one of `ReminderService`'s jobs: midnight Paris, or an hour after the start for a
   late-night call. Claimed before the card is redrawn.
 - Her line on the card is chosen by the call's id (`StableRoll`), not the picker: the card is
   redrawn on every click and must keep saying the same thing.
 
 ## `/teams`
 
-Stateless: « Remélanger » carries `teams:roll:{channel}:{count}:{mode}` and re-reads the voice
+`TeamCards.DrawAsync` deals for the command, its button and the ask in chat. Stateless: « Remélanger » carries `teams:roll:{channel}:{count}:{mode}` and re-reads the voice
 channel. Humans only (her seat and other bots are skipped). `TeamDraw` deals a shuffle round-robin
 (sizes differ by one at most); **balanced** keeps the most even of 400 random deals by level, not a
 snake draft — a snake draft is deterministic, so a reroll would deal the same teams.
@@ -382,9 +384,9 @@ at 59 (« 21h75 » is refused, never read as a duration). « ce soir 9h » is 21
 one for every misread found in the wild.
 
 - The row is claimed (`Sent`) before sending and deleted after: a crash costs the reminder, never a
-  second copy. Per-item `try`, like every sweep.
-- DM first (`AllowedMentions.None`); on `CannotSendMessageToUser`, a ping in the channel where it was
-  asked, narrowed to that person. Asked in a DM (`GuildId` 0), there's nowhere to fall back to.
+  second copy.
+- DM first; one that doesn't arrive, whatever Discord's reason, becomes a ping in the channel where it
+  was asked, narrowed to that person. Asked in a DM (`GuildId` 0), there's nowhere to fall back to.
 - More than 10 minutes late (she was down), the line says so (`ReminderLateLines`).
 - 15 pending per person; 1 minute to 60 days ahead. No guild guard on either command.
 - **Asked for someone else** in chat (« syncs, rappelle à @Luca de… », `personality/listening.md`,
@@ -395,7 +397,7 @@ one for every misread found in the wild.
   (`CountPendingAsync`), not the target's — one per person when several are tagged, all of them
   checked before any is saved; `/reminders` lists it for both, and either may cancel it.
 - **Managed from chat** too (« mes rappels ? », « annule / décale mon rappel »): the list goes by DM
-  (`RemindModule.BuildListAsync`), a move is `PersonalReminderStore.MoveAsync` (same rights as a
+  (`RemindCards.BuildListAsync`), a move is `PersonalReminderStore.MoveAsync` (same rights as a
   cancel). **A snooze** is a reply under the reminder itself (« dans 10 min », « plus tard »,
   `ReminderSnooze`): it reads the message she sent, so **the delivered body's shape is a contract** —
   the leading `<@id>` in a channel, the `> ` quote, the `-# Demandé <t:` footer. Change it in

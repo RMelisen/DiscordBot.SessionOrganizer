@@ -275,7 +275,8 @@ public static class GardenCardChecks
             foreach (var id in shapes.Where(i => new[] { "gdn:page:", "gdn:type:", "gdn:growok:", "gdn:plot:", "gdn:help:", "gdn:grow:" }.Any(i.StartsWith)))
             {
                 var parts = id.Split(':');
-                var ok = parts.Length == 4 && ulong.TryParse(parts[2], out _) && int.TryParse(parts[3], out var n) && n >= 0;
+                var ok = parts.Length == 4 && ulong.TryParse(parts[2], out _) && int.TryParse(parts[3], out var n)
+                         && (n >= 0 || id.StartsWith("gdn:page:") && n == -1);   // the greyed ◀ of the first page (Paging.WithArrows)
                 Expect(ok, $"id {id} has the shape gdn:verb:{{id}}:{{number}}");
             }
 

@@ -14,15 +14,13 @@ public enum TonightStatus
 //
 // Dates are UTC DateTimeOffsets, which SQLite cannot compare in a query: reads filter the open
 // rows in SQL and the dates in memory (see TonightService).
-public class TonightCall
+public class TonightCall : ICardRow
 {
     public int Id { get; set; }
 
     public ulong GuildId { get; set; }
     public ulong ChannelId { get; set; }
     public ulong MessageId { get; set; }
-
-    // Named like SessionEvent's so SessionPermissions.CanManage treats it the same way.
     public ulong OrganizerId { get; set; }
 
     // What they'd play; empty for « on verra ».

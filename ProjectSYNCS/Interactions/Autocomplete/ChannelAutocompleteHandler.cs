@@ -22,9 +22,6 @@ namespace ProjectSYNCS.Interactions.Autocomplete;
 /// </remarks>
 public sealed class ChannelAutocompleteHandler : AutocompleteHandler
 {
-    // Discord rejects a response carrying more than this.
-    private const int MaxSuggestions = 25;
-
     public override Task<AutocompletionResult> GenerateSuggestionsAsync(
         IInteractionContext context,
         IAutocompleteInteraction interaction,
@@ -35,38 +32,24 @@ public sealed class ChannelAutocompleteHandler : AutocompleteHandler
         // keeps it from listing channels they may not be able to see — the command
         // itself is registered globally and therefore visible to them.
         if (context.User.Id != AvailabilityService.OwnerId)
-            return Task.FromResult(AutocompletionResult.FromSuccess());
+            return Task.FromResult(Suggestions.None);
 
-        var typed = interaction.Data.Current.Value as string ?? string.Empty;
+        var typed = Suggestions.Typed(interaction);
         var client = (DiscordSocketClient)context.Client;
         var manyGuilds = client.Guilds.Count > 1;
 
-        var matches = client.Guilds
+        return Task.FromResult(Suggestions.Of(client.Guilds
             .SelectMany(g => g.TextChannels.Select(c => (Guild: g, Channel: c)))
             // A voice channel's text chat and a forum are not places to post a line.
             .Where(x => x.Channel is not SocketVoiceChannel)
             .Where(x => CanSendIn(x.Guild, x.Channel))
-            .Where(x => typed.Length == 0
-                        || x.Channel.Name.Contains(typed, StringComparison.OrdinalIgnoreCase))
+            .Where(x => Suggestions.Fits(typed, x.Channel.Name))
             .OrderBy(x => x.Guild.Name)
             .ThenBy(x => x.Channel.Position)
-            .Take(MaxSuggestions)
-            // The *value* is the id, so resolution never has to guess from a name; the
-            // label is what the owner reads.
-            .Select(x => new AutocompleteResult(
-                Label(x.Guild, x.Channel, manyGuilds),
-                x.Channel.Id.ToString()))
-            .ToList();
-
-        return Task.FromResult(AutocompletionResult.FromSuccess(matches));
-    }
-
-    // Guild name only when there is more than one, so the common case stays short.
-    // Truncated because Discord caps a choice name at 100 characters.
-    private static string Label(SocketGuild guild, SocketTextChannel channel, bool manyGuilds)
-    {
-        var name = manyGuilds ? $"{guild.Name} / #{channel.Name}" : $"#{channel.Name}";
-        return name.Length <= 100 ? name : name[..100];
+            // The *value* is the id, so resolution never has to guess from a name; the label is what
+            // the owner reads, with the guild's name only when there is more than one.
+            .Select(x => (manyGuilds ? $"{x.Guild.Name} / #{x.Channel.Name}" : $"#{x.Channel.Name}",
+                (object)x.Channel.Id.ToString()))));
     }
 
     private static bool CanSendIn(SocketGuild guild, SocketTextChannel channel)

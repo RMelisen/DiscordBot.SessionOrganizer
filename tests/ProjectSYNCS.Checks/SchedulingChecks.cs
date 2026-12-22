@@ -36,13 +36,6 @@ public static class SchedulingChecks
                 if (SessionSeats.NudgeDue(sStart, sStart.AddMinutes(-minutesBefore), max, joined) != expected)
                     Fail($"seats: NudgeDue {minutesBefore} min before, {joined}/{max}");
 
-            // Mentions: capped with a count, nothing for nobody.
-            if (SessionSeats.Mentions(Array.Empty<ulong>(), 20) != "") Fail("seats: empty roster");
-            if (SessionSeats.Mentions(new ulong[] { 1, 2 }, 20) != "<@1>\n<@2>") Fail("seats: short roster");
-            var sMany = Enumerable.Range(1, 25).Select(i => (ulong)i).ToList();
-            var sCapped = SessionSeats.Mentions(sMany, 20);
-            if (sCapped.Split('\n').Length != 21 || !sCapped.EndsWith("… et 5 autre(s)")) Fail($"seats: capped roster {sCapped}");
-
             // The session card with 67 joined (the cap), 40 maybes and 40 absents, all with 20-digit ids.
             const ulong sBig = 12345678901234567890UL;
             var sEvent = new ProjectSYNCS.Models.SessionEvent

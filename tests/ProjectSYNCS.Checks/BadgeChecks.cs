@@ -130,14 +130,11 @@ public static class BadgeChecks
 
         // GetFactsAsync against a real SQLite: the navigations, the Plynling join and the projection must
         // translate, and the guild scoping must hold. A query that does not translate breaks /level for everyone.
-        using (var mbConn = new Microsoft.Data.Sqlite.SqliteConnection("DataSource=:memory:"))
+        using (var mbDb = new TestDb())
         {
-            mbConn.Open();
-            var mbOpts = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<ProjectSYNCS.Data.AppDbContext>().UseSqlite(mbConn).Options;
             const ulong gA = 1000, gB = 2000, me = 42, other = 43;
-            using (var seed = new ProjectSYNCS.Data.AppDbContext(mbOpts))
+            using (var seed = mbDb.New())
             {
-                seed.Database.EnsureCreated();
                 var at = mbNow;
                 ProjectSYNCS.Models.SessionEvent Ses(ulong guild, ulong org, DateTimeOffset when, bool cancelled = false) =>
                     new() { GuildId = guild, OrganizerId = org, Title = "s", ScheduledAt = when, IsCancelled = cancelled };
@@ -182,7 +179,7 @@ public static class BadgeChecks
                 seed.MemberBadges.Add(new() { GuildId = gB, UserId = me, Key = "hush", Count = 1, EarnedAt = at });
                 seed.SaveChanges();
             }
-            using var read = new ProjectSYNCS.Data.AppDbContext(mbOpts);
+            using var read = mbDb.New();
             try
             {
                 var f = await new MemberBadgeService(read).GetFactsAsync(gA, me, mbNow.AddDays(-100), mbNow);

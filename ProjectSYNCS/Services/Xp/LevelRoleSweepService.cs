@@ -1,7 +1,7 @@
-using Discord;
 using Discord.WebSocket;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using ProjectSYNCS.Helpers;
 
 namespace ProjectSYNCS.Services;
 
@@ -27,27 +27,6 @@ public sealed class LevelRoleSweepService : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        var delay = FirstPass;
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            await Task.Delay(delay, stoppingToken);
-            delay = CheckInterval;
-            if (_client.ConnectionState != ConnectionState.Connected) continue;
-
-            // Per guild: SyncGuildAsync never throws, but a guild that does must not cost the others.
-            foreach (var guild in _client.Guilds)
-            {
-                try
-                {
-                    await _roles.SyncGuildAsync(guild);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    _logger.LogWarning(ex, "Level role pass failed for guild {GuildId}.", guild.Id);
-                }
-            }
-        }
-    }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => Loop.EveryAsync(_client, _logger, CheckInterval,
+        () => Loop.EachAsync(_logger, _client.Guilds, g => $"sync the level roles in guild {g.Id}", _roles.SyncGuildAsync), stoppingToken, FirstPass);
 }

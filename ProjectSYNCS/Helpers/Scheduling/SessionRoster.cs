@@ -30,13 +30,7 @@ public static class SessionRoster
     }
 
     // « Luca, Sandra et Ina », or the first MaxNames and « et 3 autres ».
-    private static string Names(IReadOnlyList<string> names)
-    {
-        if (names.Count > MaxNames)
-        {
-            var rest = names.Count - MaxNames;
-            return $"{string.Join(", ", names.Take(MaxNames))} et {rest} {(rest == 1 ? "autre" : "autres")}";
-        }
-        return $"{string.Join(", ", names.Take(names.Count - 1))} et {names[^1]}";
-    }
+    private static string Names(IReadOnlyList<string> names) => FrenchText.JoinAnd(names.Count <= MaxNames
+        ? names
+        : names.Take(MaxNames).Append(FrenchText.Count(names.Count - MaxNames, "autre", "autres")));
 }

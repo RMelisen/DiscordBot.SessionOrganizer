@@ -18,9 +18,6 @@ public static class McItems
     /// <summary>The name of an item by its game id, or null when she has no French for it.</summary>
     public static McItemName? Name(string id) => Names.TryGetValue(id, out var name) ? name : null;
 
-    /// <summary>How many items have a name, for the checks.</summary>
-    public static int Known => Names.Count;
-
     /// <summary>Every id and name, for the checks.</summary>
     public static IEnumerable<KeyValuePair<string, McItemName>> All => Names;
 

@@ -1,4 +1,5 @@
-using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
+using ProjectSYNCS.Helpers;
 
 namespace ProjectSYNCS.Services;
 
@@ -30,22 +31,12 @@ public sealed class AvailabilityService
     // can't grow it without limit; the oldest entries fall off first. Like the
     // absent flag, this is deliberately in-memory: a restart drops the ability to
     // reply to older notices, which is acceptable.
-    private const int MaxTrackedMentions = 200;
+    private readonly BoundedMap<ulong, PendingMention> _pendingMentions = new(200);
 
-    private readonly ConcurrentDictionary<ulong, PendingMention> _pendingMentions = new();
-    private readonly ConcurrentQueue<ulong> _pendingOrder = new();
-
-    public void RememberMention(ulong dmMessageId, PendingMention mention)
-    {
-        _pendingMentions[dmMessageId] = mention;
-        _pendingOrder.Enqueue(dmMessageId);
-
-        while (_pendingOrder.Count > MaxTrackedMentions && _pendingOrder.TryDequeue(out var oldest))
-            _pendingMentions.TryRemove(oldest, out _);
-    }
+    public void RememberMention(ulong dmMessageId, PendingMention mention) => _pendingMentions.Set(dmMessageId, mention);
 
     // Entries are kept after use, so the owner can send several replies to the
     // same notice.
-    public bool TryGetMention(ulong dmMessageId, out PendingMention mention) =>
-        _pendingMentions.TryGetValue(dmMessageId, out mention!);
+    public bool TryGetMention(ulong dmMessageId, [MaybeNullWhen(false)] out PendingMention mention) =>
+        _pendingMentions.TryGet(dmMessageId, out mention);
 }

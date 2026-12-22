@@ -1,5 +1,4 @@
 using Discord;
-using Discord.Net;
 using Discord.WebSocket;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Commands;
@@ -53,15 +52,15 @@ public sealed class PlynlingAnnouncer
         var lived = PlynlingLife.Age(plynling, now);
         var tier = PlynlingCatalog.MemorialTier(plynling);
         var pool = plynling.DeathCause == DeathCause.Illness ? BotResponses.PlynlingIllnessDeathLines : BotResponses.PlynlingDeathLines;
-        var line = string.Format(_picker.Pick(pool.For(plynling.Gender)),
+        var line = _picker.Format(pool.For(plynling.Gender),
             PlynlingCardUi.SafeName(plynling.Name), $"<@{plynling.OwnerId}>",
-            LevelCardUi.Duration((long)lived.TotalMinutes), PlynlingCatalog.MemorialName(tier));
+            FrenchText.Duration((long)lived.TotalMinutes), PlynlingCatalog.MemorialName(tier));
         return PostAsync(plynling.GuildId, line, PlynlingArt.Memorial(plynling.Species, tier), "death");
     }
 
     public Task AnnounceResurrectionAsync(Plynling plynling, DateTimeOffset now)
     {
-        var line = string.Format(_picker.Pick(BotResponses.PlynlingResurrectLines.For(plynling.Gender)),
+        var line = _picker.Format(BotResponses.PlynlingResurrectLines.For(plynling.Gender),
             PlynlingCardUi.SafeName(plynling.Name), $"<@{plynling.OwnerId}>");
         return PostAsync(plynling.GuildId, line, PlynlingArt.SpriteOf(plynling, now), "resurrection");
     }
@@ -70,7 +69,7 @@ public sealed class PlynlingAnnouncer
     // object still carries everything the line and the picture need.
     public Task AnnounceAbandonAsync(Plynling plynling, DateTimeOffset now)
     {
-        var line = string.Format(_picker.Pick(BotResponses.PlynlingAbandonLines.For(plynling.Gender)),
+        var line = _picker.Format(BotResponses.PlynlingAbandonLines.For(plynling.Gender),
             PlynlingCardUi.SafeName(plynling.Name), $"<@{plynling.OwnerId}>");
         return PostAsync(plynling.GuildId, line,
             PlynlingArt.SpriteOf(plynling, now, PlynlingMood.Sad), "abandon");
@@ -113,41 +112,14 @@ public sealed class PlynlingAnnouncer
         }
     }
 
-    // Called only once PlynlingLife.ShouldWarn has seen death coming; the DM says so without
-    // naming when.
-    public Task WarnOwnerAsync(Plynling plynling)
+    /// <summary>
+    /// A line in private to a Plynling's owner: {0} is its name, or its former one and {1} its new one after a rename.
+    /// </summary>
+    public Task DmOwnerAsync(Plynling plynling, GenderedLines lines, string? formerName = null)
     {
-        var line = string.Format(_picker.Pick(BotResponses.PlynlingWarningLines.For(plynling.Gender)),
-            PlynlingCardUi.SafeName(plynling.Name));
-        return DmOwnerAsync(plynling.OwnerId, line);
-    }
-
-    // Once per illness, from the sweep: it fell sick this morning, and what to do about it.
-    public Task WarnSickAsync(Plynling plynling)
-    {
-        var line = string.Format(_picker.Pick(BotResponses.PlynlingSickWarningLines.For(plynling.Gender)),
-            PlynlingCardUi.SafeName(plynling.Name));
-        return DmOwnerAsync(plynling.OwnerId, line);
-    }
-
-    public async Task DmOwnerAsync(ulong ownerId, string line)
-    {
-        try
-        {
-            var user = await _client.GetUserAsync(ownerId);
-            if (user is null) return;
-            var dm = await user.CreateDMChannelAsync();
-            await dm.SendMessageAsync(line, allowedMentions: AllowedMentions.None);
-        }
-        catch (HttpException ex) when (ex.DiscordCode == DiscordErrorCode.CannotSendMessageToUser)
-        {
-            // Closed DMs, or no longer sharing a server — the same case reminder DMs handle.
-            _logger.LogInformation("User {UserId} does not accept DMs; Plynling notice skipped.", ownerId);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to DM user {UserId} about their Plynling.", ownerId);
-        }
+        var (pool, name) = (lines.For(plynling.Gender), PlynlingCardUi.SafeName(plynling.Name));
+        var line = formerName is null ? _picker.Format(pool, name) : _picker.Format(pool, PlynlingCardUi.SafeName(formerName), name);
+        return BotChat.DmAsync(_client, plynling.OwnerId, line, _logger, "Plynling notice");
     }
 
     /// <summary>An announcement: the line beside its picture, a thumbnail the checks can read back.</summary>
@@ -173,7 +145,7 @@ public sealed class PlynlingAnnouncer
                 _logger.LogInformation("Ping-Qilin's badges in guild {GuildId} not announced: no bots channel there.", plynling.GuildId);
                 return;
             }
-            var line = string.Format(_picker.Pick(BotResponses.MascotBadgeLines), MascotBadgeList(keys));
+            var line = _picker.Format(BotResponses.MascotBadgeLines, MascotBadgeList(keys));
             await BotChat.PostWithTypingAsync(channel, line, _logger, "Ping-Qilin's badge", AllowedMentions.None);
         }
         catch (Exception ex)
@@ -183,12 +155,9 @@ public sealed class PlynlingAnnouncer
     }
 
     /// <summary>Her badges as one phrase: « icon Nom », joined with « , » and a last « et ». Unknown keys are skipped.</summary>
-    public static string MascotBadgeList(IEnumerable<string> keys)
-    {
-        var names = keys.Select(PlynlingBadges.ByKey).OfType<BadgeInfo>()
-            .Select(b => $"{b.Icon} **{b.Name(PlynlingMascot.Gender)}**").ToList();
-        return names.Count <= 1 ? string.Concat(names) : string.Join(", ", names[..^1]) + " et " + names[^1];
-    }
+    public static string MascotBadgeList(IEnumerable<string> keys) =>
+        FrenchText.JoinAnd(keys.Select(PlynlingBadges.ByKey).OfType<BadgeInfo>()
+            .Select(b => $"{b.Icon} **{b.Name(PlynlingMascot.Gender)}**"));
 
     private async Task PostAsync(ulong guildId, string line, string imageUrl, string what)
     {

@@ -246,7 +246,7 @@ internal sealed class VoiceSeatService
                     if (!_rivalSeatSaid && RivalIn(here.Channel, self) is { } rival)
                     {
                         _rivalSeatSaid = true;
-                        said.Add((sitting, string.Format(_picker.Pick(BotResponses.VoiceRivalSeatedLines), Format.Sanitize(rival.Username)), "rival seated line"));
+                        said.Add((sitting, _picker.Format(BotResponses.VoiceRivalSeatedLines, Format.Sanitize(rival.Username)), "rival seated line"));
                     }
 
                     if (!_micGagRolled)
@@ -468,15 +468,14 @@ internal sealed class VoiceSeatService
 
         // Angry: straight back in, once. Off the sweep, so the wait holds nothing up.
         var delay = TimeSpan.FromSeconds(VoiceSeat.Between(VoiceSeat.RetryMinSeconds, VoiceSeat.RetryMaxSeconds, Random.Shared.NextDouble()));
-        _ = Task.Run(async () =>
+        Background.Run(_logger, "sit back in a voice channel", async () =>
         {
-            await Task.Delay(delay);
             bool still;
             // Still wanted there: a won gathering, or a session she was waiting for (no gathering yet).
             lock (_gate)
                 still = _seat is null && _gatherings.TryGetValue(channelId, out var g) && !g.GaveUp && (g.Won || !g.Started);
             if (still) await MoveAsync(guild, channelId, DateTimeOffset.UtcNow);
-        });
+        }, delay);
     }
 
     private async Task MoveAsync(SocketGuild guild, ulong? target, DateTimeOffset now)

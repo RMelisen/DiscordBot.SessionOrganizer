@@ -28,8 +28,8 @@ public static class Lottery
     {
         var today = AppTime.ToZoned(now).Date;
         var sunday = today.AddDays(((int)DayOfWeek.Sunday - (int)today.DayOfWeek + 7) % 7);
-        var key = DayKeyOf(sunday);
-        return DrawAt(key) > now ? key : DayKeyOf(sunday.AddDays(7));
+        var key = AppTime.DayKey(sunday);
+        return DrawAt(key) > now ? key : AppTime.DayKey(sunday.AddDays(7));
     }
 
     /// <summary>The instant of the draw on <paramref name="drawDay"/>: 21:00 Paris that day.</summary>
@@ -48,6 +48,4 @@ public static class Lottery
         }
         return -1;
     }
-
-    private static int DayKeyOf(DateTime date) => date.Year * 10000 + date.Month * 100 + date.Day;
 }

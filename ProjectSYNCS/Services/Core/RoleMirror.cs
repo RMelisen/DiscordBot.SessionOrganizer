@@ -86,15 +86,9 @@ public sealed class RoleMirror
 
     /// <summary>
     /// A pass in the background, after <paramref name="delay"/> — for <c>set</c> and <c>create</c>,
-    /// whose reply must not wait on dozens of role calls. <paramref name="pass"/> must not throw
-    /// (<see cref="MirrorGuildAsync"/> never does).
+    /// whose reply must not wait on dozens of role calls.
     /// </summary>
-    public void StartMirror(TimeSpan delay, Func<Task> pass) =>
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(delay);
-            await pass();
-        });
+    public void StartMirror(TimeSpan delay, Func<Task> pass) => Background.Run(_logger, "run a role pass", pass, delay);
 
     /// <summary>
     /// Brings <paramref name="roleId"/> in line with <paramref name="loadHolders"/> for the whole

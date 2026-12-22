@@ -154,7 +154,7 @@ call: on the mention path, a message no other branch answered whose tag, read as
 `TalkedAboutLines`, instead of `Interrogations`. Never the backbite: the tag is to her face. Not for a mean
 message, which keeps its fallback.
 
-**Digs stay out of the mood cues on purpose** (`_digPhrases`): as mean cues they would score on
+**Digs stay out of the mood cues on purpose**: as mean cues they would score on
 `/shame` and draw her reactions on every message nobody aimed at her. They are read only here, below the mean reading
 (a real insult is still a backbite). Two kinds: **subject digs** (`_subjectDigPhrases`: « comprend rien »,
 « m'agace », « me saoule », « parle trop », « sert à rien »…) only right after her name, past at most

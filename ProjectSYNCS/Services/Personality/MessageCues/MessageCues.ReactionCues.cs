@@ -55,7 +55,7 @@ internal static partial class MessageCues
     };
 
     // Calling her a liar: the same disbelief, said harder. « menteuse » is an insult cue too, but a
-    // short accusation aimed at her is answered as teasing (ChatterService.IsMean). The phrases are
+    // short accusation aimed at her is answered as teasing (IsMean). The phrases are
     // cancelled by a negator after them (« tu mens pas »), the single words by one before them
     // (« t'es pas une menteuse »); « il ment » is someone else (_notDisbeliefAfter).
     private static readonly string[] _liarPhrases =
@@ -116,7 +116,8 @@ internal static partial class MessageCues
     // « haha », « ahah », « hihi », « héhé », « hoho », and the villain laughs « bahaha », « bwahaha »,
     // « mouahaha », « muahaha », « mwahaha », « gnahaha »: matched on the squashed token, so
     // « haaaaha » and « bahahaaa » count. Four letters at least (« bah » and « aha » don't).
-    private static readonly Regex _laughRun = new(@"^(?:b|bw|bou|mou|mu|mw|gn)?[aeiu]?(?:ha|he|hi|hu|ho)+h?$", RegexOptions.Compiled);
+    [GeneratedRegex(@"^(?:b|bw|bou|mou|mu|mw|gn)?[aeiu]?(?:ha|he|hi|hu|ho)+h?$")]
+    private static partial Regex LaughRunRegex();
 
     // A laugh is the whole message, or nearly: « mdr » answers her, « mdr il a raté » doesn't.
     private const int MaxLaughterTokens = 5;
@@ -221,13 +222,15 @@ internal static partial class MessageCues
     private const int MaxSharingTokens = 20;
 
     // Quoted words, French or English quotes, and Discord's « > » quote lines.
-    private static readonly Regex _quotedSpeech = new(@"«[^»]*»|“[^”]*”|""[^""]*""|^>.*$",
-        RegexOptions.Compiled | RegexOptions.Multiline);
+    [GeneratedRegex(@"«[^»]*»|“[^”]*”|""[^""]*""|^>.*$", RegexOptions.Multiline)]
+    private static partial Regex QuotedSpeechRegex();
 
     // « a+ » / « @+ » is « à plus »: the tokenizer would keep only the « a ».
-    private static readonly Regex _aPlus = new(@"(?<![\w<])[aà@]\s?\+(?!\w)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    [GeneratedRegex(@"(?<![\w<])[aà@]\s?\+(?!\w)", RegexOptions.IgnoreCase)]
+    private static partial Regex APlusRegex();
 
     // Mentions (« <@123> »), custom emotes and links are dropped before reading, or a mention
     // would tokenize into a number and count as a word.
-    private static readonly Regex _mentionMarkup = new(@"<[@#][!&]?\d+>", RegexOptions.Compiled);
+    [GeneratedRegex(@"<[@#][!&]?\d+>")]
+    private static partial Regex MentionMarkupRegex();
 }

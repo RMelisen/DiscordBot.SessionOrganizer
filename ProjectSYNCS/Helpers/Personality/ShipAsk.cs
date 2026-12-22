@@ -23,7 +23,7 @@ public sealed record ShipPair(string A, string B, ShipAskKind Kind = ShipAskKind
 /// <summary>
 /// /ship asked in chat, pure: « ship X et Y », « tu me ship avec X ? », « X et Y, ça match ? »,
 /// « on irait bien ensemble ? », « c'est qui mon âme sœur ? ». ChatterService then gives /ship's
-/// verdict (ShipModule.Render), so the chat and the command agree. « moi » is the asker and « toi »
+/// verdict (Verdicts.Ship), so the chat and the command agree. « moi » is the asker and « toi »
 /// is her, exactly as /ship reads them (Rating).
 /// </summary>
 public static partial class ShipAsk
@@ -142,7 +142,7 @@ public static partial class ShipAsk
         if (string.IsNullOrWhiteSpace(content)) return null;
         try
         {
-            var squeezed = Opinion.Squeeze(content);
+            var squeezed = FrenchText.OneLine(content);
             if (squeezed.Length > MaxLength) return null;
             var text = Opinion.TrimTail(squeezed);
             return text.Length == 0 ? null : ReadSqueezed(text);

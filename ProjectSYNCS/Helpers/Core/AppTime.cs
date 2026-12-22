@@ -40,21 +40,23 @@ public static class AppTime
     /// the ordering is identical to chronological order, so a range filter is a plain
     /// integer comparison the database can do itself.
     /// </remarks>
-    public static int DayKey(DateTimeOffset instant)
-    {
-        var zoned = ToZoned(instant);
-        return zoned.Year * 10000 + zoned.Month * 100 + zoned.Day;
-    }
+    public static int DayKey(DateTimeOffset instant) => DayKey(ToZoned(instant).DateTime);
+
+    /// <summary>The same for a date already in the app's zone.</summary>
+    public static int DayKey(DateTime day) => day.Year * 10000 + day.Month * 100 + day.Day;
+
+    /// <summary>The day key after <paramref name="dayKey"/>.</summary>
+    public static int NextDay(int dayKey) => DayKey(FromDayKey(dayKey).AddDays(1));
 
     /// <summary>
     /// The calendar day in the app's zone as a count of days (DateOnly.DayNumber).
-    /// Unlike <see cref="DayKey"/> it is contiguous, so consecutive days differ by one —
+    /// Unlike <see cref="DayKey(DateTimeOffset)"/> it is contiguous, so consecutive days differ by one —
     /// what Helpers/Core/DailyRotation needs to step through a pool.
     /// </summary>
     public static int DayNumber(DateTimeOffset instant) =>
         DateOnly.FromDateTime(ToZoned(instant).Date).DayNumber;
 
-    /// <summary>The calendar day a <see cref="DayKey"/> names (midnight, unspecified kind).</summary>
+    /// <summary>The calendar day a <see cref="DayKey(DateTimeOffset)"/> names (midnight, unspecified kind).</summary>
     public static DateTime FromDayKey(int dayKey) => new(dayKey / 10000, dayKey / 100 % 100, dayKey % 100);
 
     /// <summary>

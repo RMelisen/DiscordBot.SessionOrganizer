@@ -398,7 +398,7 @@ internal sealed class BotFeedbackTracker
                 At = DateTimeOffset.UtcNow,
                 MessageId = selfMessageId,
             };
-            Forget_Stale();
+            if (_lastActions.Count >= 64) _lastActions.RemoveWhere((_, action) => action.At < DateTimeOffset.UtcNow - Forget);
         }
     }
 
@@ -517,16 +517,6 @@ internal sealed class BotFeedbackTracker
         lock (_gate) return _acknowledged.Contains(messageId);
     }
 
-    // Caller holds _gate.
-    private void Forget_Stale()
-    {
-        if (_lastActions.Count < 64) return;
-
-        var cutoff = DateTimeOffset.UtcNow - Forget;
-        foreach (var id in _lastActions.Where(kv => kv.Value.At < cutoff).Select(kv => kv.Key).ToList())
-            _lastActions.Remove(id);
-    }
-
     private async Task RecordAsync(ulong guildId, ulong userId, FeedbackKind verdict)
     {
         try
@@ -575,21 +565,10 @@ internal sealed class BotFeedbackTracker
                 (false, VerdictForm.Girl) => BotResponses.GoodGirlReactions,
                 _ => BotResponses.NiceReactions,
             };
-            var emote = EmoteMarkup.Parse(_picker.Pick(pool));
-            if (emote is null) return;
-
             // Before sending, not after: the gateway echoes the reaction back and the
             // two race. A mark left behind by a failed reaction costs nothing.
             MarkAcknowledged(message.Id);
-
-            try
-            {
-                await message.AddReactionAsync(emote);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Failed to react to a good-bot in channel {ChannelId}.", message.Channel.Id);
-            }
+            await BotChat.ReactAsync(message, _picker.Pick(pool), _logger, "good bot reaction");
             return;
         }
 
@@ -609,7 +588,7 @@ internal sealed class BotFeedbackTracker
         };
         var name = BotResponses.DisplayNameFor(message.Author);
 
-        var line = string.Format(_picker.Pick(lines), name);
+        var line = _picker.Format(lines, name);
         var sent = await BotChat.ReplyWithTypingAsync(message, line, _logger, "bad-bot reply");
 
         // Her comeback is not itself up for judgement — otherwise answering it with
@@ -632,7 +611,7 @@ internal sealed class BotFeedbackTracker
 
         var name = BotResponses.DisplayNameFor(message.Author);
 
-        var line = string.Format(_picker.Pick(pool), name);
+        var line = _picker.Format(pool, name);
         await BotChat.ReplyWithTypingAsync(message, line, _logger, "praise turnabout");
     }
 }

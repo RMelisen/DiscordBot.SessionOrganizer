@@ -19,12 +19,7 @@ public partial class DebugModule : SyncsModuleBase
         [Summary("hygiene", "Hygiène en %")] [MinValue(0)] [MaxValue(100)] int hygiene = -1,
         [Summary("sick", "Malade ou non")] SickState sick = SickState.Unchanged)
     {
-        if (await RefuseUnlessOwnerAsync()) return;
-        if (Context.Guild is null)
-        {
-            await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync(onServer: true)) return;
 
         var p = await _plynlings.DebugSetAsync(Context.Guild.Id, Context.User.Id,
             hygiene >= 0 ? hygiene / 100.0 : null,
@@ -42,12 +37,7 @@ public partial class DebugModule : SyncsModuleBase
     [SlashCommand("heal", "Soigner complètement un Plynling : besoins au max, guéri, sans stress (tests)")]
     public async Task HealAsync([Summary("user", "À qui est le Plynling (par défaut : toi)")] IUser? user = null)
     {
-        if (await RefuseUnlessOwnerAsync()) return;
-        if (Context.Guild is null)
-        {
-            await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync(onServer: true)) return;
         await DeferAsync(ephemeral: true);
         var p = await _plynlings.DebugHealAsync(Context.Guild.Id, (user ?? Context.User).Id, DateTimeOffset.UtcNow);
         await FollowupAsync(p is null
@@ -67,12 +57,7 @@ public partial class DebugModule : SyncsModuleBase
         [Summary("mode", "Quand le décider")] EventMode mode = EventMode.Pending,
         [Summary("target", "Le propriétaire de l'autre Plynling")] IUser? target = null)
     {
-        if (await RefuseUnlessOwnerAsync()) return;
-        if (Context.Guild is null)
-        {
-            await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync(onServer: true)) return;
         if (PlynlingEvents.ByKey(key) is not { } def)
         {
             // Each story's first scene only: a later scene is a follow-up, forced with empty flags. An old key (was:) resolves above.
@@ -134,7 +119,7 @@ public partial class DebugModule : SyncsModuleBase
         await DeferAsync(ephemeral: true);
         var count = await _sweep.RunPassAsync(wait: false);
         await FollowupAsync(count is { } n
-                ? $"🔧 Passage terminé : {n} Plynling{(n > 1 ? "s" : "")} vu{(n > 1 ? "s" : "")}."
+                ? $"🔧 Passage terminé : {FrenchText.Count(n, "Plynling vu", "Plynlings vus")}."
                 : "🔧 Un passage est déjà en cours. Réessaie dans un instant.",
             ephemeral: true);
     }
@@ -164,12 +149,7 @@ public partial class DebugModule : SyncsModuleBase
         [Summary("user", "Qui reçoit le rôle")] IUser user,
         [Summary("role", "Le rôle à donner")] IRole role)
     {
-        if (await RefuseUnlessOwnerAsync()) return;
-        if (Context.Guild is null)
-        {
-            await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync(onServer: true)) return;
 
         var me = Context.Guild.CurrentUser;
         string? refusal = null;
@@ -275,12 +255,7 @@ public partial class DebugModule : SyncsModuleBase
         [Summary("key", "Clé de la question (par défaut : la suivante de la rotation)")]
         [Autocomplete(typeof(QuizKeyAutocompleteHandler))] string? key = null)
     {
-        if (await RefuseUnlessOwnerAsync()) return;
-        if (Context.Guild is null)
-        {
-            await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync(onServer: true)) return;
 
         await DeferAsync(ephemeral: true);
         var result = action switch
@@ -297,12 +272,7 @@ public partial class DebugModule : SyncsModuleBase
     [SlashCommand("stress", "Régler le stress de ton propre Plynling (tests)")]
     public async Task StressAsync([Summary("value", "0 à 400")] [MinValue(0)] [MaxValue(400)] int value)
     {
-        if (await RefuseUnlessOwnerAsync()) return;
-        if (Context.Guild is null)
-        {
-            await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync(onServer: true)) return;
         await DeferAsync(ephemeral: true);
         var result = await _plynlings.DebugStressAsync(Context.Guild.Id, Context.User.Id, value, DateTimeOffset.UtcNow);
         await FollowupAsync(result ?? PlynlingText.NoPlynling, ephemeral: true, allowedMentions: AllowedMentions.None);
@@ -311,12 +281,7 @@ public partial class DebugModule : SyncsModuleBase
     [SlashCommand("modifier", "Ajouter ou retirer un modificateur sur ton propre Plynling (tests)")]
     public async Task ModifierAsync([Summary("key", "Clé du modificateur")] string key, [Summary("remove", "Le retirer")] bool remove = false)
     {
-        if (await RefuseUnlessOwnerAsync()) return;
-        if (Context.Guild is null)
-        {
-            await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync(onServer: true)) return;
         if (PlynlingModifiers.ByKey(key) is not { } mod)
         {
             await RespondAsync("Clés : " + string.Join(", ", PlynlingModifiers.All.Select(m => $"`{m.Key}`")), ephemeral: true);
@@ -334,12 +299,7 @@ public partial class DebugModule : SyncsModuleBase
     [SlashCommand("emotes", "Générer le code des émotes du serveur absentes d'Emotes.cs")]
     public async Task EmotesAsync()
     {
-        if (await RefuseUnlessOwnerAsync()) return;
-        if (Context.Guild is null)
-        {
-            await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync(onServer: true)) return;
 
         var (snippet, count) = EmoteSnippet.Build(Context.Guild.Emotes);
         if (count == 0)
@@ -348,7 +308,7 @@ public partial class DebugModule : SyncsModuleBase
             return;
         }
 
-        var header = $"**{count}** émote(s) à ajouter dans `Helpers/Core/Emotes.cs` :";
+        var header = $"**{count}** {FrenchText.Plural(count, "émote", "émotes")} à ajouter dans `Helpers/Core/Emotes.cs` :";
         if (snippet.Length <= 1800)
         {
             await RespondAsync($"{header}\n```csharp\n{snippet}\n```", ephemeral: true);
@@ -370,12 +330,7 @@ public partial class DebugModule : SyncsModuleBase
         [Summary("period", "La période comptée")] AnswersPeriod period = AnswersPeriod.Week,
         [Summary("view", "Les comptes, ou les messages eux-mêmes")] AnswersView view = AnswersView.Types)
     {
-        if (await RefuseUnlessOwnerAsync()) return;
-        if (Context.Guild is null)
-        {
-            await RespondAsync("Sur un serveur, pas en message privé.", ephemeral: true);
-            return;
-        }
+        if (await RefuseUnlessOwnerAsync(onServer: true)) return;
 
         if (view == AnswersView.Examples)
         {
@@ -392,7 +347,7 @@ public partial class DebugModule : SyncsModuleBase
             using var stream = new MemoryStream(Encoding.UTF8.GetBytes(AnswerStatsCards.BuildExamples(messages, days)));
             var olderNote = period == AnswersPeriod.AllTime ? $" (je ne garde que les {UnansweredLog.KeptDays} derniers jours)" : "";
             await FollowupWithFileAsync(stream, "sans-reponse.txt",
-                $"{_picker.Pick(BotResponses.OwnerReportLines)}\n**{messages.Count}** message(s) sans réponse précise " +
+                $"{_picker.Pick(BotResponses.OwnerReportLines)}\n**{messages.Count}** {FrenchText.Plural(messages.Count, "message", "messages")} sans réponse précise " +
                 $"sur les {days} derniers jours{olderNote}, du plus récent au plus ancien.",
                 allowedMentions: AllowedMentions.None, ephemeral: true);
             return;

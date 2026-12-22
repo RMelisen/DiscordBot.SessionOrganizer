@@ -1,3 +1,5 @@
+using ProjectSYNCS.Helpers;
+
 namespace ProjectSYNCS.Services;
 
 /// <summary>One message she found nothing specific to answer, as read back. No author: only what was said.</summary>
@@ -6,7 +8,7 @@ public readonly record struct UnansweredMessage(DateTimeOffset At, string Path, 
 /// <summary>
 /// The rules of the unanswered-message log behind `/debug answers view: Examples` and the owner's
 /// monthly digest: the raw material for the next intents. The rows are UnansweredExample, written by
-/// <see cref="ChatAnswerService.AddAsync"/> in the same save as the answer's count, and kept
+/// ActivityFlushService in the same save as the answer's count, and kept
 /// <see cref="KeptDays"/> rolling days — a restart no longer loses them.
 /// </summary>
 /// <remarks>
@@ -20,9 +22,5 @@ public static class UnansweredLog
     public const int MaxTextLength = 200;
 
     /// <summary>The text as stored: whitespace runs collapsed to one space, capped; empty when nothing is left.</summary>
-    public static string Clean(string text)
-    {
-        var clean = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        return clean.Length > MaxTextLength ? clean[..(MaxTextLength - 1)] + "…" : clean;
-    }
+    public static string Clean(string text) => FrenchText.Clip(FrenchText.OneLine(text), MaxTextLength);
 }

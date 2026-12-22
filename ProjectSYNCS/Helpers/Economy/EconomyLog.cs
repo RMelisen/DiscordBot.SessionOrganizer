@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using ProjectSYNCS.Data;
 using ProjectSYNCS.Models;
 
@@ -6,7 +5,7 @@ namespace ProjectSYNCS.Helpers;
 
 /// <summary>
 /// The day-by-day record of the economy behind /admin dashboard. Every place cailloux or items
-/// move calls <see cref="Add"/> in its own unit of work: the helper never saves, so the count rides
+/// move calls <see cref="AddAsync"/> in its own unit of work: the helper never saves, so the count rides
 /// the action's SaveChanges — a refused or failed action records nothing, and every count matches
 /// something that happened.
 /// </summary>
@@ -71,23 +70,13 @@ public static class EconomyLog
     public const string CosBought = "cos.bought";
     public const string CosCrafted = "cos.crafted";
 
-    public static readonly IReadOnlyList<string> Earnings = new[] { EarnWork, EarnPassive, EarnGame, EarnGift, EarnBadge, EarnCollection, EarnSale, EarnAdmin, EarnEvent, EarnQuiz, EarnArcade, EarnDaily, EarnLottery, EarnGiveaway, EarnProduce };
-    public static readonly IReadOnlyList<string> Spendings = new[] { SpendShop, SpendMeal, SpendMealOther, SpendCosmetic, SpendCraft, SpendAdmin, SpendMedicine, SpendArcade, SpendTax, SpendPack, SpendBribe, SpendShoutout, SpendJar, SpendLottery, SpendGarden };
-    public static readonly IReadOnlyList<string> Activities = new[] { ActMeal, ActPet, ActGame, ActVisit, ActForage, ActTrade, ActGive, ActBath, ActMedicine, ActTrain, ActHarvest, ActGardenHelp };
-    public static readonly IReadOnlyList<string> Findings = new[] { ItemFound, ItemSet, CosBought, CosCrafted, ItemHarvested };
-
     /// <summary>Adds <paramref name="amount"/> to today's counter. Not saved: the caller's save carries it.</summary>
     public static async Task AddAsync(AppDbContext db, ulong guildId, string metric, long amount, DateTimeOffset now)
     {
         if (amount == 0) return;
         var day = AppTime.DayKey(now);
-        var row = db.EconomyDailyStats.Local.FirstOrDefault(r => r.GuildId == guildId && r.Day == day && r.Metric == metric)
-                  ?? await db.EconomyDailyStats.FirstOrDefaultAsync(r => r.GuildId == guildId && r.Day == day && r.Metric == metric);
-        if (row is null)
-        {
-            row = new EconomyDailyStat { GuildId = guildId, Day = day, Metric = metric };
-            db.EconomyDailyStats.Add(row);
-        }
+        var row = await db.FindOrAddAsync(r => r.GuildId == guildId && r.Day == day && r.Metric == metric,
+            () => new EconomyDailyStat { GuildId = guildId, Day = day, Metric = metric });
         row.Value += amount;
     }
 }

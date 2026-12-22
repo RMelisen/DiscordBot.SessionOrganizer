@@ -71,11 +71,7 @@ public static class Voyager
     }
 
     /// <summary>« 23 h 55 »: rounded to 5 minutes, hours past 24 written as such.</summary>
-    public static string Format(TimeSpan lightTime)
-    {
-        var minutes = (int)Math.Round(lightTime.TotalMinutes / 5) * 5;
-        return $"{minutes / 60} h {minutes % 60:00}";
-    }
+    public static string Format(TimeSpan lightTime) => FrenchText.Hours((long)Math.Round(lightTime.TotalMinutes / 5) * 5);
 
     public static bool IsCrossingDay(int dayNumber) => dayNumber == CrossingDay.DayNumber;
 
@@ -111,12 +107,5 @@ public static class Voyager
         return at < TimeSpan.FromHours(AnswerEndHour) ? at : null;
     }
 
-    // SplitMix64's finaliser over (salt, x): stable across .NET versions, unlike a seeded Random.
-    private static ulong Mix(ulong salt, ulong x)
-    {
-        var z = salt ^ (x * 0x9E3779B97F4A7C15UL);
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
-        return z ^ (z >> 31);
-    }
+    private static ulong Mix(ulong salt, ulong x) => StableRoll.Mix(salt ^ (x * StableRoll.Step));
 }

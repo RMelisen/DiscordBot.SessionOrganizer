@@ -11,6 +11,19 @@ internal static partial class BotResponses
     // never through BotChat. A pool documented with placeholders goes through string.Format, so
     // no stray braces there.
 
+    // Challenging oneself, or another bot, to a duel or a board: privately. Not formatted.
+    public static readonly string[] ChallengeSelfLines =
+    {
+        "Te défier toi-même ? Tu perdrais, et tu gagnerais. Non.",
+        "Jouer contre toi-même ? Tu gagnerais. Et tu perdrais. Non.",
+    };
+
+    public static readonly string[] ChallengeBotLines =
+    {
+        "Les autres bots ne jouent pas. Ils ne savent rien faire, d'ailleurs.",
+        "Les autres bots ne savent pas jouer. Ni à ça, ni à rien.",
+    };
+
     // /arcade duel's challenge card. {0} = the challenger, {1} = the opponent (mentions).
     public static readonly string[] DuelChallengeLines =
     {

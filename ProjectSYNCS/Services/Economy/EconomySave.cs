@@ -20,7 +20,7 @@ namespace ProjectSYNCS.Services;
 /// committed and adds to it.
 /// </para>
 /// <para>
-/// <paramref name="work"/> must do all of its own reads and nothing but database work: it may run
+/// <c>work</c> must do all of its own reads and nothing but database work: it may run
 /// more than once, and only its last run is saved. The context must be the work's own (every
 /// service here is transient), since clearing it drops whatever else it tracks.
 /// </para>

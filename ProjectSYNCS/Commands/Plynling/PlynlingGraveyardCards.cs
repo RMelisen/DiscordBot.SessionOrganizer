@@ -31,8 +31,7 @@ public static class PlynlingGraveyardCards
         IReadOnlyList<Plynling> graves, GraveSort sort, ulong owner, int page, DateTimeOffset now)
     {
         var ordered = Order(graves, sort, now);
-        var totalPages = Math.Max(1, (int)Math.Ceiling(ordered.Count / (double)PageSize));
-        page = Math.Clamp(page, 0, totalPages - 1);
+        (page, var totalPages) = Paging.Of(ordered.Count, PageSize, page);
 
         var container = new ContainerBuilder()
             .WithAccentColor(new Color(0x5A5E78))
@@ -51,21 +50,17 @@ public static class PlynlingGraveyardCards
                 .AddComponent(new TextDisplayBuilder(PlynlingCardUi.GraveLine(plynling, now))));
         }
 
-        container.AddComponent(new TextDisplayBuilder($"-# Page {page + 1}/{totalPages} · {ordered.Count} tombe(s)"));
+        container.AddComponent(new TextDisplayBuilder($"-# Page {page + 1}/{totalPages} · {FrenchText.Count(ordered.Count, "tombe", "tombes")}"));
 
         var sortRow = new ActionRowBuilder();
         foreach (var candidate in new[] { GraveSort.Recent, GraveSort.Longest })
             sortRow.WithButton(Label(candidate).Button, $"grave:sort:{candidate}:{owner}:0",
                 candidate == sort ? ButtonStyle.Primary : ButtonStyle.Secondary, disabled: candidate == sort);
 
-        var pageRow = new ActionRowBuilder()
-            .WithButton("◀", $"grave:page:{sort}:{owner}:{page - 1}", ButtonStyle.Secondary, disabled: page == 0)
-            .WithButton("▶", $"grave:page:{sort}:{owner}:{page + 1}", ButtonStyle.Secondary, disabled: page >= totalPages - 1);
-
         return new ComponentBuilderV2()
             .AddComponent(container)
             .AddComponent(sortRow)
-            .AddComponent(pageRow)
+            .AddComponent(new ActionRowBuilder().WithArrows(page, totalPages, n => $"grave:page:{sort}:{owner}:{n}"))
             .Build();
     }
 }

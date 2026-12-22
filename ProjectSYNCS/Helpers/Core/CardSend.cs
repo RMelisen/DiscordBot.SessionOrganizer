@@ -8,60 +8,38 @@ namespace ProjectSYNCS.Helpers;
 /// come from <see cref="PlynlingPainter.FilesFor"/> and are disposed once sent. A new send uses the
 /// files call only when there is a file; an edit always sets <c>Attachments</c>, even to nothing, so a
 /// picture taken off never lingers. Every card goes out with the V2 flag and, unless told otherwise,
-/// <see cref="AllowedMentions.None"/>.
+/// <see cref="AllowedMentions.None"/>. Commands and buttons answer with a card through their base class
+/// (<c>SyncsModuleBase.SendCardAsync</c>, <c>ShowCardAsync</c>), services through a channel.
 /// </summary>
 public static class CardSend
 {
-    public static Task RespondCardAsync(this IDiscordInteraction interaction, MessageComponent card, bool ephemeral = false,
-        AllowedMentions? allowedMentions = null) =>
-        WithFilesAsync(card, files => files.Count > 0
-            ? interaction.RespondWithFilesAsync(files, components: card, ephemeral: ephemeral,
-                allowedMentions: allowedMentions ?? AllowedMentions.None, flags: MessageFlags.ComponentsV2)
-            : interaction.RespondAsync(components: card, ephemeral: ephemeral,
-                allowedMentions: allowedMentions ?? AllowedMentions.None, flags: MessageFlags.ComponentsV2));
-
-    public static Task FollowupCardAsync(this IDiscordInteraction interaction, MessageComponent card, bool ephemeral = false) =>
-        WithFilesAsync(card, files => files.Count > 0
-            ? interaction.FollowupWithFilesAsync(files, components: card, ephemeral: ephemeral,
-                allowedMentions: AllowedMentions.None, flags: MessageFlags.ComponentsV2)
-            : interaction.FollowupAsync(components: card, ephemeral: ephemeral,
-                allowedMentions: AllowedMentions.None, flags: MessageFlags.ComponentsV2));
-
-    /// <summary>The deferred or earlier response, rewritten in place.</summary>
-    public static Task ModifyCardAsync(this IDiscordInteraction interaction, MessageComponent card) =>
-        WithFilesAsync(card, files => interaction.ModifyOriginalResponseAsync(m => Fill(m, card, files)));
-
-    /// <summary>The message a button or select sits on, answered by rewriting it in place.</summary>
-    public static Task UpdateCardAsync(this IComponentInteraction interaction, MessageComponent card) =>
-        WithFilesAsync(card, files => interaction.UpdateAsync(m => Fill(m, card, files)));
-
-    /// <summary>The message a modal was opened from, answered by rewriting it in place.</summary>
-    public static Task UpdateCardAsync(this IModalInteraction interaction, MessageComponent card) =>
-        WithFilesAsync(card, files => interaction.UpdateAsync(m => Fill(m, card, files)));
+    /// <summary>A message edited into this card: <paramref name="edit"/> is the call that takes the changes.</summary>
+    public static Task EditAsync(MessageComponent card, Func<Action<MessageProperties>, Task> edit) =>
+        WithFilesAsync(card, files => edit(m =>
+        {
+            m.Show(card);
+            m.Attachments = new Optional<IEnumerable<FileAttachment>>(files);
+        }));
 
     /// <summary>A posted message, rewritten in place.</summary>
     public static Task ModifyCardAsync(this IMessageChannel channel, ulong messageId, MessageComponent card) =>
-        WithFilesAsync(card, files => channel.ModifyMessageAsync(messageId, m => Fill(m, card, files)));
+        EditAsync(card, edit => channel.ModifyMessageAsync(messageId, edit));
 
     // Pings off unless the caller names who may be pinged (her outing's knock: the host's owner only).
-    public static Task SendCardAsync(this IMessageChannel channel, MessageComponent card, MessageReference? reply = null,
-        AllowedMentions? allowedMentions = null) =>
-        WithFilesAsync(card, files => files.Count > 0
-            ? channel.SendFilesAsync(files, components: card, allowedMentions: allowedMentions ?? AllowedMentions.None,
-                messageReference: reply, flags: MessageFlags.ComponentsV2)
-            : channel.SendMessageAsync(components: card, allowedMentions: allowedMentions ?? AllowedMentions.None,
-                messageReference: reply, flags: MessageFlags.ComponentsV2));
-
-    // Re-asserted on every edit: an update without the flag is rejected on a V2 message.
-    private static void Fill(MessageProperties m, MessageComponent card, IReadOnlyList<FileAttachment> files)
+    public static async Task<IUserMessage> SendCardAsync(this IMessageChannel channel, MessageComponent card, MessageReference? reply = null,
+        AllowedMentions? allowedMentions = null)
     {
-        m.Components = card;
-        m.Flags = MessageFlags.ComponentsV2;
-        m.AllowedMentions = AllowedMentions.None;
-        m.Attachments = new Optional<IEnumerable<FileAttachment>>(files);
+        IUserMessage sent = null!;
+        await WithFilesAsync(card, async files => sent = files.Count > 0
+            ? await channel.SendFilesAsync(files, components: card, allowedMentions: allowedMentions ?? AllowedMentions.None,
+                messageReference: reply, flags: MessageFlags.ComponentsV2)
+            : await channel.SendMessageAsync(components: card, allowedMentions: allowedMentions ?? AllowedMentions.None,
+                messageReference: reply, flags: MessageFlags.ComponentsV2));
+        return sent;
     }
 
-    private static async Task WithFilesAsync(MessageComponent card, Func<IReadOnlyList<FileAttachment>, Task> send)
+    /// <summary>Runs <paramref name="send"/> with the pictures the card shows (none for most cards), then disposes them.</summary>
+    internal static async Task WithFilesAsync(MessageComponent card, Func<IReadOnlyList<FileAttachment>, Task> send)
     {
         // Drawing never breaks a send: a throw here sends the card with no picture instead.
         IReadOnlyList<FileAttachment> files;

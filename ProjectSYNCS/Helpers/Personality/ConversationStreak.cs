@@ -92,11 +92,7 @@ public sealed class ConversationStreak
 
     private void Sweep(DateTimeOffset now)
     {
-        if (_entries.Count < SweepThreshold) return;
-
-        foreach (var key in _entries
-                     .Where(kv => now - kv.Value.Last > Gap && (kv.Value.ClosedUntil is null || kv.Value.ClosedUntil <= now))
-                     .Select(kv => kv.Key).ToList())
-            _entries.Remove(key);
+        if (_entries.Count >= SweepThreshold)
+            _entries.RemoveWhere((_, e) => now - e.Last > Gap && (e.ClosedUntil is null || e.ClosedUntil <= now));
     }
 }

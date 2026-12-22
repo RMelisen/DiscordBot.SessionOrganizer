@@ -16,7 +16,7 @@ public static class Shoutouts
     public static int OpenDay(DateTimeOffset now)
     {
         var local = AppTime.ToZoned(now);
-        return Key(local.Date.AddDays(local.TimeOfDay < CloseAt ? 1 : 2));
+        return AppTime.DayKey(local.Date.AddDays(local.TimeOfDay < CloseAt ? 1 : 2));
     }
 
     /// <summary>When bidding for <paramref name="forDay"/> stops: 20:00 Paris the day before.</summary>
@@ -25,6 +25,4 @@ public static class Shoutouts
 
     /// <summary>The least a bid must be: the opening bid, or the leader's plus a raise.</summary>
     public static long Minimum(long? leading) => leading is { } l ? l + MinRaise : MinOpening;
-
-    private static int Key(DateTime day) => day.Year * 10000 + day.Month * 100 + day.Day;
 }

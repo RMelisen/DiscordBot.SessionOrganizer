@@ -134,13 +134,8 @@ public static class MemberBadges
     public static MemberBadgeInfo? ByKey(string key) => ByKeyMap.GetValueOrDefault(key);
 
     /// <summary>The tier a value reaches: Bronze at the first threshold, Diamant at the fifth.</summary>
-    public static CollectionTier TierFor(long value, IReadOnlyList<long> thresholds)
-    {
-        var tier = CollectionTier.None;
-        for (var i = 0; i < thresholds.Count && value >= thresholds[i]; i++)
-            tier = (CollectionTier)(i + 1);
-        return tier;
-    }
+    public static CollectionTier TierFor(long value, IReadOnlyList<long> thresholds) =>
+        (CollectionTier)thresholds.TakeWhile(t => value >= t).Count();
 
     /// <summary>One standing per catalog entry, in catalog order. Stored rows of unknown keys are ignored.</summary>
     public static IReadOnlyList<BadgeStanding> Evaluate(MemberBadgeFacts facts, DateTimeOffset now)

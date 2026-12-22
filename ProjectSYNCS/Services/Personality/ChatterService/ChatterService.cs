@@ -264,7 +264,7 @@ internal sealed partial class ChatterService
                 : IntentPick.Of(BotResponses.DefendedLines, AnswerKinds.Defended);
         }
         // Called a liar to her face is teasing (Disbelief, below); behind her back it stays a backbite.
-        else if (mood.Emotion == EmotionKind.Mean && (IsMean(mood, content) || !addressed))
+        else if (mood.Emotion == EmotionKind.Mean && (MessageCues.IsMean(mood, content) || !addressed))
         {
             what = "backbite roast";
             if (isOwner)
@@ -443,7 +443,7 @@ internal sealed partial class ChatterService
         // exclusion slots on a line the pool doesn't contain.
         var line = level == "67"
             ? "SIX SEVEEEN"
-            : string.Format(_picker.Pick(BotResponses.RivalLevelUpLines), level);
+            : _picker.Format(BotResponses.RivalLevelUpLines, level);
 
         await PostWithTypingAsync(message.Channel, line, "rival level-up reaction");
     }
@@ -465,7 +465,7 @@ internal sealed partial class ChatterService
         if (!replyTo.Author.IsBot) _listening.Answered(replyTo.Channel.Id, replyTo.Author.Id, DateTimeOffset.UtcNow);
         var sent = await _glitch.ReplyWithTypingAsync(replyTo, line, _logger, what, allowedMentions);
         if (sent is not null)
-            _watch.Watch(replyTo, sent, Sticker.Strip(line), ResolveName(replyTo.Author), IsMean(replyTo.Content ?? string.Empty),
+            _watch.Watch(replyTo, sent, Sticker.Strip(line), ResolveName(replyTo.Author), MessageCues.IsMean(replyTo.Content ?? string.Empty),
                 replyTo.Author.Id == OwnerId);
         return sent;
     }

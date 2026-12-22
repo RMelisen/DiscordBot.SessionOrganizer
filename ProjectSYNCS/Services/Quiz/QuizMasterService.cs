@@ -30,10 +30,9 @@ public enum QuizPickResult
 // when nobody finds it within the hour. When to post is Helpers/Quiz/QuizSchedule, what to ask
 // is Helpers/Quiz/QuizBank, how a typed answer is judged is Helpers/Quiz/QuizAnswer.
 //
-// **Registered twice on one instance**, like MorningGreetingService: the host runs its
-// loop, BotService feeds it every message (typed answers, and the server's quiet clock),
-// and QuizComponentHandler and /debug quiz call into it. Public for those two, so the
-// internal BreakdownService is resolved from the provider rather than injected.
+// The host runs its loop, BotService feeds it every message (typed answers, and the server's
+// quiet clock), and QuizComponentHandler and /debug quiz call into it. Public for those two, so
+// the internal BreakdownService is resolved from the provider rather than injected.
 //
 // **Its own 1-minute tick**, shared with no other loop: a round must close close to the
 // hour it announced, and a slot waiting for someone to show up should catch them quickly.
@@ -111,72 +110,19 @@ public sealed class QuizMasterService : BackgroundService
 
     private BreakdownService Breakdown => _services.GetRequiredService<BreakdownService>();
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Loop.EveryAsync(_client, _logger, CheckInterval, TickAsync, stoppingToken, FirstDelay);
+
+    private async Task TickAsync()
     {
-        _logger.LogInformation("QuizMasterService started. Checking every {Interval} minute(s).",
-            CheckInterval.TotalMinutes);
+        await EnsureLoadedAsync();
 
-        await Task.Delay(FirstDelay, stoppingToken);
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            // Posting or editing into a stale gateway cache would fail every send; the
-            // rounds keep until the next pass.
-            if (_client.ConnectionState == ConnectionState.Connected)
-                await TickAsync(DateTimeOffset.UtcNow);
-
-            await Task.Delay(CheckInterval, stoppingToken);
-        }
-    }
-
-    private async Task TickAsync(DateTimeOffset now)
-    {
-        try
-        {
-            await EnsureLoadedAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to load the open quiz rounds.");
-            return;
-        }
-
+        var now = DateTimeOffset.UtcNow;
         List<QuizRound> due;
         lock (_gate) due = _openByChannel.Values.Where(r => r.ClosesAt <= now).ToList();
-        foreach (var round in due)
-        {
-            try
-            {
-                await TimeOutAsync(round);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to close quiz round {RoundId}.", round.Id);
-            }
-        }
-
-        foreach (var guild in _client.Guilds)
-        {
-            try
-            {
-                await PostIfDueAsync(guild, now);
-            }
-            catch (Exception ex)
-            {
-                // One guild's failure must not keep the others from their quiz.
-                _logger.LogError(ex, "Quiz scheduling failed in guild {GuildId}.", guild.Id);
-            }
-
-            // Its own try: a crown failure is not a scheduling failure, and must not skip the next
-            // guild's quiz either.
-            try
-            {
-                await _crown.TickAsync(guild, now);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "The quiz crown failed in guild {GuildId}.", guild.Id);
-            }
-        }
+        await Loop.EachAsync(_logger, due, r => $"close quiz round {r.Id}", TimeOutAsync);
+        await Loop.EachAsync(_logger, _client.Guilds, g => $"schedule the quiz in guild {g.Id}", g => PostIfDueAsync(g, now));
+        await Loop.EachAsync(_logger, _client.Guilds, g => $"hand out the quiz crown in guild {g.Id}", g => _crown.TickAsync(g, now));
     }
 
     private async Task EnsureLoadedAsync()
@@ -255,7 +201,7 @@ public sealed class QuizMasterService : BackgroundService
         _logger.LogInformation("Quiz slots for guild {GuildId} today: {Slots}.", guildId,
             plan.Slots.Count == 0
                 ? "none"
-                : string.Join(", ", plan.Slots.Select(s => AppTime.ToZoned(s).ToString("HH:mm"))));
+                : string.Join(", ", plan.Slots.Select(s => AppTime.ToZoned(s).ToString("HH':'mm"))));
         return plan;
     }
 
@@ -415,10 +361,7 @@ public sealed class QuizMasterService : BackgroundService
             IUserMessage message;
             try
             {
-                message = await channel.SendMessageAsync(
-                    components: QuizCards.BuildRound(round, question, intro),
-                    flags: MessageFlags.ComponentsV2,
-                    allowedMentions: AllowedMentions.None);
+                message = await channel.SendCardAsync(QuizCards.BuildRound(round, question, intro));
             }
             catch (Exception ex)
             {
@@ -631,13 +574,7 @@ public sealed class QuizMasterService : BackgroundService
     {
         try
         {
-            await card.ModifyAsync(m =>
-            {
-                m.Components = QuizCards.BuildRound(round, question, intro: null);
-                // Re-asserted on every edit: an update without it is rejected on a V2 message.
-                m.Flags = MessageFlags.ComponentsV2;
-                m.AllowedMentions = AllowedMentions.None;
-            });
+            await card.ModifyAsync(m => m.Show(QuizCards.BuildRound(round, question, intro: null)));
         }
         catch (Exception ex)
         {

@@ -5,7 +5,7 @@ using ProjectSYNCS.Models;
 namespace ProjectSYNCS.Helpers;
 
 /// <summary>
-/// The hidden Plynling score (docs/agents/plynling.md, *Score*): every point value in one place, and the one
+/// The hidden Plynling score (docs/agents/plynling/score.md): every point value in one place, and the one
 /// writer. Flat points per action — finer foods worth more, no daily cap (the owner's call) — plus the
 /// milestones. The score buys nothing and shows only on /leaderboard's Plynlings view; it picks the tombstone
 /// (<see cref="PlynlingCatalog.MemorialTier(Plynling)"/>).
@@ -109,13 +109,8 @@ public static class PlynlingScore
         p.Score += points;
 
         var day = AppTime.DayKey(at);
-        var bucket = db.PlynlingScoreDays.Local.FirstOrDefault(b => b.PlynlingId == p.Id && b.Day == day)
-                     ?? await db.PlynlingScoreDays.FirstOrDefaultAsync(b => b.PlynlingId == p.Id && b.Day == day);
-        if (bucket is null)
-        {
-            bucket = new PlynlingScoreDay { PlynlingId = p.Id, GuildId = p.GuildId, Day = day };
-            db.PlynlingScoreDays.Add(bucket);
-        }
+        var bucket = await db.FindOrAddAsync(b => b.PlynlingId == p.Id && b.Day == day,
+            () => new PlynlingScoreDay { PlynlingId = p.Id, GuildId = p.GuildId, Day = day });
         bucket.Points += points;
 
         await AddToOwnerAsync(db, p.GuildId, p.OwnerId, points);
@@ -125,13 +120,8 @@ public static class PlynlingScore
     public static async Task AddToOwnerAsync(AppDbContext db, ulong guildId, ulong userId, long points)
     {
         if (points <= 0) return;
-        var owner = db.PlynlingOwnerScores.Local.FirstOrDefault(o => o.GuildId == guildId && o.UserId == userId)
-                    ?? await db.PlynlingOwnerScores.FirstOrDefaultAsync(o => o.GuildId == guildId && o.UserId == userId);
-        if (owner is null)
-        {
-            owner = new PlynlingOwnerScore { GuildId = guildId, UserId = userId };
-            db.PlynlingOwnerScores.Add(owner);
-        }
+        var owner = await db.FindOrAddAsync(o => o.GuildId == guildId && o.UserId == userId,
+            () => new PlynlingOwnerScore { GuildId = guildId, UserId = userId });
         owner.Points += points;
     }
 

@@ -53,11 +53,7 @@ public sealed class StickerService
     public void TryFollowUp(IMessageChannel channel, StickerTag tag)
     {
         if (!TryAdmit(channel.Id, tag)) return;
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(Beat);
-            await PostAsync(channel, tag.Mood);
-        });
+        Background.Run(_logger, "post a sticker", () => PostAsync(channel, tag.Mood), Beat);
     }
 
     /// <summary>

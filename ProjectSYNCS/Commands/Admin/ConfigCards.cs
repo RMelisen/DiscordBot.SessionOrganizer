@@ -139,10 +139,10 @@ public static class ConfigCards
     {
         const string head = "**Rôles de niveau** — `/config level-roles list`\n> ";
         if (tiers.Count == 0) return head + "*aucun palier*";
-        string count = tiers.Count == 1 ? "1 palier" : $"{tiers.Count} paliers";
+        string count = FrenchText.Count(tiers.Count, "palier", "paliers");
         int broken = problems?.Count ?? 0;
         return broken == 0 ? head + count
-            : head + count + (broken == 1 ? " · ⚠️ 1 ne marche pas" : $" · ⚠️ {broken} ne marchent pas");
+            : $"{head}{count} · ⚠️ {FrenchText.Count(broken, "ne marche pas", "ne marchent pas")}";
     }
 
     /// <summary>
@@ -197,5 +197,5 @@ public static class ConfigCards
         ids.Count == 0 ? "*aucun*" : string.Join(" ", ids.Select(id => $"<#{id}>"));
 
     private static string Users(IReadOnlyCollection<ulong> ids) =>
-        ids.Count == 0 ? "*aucun*" : string.Join(" ", ids.Select(id => $"<@{id}>"));
+        ids.Count == 0 ? "*aucun*" : FrenchText.Mentions(ids);
 }

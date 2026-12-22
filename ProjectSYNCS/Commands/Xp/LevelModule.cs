@@ -22,7 +22,7 @@ namespace ProjectSYNCS.Commands;
 // A ComponentsV2 message carries NO content and NO embeds — the flag makes the whole
 // message components, so this is a replacement for the old embed rather than an
 // addition to it. Every send also passes AllowedMentions.None: a TextDisplay is real
-// message content, so without it every re-render would ping all ten people on the page.
+// message content, so without it every re-render would ping everyone on the page.
 // Guild-only: every query here is scoped to Context.Guild.Id, which is null in a DM.
 // config.yaml ships register_globally: true, and a global command is DM-enabled by
 // default, so without this the command is reachable somewhere it can only throw.
@@ -81,10 +81,7 @@ public class LevelModule : SyncsModuleBase
         var rank = await _xp.GetRankAsync(Context.Guild.Id, target.Id);
         var (completions, standings) = await GatherBadgesAsync(target.Id);
 
-        await FollowupAsync(
-            components: BuildCard(target, rank, completions, standings),
-            flags: MessageFlags.ComponentsV2,
-            allowedMentions: AllowedMentions.None);
+        await SendCardAsync(BuildCard(target, rank, completions, standings));
     }
 
     // The collections and the evaluated badges of one member of this guild.
@@ -107,11 +104,7 @@ public class LevelModule : SyncsModuleBase
         if (!ulong.TryParse(userId, out var id)) return;
 
         var (completions, standings) = await GatherBadgesAsync(id);
-        await FollowupAsync(
-            components: MemberBadgeCards.BuildView(id, await DisplayNameAsync(id), BadgeSection.Paliers, completions, standings),
-            flags: MessageFlags.ComponentsV2,
-            ephemeral: true,
-            allowedMentions: AllowedMentions.None);
+        await SendCardAsync(MemberBadgeCards.BuildView(id, await DisplayNameAsync(id), BadgeSection.Paliers, completions, standings), ephemeral: true);
     }
 
     [ComponentInteraction("level:badgetab:*:*", ignoreGroupNames: true)]
@@ -123,13 +116,7 @@ public class LevelModule : SyncsModuleBase
 
         var (completions, standings) = await GatherBadgesAsync(id);
         var view = MemberBadgeCards.BuildView(id, await DisplayNameAsync(id), section, completions, standings);
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Components = view;
-            // Re-asserted on every edit, like the leaderboard's.
-            m.Flags = MessageFlags.ComponentsV2;
-            m.AllowedMentions = AllowedMentions.None;
-        });
+        await ShowCardAsync(view);
     }
 
     private async Task<string> DisplayNameAsync(ulong id)
@@ -152,7 +139,7 @@ public class LevelModule : SyncsModuleBase
         await DeferAsync();
 
         // Through CardSend: the Plynlings view's rows may carry drawn pictures to attach.
-        await Context.Interaction.FollowupCardAsync(await BuildPageAsync(DefaultView, DefaultPeriod, 0));
+        await SendCardAsync(await BuildPageAsync(DefaultView, DefaultPeriod, 0));
     }
 
     // Every button on the board comes back to the same place: the custom-id carries the
@@ -191,21 +178,21 @@ public class LevelModule : SyncsModuleBase
     private async Task ShowAsync(string viewStr, string periodStr, string pageStr)
     {
         if (!Enum.TryParse<LeaderboardView>(viewStr, out var view)) view = DefaultView;
-        if (!Enum.TryParse<StatsPeriod>(periodStr, out var period)) period = DefaultPeriod;
+        var period = StatsPeriodUi.Parse(periodStr, DefaultPeriod);
         int.TryParse(pageStr, out var page);
 
         // Deferred first: the ranking is read from the database and the Plynlings view may draw
         // up to a page of pictures, which can outrun the 3 s on the Pi. CardSend re-asserts the
         // V2 flag and attaches the drawn pictures (or clears the last page's).
         await DeferAsync();
-        await Context.Interaction.ModifyCardAsync(await BuildPageAsync(view, period, page));
+        await ShowCardAsync(await BuildPageAsync(view, period, page));
     }
 
     // ---- /level -------------------------------------------------------------
 
     // The badge line rides along at the bottom — a separator and one TextDisplay, only for
     // someone who has earned something (≈ 11 components of the 40, with the « Succès » button).
-    private MessageComponent BuildCard(IUser target, XpRank? rank,
+    private static MessageComponent BuildCard(IUser target, XpRank? rank,
         IReadOnlyCollection<Models.CollectionCompletion> completions, IReadOnlyList<BadgeStanding> standings)
     {
         var totalXp = rank?.TotalXp ?? 0;
@@ -219,7 +206,7 @@ public class LevelModule : SyncsModuleBase
         var container = new ContainerBuilder()
             .WithAccentColor(Color.Purple)
             .AddComponent(new SectionBuilder()
-                .WithAccessory(Avatar(target))
+                .WithAccessory(AvatarUi.Thumbnail(target))
                 .AddComponent(new TextDisplayBuilder(
                     LevelCardUi.CardHeading(target.Id, level, rank?.Rank))))
             .AddComponent(new SeparatorBuilder())
@@ -269,10 +256,9 @@ public class LevelModule : SyncsModuleBase
     public static MessageComponent BuildPage(IReadOnlyList<MemberTally> ranking, LeaderboardView view,
         StatsPeriod period, int page, ulong viewerId, Func<ulong, IUser?> userOf)
     {
-        var totalPages = PagesFor(ranking.Count);
-        page = Math.Clamp(page, 0, totalPages - 1);
+        (page, var totalPages) = Paging.Of(ranking.Count, PageSize, page);
         var rows = ranking.Skip(page * PageSize).Take(PageSize).Select((tally, index) =>
-            (Avatar(userOf(tally.UserId)), LevelCardUi.Row(page * PageSize + index + 1, tally.UserId, view, period, tally)));
+            (AvatarUi.Thumbnail(userOf(tally.UserId)), LevelCardUi.Row(page * PageSize + index + 1, tally.UserId, view, period, tally)));
         return Frame(rows.ToList(), view, period, page, totalPages,
             ranking.Count == 0 ? LevelCardUi.EmptyLine(view, period) : null,
             Footer(ranking, viewerId, view, period, page, totalPages));
@@ -284,8 +270,7 @@ public class LevelModule : SyncsModuleBase
     public static MessageComponent BuildPlynlingPage(IReadOnlyList<PlynlingStanding> ranking, StatsPeriod period,
         int page, ulong viewerId, DateTimeOffset now)
     {
-        var totalPages = PagesFor(ranking.Count);
-        page = Math.Clamp(page, 0, totalPages - 1);
+        (page, var totalPages) = Paging.Of(ranking.Count, PageSize, page);
         var rows = ranking.Skip(page * PageSize).Take(PageSize).Select((standing, index) =>
             (PlynlingPicture(standing.Plynling, now),
              LevelCardUi.PlynlingRow(page * PageSize + index + 1, standing.Plynling, standing.Points)));
@@ -298,8 +283,6 @@ public class LevelModule : SyncsModuleBase
         return Frame(rows.ToList(), LeaderboardView.Plynlings, period, page, totalPages,
             ranking.Count == 0 ? LevelCardUi.EmptyLine(LeaderboardView.Plynlings, period) : null, footer);
     }
-
-    private static int PagesFor(int count) => Math.Max(1, (int)Math.Ceiling(count / (double)PageSize));
 
     private static ThumbnailBuilder PlynlingPicture(Plynling p, DateTimeOffset now) => new ThumbnailBuilder()
         .WithMedia(new UnfurledMediaItemProperties(p.DiedAt is null
@@ -354,11 +337,7 @@ public class LevelModule : SyncsModuleBase
             // the three commands cannot drift into labelling it differently. Its own
             // verb, never the paging one — see the handlers above.
             .AddComponent(new ActionRowBuilder().AddFilterRow($"level:win:{view}", period))
-            .AddComponent(new ActionRowBuilder()
-                .WithButton("◀", $"level:page:{view}:{period}:{page - 1}", ButtonStyle.Secondary,
-                    disabled: page == 0)
-                .WithButton("▶", $"level:page:{view}:{period}:{page + 1}", ButtonStyle.Secondary,
-                    disabled: page >= totalPages - 1))
+            .AddComponent(new ActionRowBuilder().WithArrows(page, totalPages, n => $"level:page:{view}:{period}:{n}"))
             .Build();
     }
 
@@ -376,22 +355,6 @@ public class LevelModule : SyncsModuleBase
         var index = ranking.ToList().FindIndex(t => t.UserId == viewerId);
         if (index < 0) return $"-# Page {page + 1}/{totalPages}";
 
-        var mine = ranking[index];
-        var standing = view switch
-        {
-            LeaderboardView.Reactions => $"{LevelCardUi.Xp(mine.ReactionsUsed)} réaction(s)",
-            LeaderboardView.Voice => LevelCardUi.Duration(mine.VoiceMinutes),
-            LeaderboardView.Collections => LevelCardUi.Completions(mine.Completions),
-            LeaderboardView.Patrons => LevelCardUi.Spent(mine.CaillouxSpent),
-            // Same reason the rows drop the level in a window: it is a lifetime figure.
-            _ when period != StatsPeriod.AllTime => $"{LevelCardUi.Xp(mine.TotalXp)} XP gagnés",
-            _ => $"niveau {mine.Level} ({LevelCardUi.Xp(mine.TotalXp)} XP)",
-        };
-
-        return $"-# Page {page + 1}/{totalPages} · toi : rang #{index + 1}, {standing}";
+        return $"-# Page {page + 1}/{totalPages} · toi : rang #{index + 1}, {LevelCardUi.Value(view, period, ranking[index])}";
     }
-
-    // Moved to Helpers/Core/AvatarUi once ShameModule needed the same accessory; kept as a
-    // local alias so the call sites above read the same as they always did.
-    private static ThumbnailBuilder Avatar(IUser? user) => AvatarUi.Thumbnail(user);
 }

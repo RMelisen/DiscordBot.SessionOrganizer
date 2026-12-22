@@ -45,7 +45,7 @@ public partial class PlynlingService
         var affinity = relation?.Affinity ?? 0;
         var taken = await InCoupleAsync(p.Id, other.Id) || await InCoupleAsync(other.Id, p.Id);
         var (lo, hi) = Pair(p.Id, other.Id);
-        return new TargetInfo(other, bond, affinity, PlynlingBonds.Compatibility(lo, hi), taken,
+        return new TargetInfo(other, bond, affinity, PlynlingBonds.Compatibility(lo, hi),
             PlynlingBonds.MayConfess(bond, affinity, p, other, taken, relation?.LastRefusalAt, now));
     }
 

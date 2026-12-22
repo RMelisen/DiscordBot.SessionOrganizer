@@ -10,7 +10,7 @@ namespace ProjectSYNCS.Interactions.Components;
 // The cosmetics screen's controls (CosmeticCards). The screen is an ephemeral message only its owner
 // sees, so whoever clicks is whoever the screen is about. Every click defers first — most read or
 // write the database before anything can be shown — then redraws the screen in place.
-public class CosmeticComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class CosmeticComponentHandler : SyncsModuleBase
 {
     private readonly CosmeticService _cosmetics;
     private readonly PlynlingService _plynlings;
@@ -64,7 +64,7 @@ public class CosmeticComponentHandler : InteractionModuleBase<SocketInteractionC
         switch (tab)
         {
             case CosmeticTab.Wardrobe:
-                await WardrobePickAsync(value, picker: 0, now);
+                await WardrobePickAsync(value, picker: 0);
                 return;
             case CosmeticTab.Shop when !int.TryParse(weekStr, out var week) || week != CosmeticCatalog.WeekKey(now):
                 await RedrawAsync(new CosmeticView(tab), CosmeticCards.Notice(CosmeticOutcome.NotInShop, null));
@@ -92,11 +92,11 @@ public class CosmeticComponentHandler : InteractionModuleBase<SocketInteractionC
             await RedrawAsync(paged, null);
             return;
         }
-        await WardrobePickAsync(value, picker, DateTimeOffset.UtcNow);
+        await WardrobePickAsync(value, picker);
     }
 
     // A wardrobe pick is worn at once (« Aucun » takes the slot off); picker says which accessory select spoke.
-    private async Task WardrobePickAsync(string value, int picker, DateTimeOffset now)
+    private async Task WardrobePickAsync(string value, int picker)
     {
         var off = value.StartsWith(CosmeticCards.NonePrefix, StringComparison.Ordinal);
         var cosmetic = off ? null : CosmeticCatalog.ByKey(value);
@@ -107,7 +107,7 @@ public class CosmeticComponentHandler : InteractionModuleBase<SocketInteractionC
             return;
         }
         if (cosmetic is not null) slot = cosmetic.Slot;
-        var (outcome, plynling, change) = await _cosmetics.WearAsync(Context.Guild.Id, Context.User.Id, slot, cosmetic?.Key, now, picker);
+        var (outcome, plynling, change) = await _cosmetics.WearAsync(Context.Guild.Id, Context.User.Id, slot, cosmetic?.Key, picker);
         var notice = outcome != CosmeticOutcome.Done ? CosmeticCards.Notice(outcome, cosmetic)
             : cosmetic is null ? CosmeticCards.TakenOff(slot)
             : WornNotice(plynling!.Name, cosmetic, change);
@@ -177,7 +177,7 @@ public class CosmeticComponentHandler : InteractionModuleBase<SocketInteractionC
             return;
         }
         // As the try-on showed it: an accessory replaces a clashing one, else takes the empty slot, else the second.
-        var (outcome, plynling, change) = await _cosmetics.WearFittedAsync(Context.Guild.Id, Context.User.Id, key, DateTimeOffset.UtcNow);
+        var (outcome, plynling, change) = await _cosmetics.WearFittedAsync(Context.Guild.Id, Context.User.Id, key);
         var notice = outcome == CosmeticOutcome.Done ? WornNotice(plynling!.Name, cosmetic, change) : CosmeticCards.Notice(outcome, cosmetic);
         await RedrawAsync(new CosmeticView(tab, Picked: key), notice);
     }
@@ -206,13 +206,8 @@ public class CosmeticComponentHandler : InteractionModuleBase<SocketInteractionC
     // What a change of accessories displaced (« Le bonnet a remplacé la couronne. ») goes on its own line.
     private static string WithDisplaced(string notice, string? displaced) => displaced is null ? notice : notice + "\n" + displaced;
 
-    // Re-reads everything, so the screen always shows what is true after the click.
-    private async Task RedrawAsync(CosmeticView view, string? notice)
-    {
-        var now = DateTimeOffset.UtcNow;
-        var data = await CosmeticCards.LoadAsync(_plynlings, _cosmetics, Context.Guild.Id, Context.User.Id, now);
-        var card = CosmeticCards.Build(view, data, now, notice);
-        // The try-on's picture is attached afresh each time, and dropped when nothing is drawn.
-        await Context.Interaction.ModifyCardAsync(card);
-    }
+    // Read again after every click, so the screen always shows what is true. The try-on's picture is attached
+    // afresh each time, and dropped when nothing is drawn.
+    private async Task RedrawAsync(CosmeticView view, string? notice) =>
+        await ShowCardAsync(await CosmeticCards.ScreenAsync(_plynlings, _cosmetics, Context.Guild.Id, Context.User.Id, view, notice));
 }

@@ -10,7 +10,7 @@ public enum PollKind
     Text
 }
 
-public class Poll
+public class Poll : ICardRow
 {
     public int Id { get; set; }
 

@@ -43,7 +43,7 @@ public static class DailyStreak
         var last = AppTime.FromDayKey(lastDay);
         var end = AppTime.FromDayKey(today);
         for (var day = last.AddDays(1); day < end; day = day.AddDays(1))
-            if (!excused.Contains(day.Year * 10000 + day.Month * 100 + day.Day)) return 1;
+            if (!excused.Contains(AppTime.DayKey(day))) return 1;
         return streak + 1;
     }
 
@@ -75,7 +75,7 @@ public static class DailyStreak
                 var dayEnd = AppTime.AtWallClock(day.AddDays(1));
                 var overlap = (end < dayEnd ? end : dayEnd) - (start > dayStart ? start : dayStart);
                 if (overlap <= TimeSpan.Zero) continue;
-                var key = day.Year * 10000 + day.Month * 100 + day.Day;
+                var key = AppTime.DayKey(day);
                 perDay[key] = perDay.GetValueOrDefault(key) + overlap;
             }
         }
@@ -131,7 +131,4 @@ public static class DailyStreak
     /// </summary>
     public static int StreakAtStake(int dailyDay, int streak, DateTimeOffset now) =>
         streak > 0 && NextStreak(dailyDay, streak, AppTime.DayKey(now)) is { } next && next > 1 ? streak : 0;
-
-    // "1 jour", "12 jours": 0 and 1 singular in French, like PebbleEconomy.Cailloux.
-    public static string Days(int n) => $"{n} {(Math.Abs(n) <= 1 ? "jour" : "jours")}";
 }

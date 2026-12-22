@@ -35,7 +35,7 @@ public static class MyStats
         if (Level(s) is { } level) parts.Add($"{level}, {Rank(s)}");
         parts.Add(Cailloux(s.Balance));
         if (s.PlynlingName is { Length: > 0 } name) parts.Add($"{Format.Sanitize(name)} ({Age(s.PlynlingAge)})");
-        return parts.Count == 1 ? parts[0] : $"{string.Join(", ", parts.Take(parts.Count - 1))} et {parts[^1]}";
+        return FrenchText.JoinAnd(parts);
     }
 
     private static string? Level(RecapStats s) => s is { Level: { } level, Xp: > 0 } ? $"niveau {level}" : null;
@@ -44,17 +44,11 @@ public static class MyStats
     // reads the same whoever holds it.
     private static string Rank(RecapStats s) => s.Rank is { } rank ? $"n° {rank} du classement" : "hors classement";
 
-    private static string Cailloux(long balance) => balance switch
-    {
-        0 => "zéro caillou",
-        1 => "1 caillou",
-        _ => $"{balance.ToString("N0", AppCulture.Fr)} cailloux",
-    };
+    private static string Cailloux(long balance) => balance == 0 ? "zéro caillou" : PebbleEconomy.Cailloux(balance);
 
     private static string Age(TimeSpan? age) => age?.TotalDays switch
     {
         null or < 1 => "quelques heures",
-        < 2 => "1 jour",
-        { } days => $"{(int)days} jours",
+        { } days => FrenchText.Days((long)days),
     };
 }

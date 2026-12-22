@@ -82,7 +82,7 @@ public static class MinecraftModuleChecks
                 foreach (var bit in new[] { "`-1203 64 88`", "`the_nether`", "13,5/20", "`fight` pour `AVeryLongPlayerName_`", "mode `fallBack`",
                              "reprend ensuite `collect`", "tenue sur place encore 9 min", "nage (`dive`)", "en bateau", "prête à poser un pont",
                              "2 blocs de pont à enlever", "en marche (`GoalFollow`)",
-                             "max 2210 ms", "tick_end envoyés", "entity_action par nom", "1234567", "482/s", "2 h 03 min" })
+                             "max 2210 ms", "tick_end envoyés", "entity_action par nom", "1234567", "482/s", "2 h 03" })
                     if (!text.Contains(bit)) Fail($"McBodyReport: « {bit} » missing from the full report");
                 if (text.Length > 1900) Fail($"McBodyReport: {text.Length} chars");
                 var bare = McBodyReport.Format(System.Text.Json.JsonDocument.Parse("""{"ev":"debug"}""").RootElement);

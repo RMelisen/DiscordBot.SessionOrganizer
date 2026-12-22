@@ -18,8 +18,6 @@ public static class SessionCategories
         (SessionCategory.Other, "✨", "Autre"),
     };
 
-    public static IEnumerable<SessionCategory> All => Table.Select(t => t.Category);
-
     public static string Emoji(SessionCategory category) => Row(category).Emoji;
 
     public static string Name(SessionCategory category) => Row(category).Name;

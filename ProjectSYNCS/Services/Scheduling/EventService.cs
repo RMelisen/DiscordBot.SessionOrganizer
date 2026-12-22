@@ -2,6 +2,7 @@ using ProjectSYNCS.Data;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 using Microsoft.EntityFrameworkCore;
+using System.Linq.Expressions;
 
 namespace ProjectSYNCS.Services;
 
@@ -14,11 +15,15 @@ public class EventService
         _db_context = db_context;
     }
 
+    /// <param name="participants">
+    /// People already on it, from the answers they gave elsewhere (a /tonight call, the votes for this
+    /// evening). They get no DM: they asked for nothing.
+    /// </param>
     public async Task<SessionEvent> CreateEventAsync(
         ulong guildId, ulong channelId, ulong organizerId,
         string title, SessionCategory category, DateTimeOffset scheduledAt, int maxPlayers,
         int durationMinutes = SessionEvent.DefaultDurationMinutes, string description = "",
-        ulong voiceChannelId = 0, int? recurringSessionId = null)
+        ulong voiceChannelId = 0, int? recurringSessionId = null, IEnumerable<Participant>? participants = null)
     {
         var evt = new SessionEvent
         {
@@ -33,6 +38,7 @@ public class EventService
             Description = description,
             VoiceChannelId = voiceChannelId,
             RecurringSessionId = recurringSessionId,
+            Participants = participants?.ToList() ?? new(),
         };
         _db_context.SessionEvents.Add(evt);
         await _db_context.SaveChangesAsync();
@@ -43,74 +49,35 @@ public class EventService
     /// Removes a session whose card never made it to the channel (no orphan row in /schedule list,
     /// no reminder for a session nobody can see). Its participants go with it (cascade).
     /// </summary>
-    public async Task DeleteEventAsync(int eventId)
-    {
-        var evt = await _db_context.SessionEvents.FindAsync(eventId);
-        if (evt is null) return;
-        _db_context.SessionEvents.Remove(evt);
-        await _db_context.SaveChangesAsync();
-    }
-
-    public async Task SetMessageIdAsync(int eventId, ulong messageId)
-    {
-        var evt = await _db_context.SessionEvents.FindAsync(eventId);
-        if (evt is null) return;
-        evt.MessageId = messageId;
-        await _db_context.SaveChangesAsync();
-    }
+    public Task DeleteEventAsync(int eventId) => _db_context.DeleteAsync<SessionEvent>(eventId);
 
     // Links (or unlinks, with 0) a native Discord scheduled event to a session.
-    public async Task SetNativeEventIdAsync(int eventId, ulong nativeEventId)
-    {
-        var evt = await _db_context.SessionEvents.FindAsync(eventId);
-        if (evt is null) return;
-        evt.NativeEventId = nativeEventId;
-        await _db_context.SaveChangesAsync();
-    }
+    public Task SetNativeEventIdAsync(int eventId, ulong nativeEventId) =>
+        _db_context.ChangeAsync<SessionEvent>(eventId, e => e.NativeEventId = nativeEventId);
 
-    // Used when a card is reposted, possibly into a different channel.
-    public async Task SetMessageLocationAsync(int eventId, ulong channelId, ulong messageId)
-    {
-        var evt = await _db_context.SessionEvents.FindAsync(eventId);
-        if (evt is null) return;
-        evt.ChannelId = channelId;
-        evt.MessageId = messageId;
-        await _db_context.SaveChangesAsync();
-    }
+    // Where its card is: posted, or brought back down, possibly in another channel.
+    public Task SetMessageLocationAsync(int eventId, ulong channelId, ulong messageId) =>
+        _db_context.ChangeAsync<SessionEvent>(eventId, e => (e.ChannelId, e.MessageId) = (channelId, messageId));
 
-    public async Task<List<SessionEvent>> GetActiveEventsAsync(ulong guildId)
-    {
-        var now = DateTimeOffset.UtcNow;
-        // SQLite can't translate DateTimeOffset comparisons, so filter the rest
-        // in SQL and compare/sort the dates in memory.
-        var events = await _db_context.SessionEvents
-            .Include(e => e.Participants)
-            .Where(e => e.GuildId == guildId && !e.IsCancelled)
-            .ToListAsync();
+    // Sessions with everyone who answered. SQLite can't compare dates: the callers filter and sort
+    // on those in memory.
+    private Task<List<SessionEvent>> LoadAsync(Expression<Func<SessionEvent, bool>> where) =>
+        _db_context.SessionEvents.Include(e => e.Participants).Where(where).ToListAsync();
 
-        return events
-            .Where(e => e.ScheduledAt > now)
-            .OrderBy(e => e.ScheduledAt)
-            .ToList();
-    }
+    /// <summary>The sessions still ahead, the next one first.</summary>
+    public Task<List<SessionEvent>> GetActiveEventsAsync(ulong guildId) => GetUntilAsync(guildId, e => e.ScheduledAt);
 
     /// <summary>
     /// The sessions not over yet, the one running first: GetActiveEventsAsync plus a session still
     /// inside its <see cref="SessionEvent.Length"/>. What « c'est quand la prochaine session ? » is
     /// answered from: « on joue ce soir ? » asked at 21:10 should hear that it has started.
     /// </summary>
-    public async Task<List<SessionEvent>> GetUpcomingOrRunningAsync(ulong guildId)
+    public Task<List<SessionEvent>> GetUpcomingOrRunningAsync(ulong guildId) => GetUntilAsync(guildId, e => e.ScheduledAt + e.Length);
+
+    private async Task<List<SessionEvent>> GetUntilAsync(ulong guildId, Func<SessionEvent, DateTimeOffset> until)
     {
         var now = DateTimeOffset.UtcNow;
-        var events = await _db_context.SessionEvents
-            .Include(e => e.Participants)
-            .Where(e => e.GuildId == guildId && !e.IsCancelled)
-            .ToListAsync();
-
-        return events
-            .Where(e => e.ScheduledAt + e.Length > now)
-            .OrderBy(e => e.ScheduledAt)
-            .ToList();
+        return (await LoadAsync(e => e.GuildId == guildId && !e.IsCancelled)).Where(e => until(e) > now).OrderBy(e => e.ScheduledAt).ToList();
     }
 
     public async Task<SessionEvent?> GetEventWithParticipantsAsync(int eventId)
@@ -152,26 +119,6 @@ public class EventService
         await _db_context.SaveChangesAsync();
     }
 
-    /// <summary>
-    /// Signs up the people who voted for a session's slot as « peut-être », before its card goes
-    /// out. Someone already on the session keeps their answer. No DM: they asked for nothing.
-    /// </summary>
-    public async Task AddMaybesAsync(SessionEvent sessionEvent, IEnumerable<PollVote> voters)
-    {
-        foreach (var v in voters)
-        {
-            if (sessionEvent.Participants.Any(p => p.UserId == v.UserId)) continue;
-            sessionEvent.Participants.Add(new Participant
-            {
-                SessionEventId = sessionEvent.Id,
-                UserId = v.UserId,
-                Username = v.Username,
-                Status = ParticipantStatus.Maybe,
-            });
-        }
-        await _db_context.SaveChangesAsync();
-    }
-
     public async Task UpdateEventAsync(
         int eventId, string title, DateTimeOffset scheduledAt, int maxPlayers,
         int durationMinutes, string description)
@@ -205,13 +152,7 @@ public class EventService
         await _db_context.SaveChangesAsync();
     }
 
-    public async Task CancelEventAsync(int eventId)
-    {
-        var evt = await _db_context.SessionEvents.FindAsync(eventId);
-        if (evt is null) return;
-        evt.IsCancelled = true;
-        await _db_context.SaveChangesAsync();
-    }
+    public Task CancelEventAsync(int eventId) => _db_context.ChangeAsync<SessionEvent>(eventId, e => e.IsCancelled = true);
 
     // From 35 minutes before the start down to 5: wider than the loop's 5 minutes so none is
     // missed, and wide enough that a reminder missed while she was down still goes out late
@@ -221,68 +162,33 @@ public class EventService
 
     public async Task<List<SessionEvent>> GetEventsNeedingReminderAsync()
     {
-        var windowStart = DateTimeOffset.UtcNow + ReminderLeadMin;
-        var windowEnd = DateTimeOffset.UtcNow + ReminderLeadMax;
-
-        // SQLite can't translate DateTimeOffset comparisons; filter flags in SQL
-        // and apply the time window in memory.
-        var candidates = await _db_context.SessionEvents
-            .Include(e => e.Participants)
-            .Where(e => !e.ReminderSent && !e.IsCancelled)
-            .ToListAsync();
-
-        return candidates
-            .Where(e => e.ScheduledAt >= windowStart && e.ScheduledAt <= windowEnd)
+        var now = DateTimeOffset.UtcNow;
+        return (await LoadAsync(e => !e.ReminderSent && !e.IsCancelled))
+            .Where(e => e.ScheduledAt >= now + ReminderLeadMin && e.ScheduledAt <= now + ReminderLeadMax)
             .ToList();
     }
 
     /// <summary>
     /// Sessions whose « peut-être » are due their nudge now (SessionSeats.NudgeDue: about an hour
-    /// before, with room left). Flags in SQL, the window in memory (SQLite and DateTimeOffset).
+    /// before, with room left).
     /// </summary>
-    public async Task<List<SessionEvent>> GetEventsNeedingMaybeNudgeAsync(DateTimeOffset now)
-    {
-        var candidates = await _db_context.SessionEvents
-            .Include(e => e.Participants)
-            .Where(e => !e.MaybeNudgeSent && !e.IsCancelled)
-            .ToListAsync();
+    public async Task<List<SessionEvent>> GetEventsNeedingMaybeNudgeAsync(DateTimeOffset now) =>
+        (await LoadAsync(e => !e.MaybeNudgeSent && !e.IsCancelled))
+        .Where(e => e.Participants.Any(p => p.Status == ParticipantStatus.Maybe))
+        .Where(e => SessionSeats.NudgeDue(e.ScheduledAt, now, e.MaxPlayers,
+            e.Participants.Count(p => p.Status == ParticipantStatus.Joined)))
+        .ToList();
 
-        return candidates
-            .Where(e => e.Participants.Any(p => p.Status == ParticipantStatus.Maybe))
-            .Where(e => SessionSeats.NudgeDue(e.ScheduledAt, now, e.MaxPlayers,
-                e.Participants.Count(p => p.Status == ParticipantStatus.Joined)))
-            .ToList();
-    }
+    public Task MarkMaybeNudgeSentAsync(int eventId) => _db_context.ChangeAsync<SessionEvent>(eventId, e => e.MaybeNudgeSent = true);
 
-    public async Task MarkMaybeNudgeSentAsync(int eventId)
-    {
-        var evt = await _db_context.SessionEvents.FindAsync(eventId);
-        if (evt is null) return;
-        evt.MaybeNudgeSent = true;
-        await _db_context.SaveChangesAsync();
-    }
+    public Task MarkReminderSentAsync(int eventId) => _db_context.ChangeAsync<SessionEvent>(eventId, e => e.ReminderSent = true);
 
-    public async Task MarkReminderSentAsync(int eventId)
-    {
-        var evt = await _db_context.SessionEvents.FindAsync(eventId);
-        if (evt is null) return;
-        evt.ReminderSent = true;
-        await _db_context.SaveChangesAsync();
-    }
-
-    // Events whose lifecycle phase (Scheduled -> InProgress -> Finished) has moved
-    // past what was last rendered on their card. Already-finished and cancelled
-    // events are skipped. SQLite can't translate DateTimeOffset comparisons, so the
-    // phase is computed in memory.
+    // Events whose lifecycle phase (Scheduled -> InProgress -> Finished) has moved past what was last
+    // rendered on their card. Already-finished and cancelled events are skipped.
     public async Task<List<SessionEvent>> GetEventsNeedingLifecycleUpdateAsync()
     {
-        var candidates = await _db_context.SessionEvents
-            .Include(e => e.Participants)
-            .Where(e => !e.IsCancelled && e.RenderedPhase != SessionPhase.Finished)
-            .ToListAsync();
-
         var now = DateTimeOffset.UtcNow;
-        return candidates
+        return (await LoadAsync(e => !e.IsCancelled && e.RenderedPhase != SessionPhase.Finished))
             .Where(e => e.PhaseAt(now) != e.RenderedPhase)
             .ToList();
     }
@@ -307,35 +213,15 @@ public class EventService
             .ToList();
         if (ids.Count == 0) return new List<SessionEvent>();
 
-        return await _db_context.SessionEvents
-            .Include(e => e.Participants)
-            .Where(e => ids.Contains(e.Id))
-            .ToListAsync();
+        return await LoadAsync(e => ids.Contains(e.Id));
     }
 
-    public async Task SetFirstSeenInVoiceAsync(int participantId, DateTimeOffset at)
-    {
-        var participant = await _db_context.Participants.FindAsync(participantId);
-        if (participant is null || participant.FirstSeenInVoiceAt is not null) return;
-        participant.FirstSeenInVoiceAt = at;
-        await _db_context.SaveChangesAsync();
-    }
+    public Task SetFirstSeenInVoiceAsync(int participantId, DateTimeOffset at) =>
+        _db_context.ChangeAsync<Participant>(participantId, p => p.FirstSeenInVoiceAt ??= at);
 
-    public async Task MarkLateCallSentAsync(int eventId)
-    {
-        var evt = await _db_context.SessionEvents.FindAsync(eventId);
-        if (evt is null) return;
-        evt.LateCallSent = true;
-        await _db_context.SaveChangesAsync();
-    }
+    public Task MarkLateCallSentAsync(int eventId) => _db_context.ChangeAsync<SessionEvent>(eventId, e => e.LateCallSent = true);
 
-    public async Task MarkRecapSentAsync(int eventId)
-    {
-        var evt = await _db_context.SessionEvents.FindAsync(eventId);
-        if (evt is null) return;
-        evt.RecapSent = true;
-        await _db_context.SaveChangesAsync();
-    }
+    public Task MarkRecapSentAsync(int eventId) => _db_context.ChangeAsync<SessionEvent>(eventId, e => e.RecapSent = true);
 
     // Any session, not cancelled, starting inside [from, to) in this guild: the weekend
     // poll stands down when the weekend is already organised.
@@ -363,21 +249,9 @@ public class EventService
             .ToListAsync();
 
     // A series whose first card failed to post: it never existed.
-    public async Task DeleteSeriesAsync(int seriesId)
-    {
-        var series = await _db_context.RecurringSessions.FindAsync(seriesId);
-        if (series is null) return;
-        _db_context.RecurringSessions.Remove(series);
-        await _db_context.SaveChangesAsync();
-    }
+    public Task DeleteSeriesAsync(int seriesId) => _db_context.DeleteAsync<RecurringSession>(seriesId);
 
-    public async Task StopSeriesAsync(int seriesId)
-    {
-        var series = await _db_context.RecurringSessions.FindAsync(seriesId);
-        if (series is null) return;
-        series.Active = false;
-        await _db_context.SaveChangesAsync();
-    }
+    public Task StopSeriesAsync(int seriesId) => _db_context.ChangeAsync<RecurringSession>(seriesId, s => s.Active = false);
 
     /// <summary>
     /// The session for one occurrence of a series, created with the series' LastOccurrence moved
@@ -441,11 +315,6 @@ public class EventService
         return series.Any(s => Recurrence.NextOccurrence(s.DayOfWeek, s.MinuteOfDay, from.AddTicks(-1)) < to);
     }
 
-    public async Task SetRenderedPhaseAsync(int eventId, SessionPhase phase)
-    {
-        var evt = await _db_context.SessionEvents.FindAsync(eventId);
-        if (evt is null) return;
-        evt.RenderedPhase = phase;
-        await _db_context.SaveChangesAsync();
-    }
+    public Task SetRenderedPhaseAsync(int eventId, SessionPhase phase) =>
+        _db_context.ChangeAsync<SessionEvent>(eventId, e => e.RenderedPhase = phase);
 }

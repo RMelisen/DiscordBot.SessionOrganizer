@@ -1,8 +1,6 @@
 using Discord;
 using Discord.Interactions;
 using Discord.Net;
-using Discord.WebSocket;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
@@ -25,26 +23,19 @@ public class EventComponentHandler : SyncsModuleBase
     private readonly SessionAnswers _answers;
     private readonly SchedulingLocks _locks;
     private readonly ManageSnapshots _snapshots;
-    private readonly CardUpdater _cards;
-    private readonly CardRepost _repost;
+    private readonly PostedCards _cards;
     private readonly ILogger<EventComponentHandler> _logger;
 
     public EventComponentHandler(EventService eventService, SessionAnswers answers,
-        SchedulingLocks locks, ManageSnapshots snapshots, CardUpdater cards, CardRepost repost,
-        ILogger<EventComponentHandler> logger)
+        SchedulingLocks locks, ManageSnapshots snapshots, PostedCards cards, ILogger<EventComponentHandler> logger)
     {
         _eventService = eventService;
         _answers = answers;
         _locks = locks;
         _snapshots = snapshots;
         _cards = cards;
-        _repost = repost;
         _logger = logger;
     }
-
-    // The panel and the confirmations are ephemeral messages; the card is not. Same verbs, two places.
-    private bool OnEphemeral =>
-        Context.Interaction is SocketMessageComponent c && c.Message.Flags?.HasFlag(MessageFlags.Ephemeral) == true;
 
     [ComponentInteraction("event:join:*")]
     public Task OnJoinAsync(string eventIdStr) =>
@@ -96,26 +87,13 @@ public class EventComponentHandler : SyncsModuleBase
             return;
         }
 
-        var gameEvent = await _eventService.GetEventWithParticipantsAsync(eventId);
-        if (gameEvent is null || gameEvent.GuildId != Context.Guild.Id)
+        var session = await _eventService.GetEventWithParticipantsAsync(eventId);
+        if (!SessionManage.CanEdit(session, Context.Guild.Id, Context.User, out var refusal))
         {
-            await RespondAsync("Session introuvable.", ephemeral: true);
+            await RespondAsync(refusal, ephemeral: true);
             return;
         }
-
-        if (gameEvent.IsCancelled)
-        {
-            await RespondAsync("Cette session est annulée et ne peut plus être modifiée.", ephemeral: true);
-            return;
-        }
-
-        if (!SessionPermissions.CanManage(Context.User, gameEvent))
-        {
-            await RespondAsync("Seul l'organisateur ou un administrateur peut modifier cette session.", ephemeral: true);
-            return;
-        }
-
-        await RespondWithModalAsync(ScheduleModule.BuildEditModal(gameEvent));
+        await RespondWithModalAsync(ScheduleModule.BuildEditModal(session));
     }
 
     // ---- Cancel: asks first ----------------------------------------------
@@ -128,38 +106,22 @@ public class EventComponentHandler : SyncsModuleBase
         bool panel = OnEphemeral;
         await DeferAsync(ephemeral: true);
         var session = _snapshots.Session(Context.User.Id, eventId) ?? await _eventService.GetEventWithParticipantsAsync(eventId);
-        if (session is null || session.GuildId != Context.Guild.Id)
+        if (!SessionManage.CanCancel(session, Context.Guild.Id, Context.User, out var refusal))
         {
-            await FollowupAsync("Session introuvable.", ephemeral: true);
-            return;
-        }
-        if (!SessionPermissions.CanManage(Context.User, session))
-        {
-            await FollowupAsync("Seul l'organisateur ou un administrateur peut annuler cette session.", ephemeral: true);
+            await FollowupAsync(refusal, ephemeral: true);
             return;
         }
 
         // From the panel the prompt replaces it; from an old card's button it comes as its own message.
         if (panel)
-            await ModifyOriginalResponseAsync(p =>
-            {
-                p.Content = SessionManage.CancelPrompt(session);
-                p.Components = SessionManage.CancelConfirm(eventId);
-            });
+            await RewriteAsync(SessionManage.CancelPrompt(session), buttons: SessionManage.CancelConfirm(eventId));
         else
             await FollowupAsync(SessionManage.CancelPrompt(session), components: SessionManage.CancelConfirm(eventId),
                 ephemeral: true);
     }
 
     [ComponentInteraction("event:cancelno:*")]
-    public async Task OnCancelNoAsync(string eventIdStr)
-    {
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(p =>
-        {
-            p.Content = "D'accord, la session est maintenue.";
-            p.Components = new ComponentBuilder().Build();
-        });
-    }
+    public Task OnCancelNoAsync(string eventIdStr) => RewriteAsync("D'accord, la session est maintenue.");
 
     [ComponentInteraction("event:cancelyes:*")]
     public async Task OnCancelYesAsync(string eventIdStr)
@@ -167,38 +129,29 @@ public class EventComponentHandler : SyncsModuleBase
         if (await IdsOrRefuseAsync("ID de session invalide.", eventIdStr) is not [var eventId]) return;
 
         await DeferAsync();
-        SessionEvent? gameEvent;
+        SessionEvent session;
         using (await _locks.Sessions.AcquireAsync(eventId))
         {
-            gameEvent = await _eventService.GetEventWithParticipantsAsync(eventId);
-            if (gameEvent is null || gameEvent.GuildId != Context.Guild.Id)
+            var found = await _eventService.GetEventWithParticipantsAsync(eventId);
+            if (!SessionManage.CanCancel(found, Context.Guild.Id, Context.User, out var refusal))
             {
-                await Done("Session introuvable.");
-                return;
-            }
-            if (!SessionPermissions.CanManage(Context.User, gameEvent))
-            {
-                await Done("Seul l'organisateur ou un administrateur peut annuler cette session.");
-                return;
-            }
-            if (gameEvent.IsCancelled)
-            {
-                await Done("Cette session est déjà annulée.");
+                await RewriteAsync(refusal);
                 return;
             }
 
+            session = found;
             await _eventService.CancelEventAsync(eventId);
-            gameEvent.IsCancelled = true;
+            session.IsCancelled = true;
             _snapshots.Forget(eventId);
         }
 
         // Each step on its own: a card that can't be edited never costs the DMs or the native
-        // event's removal (CardUpdater swallows its failures).
-        await _cards.RedrawSessionAsync(Context.Guild, gameEvent);
-        await SessionEventSync.DeleteAsync(Context.Guild, gameEvent.NativeEventId, _logger);
-        await SessionNotifier.NotifyCancelledAsync(Context.Client, gameEvent, _logger);
+        // event's removal (PostedCards swallows its failures).
+        await _cards.RedrawAsync(Context.Guild, session);
+        await SessionEventSync.DeleteAsync(Context.Guild, session.NativeEventId, _logger);
+        await SessionNotifier.NotifyCancelledAsync(Context.Client, session, _logger);
 
-        await Done("La session a été annulée. Les participants ont été prévenus.");
+        await RewriteAsync("La session a été annulée. Les participants ont été prévenus.");
     }
 
     // ---- The rest of the panel -------------------------------------------
@@ -212,11 +165,11 @@ public class EventComponentHandler : SyncsModuleBase
         var session = await _eventService.GetEventWithParticipantsAsync(eventId);
         if (session is null || session.GuildId != Context.Guild.Id || !SessionPermissions.CanManage(Context.User, session))
         {
-            await Done("Session introuvable.");
+            await RewriteAsync("Session introuvable.");
             return;
         }
-        var result = await _repost.RepostAsync(Context.Guild, Context.Channel, new CardRef(CardKind.Session, eventId));
-        await Done(result == RepostResult.Reposted ? "Carte republiée ici 📌" : "Cette session est annulée.");
+        var result = await _cards.RepostAsync(Context.Guild, Context.Channel, new CardRef(CardKind.Session, eventId));
+        await RewriteAsync(result == RepostResult.Reposted ? "Carte republiée ici 📌" : "Cette session est annulée.");
     }
 
     [ComponentInteraction("event:stopseries:*")]
@@ -228,16 +181,16 @@ public class EventComponentHandler : SyncsModuleBase
         var session = await _eventService.GetEventWithParticipantsAsync(eventId);
         if (session is null || session.GuildId != Context.Guild.Id || session.RecurringSessionId is not { } seriesId)
         {
-            await Done("Cette session ne fait pas partie d'une série.");
+            await RewriteAsync("Cette session ne fait pas partie d'une série.");
             return;
         }
         if (!SessionPermissions.CanManage(Context.User, session))
         {
-            await Done("Seul l'organisateur ou un administrateur peut arrêter cette série.");
+            await RewriteAsync("Seul l'organisateur ou un administrateur peut arrêter cette série.");
             return;
         }
         await _eventService.StopSeriesAsync(seriesId);
-        await Done("Série arrêtée : plus aucune session ne sera postée. Celles déjà sur le salon restent, annule-les une par une si besoin.");
+        await RewriteAsync("Série arrêtée : plus aucune session ne sera postée. Celles déjà sur le salon restent, annule-les une par une si besoin.");
     }
 
     [ComponentInteraction("event:createnative:*")]
@@ -246,21 +199,21 @@ public class EventComponentHandler : SyncsModuleBase
         if (await IdsOrRefuseAsync("ID de session invalide.", eventIdStr) is not [var eventId]) return;
 
         await DeferAsync();
-        if (await LoadHereAsync(eventId) is not { } gameEvent) return;
+        if (await LoadHereAsync(eventId) is not { } session) return;
 
-        if (gameEvent.IsCancelled)
+        if (session.IsCancelled)
         {
             await FollowupAsync("Cette session est annulée.", ephemeral: true);
             return;
         }
 
-        if (!SessionPermissions.CanManage(Context.User, gameEvent))
+        if (!SessionPermissions.CanManage(Context.User, session))
         {
             await FollowupAsync("Seul l'organisateur ou un administrateur peut créer l'événement Discord.", ephemeral: true);
             return;
         }
 
-        if (gameEvent.NativeEventId != 0)
+        if (session.NativeEventId != 0)
         {
             await FollowupAsync("Un événement Discord est déjà lié à cette session.", ephemeral: true);
             return;
@@ -276,7 +229,7 @@ public class EventComponentHandler : SyncsModuleBase
             return;
         }
 
-        var nativeId = await SessionEventSync.CreateAsync(Context.Guild, gameEvent, _logger);
+        var nativeId = await SessionEventSync.CreateAsync(Context.Guild, session, _logger);
         if (nativeId is not ulong id)
         {
             await FollowupAsync(
@@ -286,8 +239,8 @@ public class EventComponentHandler : SyncsModuleBase
         }
 
         await _eventService.SetNativeEventIdAsync(eventId, id);
-        gameEvent.NativeEventId = id;
-        await RedrawHereAsync(gameEvent);
+        session.NativeEventId = id;
+        await RedrawHereAsync(session);
     }
 
     [ComponentInteraction("event:removenative:*")]
@@ -297,31 +250,31 @@ public class EventComponentHandler : SyncsModuleBase
 
         bool panel = OnEphemeral;
         await DeferAsync();
-        if (await LoadHereAsync(eventId) is not { } gameEvent) return;
+        if (await LoadHereAsync(eventId) is not { } session) return;
 
-        if (!SessionPermissions.CanManage(Context.User, gameEvent))
+        if (!SessionPermissions.CanManage(Context.User, session))
         {
             await FollowupAsync("Seul l'organisateur ou un administrateur peut gérer l'événement Discord.", ephemeral: true);
             return;
         }
 
-        if (gameEvent.NativeEventId == 0)
+        if (session.NativeEventId == 0)
         {
             await FollowupAsync("Aucun événement Discord n'est lié à cette session.", ephemeral: true);
             return;
         }
 
-        await SessionEventSync.DeleteAsync(Context.Guild, gameEvent.NativeEventId, _logger);
+        await SessionEventSync.DeleteAsync(Context.Guild, session.NativeEventId, _logger);
         await _eventService.SetNativeEventIdAsync(eventId, 0);
-        gameEvent.NativeEventId = 0;
+        session.NativeEventId = 0;
 
         if (panel)
         {
-            await _cards.RedrawSessionAsync(Context.Guild, gameEvent);
-            await Done("Événement Discord retiré.");
+            await _cards.RedrawAsync(Context.Guild, session);
+            await RewriteAsync("Événement Discord retiré.");
         }
         else
-            await RedrawHereAsync(gameEvent);
+            await RedrawHereAsync(session);
     }
 
     // ---- Rejoindre / Peut-être / Refuser ---------------------------------
@@ -335,7 +288,7 @@ public class EventComponentHandler : SyncsModuleBase
 
         // The rules are SessionAnswers', shared with chat (« inscris-moi samedi »). The button lives
         // on the session message, so the card is redrawn in place: no confirmation message.
-        var result = await _answers.AnswerAsync(Context.Guild.Id, eventId, Context.User, newStatus, RedrawHereAsync);
+        var result = await _answers.AnswerAsync(Context.Guild, eventId, Context.User, newStatus, RedrawHereAsync);
         if (result.Refusal is { } refusal)
         {
             await FollowupAsync(refusal, ephemeral: true);
@@ -346,8 +299,6 @@ public class EventComponentHandler : SyncsModuleBase
         await _answers.AfterAsync(Context.Guild, result);
     }
 
-    // Redraws the card this button is on. A legacy embed card that refuses the V2 edit is reposted
-    // instead (CardUpdater's fallback), so the click is never lost.
     // The session, when it exists on this server; refuses (a follow-up, after the defer) otherwise.
     private async Task<SessionEvent?> LoadHereAsync(int eventId)
     {
@@ -357,24 +308,5 @@ public class EventComponentHandler : SyncsModuleBase
         return null;
     }
 
-    private async Task RedrawHereAsync(SessionEvent session)
-    {
-        try
-        {
-            await ModifyOriginalResponseAsync(p => SessionCards.ApplyTo(p, session, Context.Guild));
-        }
-        catch (HttpException ex)
-        {
-            _logger.LogWarning(ex, "Session card {EventId} refused the edit; reposting it.", session.Id);
-            await _repost.RepostAsync(Context.Guild, Context.Channel, new CardRef(CardKind.Session, session.Id));
-        }
-    }
-
-    // Answers on the ephemeral message the click came from (panel, confirmation).
-    private Task Done(string text) =>
-        ModifyOriginalResponseAsync(p =>
-        {
-            p.Content = text;
-            p.Components = new ComponentBuilder().Build();
-        });
+    private Task RedrawHereAsync(SessionEvent session) => _cards.RedrawClickedAsync(Context.Guild, session, Context.Interaction);
 }

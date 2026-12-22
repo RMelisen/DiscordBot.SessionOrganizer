@@ -3,6 +3,7 @@ using Discord;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 using ProjectSYNCS.Services;
+using static ProjectSYNCS.Helpers.FrenchText;
 
 namespace ProjectSYNCS.Commands;
 
@@ -12,7 +13,7 @@ namespace ProjectSYNCS.Commands;
 /// worst-case data. Mentions in an embed never ping.
 /// </summary>
 /// <remarks>
-/// <paramref name="names"/> false drops every field that names someone: absences are a count,
+/// <c>names</c> false drops every field that names someone: absences are a count,
 /// never names, wherever the report could be read by others (docs/agents/admin.md, /report).
 /// A mention in an embed only shows a name if the reader's app already knows that member (in a DM,
 /// the digest's sleepers came out as raw ids), so each person is written out by <c>nameOf</c> too.
@@ -45,7 +46,7 @@ public static partial class ReportCards
     }
 
     public static MessageComponent PeriodRow(ReportKind kind, StatsPeriod period) =>
-        new ComponentBuilder().AddFilterRow($"report:win:{kind}", period).Build();
+        new ComponentBuilder().AddRow(new ActionRowBuilder().AddFilterRow($"report:win:{kind}", period)).Build();
 
     // ---- /report sessions ---------------------------------------------------------------------
 
@@ -88,7 +89,7 @@ public static partial class ReportCards
         if (d.Weekdays.Count > 0)
         {
             var days = d.Weekdays.Select(s =>
-                $"{Weekday(s.Slot)} — {s.Sessions} {Plural(s.Sessions, "session", "sessions")}" +
+                $"{Weekday(s.Slot)} — {Count(s.Sessions, "session", "sessions")}" +
                 (s.Expected > 0 ? $" · {TextChart.Percent(s.Came, s.Expected)} présents" : ""));
             var hours = string.Join(" · ", d.Hours.Select(s => $"{s.Slot} h ({s.Sessions})"));
             embed.AddField("Créneaux", Cap(string.Join('\n', days) + (hours.Length > 0 ? $"\n-# Heures : {hours}" : "")));
@@ -96,10 +97,10 @@ public static partial class ReportCards
 
         if (names)
         {
-            AddPeople(embed, "Organisateurs", d.Organisers, t => $"{t.Count} {Plural(t.Count, "tenue", "tenues")} sur {t.Of}", nameOf);
+            AddPeople(embed, "Organisateurs", d.Organisers, t => $"{Count(t.Count, "tenue", "tenues")} sur {t.Of}", nameOf);
             AddPeople(embed, "Les plus fiables", d.Reliable, t => $"{t.Count}/{t.Of}", nameOf);
             AddPeople(embed, "Absences", d.NoShows, t => $"{t.Count} sur {t.Of}", nameOf);
-            AddPeople(embed, "Retards", d.Latecomers, t => $"{t.Count} sur {t.Of} {Plural(t.Of, "venue", "venues")}", nameOf);
+            AddPeople(embed, "Retards", d.Latecomers, t => $"{t.Count} sur {Count(t.Of, "venue", "venues")}", nameOf);
         }
 
         return embed.WithFooter(Footer(w, "Présence : sessions de jeu et de film dont j'ai fait l'appel.")).Build();
@@ -140,7 +141,7 @@ public static partial class ReportCards
 
         if (names)
         {
-            AddPeople(embed, "Les plus votants", d.Voters, t => $"{t.Count} {Plural(t.Count, "sondage", "sondages")}", nameOf);
+            AddPeople(embed, "Les plus votants", d.Voters, t => $"{Count(t.Count, "sondage", "sondages")}", nameOf);
             AddPeople(embed, "Les plus chauds (/tonight)", d.Keen, t => $"{t.Count} « chaud »", nameOf);
         }
 
@@ -162,9 +163,9 @@ public static partial class ReportCards
             PartialNote(w, c.FirstDay));
 
         embed.AddField("Activité",
-            $"XP gagnée : **{LevelCardUi.Xp(d.Xp)}**{TextChart.Trend(d.Xp, p?.Xp, pace)}\n" +
-            $"Vocal : **{Duration(d.VoiceMinutes)}**{TextChart.Trend(d.VoiceMinutes, p?.VoiceMinutes, pace)}\n" +
-            $"Réactions : **{LevelCardUi.Xp(d.Reactions)}**{TextChart.Trend(d.Reactions, p?.Reactions, pace)}");
+            $"XP gagnée : **{Number(d.Xp)}**{TextChart.Trend(d.Xp, p?.Xp, pace)}\n" +
+            $"Vocal : **{Hours(d.VoiceMinutes)}**{TextChart.Trend(d.VoiceMinutes, p?.VoiceMinutes, pace)}\n" +
+            $"Réactions : **{Number(d.Reactions)}**{TextChart.Trend(d.Reactions, p?.Reactions, pace)}");
 
         var net = d.Joins - d.Leaves;
         embed.AddField("Arrivées et départs",
@@ -172,7 +173,7 @@ public static partial class ReportCards
 
         embed.AddField("Émotes", d.TopEmotes.Count == 0
             ? "—"
-            : Cap(string.Join(" · ", d.TopEmotes.Select(e => $"{e.Markup} ×{LevelCardUi.Xp(e.Count)}"))));
+            : Cap(string.Join(" · ", d.TopEmotes.Select(e => $"{e.Markup} ×{Number(e.Count)}"))));
 
         embed.AddField("Quiz", d.QuizRounds == 0
             ? "Aucune question posée."
@@ -182,14 +183,14 @@ public static partial class ReportCards
         if (names)
         {
             AddPeople(embed, "Les plus actifs, tout compris", CommunityReport.Busiest(d, p),
-                x => $"{LevelCardUi.Xp(x.Value)} XP{TextChart.Trend(x.Value, x.Before, pace)} · {TextChart.Percent(x.Value, d.Xp)} du total", x => x.UserId, nameOf);
+                x => $"{Number(x.Value)} XP{TextChart.Trend(x.Value, x.Before, pace)} · {TextChart.Percent(x.Value, d.Xp)} du total", x => x.UserId, nameOf);
             var chatTotal = d.ChatXpByUser.Values.Sum();
             AddPeople(embed, "💬 À l'écrit", CommunityReport.BusiestInChat(d, p),
-                x => $"{LevelCardUi.Xp(x.Value)} XP{TextChart.Trend(x.Value, x.Before, pace)} · {TextChart.Percent(x.Value, chatTotal)} du total", x => x.UserId, nameOf);
+                x => $"{Number(x.Value)} XP{TextChart.Trend(x.Value, x.Before, pace)} · {TextChart.Percent(x.Value, chatTotal)} du total", x => x.UserId, nameOf);
             AddPeople(embed, "🎙️ En vocal", CommunityReport.BusiestInVoice(d, p),
-                x => $"{Duration(x.Value)}{TextChart.Trend(x.Value, x.Before, pace)} · {TextChart.Percent(x.Value, d.VoiceMinutes)} du total", x => x.UserId, nameOf);
+                x => $"{Hours(x.Value)}{TextChart.Trend(x.Value, x.Before, pace)} · {TextChart.Percent(x.Value, d.VoiceMinutes)} du total", x => x.UserId, nameOf);
             AddPeople(embed, "Ça se calme", CommunityReport.Fading(d, p),
-                x => $"rien cette fois, {LevelCardUi.Xp(x.Before)} XP avant", x => x.UserId, nameOf);
+                x => $"rien cette fois, {Number(x.Before)} XP avant", x => x.UserId, nameOf);
         }
 
         return embed.WithFooter(Footer(w,
@@ -220,7 +221,7 @@ public static partial class ReportCards
         var outages = d.Outages.Count == 0
             ? "Aucune panne."
             : string.Join('\n', d.Outages.Select(o => $"{OutageLabel(o.Kind, o.Count)} : **{o.Count}**"));
-        outages += $"\nHors ligne : **{Duration((long)d.Downtime.TotalMinutes)}**" +
+        outages += $"\nHors ligne : **{Hours((long)d.Downtime.TotalMinutes)}**" +
                    (d.Uptime is { } up ? $" · disponibilité **{(up * 100).ToString("0.0", AppCulture.Fr)} %**{UptimeSpan(d, w)}" : "");
         embed.AddField("Pannes", outages);
 
@@ -229,7 +230,7 @@ public static partial class ReportCards
 
         embed.AddField("Bavardage", d.Answers == 0
             ? "Personne ne m'a parlé."
-            : $"Réponses données : **{LevelCardUi.Xp(d.Answers)}**{TextChart.Trend(d.Answers, p?.Answers, w.Pace(d.AnswersSince))}{DaysCounted(w, d.AnswersSince)}\n" +
+            : $"Réponses données : **{Number(d.Answers)}**{TextChart.Trend(d.Answers, p?.Answers, w.Pace(d.AnswersSince))}{DaysCounted(w, d.AnswersSince)}\n" +
               $"Sans réponse précise : **{TextChart.Percent(d.Unrecognised, d.Answers)}**" +
               (p is { Answers: > 0 } ? $" · avant : {TextChart.Percent(p.Unrecognised, p.Answers)}" : ""));
 
@@ -238,9 +239,9 @@ public static partial class ReportCards
             ? "Ni good bot, ni bad bot."
             : $"Good bot : **{d.GoodBot}** · bad bot : **{d.BadBot}** ({TextChart.Percent(d.GoodBot, verdicts)} de gentils)");
 
-        var voice = $"**{Duration(d.VoiceMinutes)}** de compagnie{TextChart.Trend(d.VoiceMinutes, p?.VoiceMinutes, w.Pace(d.VoiceSince))}{DaysCounted(w, d.VoiceSince)}";
+        var voice = $"**{Hours(d.VoiceMinutes)}** de compagnie{TextChart.Trend(d.VoiceMinutes, p?.VoiceMinutes, w.Pace(d.VoiceSince))}{DaysCounted(w, d.VoiceSince)}";
         if (names && d.Companions.Count > 0)
-            voice += "\n" + string.Join('\n', d.Companions.Select(t => $"{Who(t.UserId, nameOf)} — {Duration(t.Count)}"));
+            voice += "\n" + string.Join('\n', d.Companions.Select(t => $"{Who(t.UserId, nameOf)} — {Hours(t.Count)}"));
         embed.AddField("En vocal avec moi", Cap(voice));
 
         return embed.WithFooter(Footer(w, "Disponibilité : depuis mon premier relevé de température de la période.")).Build();
@@ -249,7 +250,7 @@ public static partial class ReportCards
     // « sur 23 jours (depuis le 09/10) »: an uptime means little without what it was measured over.
     private static string UptimeSpan(SyncsReportData d, ReportWindow w) =>
         d.UptimeDays <= 0 ? ""
-        : $" sur {d.UptimeDays} {Plural(d.UptimeDays, "jour", "jours")}" +
+        : $" sur {Days(d.UptimeDays)}" +
           (d.UptimeFromDay is { } from && from > w.FromDay ? $" (depuis le {AppTime.FromDayKey(from):dd'/'MM})" : "");
 
     private static string BodyLines(PiBodyReportData b, ReportWindow w)
@@ -261,17 +262,17 @@ public static partial class ReportCards
                 $" · journal au plus haut : {HealthCards.Bytes(b.WalPeak)}");
         if (b.DiskFree is { } free && b.DiskTotal is { } total)
             lines.Add($"Disque libre : **{TextChart.Percent(free, total)}** ({HealthCards.Bytes(free)} sur {HealthCards.Bytes(total)})" +
-                (b.DaysUntilFull is { } days && days <= DigestBrief.DiskFullShownDays ? $" · plein dans {days} {Plural(days, "jour", "jours")} à ce rythme" : ""));
+                (b.DaysUntilFull is { } days && days <= DigestBrief.DiskFullShownDays ? $" · plein dans {Days(days)} à ce rythme" : ""));
         lines.Add($"Mémoire : pic à **{HealthCards.Bytes(b.ProcessPeak)}** pour moi" +
             (b.MemoryMinAvailable is { } low && b.MemoryTotal is { } all ? $" · {HealthCards.Bytes(low)} libres au plus bas sur {HealthCards.Bytes(all)}" : ""));
-        lines.Add($"Sous-tension : **{Duration(b.UnderVoltageMinutes)}** · au ralenti : **{Duration(b.SlowedMinutes)}**");
+        lines.Add($"Sous-tension : **{Hours(b.UnderVoltageMinutes)}** · au ralenti : **{Hours(b.SlowedMinutes)}**");
         if (b.FirstDay > w.FromDay) lines.Add($"-# Mesuré depuis le {AppTime.FromDayKey(b.FirstDay):dd'/'MM}.");
         return string.Join('\n', lines);
     }
 
     // ---- /report activity ---------------------------------------------------------------------
 
-    public static Embed BuildActivity(Compared<ActivityReportData> c, ReportWindow w, bool names)
+    public static Embed BuildActivity(Compared<ActivityReportData> c, ReportWindow w)
     {
         var d = c.Current;
         var p = c.Previous;
@@ -281,8 +282,8 @@ public static partial class ReportCards
             return embed.WithDescription("Rien de compté sur cette période.").Build();
 
         embed.WithDescription(
-            $"**{LevelCardUi.Xp(d.Messages)}** messages{TextChart.Trend(d.Messages, p?.Messages, pace)}" +
-            $" · **{Duration(d.VoiceMinutes)}** de vocal cumulé{TextChart.Trend(d.VoiceMinutes, p?.VoiceMinutes, pace)}" +
+            $"**{Number(d.Messages)}** messages{TextChart.Trend(d.Messages, p?.Messages, pace)}" +
+            $" · **{Hours(d.VoiceMinutes)}** de vocal cumulé{TextChart.Trend(d.VoiceMinutes, p?.VoiceMinutes, pace)}" +
             PartialNote(w, c.FirstDay));
 
         var peak = $"Messages `0h {TextChart.Sparkline(d.MessagesByHour)} 23h`\n" +
@@ -292,12 +293,12 @@ public static partial class ReportCards
         embed.AddField("Heures de pointe", peak);
 
         embed.AddField("Salons écrits", d.TopText.Count == 0 ? "—" : Cap(string.Join('\n', d.TopText.Select(l =>
-            $"{Mark(l)}<#{l.ChannelId}> — {LevelCardUi.Xp(l.Value)}{TextChart.Trend(l.Value, p?.MessagesByChannel.GetValueOrDefault(l.ChannelId), pace)}"))));
+            $"{Mark(l)}<#{l.ChannelId}> — {Number(l.Value)}{TextChart.Trend(l.Value, p?.MessagesByChannel.GetValueOrDefault(l.ChannelId), pace)}"))));
         if (d.SilentText.Count > 0)
             embed.AddField($"Salons silencieux ({d.SilentText.Count})", Fit(d.SilentText.Select(l => $"{Mark(l)}<#{l.ChannelId}>").ToList(), " · "));
 
         embed.AddField("Salons vocaux", d.TopVoice.Count == 0 ? "Personne en vocal." : Cap(string.Join('\n', d.TopVoice.Select(l =>
-            $"{Mark(l)}<#{l.ChannelId}> — {Duration(l.Value)} · jusqu'à {l.Peak} {Plural(l.Peak, "personne", "personnes")}"))));
+            $"{Mark(l)}<#{l.ChannelId}> — {Hours(l.Value)} · jusqu'à {Count(l.Peak, "personne", "personnes")}"))));
         if (d.EmptyVoice.Count > 0)
             embed.AddField($"Vocaux inutilisés ({d.EmptyVoice.Count})", Fit(d.EmptyVoice.Select(l => $"{Mark(l)}<#{l.ChannelId}>").ToList(), " · "));
 
@@ -308,7 +309,7 @@ public static partial class ReportCards
 
     // ---- /report commands ---------------------------------------------------------------------
 
-    public static Embed BuildCommands(Compared<CommandReportData> c, ReportWindow w, bool names)
+    public static Embed BuildCommands(Compared<CommandReportData> c, ReportWindow w)
     {
         var d = c.Current;
         var p = c.Previous;
@@ -316,7 +317,7 @@ public static partial class ReportCards
         var embed = Start("⌨️ Mes commandes", w);
         embed.WithDescription(d.Uses == 0
             ? "Aucune commande utilisée sur cette période (comptage depuis la 7.6.0)." + DebugNote(d)
-            : $"**{LevelCardUi.Xp(d.Uses)}** {Plural(d.Uses, "utilisation", "utilisations")}{TextChart.Trend(d.Uses, p?.Uses, pace)}" +
+            : $"**{Number(d.Uses)}** {Plural(d.Uses, "utilisation", "utilisations")}{TextChart.Trend(d.Uses, p?.Uses, pace)}" +
               (d.People.Count > 0 ? $" · par **{d.People.Count}** {Plural(d.People.Count, "personne", "personnes")}" : "") +
               (d.Failures > 0 ? $" · **{d.Failures}** en erreur ({TextChart.Percent(d.Failures, d.Uses)})" : "") +
               (CommandReport.Returning(c) is { } back ? $"\nDéjà là avant : **{back}** sur {d.People.Count}" : "") +
@@ -324,14 +325,14 @@ public static partial class ReportCards
 
         if (d.Top.Count > 0)
             embed.AddField("Les plus utilisées", Cap(string.Join('\n', d.Top.Select(l =>
-                $"`/{l.Command}` — {LevelCardUi.Xp(l.Uses)}{TextChart.Trend(l.Uses, p?.UsesByCommand.GetValueOrDefault(l.Command), pace)}" +
-                (d.PeopleByCommand.GetValueOrDefault(l.Command) is > 0 and var who ? $" · {who} {Plural(who, "personne", "personnes")}" : "") +
+                $"`/{l.Command}` — {Number(l.Uses)}{TextChart.Trend(l.Uses, p?.UsesByCommand.GetValueOrDefault(l.Command), pace)}" +
+                (d.PeopleByCommand.GetValueOrDefault(l.Command) is > 0 and var who ? $" · {Count(who, "personne", "personnes")}" : "") +
                 (l.Failures > 0 ? $" · ⚠️ {l.Failures}" : "")))));
         if (d.Features.Count > 0)
             embed.AddField("Portée", Fit(d.Features.Select(f => $"`/{f.Feature}` {f.People}").ToList(), " · ") +
                 (w.IsPartial(d.PeopleSince) && d.PeopleSince is { } since ? $"\n-# Personnes différentes, comptées depuis le {AppTime.FromDayKey(since):dd'/'MM}." : "\n-# Personnes différentes."));
         if (d.Shortcuts.Count > 0)
-            embed.AddField("Raccourcis tapés", Fit(d.Shortcuts.Select(l => $"`{l.Command}` {LevelCardUi.Xp(l.Uses)}").ToList(), " · "));
+            embed.AddField("Raccourcis tapés", Fit(d.Shortcuts.Select(l => $"`{l.Command}` {Number(l.Uses)}").ToList(), " · "));
         if (d.NeverUsed.Count > 0)
             embed.AddField($"Pas utilisées ({d.NeverUsed.Count})", Fit(d.NeverUsed.Select(x => $"`/{x}`").ToList(), " · "));
         if (d.NeverUsedStaff.Count > 0)
@@ -341,7 +342,7 @@ public static partial class ReportCards
     }
 
     private static string DebugNote(CommandReportData d) =>
-        d.DebugUses > 0 ? $"\n-# Hors classement : `/debug`, {LevelCardUi.Xp(d.DebugUses)} fois." : "";
+        d.DebugUses > 0 ? $"\n-# Hors classement : `/debug`, {Number(d.DebugUses)} fois." : "";
 
     // ---- /report quiz -------------------------------------------------------------------------
 
@@ -368,7 +369,7 @@ public static partial class ReportCards
 
         if (names)
         {
-            AddPeople(embed, "Les meilleurs", d.Winners, t => $"{t.Count} {Plural(t.Count, "victoire", "victoires")}", nameOf);
+            AddPeople(embed, "Les meilleurs", d.Winners, t => $"{Count(t.Count, "victoire", "victoires")}", nameOf);
             if (d.Fastest is { } f)
                 embed.AddField("Le plus rapide", $"{Who(f.UserId, nameOf)} — " +
                     (f.Count < 60_000 ? $"{(f.Count / 1000.0).ToString("0.0", AppCulture.Fr)} s" : Seconds(f.Count / 1000)), inline: true);
@@ -446,7 +447,7 @@ public static partial class ReportCards
 
     // ---- /report emotes -----------------------------------------------------------------------
 
-    public static Embed BuildEmotes(Compared<EmoteReportData> c, ReportWindow w, bool names)
+    public static Embed BuildEmotes(Compared<EmoteReportData> c, ReportWindow w)
     {
         var d = c.Current;
         var p = c.Previous;
@@ -455,12 +456,12 @@ public static partial class ReportCards
         var total = d.Own + d.Foreign + d.Unicode;
         embed.WithDescription(total == 0
             ? "Aucune émote utilisée sur cette période."
-            : $"**{LevelCardUi.Xp(total)}** émotes{TextChart.Trend(total, p is null ? null : p.Own + p.Foreign + p.Unicode, pace)}" +
+            : $"**{Number(total)}** émotes{TextChart.Trend(total, p is null ? null : p.Own + p.Foreign + p.Unicode, pace)}" +
               $" · du serveur : **{TextChart.Percent(d.Own, total)}** · d'ailleurs : **{TextChart.Percent(d.Foreign, total)}**" +
               $" · emoji : **{TextChart.Percent(d.Unicode, total)}**" + PartialNote(w, c.FirstDay));
 
         if (d.TopOwn.Count > 0)
-            embed.AddField("Les préférées du serveur", Fit(d.TopOwn.Select(e => $"{e.Markup} ×{LevelCardUi.Xp(e.Count)}").ToList(), " · "));
+            embed.AddField("Les préférées du serveur", Fit(d.TopOwn.Select(e => $"{e.Markup} ×{Number(e.Count)}").ToList(), " · "));
         if (p is not null)
         {
             var up = EmoteReport.Movers(d, p, rising: true);
@@ -474,7 +475,7 @@ public static partial class ReportCards
         if (d.UnusedOwn.Count > 0)
             embed.AddField($"Pas utilisées ({d.UnusedOwn.Count})", Fit(d.UnusedOwn, " "));
         if (d.TopForeign.Count > 0)
-            embed.AddField("Venues d'autres serveurs", Fit(d.TopForeign.Select(e => $"{e.Markup} ×{LevelCardUi.Xp(e.Count)}").ToList(), " · "));
+            embed.AddField("Venues d'autres serveurs", Fit(d.TopForeign.Select(e => $"{e.Markup} ×{Number(e.Count)}").ToList(), " · "));
 
         return embed.WithFooter(Footer(w, "Écrites et en réaction.")).Build();
     }
@@ -491,21 +492,21 @@ public static partial class ReportCards
             return embed.WithDescription("Elle n'a pas joué sur cette période.").WithFooter(Footer(w, MinecraftNote)).Build();
 
         embed.WithDescription(
-            $"**{Duration(d.Minutes)}** en jeu{TextChart.Trend(d.Minutes, p?.Minutes, pace)}" +
+            $"**{Hours(d.Minutes)}** en jeu{TextChart.Trend(d.Minutes, p?.Minutes, pace)}" +
             $" sur **{d.DaysPlayed}** {Plural(d.DaysPlayed, "jour", "jours")}" + PartialNote(w, c.FirstDay));
 
-        var orders = $"**{LevelCardUi.Xp(d.Orders)}** {Plural(d.Orders, "ordre", "ordres")}{TextChart.Trend(d.Orders, p?.Orders, pace)}";
+        var orders = $"**{Number(d.Orders)}** {Plural(d.Orders, "ordre", "ordres")}{TextChart.Trend(d.Orders, p?.Orders, pace)}";
         if (names && d.TopPlayers.Count > 0)
-            orders += "\n" + string.Join('\n', d.TopPlayers.Select(l => $"**{Format.Sanitize(l.Name)}** — {LevelCardUi.Xp(l.Count)}"));
+            orders += "\n" + string.Join('\n', d.TopPlayers.Select(l => $"**{Format.Sanitize(l.Name)}** — {Number(l.Count)}"));
         embed.AddField("Ordres", Cap(orders));
 
         embed.AddField("Aventures",
-            $"Morts : **{LevelCardUi.Xp(d.Deaths)}** · monstres tués : **{LevelCardUi.Xp(d.Kills)}**{TextChart.Trend(d.Kills, p?.Kills, pace)}\n" +
-            $"Poissons : **{LevelCardUi.Xp(d.Fish)}** · trésors : **{LevelCardUi.Xp(d.Treasure)}**");
+            $"Morts : **{Number(d.Deaths)}** · monstres tués : **{Number(d.Kills)}**{TextChart.Trend(d.Kills, p?.Kills, pace)}\n" +
+            $"Poissons : **{Number(d.Fish)}** · trésors : **{Number(d.Treasure)}**");
 
-        var gathered = d.Gathered.Select(l => $"{ResourceLabel(l.Name)} ×{LevelCardUi.Xp(l.Count)}").ToList();
+        var gathered = d.Gathered.Select(l => $"{ResourceLabel(l.Name)} ×{Number(l.Count)}").ToList();
         embed.AddField("Récoltes",
-            $"Cultures récoltées : **{LevelCardUi.Xp(d.Harvested)}**{TextChart.Trend(d.Harvested, p?.Harvested, pace)}" +
+            $"Cultures récoltées : **{Number(d.Harvested)}**{TextChart.Trend(d.Harvested, p?.Harvested, pace)}" +
             (gathered.Count > 0 ? "\n" + Fit(gathered, " · ") : ""));
 
         return embed.WithFooter(Footer(w, MinecraftNote)).Build();
@@ -597,7 +598,7 @@ public static partial class ReportCards
     {
         if (!w.IsPartial(firstDay)) return "";
         var days = w.CountedDays(firstDay);
-        return $" ({days} {Plural(days, "jour", "jours")} sur {w.TotalDays})";
+        return $" ({Days(days)} sur {w.TotalDays})";
     }
 
     private static string Footer(ReportWindow w, string? note = null)
@@ -641,22 +642,9 @@ public static partial class ReportCards
 
     private static string Temp(int milli) => $"{(milli / 1000.0).ToString("0.0", AppCulture.Fr)} °C";
 
-    private static string Duration(long minutes) =>
-        minutes < 60 ? $"{minutes} min" : $"{minutes / 60} h {minutes % 60:00}";
-
     private static string Num(double value) => value.ToString("0.#", AppCulture.Fr);
 
-    private static string Plural(long n, string one, string many) => n is 0 or 1 ? one : many;
-
-    private static string Capitalise(string s) => s.Length == 0 ? s : char.ToUpper(s[0], AppCulture.Fr) + s[1..];
-
-    // Cut on a line break when there is one, so no row is shown half.
-    private static string Cap(string text)
-    {
-        if (text.Length <= MaxFieldLength) return text;
-        var cut = text.LastIndexOf('\n', MaxFieldLength - 2);
-        return (cut > 0 ? text[..cut] : text[..(MaxFieldLength - 2)]) + "\n…";
-    }
+    private static string Cap(string text) => FieldChunks.Cut(text, MaxFieldLength);
 
     private static string Mark(ChannelLine l) => l.Excluded ? "🚫 " : "";
 
@@ -677,5 +665,5 @@ public static partial class ReportCards
         return sb.Length == 0 ? "—" : sb.ToString();
     }
 
-    private static string AndMore(int n) => $"… et {n} {Plural(n, "autre", "autres")}";
+    private static string AndMore(int n) => $"… et {Count(n, "autre", "autres")}";
 }

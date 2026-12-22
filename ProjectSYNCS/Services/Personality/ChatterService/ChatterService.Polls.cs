@@ -18,148 +18,141 @@ internal sealed partial class ChatterService
     // It can be taken back (« annule ça »). A /when poll is offered behind a green button that
     // publishes it here (`chatreq:when:`).
 
-    private static string PollLink(Poll poll) =>
-        poll.MessageId == 0 ? string.Empty : $"https://discord.com/channels/{poll.GuildId}/{poll.ChannelId}/{poll.MessageId}";
-
+    // « je vote pizza »: the options of one open poll they name.
     private async Task<bool> VoteAsync(SocketUserMessage message, ChatPath path)
     {
-        var guild = ((SocketGuildChannel)message.Channel).Guild;
-        if (ChatActions.ReadUnvote(message.Content ?? string.Empty) is { } takeBack) return await UnvoteAsync(message, path, guild, takeBack);
+        if (ChatActions.ReadUnvote(message.Content ?? string.Empty) is { } takeBack) return await UnvoteAsync(message, path, takeBack);
         if (ChatActions.ReadVote(message.Content ?? string.Empty) is not { } said) return false;
         var now = DateTimeOffset.UtcNow;
         await using var scope = _services.CreateAsyncScope();
-        var sp = scope.ServiceProvider;
-        var polls = sp.GetRequiredService<PollService>();
 
-        var open = (await polls.GetActivePollsAsync(guild.Id, PollKind.Text))
-            .Concat(await polls.GetActivePollsAsync(guild.Id, PollKind.DateSlots))
-            .Where(p => PollRules.IsOpen(p, now)).ToList();
+        var open = await OpenPollsAsync(scope.ServiceProvider, message, now, _ => true);
         if (open.Count == 0)
             return await ReplyActionAsync(message, path, RequestTopic.Vote, _picker.Pick(BotResponses.NoOpenVoteLines), "a vote with none open");
-        // Under a poll's card: that poll only.
-        if (message.ReferencedMessage is { } replied && open.FirstOrDefault(p => p.MessageId == replied.Id) is { } under)
-            open = new List<Poll> { under };
-
-        var candidates = open.Select(CandidateOf).ToList();
-        var matches = PollPick.Find(said, candidates, now);
-        if (matches.Count == 0)
-            return await ReplyActionAsync(message, path, RequestTopic.Vote,
-                string.Format(_picker.Pick(BotResponses.VoteNoMatchLines), $"« {Discord.Format.Sanitize(said)} »"), "a vote matching nothing");
-        if (matches.Count > 1) return await AskWhichPollAsync(message, path, open.Where(p => matches.Any(m => m.PollId == p.Id)));
-
-        return await CastVoteAsync(message, path, guild, sp, open.First(p => p.Id == matches[0].PollId), matches[0], now);
+        return await PickPollAsync(message, path, open, said, now) is { } match
+            ? await CastVoteAsync(message, path, scope.ServiceProvider, open.First(p => p.Id == match.PollId), match, now)
+            : true;
     }
 
-    // The vote itself, under the poll's lock like a click: already theirs says so; a single-choice
-    // poll moves the vote; the card is redrawn and the vote can be taken back (ChatUndo).
-    private async Task<bool> CastVoteAsync(SocketUserMessage message, ChatPath path, SocketGuild guild, IServiceProvider sp,
-        Poll poll, PollPick.Match match, DateTimeOffset now)
+    // « retire mon vote (pour pizza) »: among the open polls they voted in, the options named, or all their
+    // votes when there is only one such poll.
+    private async Task<bool> UnvoteAsync(SocketUserMessage message, ChatPath path, string said)
     {
-        var polls = sp.GetRequiredService<PollService>();
+        var now = DateTimeOffset.UtcNow;
+        var me = message.Author.Id;
+        await using var scope = _services.CreateAsyncScope();
+
+        var mine = await OpenPollsAsync(scope.ServiceProvider, message, now, p => p.Options.Any(o => o.Votes.Any(v => v.UserId == me)));
+        if (mine.Count == 0)
+            return await ReplyActionAsync(message, path, RequestTopic.Vote, _picker.Pick(BotResponses.NoVoteToRemoveLines), "no vote to take back");
+
+        PollPick.Match? named = null;
+        if (said.Length > 0)
+        {
+            named = await PickPollAsync(message, path, mine, said, now);
+            if (named is null) return true;
+        }
+        else if (mine.Count > 1) return await AskWhichPollAsync(message, path, mine);
+
+        return await ChangeVotesAsync(message, path, scope.ServiceProvider, named?.PollId ?? mine[0].Id, now,
+            new VoteWords(BotResponses.UnvoteLines, "Tu n'avais pas voté pour ça. Rien à retirer.", "a vote taken back from chat"),
+            (_, before) =>
+            {
+                var taken = named is null ? before : before.Intersect(named.OptionIds).ToList();
+                return (before.Except(taken).ToList(), taken);
+            });
+    }
+
+    // Already theirs says so; a single-choice poll moves the vote.
+    private async Task<bool> CastVoteAsync(SocketUserMessage message, ChatPath path, IServiceProvider sp, Poll poll,
+        PollPick.Match match, DateTimeOffset now)
+    {
         if (poll.SingleChoice && match.OptionIds.Count > 1)
             return await ReplyActionAsync(message, path, RequestTopic.Vote,
                 "Ce vote n'accepte qu'un seul choix. Choisis-en un.", "several options on a single-choice poll");
 
-        var locks = sp.GetRequiredService<SchedulingLocks>();
-        var cards = sp.GetRequiredService<CardUpdater>();
-        List<int> before;
+        return await ChangeVotesAsync(message, path, sp, poll.Id, now,
+            new VoteWords(BotResponses.VoteCastLines, _picker.Pick(BotResponses.VoteAlreadyLines), "a vote from chat"),
+            (fresh, before) =>
+            {
+                var counted = match.OptionIds.All(before.Contains) && (!fresh.SingleChoice || before.Count == 1);
+                return (fresh.SingleChoice ? match.OptionIds.ToList() : before.Union(match.OptionIds).ToList(),
+                    counted ? [] : match.OptionIds.ToList());
+            });
+    }
+
+    // The open polls of this server, or, under a poll's card, that one only.
+    private static async Task<List<Poll>> OpenPollsAsync(IServiceProvider sp, SocketUserMessage message, DateTimeOffset now,
+        Func<Poll, bool> where)
+    {
+        var guildId = ((SocketGuildChannel)message.Channel).Guild.Id;
+        var open = (await sp.GetRequiredService<PollService>().GetActivePollsAsync(guildId))
+            .Where(p => PollRules.IsOpen(p, now) && where(p)).ToList();
+        return message.ReferencedMessage is { } replied && open.FirstOrDefault(p => p.MessageId == replied.Id) is { } under
+            ? [under] : open;
+    }
+
+    // The one poll among these whose options they named. Null when there is none, or several: said already.
+    private async Task<PollPick.Match?> PickPollAsync(SocketUserMessage message, ChatPath path, List<Poll> polls, string said,
+        DateTimeOffset now)
+    {
+        var matches = PollPick.Find(said, polls.Select(CandidateOf).ToList(), now);
+        if (matches is [var only]) return only;
+        if (matches.Count == 0)
+            await ReplyActionAsync(message, path, RequestTopic.Vote,
+                _picker.Format(BotResponses.VoteNoMatchLines, $"« {Discord.Format.Sanitize(said)} »"), "a vote matching nothing");
+        else await AskWhichPollAsync(message, path, polls.Where(p => matches.Any(m => m.PollId == p.Id)));
+        return null;
+    }
+
+    // The answer once their votes changed ({0} the options, {1} the poll), the one when nothing did, and
+    // what the log calls it.
+    private sealed record VoteWords(string[] Changed, string Nothing, string What);
+
+    // Their votes on one poll, changed under its lock like a click on its card. `change` gets the poll and
+    // their votes as they are now, and gives their votes from then on and the options the change is about
+    // (none: nothing to change). The card is redrawn, and « annule ça » puts them back (ChatUndo).
+    private async Task<bool> ChangeVotesAsync(SocketUserMessage message, ChatPath path, IServiceProvider sp, int pollId,
+        DateTimeOffset now, VoteWords words, Func<Poll, List<int>, (List<int> Votes, List<int> About)> change)
+    {
+        var guild = ((SocketGuildChannel)message.Channel).Guild;
+        var me = message.Author.Id;
+        var polls = sp.GetRequiredService<PollService>();
+        List<int> before, about;
         Poll updated;
-        using (await locks.Polls.AcquireAsync(poll.Id))
+        using (await sp.GetRequiredService<SchedulingLocks>().Polls.AcquireAsync(pollId))
         {
-            if (await polls.GetPollWithVotesAsync(poll.Id) is not { } fresh || !PollRules.IsOpen(fresh, now))
-                return await ReplyActionAsync(message, path, RequestTopic.Vote, "Ce vote vient d'être clôturé.", "a vote just closed");
-            before = fresh.Options.Where(o => o.Votes.Any(v => v.UserId == message.Author.Id)).Select(o => o.Id).ToList();
-            if (match.OptionIds.All(before.Contains) && (!fresh.SingleChoice || before.Count == 1))
-                return await ReplyActionAsync(message, path, RequestTopic.Vote, _picker.Pick(BotResponses.VoteAlreadyLines),
-                    "a vote already counted");
-            var wanted = fresh.SingleChoice ? match.OptionIds.ToList() : before.Union(match.OptionIds).ToList();
+            if (await polls.GetPollWithVotesAsync(pollId) is not { } fresh || !PollRules.IsOpen(fresh, now))
+                return await ReplyActionAsync(message, path, RequestTopic.Vote, "Ce vote vient d'être clôturé.", $"{words.What}, just closed");
+            before = fresh.Options.Where(o => o.Votes.Any(v => v.UserId == me)).Select(o => o.Id).ToList();
+            (var votes, about) = change(fresh, before);
+            if (about.Count == 0)
+                return await ReplyActionAsync(message, path, RequestTopic.Vote, words.Nothing, $"{words.What}, nothing to change");
             try
             {
-                if (await polls.SetVotesAsync(poll.Id, message.Author.Id, message.Author.Username, wanted) is not { } saved)
-                    return false;
+                if (await polls.SetVotesAsync(pollId, me, message.Author.Username, votes) is not { } saved) return false;
                 updated = saved;
             }
             catch (DbUpdateException ex)
             {
                 // The unique index on (option, person): a click that raced this. Already counted.
-                _logger.LogInformation(ex, "Duplicate chat vote on poll {PollId} by {UserId}.", poll.Id, message.Author.Id);
-                return await ReplyActionAsync(message, path, RequestTopic.Vote, _picker.Pick(BotResponses.VoteAlreadyLines),
-                    "a vote raced a click");
+                _logger.LogInformation(ex, "Chat vote on poll {PollId} by {UserId} raced a click.", pollId, me);
+                return await ReplyActionAsync(message, path, RequestTopic.Vote, words.Nothing, $"{words.What}, raced by a click");
             }
-            await cards.RedrawPollAsync(guild, updated);
+            await sp.GetRequiredService<PostedCards>().RedrawAsync(guild, updated);
         }
 
-        var picked = updated.Options.Where(o => match.OptionIds.Contains(o.Id)).Select(o => PollCards.OptionText(updated, o)).ToList();
-        var named = picked.Count == 1 ? picked[0] : string.Join(", ", picked.Take(picked.Count - 1)) + " et " + picked[^1];
-        var line = string.Format(_picker.Pick(BotResponses.VoteCastLines), named, $"**{Discord.Format.Sanitize(updated.Title)}**");
-        if (PollLink(updated) is { Length: > 0 } link) line += $"\n-# {link}";
-        var sent = await ReplyActionSentAsync(message, path, RequestTopic.Vote, line, "a vote from chat");
-        _undo.Record(message.Author.Id, new UndoVote(DateTimeOffset.UtcNow, sent?.Id ?? 0, guild.Id, poll.Id, before, updated.Title));
-        return true;
-    }
-
-    // « retire mon vote (pour pizza) »: among the open polls they voted in (under a card, that one),
-    // the options named, or all their votes when there is only one such poll. Under the poll's lock,
-    // the card redrawn, undoable like a vote.
-    private async Task<bool> UnvoteAsync(SocketUserMessage message, ChatPath path, SocketGuild guild, string said)
-    {
-        var now = DateTimeOffset.UtcNow;
-        var me = message.Author.Id;
-        await using var scope = _services.CreateAsyncScope();
-        var sp = scope.ServiceProvider;
-        var polls = sp.GetRequiredService<PollService>();
-        var mine = (await polls.GetActivePollsAsync(guild.Id, PollKind.Text))
-            .Concat(await polls.GetActivePollsAsync(guild.Id, PollKind.DateSlots))
-            .Where(p => PollRules.IsOpen(p, now) && p.Options.Any(o => o.Votes.Any(v => v.UserId == me))).ToList();
-        if (message.ReferencedMessage is { } replied && mine.FirstOrDefault(p => p.MessageId == replied.Id) is { } under)
-            mine = new List<Poll> { under };
-        if (mine.Count == 0)
-            return await ReplyActionAsync(message, path, RequestTopic.Vote, _picker.Pick(BotResponses.NoVoteToRemoveLines), "no vote to take back");
-
-        Poll poll;
-        IReadOnlyCollection<int>? remove = null;
-        if (said.Length > 0)
-        {
-            var matches = PollPick.Find(said, mine.Select(CandidateOf).ToList(), now);
-            if (matches.Count == 0)
-                return await ReplyActionAsync(message, path, RequestTopic.Vote,
-                    string.Format(_picker.Pick(BotResponses.VoteNoMatchLines), $"« {Discord.Format.Sanitize(said)} »"), "an unvote matching nothing");
-            if (matches.Count > 1) return await AskWhichPollAsync(message, path, mine.Where(p => matches.Any(m => m.PollId == p.Id)));
-            poll = mine.First(p => p.Id == matches[0].PollId);
-            remove = matches[0].OptionIds;
-        }
-        else if (mine.Count > 1) return await AskWhichPollAsync(message, path, mine);
-        else poll = mine[0];
-
-        var locks = sp.GetRequiredService<SchedulingLocks>();
-        List<int> before;
-        List<int> taken;
-        Poll updated;
-        using (await locks.Polls.AcquireAsync(poll.Id))
-        {
-            if (await polls.GetPollWithVotesAsync(poll.Id) is not { } fresh || !PollRules.IsOpen(fresh, now))
-                return await ReplyActionAsync(message, path, RequestTopic.Vote, "Ce vote vient d'être clôturé.", "an unvote on a closed poll");
-            before = fresh.Options.Where(o => o.Votes.Any(v => v.UserId == me)).Select(o => o.Id).ToList();
-            taken = remove is null ? before : before.Intersect(remove).ToList();
-            if (taken.Count == 0)
-                return await ReplyActionAsync(message, path, RequestTopic.Vote, "Tu n'avais pas voté pour ça. Rien à retirer.", "an unvote of nothing");
-            if (await polls.SetVotesAsync(poll.Id, me, message.Author.Username, before.Except(taken).ToList()) is not { } saved) return false;
-            updated = saved;
-            await sp.GetRequiredService<CardUpdater>().RedrawPollAsync(guild, updated);
-        }
-
-        var names = updated.Options.Where(o => taken.Contains(o.Id)).Select(o => PollCards.OptionText(updated, o)).ToList();
-        var named = names.Count == 1 ? names[0] : string.Join(", ", names.Take(names.Count - 1)) + " et " + names[^1];
-        var line = string.Format(_picker.Pick(BotResponses.UnvoteLines), named, $"**{Discord.Format.Sanitize(updated.Title)}**");
-        if (PollLink(updated) is { Length: > 0 } link) line += $"\n-# {link}";
-        var sent = await ReplyActionSentAsync(message, path, RequestTopic.Vote, line, "a vote taken back from chat");
-        _undo.Record(me, new UndoVote(DateTimeOffset.UtcNow, sent?.Id ?? 0, guild.Id, poll.Id, before, updated.Title));
+        var options = updated.Options.Where(o => about.Contains(o.Id)).Select(o => PollCards.OptionText(updated, o));
+        var line = _picker.Format(words.Changed, FrenchText.JoinAnd(options.ToList()), $"**{Discord.Format.Sanitize(updated.Title)}**");
+        if (MessageFormat.Link(updated) is { Length: > 0 } link) line += $"\n-# {link}";
+        var sent = await ReplyActionSentAsync(message, path, RequestTopic.Vote, line, words.What);
+        _undo.Record(me, new UndoVote(DateTimeOffset.UtcNow, sent?.Id ?? 0, guild.Id, pollId, before, updated.Title));
         return true;
     }
 
     private Task<bool> AskWhichPollAsync(SocketUserMessage message, ChatPath path, IEnumerable<Poll> polls)
     {
-        var list = polls.Take(5).Select(p => $"- **{Discord.Format.Sanitize(p.Title)}** {PollLink(p)}".TrimEnd());
+        var list = polls.Take(5).Select(p => $"- **{Discord.Format.Sanitize(p.Title)}** {MessageFormat.Link(p)}".TrimEnd());
         return ReplyActionAsync(message, path, RequestTopic.Vote,
             _picker.Pick(BotResponses.VoteWhichLines) + "\n" + string.Join('\n', list), "a vote matching several polls");
     }
@@ -182,7 +175,7 @@ internal sealed partial class ChatterService
                     && poll.GuildId == guild.Id && PollRules.IsOpen(poll, now)
                     && PollPick.Find(said, new[] { CandidateOf(poll) }, now) is [var match])
                 {
-                    await CastVoteAsync(message, ChatPath.Reply, guild, sp, poll, match, now);
+                    await CastVoteAsync(message, ChatPath.Reply, sp, poll, match, now);
                     return;
                 }
             }
@@ -207,7 +200,7 @@ internal sealed partial class ChatterService
 
         var id = _offers.Add(new ChatOffer(message.Author.Id, ask.Title, null, Array.Empty<string>(), Slots: ask.Slots));
         var slots = string.Join('\n', ask.Slots.Select(s => $"- <t:{s.ToUnixTimeSeconds()}:F>"));
-        var line = string.Format(_picker.Pick(BotResponses.SlotsOfferLines), $"**{Discord.Format.Sanitize(ask.Title)}**") + "\n" + slots;
+        var line = _picker.Format(BotResponses.SlotsOfferLines, $"**{Discord.Format.Sanitize(ask.Title)}**") + "\n" + slots;
         var components = new ComponentBuilder()
             .WithButton("Lancer le sondage", $"chatreq:when:{id}", ButtonStyle.Success, new Emoji("📅")).Build();
         return await SendActionAsync(message, path, RequestTopic.Slots, line, components);

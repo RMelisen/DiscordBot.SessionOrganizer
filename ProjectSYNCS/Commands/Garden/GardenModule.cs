@@ -17,57 +17,35 @@ public class GardenModule : SyncsModuleBase
 
     public GardenModule(GardenService garden) => _garden = garden;
 
-    [NoPremiumPrank]   // answers through Context.Interaction (FollowupCardAsync)
     [SlashCommand("view", "Voir son potager ou celui de quelqu'un")]
     public async Task ViewAsync([Summary("user", "Le potager de qui (le tien par défaut)")] IUser? user = null)
     {
-        var target = user ?? Context.User;
-        if (target.IsBot)
-        {
-            await RespondAsync(GardenText.BotGarden, ephemeral: true);
-            return;
-        }
-
-        await DeferAsync();
-        var now = DateTimeOffset.UtcNow;
-        var own = target.Id == Context.User.Id;
-        // One's own garden is started on first sight; someone else's is only looked at.
-        var view = own
-            ? await _garden.GetOrStartAsync(Context.Guild.Id, target.Id, now)
-            : await _garden.PeekAsync(Context.Guild.Id, target.Id, now);
-        if (view is null)
-        {
-            await DeleteOriginalResponseAsync();
-            await FollowupAsync(string.Format(GardenText.NoGarden, GardenText.Safe(BotResponses.DisplayNameFor(target))),
-                ephemeral: true, allowedMentions: AllowedMentions.None);
-            return;
-        }
-        await Context.Interaction.FollowupCardAsync(
-            GardenCards.Build(view, Context.User.Id, BotResponses.DisplayNameFor(target), 0, now));
+        if (await OpenAsync(user ??= Context.User) is not { } view) return;
+        await SendCardAsync(GardenCards.Build(view, Context.User.Id, BotResponses.DisplayNameFor(user), 0, DateTimeOffset.UtcNow));
     }
 
-    [NoPremiumPrank]   // answers through Context.Interaction (FollowupCardAsync)
     [SlashCommand("stats", "Les statistiques de son potager ou de celui de quelqu'un")]
     public async Task StatsAsync([Summary("user", "Le potager de qui (le tien par défaut)")] IUser? user = null)
     {
-        var target = user ?? Context.User;
-        if (target.IsBot)
-        {
-            await RespondAsync(GardenText.BotGarden, ephemeral: true);
-            return;
-        }
+        if (await OpenAsync(user ??= Context.User) is null) return;
+        var stats = await _garden.StatsAsync(Context.Guild.Id, user.Id);   // never null: there is a garden
+        await SendCardAsync(GardenCards.BuildStats(stats!, BotResponses.DisplayNameFor(user), 0, 0));
+    }
 
-        await DeferAsync();
-        // One's own garden is started on first sight, as with /garden view; someone else's is only looked at.
-        if (target.Id == Context.User.Id) await _garden.GetOrStartAsync(Context.Guild.Id, target.Id, DateTimeOffset.UtcNow);
-        var stats = await _garden.StatsAsync(Context.Guild.Id, target.Id);
-        if (stats is null)
+    // That person's garden, or a private refusal. One's own is started on first sight; someone else's is only
+    // looked at.
+    private async Task<GardenView?> OpenAsync(IUser user)
+    {
+        if (user.IsBot)
         {
-            await DeleteOriginalResponseAsync();
-            await FollowupAsync(string.Format(GardenText.NoGarden, GardenText.Safe(BotResponses.DisplayNameFor(target))),
-                ephemeral: true, allowedMentions: AllowedMentions.None);
-            return;
+            await RefuseAsync(GardenText.BotGarden);
+            return null;
         }
-        await Context.Interaction.FollowupCardAsync(GardenCards.BuildStats(stats, BotResponses.DisplayNameFor(target), 0, 0));
+        await DeferAsync();
+        var view = user.Id == Context.User.Id
+            ? await _garden.GetOrStartAsync(Context.Guild.Id, user.Id)
+            : await _garden.PeekAsync(Context.Guild.Id, user.Id);
+        if (view is null) await RefuseAsync(GardenText.NoneFor(BotResponses.DisplayNameFor(user)));
+        return view;
     }
 }

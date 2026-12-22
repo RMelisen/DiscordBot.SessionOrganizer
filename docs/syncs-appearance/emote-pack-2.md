@@ -68,7 +68,7 @@ cyan background (#00FFFF), no gradient, no shadow on the background. No text, no
 no watermark.
 ```
 
-**19. `syncs_reboot`**: `WakeLines` after a restart; waking shaken after a power cut or a crash.
+**19. `syncs_reboot`**: waking shaken after a power cut or a crash (`PowerCutWakeLines`, `CrashWakeLines`).
 
 ```text
 Square image, 1:1, cute pixel art with soft shading and a dark navy outline, designed as a Discord

@@ -20,8 +20,6 @@ public static class Blackjack
     public const int MinStake = 10;
     public const int MaxStake = 200;
 
-    public static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(5);
-
     public static Card Draw(Random rng) => new(rng.Next(1, 14), rng.Next(4));
 
     /// <summary>The best total, counting aces as 1 when 11 would bust.</summary>

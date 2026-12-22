@@ -276,18 +276,6 @@ public class PebbleService
 
     // Static and context-taking so PlynlingService can load the wallet in *its own*
     // context — paying and feeding must save together, and AppDbContext is transient.
-    public static async Task<PebbleWallet> GetOrCreateWalletAsync(AppDbContext db, ulong guildId, ulong userId)
-    {
-        // Local first: a wallet created earlier in this same unit of work is not in the
-        // database yet, and a second one for the same person would break the unique index
-        // (a first-time feeder whose meal also earns their Plynling a badge).
-        var wallet = db.PebbleWallets.Local.FirstOrDefault(x => x.GuildId == guildId && x.UserId == userId)
-                     ?? await db.PebbleWallets.FirstOrDefaultAsync(x => x.GuildId == guildId && x.UserId == userId);
-        if (wallet is null)
-        {
-            wallet = new PebbleWallet { GuildId = guildId, UserId = userId };
-            db.PebbleWallets.Add(wallet);
-        }
-        return wallet;
-    }
+    public static Task<PebbleWallet> GetOrCreateWalletAsync(AppDbContext db, ulong guildId, ulong userId) =>
+        db.FindOrAddAsync(x => x.GuildId == guildId && x.UserId == userId, () => new PebbleWallet { GuildId = guildId, UserId = userId });
 }

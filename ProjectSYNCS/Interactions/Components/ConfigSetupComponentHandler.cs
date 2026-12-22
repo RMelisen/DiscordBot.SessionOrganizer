@@ -15,7 +15,7 @@ namespace ProjectSYNCS.Interactions.Components;
 //
 // IsStaff on every click: the setup message is ephemeral, but nothing about a component says who
 // may press it. Each click defers first (the writes can outrun Discord's 3 seconds on the Pi).
-public class ConfigSetupComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class ConfigSetupComponentHandler : SyncsModuleBase
 {
     private readonly GuildConfigService _config;
     private readonly RoleMirror _mirror;
@@ -67,25 +67,7 @@ public class ConfigSetupComponentHandler : InteractionModuleBase<SocketInteracti
             }
         }
 
-        // Same storage as each `set` / `clear`: the default itself is stored as zero.
-        switch (slot)
-        {
-            case HealthSlot.Game:
-                await _config.SetGameChannelAsync(guild.Id, picked == PlynlingAnnouncer.DefaultGameChannelId ? 0 : picked);
-                break;
-            case HealthSlot.Bots:
-                await _config.SetBotsChannelAsync(guild.Id, picked == BotsChannel.DefaultId ? 0 : picked);
-                break;
-            case HealthSlot.LevelUp: await _config.SetLevelUpChannelAsync(guild.Id, picked); break;
-            case HealthSlot.Quiz: await _config.SetQuizChannelAsync(guild.Id, picked); break;
-            case HealthSlot.Confess: await _config.SetConfessChannelAsync(guild.Id, picked); break;
-            case HealthSlot.FreeGames: await _config.SetFreeGamesChannelAsync(guild.Id, picked); break;
-            case HealthSlot.Main:
-                await _config.SetMainChannelAsync(guild.Id,
-                    HomeGuild.Is(guild.Id) && picked == MorningGreetingService.DefaultChannelId ? 0 : picked);
-                break;
-            default: return;
-        }
+        await _config.SetChannelAsync(guild.Id, slot, picked);
         _logger.LogInformation("/config setup: {Slot} set to {ChannelId} in guild {GuildId}.", slot, picked, guild.Id);
         await ShowAfterAsync(page);
     }
@@ -126,8 +108,8 @@ public class ConfigSetupComponentHandler : InteractionModuleBase<SocketInteracti
             if (picked == 0)
                 await setup.Store(0);   // like `clear`: stop managing it, touch nobody
             else if (guild.GetRole(picked) is { } role)
-                await ConfigModule.SetManagedRoleAsync(Context, _mirror, setup, role, $"est maintenant le rôle {setup.Label}.",
-                    ConfigModule.LevelTierOwning(await _config.GetAsync(guild.Id), role.Id));
+                await ConfigModule.SetManagedRoleAsync(Context, _mirror, setup, role,
+                    conflict: ConfigModule.LevelTierOwning(await _config.GetAsync(guild.Id), role.Id));
         }
         else return;
 
@@ -140,13 +122,7 @@ public class ConfigSetupComponentHandler : InteractionModuleBase<SocketInteracti
         if (Setup(kind) is not { } setup) return;
         if (!await BeginAsync()) return;
 
-        var config = await _config.GetAsync(Context.Guild.Id);
-        ulong current = kind == "plynling" ? config.PlynlingRoleId : config.QuizRoleId;
-        // The same closing words as `/config plynling-role create` and `/config quiz-role create`.
-        await ConfigModule.CreateManagedRoleAsync(Context, _mirror, _logger, setup, current, name: null,
-            kind == "plynling"
-                ? "Renomme-le ou change sa couleur comme tu veux : moi, je ne fais que le donner et le retirer ദ്ദി◝ ⩊ ◜.ᐟ"
-                : "Chaque lundi à 10 h, je le donne à la meilleure tête du quiz de la semaine passée ദ്ദി◝ ⩊ ◜.ᐟ");
+        await ConfigModule.CreateManagedRoleAsync(Context, _mirror, _logger, setup, await _config.GetAsync(Context.Guild.Id), name: null);
         await ShowAfterAsync(page);
     }
 
@@ -154,23 +130,14 @@ public class ConfigSetupComponentHandler : InteractionModuleBase<SocketInteracti
 
     private ConfigModule.ManagedRole? Setup(string kind) => kind switch
     {
-        "plynling" => new(RoleKind.Plynling, "Plynling", PlynlingRoleService.DefaultName,
-            id => _config.SetPlynlingRoleAsync(Context.Guild.Id, id),
-            () => _plynlingRoles.LoadHoldersAsync(Context.Guild.Id)),
-        "quiz" => new(RoleKind.QuizCrown, "Grosse tête", QuizCrownService.DefaultName,
-            id => _config.SetQuizRoleAsync(Context.Guild.Id, id),
-            () => _crown.LoadHoldersAsync(Context.Guild.Id)),
+        "plynling" => ConfigModule.PlynlingRole(_config, _plynlingRoles, Context.Guild.Id),
+        "quiz" => ConfigModule.QuizRole(_config, _crown, Context.Guild.Id),
         _ => null,
     };
 
     private async Task<bool> BeginAsync()
     {
-        if (Context.Guild is null) return false;
-        if (!SessionPermissions.IsStaff(Context.User))
-        {
-            await RespondAsync(SessionPermissions.StaffOnlyText, ephemeral: true);
-            return false;
-        }
+        if (Context.Guild is null || await RefuseUnlessStaffAsync()) return false;
         await DeferAsync();
         return true;
     }
@@ -188,19 +155,11 @@ public class ConfigSetupComponentHandler : InteractionModuleBase<SocketInteracti
         await RedrawAsync(ConfigSetupCards.Build(ConfigSetupCards.Parse(page), view));
     }
 
-    // V2 on every edit (root CLAUDE.md): the flag re-asserted, no content, no embeds, no pings.
     private async Task RedrawAsync(MessageComponent components)
     {
         try
         {
-            await ModifyOriginalResponseAsync(msg =>
-            {
-                msg.Content = string.Empty;
-                msg.Embeds = Array.Empty<Embed>();
-                msg.Components = components;
-                msg.Flags = MessageFlags.ComponentsV2;
-                msg.AllowedMentions = AllowedMentions.None;
-            });
+            await ShowCardAsync(components);
         }
         catch (Exception ex)
         {

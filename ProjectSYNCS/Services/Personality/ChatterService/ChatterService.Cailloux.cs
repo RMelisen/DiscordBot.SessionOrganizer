@@ -16,13 +16,9 @@ internal sealed partial class ChatterService
 
     private async Task<bool> ClaimDailyAsync(SocketUserMessage message, ChatPath path)
     {
-        var guild = ((SocketGuildChannel)message.Channel).Guild;
-        var now = DateTimeOffset.UtcNow;
         await using var scope = _services.CreateAsyncScope();
-        var result = await scope.ServiceProvider.GetRequiredService<PebbleService>()
-            .ClaimDailyAsync(guild.Id, message.Author.Id, now, Random.Shared);
-        var chouchou = await _chouchous.IsFavouriteAsync(guild.Id, message.Author.Id, now);
-        var (text, _) = EconomyModule.DailyReply(result, message.Author.Id, chouchou, _picker);
+        var (text, _) = await scope.ServiceProvider.GetRequiredService<EarningService>()
+            .DailyAsync(((SocketGuildChannel)message.Channel).Guild.Id, message.Author.Id);
         return await ReplyActionAsync(message, path, RequestTopic.Daily, text, "a daily claimed from chat");
     }
 
@@ -41,7 +37,7 @@ internal sealed partial class ChatterService
             if (found.Count != 1)
             {
                 var pool = found.Count == 0 ? BotResponses.ReminderForUnknownLines : BotResponses.ReminderForAmbiguousLines;
-                return (null, string.Format(_picker.Pick(pool), Discord.Format.Sanitize(name)));
+                return (null, _picker.Format(pool, Discord.Format.Sanitize(name)));
             }
             user = guild.GetUser(found[0]);
         }
@@ -56,13 +52,13 @@ internal sealed partial class ChatterService
         if (message.Author is not SocketGuildUser author) return false;
         if (ChatActions.ReadPay(message.Content ?? string.Empty) is not { } ask) return false;
         if (ask.ToHer)
-            return await ReplyActionAsync(message, path, RequestTopic.Pay, EconomyModule.PayBotRefusal, "a payment to her");
+            return await ReplyActionAsync(message, path, RequestTopic.Pay, EconomyCards.PayBotRefusal, "a payment to her");
 
         var (target, refusal) = ResolveTarget(message, author.Guild, ask.TargetTag, ask.TargetName, ask.ToReplied,
-            EconomyModule.PayBotRefusal);
+            EconomyCards.PayBotRefusal);
         var problem = refusal
-            ?? (target == 0 ? EconomyModule.PayBotRefusal : null)
-            ?? (target == author.Id ? EconomyModule.PaySelfRefusal : null)
+            ?? (target == 0 ? EconomyCards.PayBotRefusal : null)
+            ?? (target == author.Id ? EconomyCards.PaySelfRefusal : null)
             ?? (ask.Amount < PebbleEconomy.PayMin ? $"Le minimum, c'est {PebbleEconomy.Cailloux(PebbleEconomy.PayMin)}." : null)
             ?? (ask.Amount > PebbleEconomy.PayDailyCap
                 ? $"C'est {PebbleEconomy.Cailloux(PebbleEconomy.PayDailyCap)} par jour au maximum." : null);
@@ -72,7 +68,7 @@ internal sealed partial class ChatterService
         var tax = PebbleEconomy.PayTax(ask.Amount);
         var id = _offers.Add(new ChatOffer(author.Id, string.Empty, null, Array.Empty<string>(), TargetId: target!.Value,
             Amount: ask.Amount));
-        var line = string.Format(_picker.Pick(BotResponses.PayOfferLines), $"**{PebbleEconomy.Cailloux(ask.Amount)}**",
+        var line = _picker.Format(BotResponses.PayOfferLines, $"**{PebbleEconomy.Cailloux(ask.Amount)}**",
             $"<@{target}>", PebbleEconomy.Cailloux(tax), PebbleEconomy.Cailloux(ask.Amount + tax));
         var components = new ComponentBuilder()
             .WithButton("Donner", $"chatreq:pay:{id}", ButtonStyle.Success, new Emoji("💸")).Build();

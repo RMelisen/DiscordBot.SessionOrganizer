@@ -2,7 +2,6 @@ using Discord;
 using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 
@@ -12,7 +11,7 @@ namespace ProjectSYNCS.Services;
 /// Answers a reply under one of her cards (a poll, a vote, a session, /tonight, a giveaway) that
 /// <see cref="MessageCues.ReadCardReply"/> read: she backs up whoever rallies the others, checks a
 /// « j'ai voté » against the card, says where it stands, sends typed answers to the buttons, and
-/// brings the card back down when asked (<see cref="CardRepost"/>). ChatterService calls it from
+/// brings the card back down when asked (<see cref="PostedCards"/>). ChatterService calls it from
 /// the reply path; everything that reads the database runs off the gateway handler.
 /// </summary>
 /// <remarks>Singleton: its two gates are in memory. One rally line per card at a time (several
@@ -63,7 +62,8 @@ internal sealed class CardReplyService
             return true;
         }
 
-        _ = Task.Run(() => AnswerAsync(message, guild, card, intent, name, weekday, ChatPath.Reply));
+        Background.Run(_logger, $"answer a {intent} reply under card {card}",
+            () => AnswerAsync(message, guild, card, intent, name, weekday, ChatPath.Reply));
         return true;
     }
 
@@ -77,52 +77,45 @@ internal sealed class CardReplyService
     public bool TryRepostNamed(SocketUserMessage message, NamedRepost named, string name, string weekday, ChatPath path)
     {
         if (named.Card == NamedCard.None || message.Channel is not SocketGuildChannel { Guild: var guild }) return false;
-        _ = Task.Run(() => RepostNamedAsync(message, guild, named, name, weekday, path));
+        Background.Run(_logger, $"answer a named repost ({named})", () => RepostNamedAsync(message, guild, named, name, weekday, path));
         return true;
     }
 
     private async Task RepostNamedAsync(SocketUserMessage message, SocketGuild guild, NamedRepost named, string name,
         string weekday, ChatPath path)
     {
-        try
+        List<CardRef> cards;
+        await using (var scope = _services.CreateAsyncScope())
         {
-            List<CardRef> cards;
-            await using (var scope = _services.CreateAsyncScope())
+            cards = await FindOpenAsync(scope.ServiceProvider, guild.Id, message.Channel.Id, named.Card);
+            if (named.All && cards.Count > 1)
             {
-                cards = await FindOpenAsync(scope.ServiceProvider, guild.Id, message.Channel.Id, named.Card);
-                if (named.All && cards.Count > 1)
-                {
-                    // A session already running is not one to bring back; the single ask says so, this one skips it.
-                    var open = new List<CardRef>();
-                    foreach (var card in cards)
-                        if (await LoadAsync(scope.ServiceProvider, guild, card) is { Open: true })
-                            open.Add(card);
-                    // None still open: the newest answers « c'est fermé », as asked alone.
-                    cards = open.Count > 0 ? open : [cards[^1]];
-                }
+                // A session already running is not one to bring back; the single ask says so, this one skips it.
+                var open = new List<CardRef>();
+                foreach (var card in cards)
+                    if (await LoadAsync(scope.ServiceProvider, guild, card) is { Open: true })
+                        open.Add(card);
+                // None still open: the newest answers « c'est fermé », as asked alone.
+                cards = open.Count > 0 ? open : [cards[^1]];
             }
-
-            if (cards.Count == 0)
-            {
-                _logger.LogInformation("{Name} asked her to bring back a card ({Named}) — none open here.", name, named);
-                await ReplyAsync(message, guild, BotResponses.CardRepostNoneLines, name, weekday, string.Empty, path,
-                    "named repost, nothing here");
-                return;
-            }
-
-            // One card, or the newest: the same answer as a reply under it.
-            if (!named.All || cards.Count == 1)
-            {
-                await AnswerAsync(message, guild, cards[^1], CardReplyIntent.Repost, name, weekday, path);
-                return;
-            }
-
-            await RepostAllAsync(message, guild, cards, named, name, weekday, path);
         }
-        catch (Exception ex)
+
+        if (cards.Count == 0)
         {
-            _logger.LogWarning(ex, "Could not answer a named repost ({Named}).", named);
+            _logger.LogInformation("{Name} asked her to bring back a card ({Named}) — none open here.", name, named);
+            await ReplyAsync(message, guild, BotResponses.CardRepostNoneLines, name, weekday, string.Empty, path,
+                "named repost, nothing here");
+            return;
         }
+
+        // One card, or the newest: the same answer as a reply under it.
+        if (!named.All || cards.Count == 1)
+        {
+            await AnswerAsync(message, guild, cards[^1], CardReplyIntent.Repost, name, weekday, path);
+            return;
+        }
+
+        await RepostAllAsync(message, guild, cards, named, name, weekday, path);
     }
 
     // Every card the gate lets through, oldest first, after one line for all of them.
@@ -143,12 +136,12 @@ internal sealed class CardReplyService
             "repost all");
 
         await using var scope = _services.CreateAsyncScope();
-        var repost = scope.ServiceProvider.GetRequiredService<CardRepost>();
+        var posted = scope.ServiceProvider.GetRequiredService<PostedCards>();
         foreach (var card in claimed)
         {
             try
             {
-                await repost.RepostAsync(guild, message.Channel, card);
+                await posted.RepostAsync(guild, message.Channel, card);
             }
             catch (Exception ex)
             {
@@ -162,7 +155,7 @@ internal sealed class CardReplyService
     private async Task ReplyAsync(SocketUserMessage message, SocketGuild guild, string[] pool, string name, string weekday,
         string a, ChatPath path, string what)
     {
-        var line = string.Format(_picker.Pick(pool), name, weekday, a);
+        var line = _picker.Format(pool, name, weekday, a);
         await _glitch.ReplyWithTypingAsync(message, line, _logger, what, Muted);
         _activity.CountAnswer(guild.Id, AnswerKinds.Key(path), AnswerKinds.Card(CardReplyIntent.Repost), null,
             DateTimeOffset.UtcNow);
@@ -180,10 +173,9 @@ internal sealed class CardReplyService
         if (named is NamedCard.Any or NamedCard.Poll)
         {
             var polls = sp.GetRequiredService<PollService>();
-            foreach (var kind in Enum.GetValues<PollKind>())
-                foreach (var poll in await polls.GetActivePollsAsync(guildId, kind))
-                    if (Here(poll.ChannelId, poll.MessageId) && PollRules.IsOpen(poll, now))
-                        found.Add((poll.MessageId, new CardRef(CardKind.Poll, poll.Id)));
+            foreach (var poll in await polls.GetActivePollsAsync(guildId))
+                if (Here(poll.ChannelId, poll.MessageId) && PollRules.IsOpen(poll, now))
+                    found.Add((poll.MessageId, new CardRef(CardKind.Poll, poll.Id)));
         }
         if (named is NamedCard.Any or NamedCard.Session)
         {
@@ -213,41 +205,34 @@ internal sealed class CardReplyService
         string name, string weekday, ChatPath path)
     {
         var what = $"card reply ({intent}, {card.Kind} #{card.Id})";
+        await using var scope = _services.CreateAsyncScope();
+        var sp = scope.ServiceProvider;
+        if (await LoadAsync(sp, guild, card) is not { } state)
+        {
+            _logger.LogInformation("{Name} replied under card {Card}, which no longer exists.", name, card);
+            return;
+        }
+
+        var (pool, a) = Choose(message, intent, state, card);
+        var line = _picker.Format(pool, name, weekday, a, state.Title);
+        var repost = pool == BotResponses.CardRepostLines;
+
+        _logger.LogInformation("{Name} replied under card {Card} — {Intent}.", name, card, intent);
+        await _glitch.ReplyWithTypingAsync(message, line, _logger, what, Muted);
+        // In memory (ActivityCounter): a count can never cost the answer, nor the repost.
+        _activity.CountAnswer(guild.Id, AnswerKinds.Key(path), AnswerKinds.Card(intent), null, DateTimeOffset.UtcNow);
+
+        if (!repost) return;
         try
         {
-            await using var scope = _services.CreateAsyncScope();
-            var sp = scope.ServiceProvider;
-            if (await LoadAsync(sp, guild, card) is not { } state)
-            {
-                _logger.LogInformation("{Name} replied under card {Card}, which no longer exists.", name, card);
-                return;
-            }
-
-            var (pool, a) = Choose(message, intent, state, card);
-            var line = string.Format(_picker.Pick(pool), name, weekday, a, state.Title);
-            var repost = pool == BotResponses.CardRepostLines;
-
-            _logger.LogInformation("{Name} replied under card {Card} — {Intent}.", name, card, intent);
-            await _glitch.ReplyWithTypingAsync(message, line, _logger, what, Muted);
-            // In memory (ActivityCounter): a count can never cost the answer, nor the repost.
-            _activity.CountAnswer(guild.Id, AnswerKinds.Key(path), AnswerKinds.Card(intent), null, DateTimeOffset.UtcNow);
-
-            if (!repost) return;
-            try
-            {
-                // Her line first, then the card: it is the last thing in the channel, as asked.
-                await sp.GetRequiredService<CardRepost>().RepostAsync(guild, message.Channel, card);
-            }
-            catch
-            {
-                // Not brought back, so the next ask may try again.
-                _repostGate.Release(card);
-                throw;
-            }
+            // Her line first, then the card: it is the last thing in the channel, as asked.
+            await sp.GetRequiredService<PostedCards>().RepostAsync(guild, message.Channel, card);
         }
-        catch (Exception ex)
+        catch
         {
-            _logger.LogWarning(ex, "Could not answer a {Intent} reply under card {Card}.", intent, card);
+            // Not brought back, so the next ask may try again.
+            _repostGate.Release(card);
+            throw;
         }
     }
 
@@ -298,18 +283,7 @@ internal sealed class CardReplyService
             .Take(MaxTagged)
             .ToList();
 
-    private static string Tags(IReadOnlyList<ulong> ids) => Join(ids.Select(id => $"<@{id}>").ToList());
-
-    // « A », « A et B », « A, B et C ».
-    private static string Join(IReadOnlyList<string> items) => items.Count switch
-    {
-        0 => string.Empty,
-        1 => items[0],
-        _ => $"{string.Join(", ", items.Take(items.Count - 1))} et {items[^1]}",
-    };
-
-    // « 0 votant », « 1 votant », « 3 votants »: French counts zero in the singular.
-    private static string Count(int n, string one, string many) => $"{n} {(n > 1 ? many : one)}";
+    private static string Tags(IReadOnlyList<ulong> ids) => FrenchText.JoinAnd(ids.Select(MentionUtils.MentionUser));
 
     private static string Sanitized(string text) => Format.Sanitize(text);
 
@@ -323,7 +297,7 @@ internal sealed class CardReplyService
                 var poll = await sp.GetRequiredService<PollService>().GetPollWithVotesAsync(card.Id);
                 if (poll is null || poll.GuildId != guild.Id) return null;
                 var voters = poll.Options.SelectMany(o => o.Votes).Select(v => v.UserId).ToHashSet();
-                var count = Count(voters.Count, "votant", "votants");
+                var count = FrenchText.Count(voters.Count, "votant", "votants");
                 var status = voters.Count == 0 ? "personne n'a encore voté" : $"{count}, {PollLeaders(poll)}";
                 if (poll.IsClosed) status += ", et c'est clôturé";
                 return new CardState(PollRules.IsOpen(poll, now), voters, count, status, Sanitized(poll.Title), poll.Anonymous);
@@ -346,17 +320,17 @@ internal sealed class CardReplyService
                       + (phase == SessionPhase.InProgress ? ", et c'est en cours" : phase == SessionPhase.Finished ? ", et c'est terminé" : string.Empty);
                 return new CardState(!session.IsCancelled && phase == SessionPhase.Scheduled,
                     session.Participants.Select(p => p.UserId).ToHashSet(),
-                    Count(joined.Count, "inscription", "inscriptions"), status, Sanitized(session.Title));
+                    FrenchText.Count(joined.Count, "inscription", "inscriptions"), status, Sanitized(session.Title));
             }
             case CardKind.Giveaway:
             {
                 var giveaway = await sp.GetRequiredService<GiveawayService>().GetAsync(card.Id);
                 if (giveaway is null || giveaway.GuildId != guild.Id) return null;
-                var count = Count(giveaway.Entries.Count, "participation", "participations");
+                var count = FrenchText.Count(giveaway.Entries.Count, "participation", "participations");
                 var winners = giveaway.Entries.Where(e => e.IsWinner).Select(e => $"<@{e.UserId}>").ToList();
                 var status = !giveaway.IsClosed
                     ? $"{count}, tirage <t:{giveaway.EndsAt.ToUnixTimeSeconds()}:R>"
-                    : winners.Count == 0 ? "tiré, et personne n'avait participé" : $"tiré : {Join(winners)}";
+                    : winners.Count == 0 ? "tiré, et personne n'avait participé" : $"tiré : {FrenchText.JoinAnd(winners)}";
                 return new CardState(!giveaway.IsClosed, giveaway.Entries.Select(e => e.UserId).ToHashSet(), count, status,
                     Sanitized(giveaway.Prize));
             }
@@ -365,9 +339,9 @@ internal sealed class CardReplyService
                 var call = await sp.GetRequiredService<TonightService>().GetAsync(card.Id);
                 if (call is null || call.GuildId != guild.Id) return null;
                 var open = !call.Closed && call.ExpiresAt > now;
-                var inCount = TonightModule.CountIn(call);
+                var inCount = TonightRules.CountIn(call);
                 var maybes = call.Responses.Count(r => r.Status == TonightStatus.Maybe);
-                var count = $"{Count(inCount, "chaud", "chauds")} sur {call.Minimum}";
+                var count = $"{FrenchText.Count(inCount, "chaud", "chauds")} sur {call.Minimum}";
                 var ts = call.StartsAt.ToUnixTimeSeconds();
                 var status = call.SessionEventId != 0 ? "c'est devenu une vraie session"
                     : !open ? "c'est fermé pour ce soir"
@@ -390,9 +364,9 @@ internal sealed class CardReplyService
                 ? $"<t:{o.ScheduledAt.ToUnixTimeSeconds()}:F>"
                 : $"« {Sanitized(o.Label)} »")
             .ToList();
-        var votes = Count(best, "voix", "voix");
+        var votes = FrenchText.Count(best, "voix", "voix");
         return leaders.Count == 1
             ? $"en tête : {leaders[0]} avec {votes}"
-            : $"égalité en tête entre {Join(leaders)}, {votes} chacun";
+            : $"égalité en tête entre {FrenchText.JoinAnd(leaders)}, {votes} chacun";
     }
 }

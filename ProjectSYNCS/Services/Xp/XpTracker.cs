@@ -319,7 +319,7 @@ internal sealed class XpTracker
         // line goes inside the embed rather than through BotChat's text path.
         var (description, sticker) = IsSixSeven(newLevel)
             ? ("SIX SEVEEEN", (StickerTag?)null)
-            : Sticker.Split(string.Format(_picker.Pick(BotResponses.XpLevelUpLines), name, newLevel));
+            : Sticker.Split(_picker.Format(BotResponses.XpLevelUpLines, name, newLevel));
 
         var embed = new EmbedBuilder()
             .WithTitle(BuildLevelUpTitle(oldLevel, newLevel))

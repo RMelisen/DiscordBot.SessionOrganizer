@@ -2,7 +2,6 @@ using Discord;
 using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 
@@ -13,7 +12,7 @@ internal sealed partial class ChatterService
     // « c'est la faute de qui ? »: /blame's draw (Helpers/Personality/Blame) among the humans in the
     // asker's voice call, and its pools. A roll on Papa can't be edited away here as the command
     // does, so it goes out as one of the dodge lines that strike his name through. Guild only.
-    private bool TryBlame(SocketUserMessage message, out IntentPick pick)
+    private static bool TryBlame(SocketUserMessage message, out IntentPick pick)
     {
         pick = default;
         if (message.Author is not SocketGuildUser asker) return false;
@@ -58,30 +57,26 @@ internal sealed partial class ChatterService
     }
 
     // « T'en penses quoi de X ? »: /rate's verdict on X, so chat and the command agree. « Tu préfères
-    // X ou Y ? »: the side /rate ranks higher (Opinion.Prefers). The subject is the person's own words.
+    // X ou Y ? »: the side /rate ranks higher (Verdicts.Prefer). The subject is the person's own words.
     private bool TryOpinion(SocketUserMessage message, out IntentPick pick)
     {
         pick = default;
         if (Opinion.Read(message.Content ?? string.Empty) is not { } ask) return false;
 
         var (asker, self) = (message.Author.Id, _client.CurrentUser.Id);
-        RatingResult Rate(string subject) =>
-            Rating.Rate(subject, asker, self, OwnerId, BotResponses.TataId);
-
         if (ask.Other is { } other)
         {
-            var aWins = Opinion.Prefers(Rate(ask.Subject), Rate(other), Rating.Key(ask.Subject, asker), Rating.Key(other, asker));
-            var (chosen, rejected) = aWins ? (ask.Subject, other) : (other, ask.Subject);
+            var (chosen, rejected) = Verdicts.Prefer(ask.Subject, other, asker, self);
             pick = new IntentPick(BotResponses.PreferLines, chosen, rejected, QuotedMentions, AnswerKinds.Intent(ChatIntent.Opinion));
             return true;
         }
 
-        pick = new IntentPick(BotResponses.OpinionLines, ask.Subject, RateModule.Verdict(Rate(ask.Subject), _picker), QuotedMentions,
+        pick = new IntentPick(BotResponses.OpinionLines, ask.Subject, Verdicts.Rate(ask.Subject, asker, self, _picker), QuotedMentions,
             AnswerKinds.Intent(ChatIntent.Opinion));
         return true;
     }
 
-    // « ship X et Y », « X et moi ça match ? »: /ship's whole answer (ShipModule.Render), so chat and
+    // « ship X et Y », « X et moi ça match ? »: /ship's whole answer (Verdicts.Ship), so chat and
     // the command agree. « on irait bien ensemble ? » ships the asker with whoever « on » is; « c'est
     // qui mon âme sœur ? » with their best match on the server (ShipMatch). A side asking for someone
     // at random is drawn from the server, as /ship does. In a DM, or with nobody to draw or to match,
@@ -98,7 +93,7 @@ internal sealed partial class ChatterService
         switch (ask.Kind)
         {
             case ShipAskKind.Us:
-                b = UsPartner(message, self);
+                b = OtherPerson(message, self) ?? "toi";   // her, as /ship reads it
                 break;
             case ShipAskKind.BestMatch or ShipAskKind.WorstMatch:
                 if (guild is null || ShipMatch(guild, asker, self, best: ask.Kind == ShipAskKind.BestMatch) is not { } match)
@@ -108,33 +103,16 @@ internal sealed partial class ChatterService
                 break;
         }
 
-        if (Shipping.IsRandom(a) || Shipping.IsRandom(b))
-        {
-            if (guild is null
-                || !ShipModule.TryDrawRandom(ref a, b, asker, guild.Users)
-                || !ShipModule.TryDrawRandom(ref b, a, asker, guild.Users))
-                return false;
-        }
+        if (!Verdicts.DrawSides(ref a, ref b, asker, guild?.Users)) return false;
 
         // After the draws, with the sides as shipped: « on irait bien ensemble » with her is the asker
         // and her.
         // The badge rides on the pick and is earned when the answer goes out (SendPickAsync).
         var heart = Shipping.IsSelfWithHer(a, b, asker, self, OwnerId, BotResponses.TataId) ? MemberBadges.Keys.Heart : null;
 
-        var answer = ShipModule.Render(a, b, asker, self, _picker, side => ShipModule.NameOf(side, guild, _client));
+        var answer = Verdicts.Ship(a, b, asker, self, _picker, side => Verdicts.NameOf(side, guild, _client));
         pick = new IntentPick(pool, answer, string.Empty, QuotedMentions, AnswerKinds.Intent(ChatIntent.Ship), heart);
         return true;
-    }
-
-    // Who « on » is in « on irait bien ensemble ? »: the person tagged (not her), else the person
-    // replied to (not her, not a bot, not the asker), else her — « toi », as /ship reads it.
-    private static string UsPartner(SocketUserMessage message, ulong selfId)
-    {
-        if (message.MentionedUsers.FirstOrDefault(u => u.Id != selfId && u.Id != message.Author.Id && !u.IsBot) is { } tagged)
-            return $"<@{tagged.Id}>";
-        if (message.ReferencedMessage?.Author is { IsBot: false } replied && replied.Id != message.Author.Id)
-            return $"<@{replied.Id}>";
-        return "toi";
     }
 
     // The member whose /ship score with the asker is the highest (or the lowest): every human on the
@@ -186,7 +164,7 @@ internal sealed partial class ChatterService
         if (CardRefs.Read(CustomIds(replied)) is not { } card) return TryNamedRepost(message, name, ChatPath.Reply);
 
         var content = message.Content ?? string.Empty;
-        if (IsMean(MessageCues.Analyze(content), content)) return false;
+        if (MessageCues.IsMean(content)) return false;
 
         var selfId = _client.CurrentUser.Id;
         var tagsSomeone = message.MentionedUsers.Any(u => !u.IsBot && u.Id != message.Author.Id && u.Id != selfId);
@@ -204,7 +182,7 @@ internal sealed partial class ChatterService
     {
         var content = message.Content ?? string.Empty;
         var named = MessageCues.ReadNamedRepost(content);
-        if (named.Card == NamedCard.None || IsMean(MessageCues.Analyze(content), content)) return false;
+        if (named.Card == NamedCard.None || MessageCues.IsMean(content)) return false;
         return _cards.TryRepostNamed(message, named, name, CurrentWeekday(), path);
     }
 
@@ -243,7 +221,7 @@ internal sealed partial class ChatterService
         var count = _streaks.Record(channelId, userId, now);
         if (count == ConversationStreak.NudgeAt)
         {
-            var nudge = string.Format(_picker.Pick(BotResponses.StreakNudgeLines), name, weekday, count);
+            var nudge = _picker.Format(BotResponses.StreakNudgeLines, name, weekday, count);
             Count(message, path, AnswerKinds.StreakNudge);
             await ReplyWithTypingAsync(message, nudge, "streak nudge");
             return true;
@@ -252,25 +230,15 @@ internal sealed partial class ChatterService
 
         _streaks.Close(channelId, userId, now);
         _logger.LogInformation("{Name} wore her patience {Count} times — she ends the conversation.", name, count);
-        var line = string.Format(_picker.Pick(BotResponses.StreakEndLines), name, weekday, count);
+        var line = _picker.Format(BotResponses.StreakEndLines, name, weekday, count);
         Count(message, path, AnswerKinds.StreakEnd);
         await ReplyWithTypingAsync(message, line, "streak end");
         return true;
     }
 
-    // The ended conversation's only answer: a reaction, no words. Swallowed on failure.
-    private async Task SulkReactAsync(SocketUserMessage message)
-    {
-        if (EmoteMarkup.Parse(_picker.Pick(BotResponses.StreakSulkReactions)) is not { } emote) return;
-        try
-        {
-            await message.AddReactionAsync(emote);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to add a sulk reaction in channel {ChannelId}.", message.Channel.Id);
-        }
-    }
+    // The ended conversation's only answer: a reaction, no words.
+    private Task SulkReactAsync(SocketUserMessage message) =>
+        BotChat.ReactAsync(message, _picker.Pick(BotResponses.StreakSulkReactions), _logger, "sulk reaction");
 
     // The last resort of both paths (a roast, or « tagged for nothing »): now and then, one of her
     // records replaces it. The records are read off the gateway handler — the fan-out awaits every
@@ -279,7 +247,7 @@ internal sealed partial class ChatterService
     private async Task SendFallbackAsync(
         SocketUserMessage message, ChatPath path, string kind, string[] pool, string name, string weekday, string what)
     {
-        var line = string.Format(_picker.Pick(pool), name, weekday);
+        var line = _picker.Format(pool, name, weekday);
         if (message.Channel is SocketGuildChannel guildChannel
             && Random.Shared.NextDouble() < FactChance
             && _factGate.TryClaim(message.Author.Id))
@@ -310,7 +278,7 @@ internal sealed partial class ChatterService
                 && BotResponses.ChatFactLines.TryGetValue(fact.Kind, out var pool))
             {
                 _logger.LogInformation("{Name} gets one of her records — {Fact}.", name, fact.Kind);
-                var line = string.Format(_picker.Pick(pool), name, weekday, fact.A, fact.B);
+                var line = _picker.Format(pool, name, weekday, fact.A, fact.B);
                 Count(message, path, AnswerKinds.Fact(fact.Kind));
                 await ReplyWithTypingAsync(message, line, $"fact line ({fact.Kind})", AllowedMentions.None);
                 return;
@@ -400,9 +368,9 @@ internal sealed partial class ChatterService
     private string? LovesMeLine(FeedbackTally tally, string name, string weekday)
     {
         if (tally.Bad > tally.Good)
-            return string.Format(_picker.Pick(BotResponses.DoYouLoveMeGrudgeLines), name, weekday, $"{tally.Bad} bad bot en 30 jours");
+            return _picker.Format(BotResponses.DoYouLoveMeGrudgeLines, name, weekday, $"{tally.Bad} bad bot en 30 jours");
         if (tally.Good > tally.Bad)
-            return string.Format(_picker.Pick(BotResponses.DoYouLoveMeTreasureLines), name, weekday);
+            return _picker.Format(BotResponses.DoYouLoveMeTreasureLines, name, weekday);
         return null;
     }
 
@@ -410,13 +378,13 @@ internal sealed partial class ChatterService
     // and names are hostile input, sanitised, and the whole reply goes out with mentions off.
     private string NextSessionLine(List<SessionEvent> sessions, ulong guildId, string name, string weekday)
     {
-        if (sessions.Count == 0) return string.Format(_picker.Pick(BotResponses.NoSessionLines), name, weekday);
+        if (sessions.Count == 0) return _picker.Format(BotResponses.NoSessionLines, name, weekday);
 
         var next = sessions[0];
         var title = $"« {Discord.Format.Sanitize(next.Title)} »";
         var unix = next.ScheduledAt.ToUnixTimeSeconds();
         if (next.PhaseAt(DateTimeOffset.UtcNow) == SessionPhase.InProgress)
-            return string.Format(_picker.Pick(BotResponses.SessionRunningLines), name, weekday, title, $"<t:{unix}:R>");
+            return _picker.Format(BotResponses.SessionRunningLines, name, weekday, title, $"<t:{unix}:R>");
 
         var guild = _client.GetGuild(guildId);
         var joined = next.Participants
@@ -425,7 +393,7 @@ internal sealed partial class ChatterService
             .Select(p => Discord.Format.Sanitize(guild?.GetUser(p.UserId) is { } user ? ResolveName(user) : p.Username))
             .ToList();
         var maybes = next.Participants.Count(p => p.Status == ParticipantStatus.Maybe);
-        return string.Format(_picker.Pick(BotResponses.SessionNextLines), name, weekday,
+        return _picker.Format(BotResponses.SessionNextLines, name, weekday,
             $"{title}, <t:{unix}:F> (<t:{unix}:R>)", SessionRoster.Describe(joined, maybes));
     }
 
@@ -435,9 +403,9 @@ internal sealed partial class ChatterService
     {
         var topic = MessageCues.ReadMyStatsTopic(content) ?? MyStatsTopic.All;
         if (MyStats.Describe(stats, topic) is { } said)
-            return string.Format(_picker.Pick(BotResponses.MyStatsLines[topic]), name, weekday, said.A, said.B);
+            return _picker.Format(BotResponses.MyStatsLines[topic], name, weekday, said.A, said.B);
         var empty = topic == MyStatsTopic.Plynling ? BotResponses.MyPlynlingEmptyLines : BotResponses.MyLevelEmptyLines;
-        return string.Format(_picker.Pick(empty), name, weekday);
+        return _picker.Format(empty, name, weekday);
     }
 
     // A fact about them, all-time, proves she remembers: its line after an opener that says their
@@ -447,7 +415,7 @@ internal sealed partial class ChatterService
         if (ChatFacts.Pick(stats, Random.Shared) is not { } fact
             || !BotResponses.ChatFactLines.TryGetValue(fact.Kind, out var pool))
             return null;
-        var opener = string.Format(_picker.Pick(BotResponses.RememberMeOpeners), name);
-        return opener + " " + string.Format(_picker.Pick(pool), name, weekday, fact.A, fact.B);
+        var opener = _picker.Format(BotResponses.RememberMeOpeners, name);
+        return opener + " " + _picker.Format(pool, name, weekday, fact.A, fact.B);
     }
 }

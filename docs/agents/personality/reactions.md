@@ -12,10 +12,9 @@ that apply to all of it) first.
   anywhere.
 - **A custom emote in a `*Reactions` pool must carry its id** (`<:name:1234…>`, never
   `<:name:>`). `EmoteMarkup.Parse` falls back to `new Emoji(markup)` when `Emote.TryParse` fails,
-  so id-less markup yields a non-null "emoji", Discord rejects it with a 400, the exception is
-  swallowed — and the channel's 10-minute `Cooldown` is already burned, since `TryClaimChannel`
-  runs before the parse. No compile-time check; the only symptom is a log warning. Using the
-  `Helpers/Core/Emotes` constants avoids this.
+  so id-less markup yields a non-null "emoji" and Discord rejects it with a 400: she reacts with
+  nothing, and the only symptom is a log warning (the channel's 10-minute claim is given back for a bad
+  emote, kept for a missing permission). Using the `Helpers/Core/Emotes` constants avoids this.
 - **`BotResponses.MeanReactions` does double duty**: the pool she reacts *with* when a message
   reads hostile, and the definition of "hostile" used to decide what she refuses to pile onto on
   the owner's messages. Membership is tested on the parsed `IEmote`, so a renamed emote still

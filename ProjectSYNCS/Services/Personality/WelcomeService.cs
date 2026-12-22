@@ -84,7 +84,7 @@ internal sealed class WelcomeService
         }
         if (!welcome) return;
 
-        var line = string.Format(_picker.Pick(BotResponses.WelcomeLines), joined.Author.Mention);
+        var line = _picker.Format(BotResponses.WelcomeLines, joined.Author.Mention);
         var allowed = new AllowedMentions { UserIds = new List<ulong> { joined.Author.Id } };
         _herMessages.Remember(await BotChat.PostWithTypingAsync(channel, line, _logger, "welcome", allowed, reference),
             ReplyContext.Welcome);
@@ -103,7 +103,7 @@ internal sealed class WelcomeService
             if (user.Guild.GetTextChannel(channelId) is not { } channel) return;
             if (_breakdown.IsActive(channel.Id)) return;
 
-            var line = string.Format(_picker.Pick(BotResponses.RivalJoinLines), Format.Sanitize(user.Username));
+            var line = _picker.Format(BotResponses.RivalJoinLines, Format.Sanitize(user.Username));
             await BotChat.PostWithTypingAsync(channel, line, _logger, "rival join line", AllowedMentions.None);
             _logger.LogInformation("New bot {UserId} joined; line posted.", user.Id);
         }

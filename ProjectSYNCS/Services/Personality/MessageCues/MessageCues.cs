@@ -22,19 +22,6 @@ internal readonly record struct MessageMood(EmotionKind Emotion, bool IsGreeting
     public static readonly MessageMood Neutral = new(EmotionKind.None, false);
 }
 
-// Someone passing verdict on the bot itself — "good bot" / "bad bot". Detected
-// separately from the mood axes rather than as another cue, because it is a
-// verdict on *her*, not a mood, and because folding it into the scoring would
-// make "good bot" read as a compliment too and fire two responses at once.
-// Public (like ResponsePicker and AvailabilityService) because the public
-// BotFeedbackService takes it, which the public /goodbot module injects.
-public enum FeedbackKind
-{
-    None,
-    Good,
-    Bad,
-}
-
 // Papa's pet names for her (MessageCues.ReadPetName): the raspberry ones, after the board in the
 // attic, and the daughter ones. Each family gets its own pool.
 internal enum PetName

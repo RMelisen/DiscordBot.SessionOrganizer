@@ -151,11 +151,11 @@ public static class DigestChecks
             var dBefore = CommandReport.Compute(Array.Empty<ProjectSYNCS.Models.CommandDailyStat>(), Array.Empty<string>(), new[] { DWho("work", 2), DWho("work", 3) });
             if (CommandReport.Returning(new(dCmd, dBefore)) != 1 || CommandReport.Returning(new(dCmd, null)) is not null) Fail("people already there before");
 
-            var dCard = ProjectSYNCS.Commands.ReportCards.BuildCommands(new(dCmd, null, dStart), dOct, true);
+            var dCard = ProjectSYNCS.Commands.ReportCards.BuildCommands(new(dCmd, null, dStart), dOct);
             if (!dCard.Description.Contains("Mois partiel") || !dCard.Description.Contains("13 jours sur 31") || !dCard.Description.Contains("47 fois")) Fail($"commands card: {dCard.Description}");
             var dFields = dCard.Fields.Select(f => f.Name).ToList();
             if (dFields.FindIndex(f => f.StartsWith("Pas utilisées (")) >= dFields.FindIndex(f => f.Contains("côté staff"))) Fail("the members' never-used must come first");
-            if (ProjectSYNCS.Commands.ReportCards.BuildCommands(new(dCmd, null, dStart), dNov, true).Description.Contains("partiel")) Fail("a whole month called partial");
+            if (ProjectSYNCS.Commands.ReportCards.BuildCommands(new(dCmd, null, dStart), dNov).Description.Contains("partiel")) Fail("a whole month called partial");
 
             // The counter: a shortcut is the command it stands for, /debug is nobody, a person counts once a day.
             var dAt = new DateTimeOffset(2026, 11, 2, 20, 0, 0, TimeSpan.Zero);
@@ -171,7 +171,7 @@ public static class DigestChecks
             if (dCounter.Drain().People.Count != 1) Fail("Restore lost the people");
             foreach (var (dKey, dWanted) in new[] { (";pl", "plynling view"), (";forage", "plynling forage"), (";pl visit", "plynling visit"), (";pl ?", "plynling help"), ("work", "work") })
                 if (CommandPath.Reached(dKey) != dWanted) Fail($"reached {dKey}");
-            if (CommandPath.Verb("poll:republish:42") != "poll:republish" || CommandPath.Verb("poll:republish") != "poll:republish" || CommandPath.Verb("x") != "x") Fail("custom-id verb");
+            if (CommandPath.Verb("card:republish:Poll") != "card:republish" || CommandPath.Verb("card:republish") != "card:republish" || CommandPath.Verb("x") != "x") Fail("custom-id verb");
             if (!CommandPath.IsStaff("config main-channel set") || !CommandPath.IsStaff("report quiz") || CommandPath.IsStaff("arcade duel") || !CommandPath.IsDebug("debug") || CommandPath.IsDebug("debugger")) Fail("command groups");
 
             // Incidents: counted, drained apart from the batch, put back when a write fails.
@@ -256,12 +256,12 @@ public static class DigestChecks
                 Fail("a calm month's incidents raised something");
 
             // Every card at its worst: the longest keys, 9-digit counts, every field present.
-            IncidentLine DLong(string kind, int i) => new(kind, $"some-long-custom-id-verb:or-a-very-long-logger-name-{i}", 999_999_999);
+            IncidentLine DLong(int i) => new($"some-long-custom-id-verb:or-a-very-long-logger-name-{i}", 999_999_999);
             var dWorstInc = new IncidentReportData(999_999_999, 999_999_999, 999_999_999, 999_999_999, 999_999_999, 999_999_999, 999_999_999, 999_999_999,
                 new[] { ("Clean", 99_999L), ("PowerCut", 99_999L), ("Crash", 99_999L), ("Unknown", 99_999L) },
-                Enumerable.Range(0, IncidentReport.Listed).Select(i => DLong(IncidentKinds.Button, i)).ToList(),
-                Enumerable.Range(0, IncidentReport.Listed).Select(i => DLong(IncidentKinds.Late, i)).ToList(),
-                Enumerable.Range(0, IncidentReport.Listed).Select(i => DLong(IncidentKinds.LogError, i)).ToList());
+                Enumerable.Range(0, IncidentReport.Listed).Select(i => DLong(i)).ToList(),
+                Enumerable.Range(0, IncidentReport.Listed).Select(i => DLong(i)).ToList(),
+                Enumerable.Range(0, IncidentReport.Listed).Select(i => DLong(i)).ToList());
             var dWorstCmd = new CommandReportData(9_999_999, 99_999,
                 Enumerable.Range(0, CommandReport.TopCommands).Select(i => new CommandLine($"plynling some-long-subcommand-{i}", 999_999, 999)).ToList(),
                 new[] { new CommandLine(";pl", 9999, 0), new CommandLine(";work", 9999, 0), new CommandLine(";pl visit", 9999, 0) },
@@ -286,8 +286,8 @@ public static class DigestChecks
             var dAlerts = Enum.GetValues<DigestAlertKind>().Select(k => new DigestAlert(k, 99_999, 999_999, "x")).ToList();
             foreach (var (dWhat, dEmbed) in new[]
             {
-                ("incidents", ProjectSYNCS.Commands.ReportCards.BuildIncidents(new(dWorstInc, dWorstInc, dStart), dOct, true)),
-                ("commands with reach", ProjectSYNCS.Commands.ReportCards.BuildCommands(new(dWorstCmd, dWorstCmd, dStart), dOct, true)),
+                ("incidents", ProjectSYNCS.Commands.ReportCards.BuildIncidents(new(dWorstInc, dWorstInc, dStart), dOct)),
+                ("commands with reach", ProjectSYNCS.Commands.ReportCards.BuildCommands(new(dWorstCmd, dWorstCmd, dStart), dOct)),
                 ("syncs with body", ProjectSYNCS.Commands.ReportCards.BuildSyncs(new(dWorstSyncs, dWorstSyncs, dStart), dOct, (20260801, 84_000), true, LongestName)),
                 ("owner brief with incidents", ProjectSYNCS.Commands.ReportCards.BuildOwnerBrief(new(dWorstCmd, dWorstCmd, dStart), new(dWorstSyncs, dWorstSyncs, dStart), new(dQuiz, null),
                     new(MinecraftReport.Compute(Array.Empty<ProjectSYNCS.Models.MinecraftDailyStat>()), null), dAlerts, dOct, "calme", new(dWorstInc, dWorstInc, dStart))),
@@ -298,7 +298,7 @@ public static class DigestChecks
                 if (dEmbed.Fields.Length > 25 || dEmbed.Fields.Any(f => f.Value.Length is 0 or > 1024)) Fail($"{dWhat}: an empty, oversized or 26th field");
                 if (dEmbed.Description is { Length: > 4096 }) Fail($"{dWhat}: description too long");
             }
-            if (ProjectSYNCS.Commands.ReportCards.BuildIncidents(new(IncidentReport.Compute(Array.Empty<ProjectSYNCS.Models.IncidentDailyStat>()), null), dOct, true).Fields.Length != 0)
+            if (ProjectSYNCS.Commands.ReportCards.BuildIncidents(new(IncidentReport.Compute(Array.Empty<ProjectSYNCS.Models.IncidentDailyStat>()), null), dOct).Fields.Length != 0)
                 Fail("incidents card: nothing counted yet");
             foreach (var dAlert in dAlerts)
                 if (ProjectSYNCS.Commands.ReportCards.AlertLine(dAlert).Contains("sans signe de vie") != (dAlert.Kind == DigestAlertKind.NewSleepers)) Fail($"alert line for {dAlert.Kind} fell through");

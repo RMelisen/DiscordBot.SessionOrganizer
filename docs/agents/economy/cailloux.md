@@ -39,10 +39,9 @@ OverCap → TooPoor. Self and bots are refused before the service runs. Logged a
 amount moved is not an economy flow and logs nothing.
 
 **Asked in chat** (« syncs donne 50 cailloux à @Luca », « syncs mon daily »; personality,
-`personality/requests.md`): the daily is claimed at once through the same `ClaimDailyAsync` and
-`EconomyModule.DailyReply`; a payment is offered with its tax and total, and its button
-(`chatreq:pay:*`, `ChatRequestComponentHandler`) runs `PayAsync` and posts `EconomyModule.PayReply`.
-Both replies are the commands' own, so a change to them shows in chat too. Neither can be undone.
+`personality/requests.md`): the daily is claimed at once; a payment is offered with its tax and total, and
+its button (`chatreq:pay:*`, `ChatRequestComponentHandler`) runs `PayAsync` and posts `/pay`'s own answer,
+`EconomyCards.PayReply`. Neither can be undone.
 
 **`/bribe favourite` and `/bribe shame category`** (`BribeService`, `BribeModule`): one price for both,
 `Bribes.Price`: 100, doubled by every bribe the same person paid this Paris ISO week
@@ -114,16 +113,14 @@ member asked). The paid `/work` footer hints at `/balance` while the reminder is
 the rule (section 40).
 
 **The DM's « Travailler » button** (`work:dm:<guildId>`, `EconomyComponentHandler`; a DM has no
-guild, so the id carries it) runs the same `PebbleService.WorkAsync` + `EconomyModule.WorkReply` as
-`/work` and `;work`, after checking the clicker is still a member. A paid shift is **also posted in
+guild, so the id carries it) runs `EarningService.WorkAsync`, after checking the clicker is still a member. A paid shift is **also posted in
 the Plynling channel** (`ResolveGameChannelAsync`, where deaths go; no fallback), the clicker as a silent pill, so a shift done from a DM
 stays as visible as one done there; the DM then shows the result and a link button to that post (a
 button cannot move anyone to a channel by itself). A failed post costs the post, never the pay. A
 refusal (already worked elsewhere) stays private. Either way the buttons are removed.
 
 **« Travailler et fouiller »** (`work:dmforage:<guildId>`, same handler) does that shift, then
-`PlynlingService.ForageAsync` + `PlynlingModule.ForageReply` with no place (a placeless forage, as
-`/plynling forage` without `place:`). **Each half stands alone**: a refused forage (no Plynling, dead,
+`EarningService.ForageAsync` with no place (as `/plynling forage` without `place:`). **Each half stands alone**: a refused forage (no Plynling, dead,
 too soon) never costs the shift, nor the reverse. What went through is posted together in the
 Plynling channel and appended to the DM; the refusals come back in one private follow-up. **The button
 is only on the DM of a member with a living Plynling** (`HasLivingAsync`, read before the claim so a
@@ -176,7 +173,7 @@ unchanged.
 - **`DailyBest` is the badge's counter** (« Assiduité », see `xp.md`): the best streak, never the
   current one, so a reset takes no tier away.
 - Cailloux log under `earn.daily` (« /daily »).
-- The reply is built once, `EconomyModule.DailyReply`, and shared with `;daily`: public, one of her
+- The reply (`EarningService.DailyReply`) is public: one of her
   lines on top (`DailyLines`: said on any day, so none assumes a streak or a reset; Papa, Tata and a
   chouchou get their twins through `BotResponses.DailyPool`), then two lines,
   « trouvé : » before the item because items carry no grammatical gender. A refusal is private.

@@ -73,18 +73,13 @@ internal sealed partial class AmbientService
     internal static string VoyagerAnswer(int letterNumber) =>
         DailyRotation.Pick(BotResponses.VoyagerAnswerLines, letterNumber, VoyagerAnswerSalt);
 
-    // What a restart must not forget: the version she last ran (for the update line), the day
-    // she last spoke on waking (one wake line a day, however many deploys) — a DayKey — and
-    // Voyager's correspondence: the last letter and answer days (DayNumbers) and whether the
-    // light-day line went out. Fields added later default, so an older file still reads.
-    // Process-wide, not per server: one body, one wake, one correspondent.
-    private sealed record AmbientState(
-        string? LastVersion, int LastWakeDay,
-        int LastLetterDay = 0, int LastAnswerDay = 0, bool CrossingDone = false);
+    // What a restart must not forget: Voyager's correspondence, that is the last letter and answer
+    // days (DayNumbers) and whether the light-day line went out. Fields added later default, and
+    // ones dropped since (LastVersion, LastWakeDay) are skipped, so an older file still reads.
+    // Process-wide, not per server: one correspondent.
+    private sealed record AmbientState(int LastLetterDay = 0, int LastAnswerDay = 0, bool CrossingDone = false);
 
-    private AmbientState LoadState() =>
-        _state.ReadJson<AmbientState>("starting fresh.") ?? new AmbientState(null, 0);
+    private AmbientState LoadState() => _state.ReadJson<AmbientState>("starting fresh.") ?? new AmbientState();
 
-    private void SaveState(AmbientState state) =>
-        _state.WriteJson(state, "the wake line or a letter may repeat after a restart.");
+    private void SaveState(AmbientState state) => _state.WriteJson(state, "a letter may repeat after a restart.");
 }

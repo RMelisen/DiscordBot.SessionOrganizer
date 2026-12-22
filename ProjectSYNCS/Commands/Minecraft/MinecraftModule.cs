@@ -135,11 +135,10 @@ public class MinecraftModule : SyncsModuleBase
     public static Embed BuildStats(IReadOnlyDictionary<string, long> totals, int placesRemembered, Func<string, string> resourceLabel)
     {
         long Get(string key) => totals.GetValueOrDefault(key);
-        var minutes = Get(McStats.Minutes);
         var embed = new EmbedBuilder()
             .WithTitle("SYNCS sur Minecraft — ses stats")
             .WithColor(Color.Green)
-            .AddField("Sa vie", $"Temps en jeu : **{minutes / 60} h {minutes % 60:00}**\nMorts : **{Get(McStats.Deaths)}**\n" +
+            .AddField("Sa vie", $"Temps en jeu : **{FrenchText.Hours(Get(McStats.Minutes))}**\nMorts : **{Get(McStats.Deaths)}**\n" +
                                 $"Monstres tués en protégeant quelqu'un : **{Get(McStats.Kills)}**", inline: true)
             .AddField("Son travail", $"Poissons pêchés : **{Get(McStats.Fish)}** (trésors : **{Get(McStats.Treasure)}**)\n" +
                                      $"Récoltes : **{Get(McStats.Harvested)}**\nLieux retenus : **{placesRemembered}**", inline: true);
@@ -204,8 +203,8 @@ public class MinecraftModule : SyncsModuleBase
     // Also MinecraftHelpHandler's on every page swap, so the guide link stays.
     public static MessageComponent BuildHelpButtons(int page) =>
         new ComponentBuilder()
-            .WithButton("◀", $"minecraft:help:{page - 1}", ButtonStyle.Secondary, disabled: page <= 0)
-            .WithButton("▶", $"minecraft:help:{page + 1}", ButtonStyle.Secondary, disabled: page >= HelpPages - 1)
-            .WithButton(HelpModule.GuideButton("minecraft/"))
+            .AddRow(new ActionRowBuilder()
+                .WithArrows(page, HelpPages, n => $"minecraft:help:{n}")
+                .WithButton(HelpModule.GuideButton("minecraft/")))
             .Build();
 }

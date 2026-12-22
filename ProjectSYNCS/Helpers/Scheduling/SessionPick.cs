@@ -20,11 +20,10 @@ public static partial class SessionPick
         "avec", "entre", "the", "and", "chez", "sur", "dans", "nuit", "jeu", "jeux",
     };
 
-    /// <summary>The sessions the text names; all of them when it names none and there is one only.</summary>
-    public static IReadOnlyList<int> Match(string text, IReadOnlyList<Candidate> sessions, DateTimeOffset nowUtc) =>
-        Match(text, sessions, nowUtc, out _);
-
-    /// <summary>The same, and whether a title word named them (<paramref name="byTitle"/>).</summary>
+    /// <summary>
+    /// The sessions the text names (all of them when it names none and there is one only), and whether
+    /// a title word named them (<paramref name="byTitle"/>).
+    /// </summary>
     public static IReadOnlyList<int> Match(string text, IReadOnlyList<Candidate> sessions, DateTimeOffset nowUtc,
         out bool byTitle)
     {
@@ -42,7 +41,7 @@ public static partial class SessionPick
         }
 
         // A title word said whole, or its start (« valo » for Valorant, four letters at least).
-        var words = Rating.Normalize(text).Split(' ').Where(w => w.Length >= 3 && !Generic.Contains(w)).ToList();
+        var words = TypedText.Normalize(text).Split(' ').Where(w => w.Length >= 3 && !Generic.Contains(w)).ToList();
         var titled = found.Where(s => TitleWords(s.Title)
             .Any(t => words.Any(w => w == t || (w.Length >= 4 && t.StartsWith(w, StringComparison.Ordinal))))).ToList();
         if (titled.Count > 0)
@@ -57,7 +56,7 @@ public static partial class SessionPick
     }
 
     private static IEnumerable<string> TitleWords(string title) =>
-        Rating.Normalize(title).Split(' ').Where(w => w.Length >= 3 && !Generic.Contains(w));
+        TypedText.Normalize(title).Split(' ').Where(w => w.Length >= 3 && !Generic.Contains(w));
 
     // « … à 22h », « … pour dimanche 21h », « … au 25 »: the last link whose right side reads as a date.
     [GeneratedRegex(@"\s(?:à|a|au|pour|vers|jusqu['’]?à)\s", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
@@ -103,7 +102,7 @@ public static partial class SessionPick
                 if (SessionTime.Parse(right, nowUtc) is { } absolute) return (which, _ => absolute);
             }
 
-            var folded = Rating.Normalize(text);
+            var folded = TypedText.Normalize(text);
             if (ShiftRegex().Match(folded) is { Success: true } shift)
             {
                 var n = shift.Groups["n"].Value switch

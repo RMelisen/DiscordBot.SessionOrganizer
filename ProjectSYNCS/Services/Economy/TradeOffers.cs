@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using ProjectSYNCS.Helpers;
 
 namespace ProjectSYNCS.Services;
 
@@ -23,9 +24,7 @@ public sealed class TradeOffers
     public TradeOffer Open(ulong guildId, ulong fromId, ulong toId, string giveKey, int giveQty, string wantKey, int wantQty,
         DateTimeOffset now, Random rng)
     {
-        Sweep(now);
-        foreach (var old in _offers.Values.Where(o => o.GuildId == guildId && o.FromId == fromId))
-            _offers.TryRemove(old.Id, out _);
+        _offers.RemoveWhere((_, o) => o.ExpiresAt <= now || (o.GuildId, o.FromId) == (guildId, fromId));
 
         while (true)
         {
@@ -54,11 +53,5 @@ public sealed class TradeOffers
     {
         if (_offers.Values.Any(o => o.GuildId == offer.GuildId && o.FromId == offer.FromId)) return;
         _offers.TryAdd(offer.Id, offer);
-    }
-
-    private void Sweep(DateTimeOffset now)
-    {
-        foreach (var offer in _offers.Values.Where(o => o.ExpiresAt <= now))
-            _offers.TryRemove(offer.Id, out _);
     }
 }

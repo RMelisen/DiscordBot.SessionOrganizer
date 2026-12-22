@@ -7,9 +7,7 @@ using static Check;
 // she answered with a comeback (« wsh cv », « je dois partir », « vu »).
 public static class ChatProbeChecks
 {
-    private static readonly Type chatter = asm.GetType("ProjectSYNCS.Services.ChatterService")!;
-    private static readonly MethodInfo isMean =
-        chatter.GetMethod("IsMean", BindingFlags.NonPublic | BindingFlags.Static, new[] { typeof(string) })!;
+    private static readonly MethodInfo isMean = cues.GetMethod("IsMean", BindingFlags.Public | BindingFlags.Static, new[] { typeof(string) })!;
     private static readonly MethodInfo isBarePraise = cues.GetMethod("IsBarePraise", BindingFlags.Public | BindingFlags.Static)!;
 
     private static bool Greets(string s)
@@ -129,7 +127,7 @@ public static class ChatProbeChecks
             ("ta gueule", true),
         })
             if ((bool)isMean.Invoke(null, new object[] { text })! != expected)
-                Fail($"ChatterService.IsMean(\"{text}\") = {!expected}, expected {expected}");
+                Fail($"IsMean(\"{text}\") = {!expected}, expected {expected}");
 
         // A bare word of praise, said to her under a line that asked nothing, thanks her instead of a
         // roast; the mood stays neutral (« stylé » alone, pinned None in ChatPoolChecks).

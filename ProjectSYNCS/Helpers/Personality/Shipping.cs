@@ -82,7 +82,7 @@ public static class Shipping
     /// </summary>
     public static (string A, string B)? SplitCouple(string side, ulong askerId, ulong selfId, ulong ownerId, ulong tataId)
     {
-        var words = Rating.Normalize(side).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var words = TypedText.Normalize(side).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         for (var i = 1; i < words.Length; i++)
         {
             var left = string.Join(' ', words[..i]);
@@ -202,7 +202,7 @@ public static class Shipping
         if (left.Length == 0 || right.Length == 0) return null;
 
         var name = left[..((left.Length + 1) / 2)] + right[(right.Length / 2)..];
-        return char.ToUpperInvariant(name[0]) + name[1..].ToLowerInvariant();
+        return FrenchText.Capitalise(name.ToLowerInvariant());
     }
 
     // A side that asks for someone at random: « @random », « random », « au hasard »… Matched on
@@ -210,7 +210,7 @@ public static class Shipping
     private static readonly HashSet<string> RandomWords =
         new() { "random", "hasard", "au hasard", "aleatoire", "n importe qui", "quelqu un" };
 
-    public static bool IsRandom(string side) => RandomWords.Contains(Rating.Normalize(side));
+    public static bool IsRandom(string side) => RandomWords.Contains(TypedText.Normalize(side));
 
     // Each half is cut from at most this many characters, so a long side doesn't make a long name.
     private const int NameSource = 16;

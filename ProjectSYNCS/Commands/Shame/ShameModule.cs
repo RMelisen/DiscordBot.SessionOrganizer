@@ -127,10 +127,7 @@ public class ShameModule : SyncsModuleBase
         }
 
         await DeferAsync();
-        await FollowupAsync(
-            components: await BuildWallAsync(DefaultPeriod),
-            flags: MessageFlags.ComponentsV2,
-            allowedMentions: AllowedMentions.None);
+        await SendCardAsync(await BuildWallAsync(DefaultPeriod));
     }
 
     // Only one button row exists on this message, so nothing can collide with it — but
@@ -141,19 +138,10 @@ public class ShameModule : SyncsModuleBase
     [ComponentInteraction("shame:win:*:*", ignoreGroupNames: true)]
     public async Task OnPeriodAsync(string periodStr, string _)
     {
-        if (!Enum.TryParse<StatsPeriod>(periodStr, out var period)) period = DefaultPeriod;
+        var period = StatsPeriodUi.Parse(periodStr, DefaultPeriod);
 
-        var components = await BuildWallAsync(period);
-
-        var component = (SocketMessageComponent)Context.Interaction;
-        await component.UpdateAsync(m =>
-        {
-            m.Components = components;
-            // Re-asserted on every edit: the flag is a property of the message, and an
-            // update that omitted it would be rejected against a ComponentsV2 message.
-            m.Flags = MessageFlags.ComponentsV2;
-            m.AllowedMentions = AllowedMentions.None;
-        });
+        await DeferAsync();
+        await ShowCardAsync(await BuildWallAsync(period));
     }
 
     private async Task VoteAsync(SocketUser target)
@@ -197,8 +185,8 @@ public class ShameModule : SyncsModuleBase
         // Self-shaming is allowed and gets its own pool: a line about two different
         // people cannot land when both of them are the same person.
         var line = Context.User.Id == target.Id
-            ? string.Format(_picker.Pick(BotResponses.ShameSelfVoteLines), voterName)
-            : string.Format(_picker.Pick(BotResponses.ShameVoteLines), voterName, targetName);
+            ? _picker.Format(BotResponses.ShameSelfVoteLines, voterName)
+            : _picker.Format(BotResponses.ShameVoteLines, voterName, targetName);
 
         // Names are rendered as text, not mentions: the announcement is public and
         // pinging the person you just shamed turns a joke into a notification.

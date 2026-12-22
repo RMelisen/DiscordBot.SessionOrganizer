@@ -116,8 +116,8 @@ public partial class DebugModule : SyncsModuleBase
 
     // The tail of a Discord message link, whatever the host (discord.com,
     // canary/ptb subdomains, the old discordapp.com): .../channels/{guild}/{channel}/{message}
-    private static readonly Regex _messageLinkRegex =
-        new(@"channels/(\d+)/(\d+)/(\d+)", RegexOptions.Compiled);
+    [GeneratedRegex(@"channels/(\d+)/(\d+)/(\d+)")]
+    private static partial Regex MessageLinkRegex();
 
     public DebugModule(ILogger<DebugModule> logger, ResponsePicker picker, AvailabilityService availability, PlynlingService plynlings,
         PlynlingAnnouncer announcer, PlynlingSweepService sweep, QuizMasterService quiz, QuizCrownService crown,
@@ -220,7 +220,7 @@ public partial class DebugModule : SyncsModuleBase
 
         var where = confession.MessageId == 0
             ? ""
-            : $" · https://discord.com/channels/{confession.GuildId}/{confession.ChannelId}/{confession.MessageId}";
+            : $" · {MessageFormat.Link(confession.GuildId, confession.ChannelId, confession.MessageId)}";
         await FollowupAsync(
             $"Confession #{numero} : <@{confession.AuthorId}>, "
             + $"{TimestampTag.FormatFromDateTimeOffset(confession.CreatedAt, TimestampTagStyles.Relative)}{where}",
@@ -373,8 +373,8 @@ public partial class DebugModule : SyncsModuleBase
         var ownerName = (Context.User as SocketGuildUser)?.Nickname
             ?? Context.User.GlobalName
             ?? Context.User.Username;
-        var herald = string.Format(
-            _picker.Pick(BotResponses.OwnerAnnouncementHeralds),
+        var herald = _picker.Format(
+            BotResponses.OwnerAnnouncementHeralds,
             ownerName);
 
         return $"{herald}\n{MessageFormat.Quote(text, MaxMessageLength)}";
@@ -455,7 +455,7 @@ public partial class DebugModule : SyncsModuleBase
     private static async Task<(ITextChannel? Channel, IMessage? Message, string? Error)> ResolveLinkedMessageAsync(
         DiscordSocketClient client, string link, ITextChannel? requestedChannel)
     {
-        var match = _messageLinkRegex.Match(link);
+        var match = MessageLinkRegex().Match(link);
         if (!match.Success)
         {
             return (null, null,

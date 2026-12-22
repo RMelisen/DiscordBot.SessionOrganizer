@@ -1,11 +1,10 @@
-using Discord;
-using Discord.Net;
 using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
+using ProjectSYNCS.Models;
 
 namespace ProjectSYNCS.Services;
 
@@ -39,68 +38,25 @@ public class DailyReminderService : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => Loop.EveryAsync(_client, _logger, Interval,
+        () => Loop.SweepAsync(_services, _logger, FindDueAsync, d => $"send the /daily reminder for wallet {d.Wallet.Id}", RemindAsync), stoppingToken);
+
+    private async Task<List<(PebbleWallet Wallet, bool Greeted)>> FindDueAsync(IServiceProvider services)
     {
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            await Task.Delay(Interval, stoppingToken);
-            if (_client.ConnectionState != ConnectionState.Connected) continue;
-
-            var now = DateTimeOffset.UtcNow;
-            List<(int Id, ulong GuildId, ulong UserId, bool Greeted)> due;
-            try
-            {
-                await using var scope = _services.CreateAsyncScope();
-                var wallets = await scope.ServiceProvider.GetRequiredService<PebbleService>().GetDailyReminderWalletsAsync();
-                due = wallets
-                    .Select(w => (Wallet: w, Greeted: _morning.GreetedToday(w.GuildId)))
-                    .Where(x => DailyStreak.ReminderDue(x.Wallet.DailyDay, x.Wallet.DailyRemindedDay, x.Greeted, now))
-                    // Someone no longer on the server (or a server she left) gets no DM about it.
-                    .Where(x => _client.GetGuild(x.Wallet.GuildId)?.GetUser(x.Wallet.UserId) is not null)
-                    .Select(x => (x.Wallet.Id, x.Wallet.GuildId, x.Wallet.UserId, x.Greeted))
-                    .ToList();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to read the /daily reminders.");
-                continue;
-            }
-
-            foreach (var (id, guildId, userId, greeted) in due)
-            {
-                try
-                {
-                    await RemindAsync(id, guildId, userId, greeted);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to send the /daily reminder for wallet {WalletId}.", id);
-                }
-            }
-        }
+        var now = DateTimeOffset.UtcNow;
+        return (await services.GetRequiredService<PebbleService>().GetDailyReminderWalletsAsync())
+            .Select(w => (Wallet: w, Greeted: _morning.GreetedToday(w.GuildId)))
+            .Where(d => DailyStreak.ReminderDue(d.Wallet.DailyDay, d.Wallet.DailyRemindedDay, d.Greeted, now))
+            // Someone no longer on the server (or a server she left) gets no DM about it.
+            .Where(d => _client.GetGuild(d.Wallet.GuildId)?.GetUser(d.Wallet.UserId) is not null)
+            .ToList();
     }
 
-    private async Task RemindAsync(int walletId, ulong guildId, ulong userId, bool greeted)
+    private async Task RemindAsync(IServiceProvider services, (PebbleWallet Wallet, bool Greeted) due)
     {
-        int streak;
-        await using (var scope = _services.CreateAsyncScope())
-        {
-            var (claimed, atStake) = await scope.ServiceProvider.GetRequiredService<PebbleService>()
-                .ClaimDailyReminderAsync(walletId, greeted);
-            if (!claimed) return;
-            streak = atStake;
-        }
-
-        try
-        {
-            var user = await _client.GetUserAsync(userId);
-            if (user is null) return;
-            await user.SendMessageAsync(EconomyModule.DailyReadyText(_picker.Pick(BotResponses.DailyReadyLines), streak),
-                allowedMentions: AllowedMentions.None, components: EconomyModule.DailyReadyComponents(guildId));
-        }
-        catch (HttpException ex) when (ex.DiscordCode == DiscordErrorCode.CannotSendMessageToUser)
-        {
-            _logger.LogDebug("/daily reminder for {UserId} not delivered: their DMs are closed.", userId);
-        }
+        var (claimed, streak) = await services.GetRequiredService<PebbleService>().ClaimDailyReminderAsync(due.Wallet.Id, due.Greeted);
+        if (!claimed) return;
+        await BotChat.DmAsync(_client, due.Wallet.UserId, EconomyCards.DailyReadyText(_picker.Pick(BotResponses.DailyReadyLines), streak),
+            _logger, "/daily reminder", EconomyCards.DailyReadyComponents(due.Wallet.GuildId));
     }
 }

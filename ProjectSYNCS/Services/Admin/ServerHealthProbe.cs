@@ -10,20 +10,20 @@ namespace ProjectSYNCS.Services;
 public static class ServerHealthProbe
 {
     /// <summary>The effective channel of every slot on this server (0 when none).</summary>
-    public static IReadOnlyList<(HealthSlot Slot, ulong ChannelId)> ChannelsOf(SocketGuild guild, GuildConfig config)
+    public static IReadOnlyList<(ChannelSlot Slot, ulong ChannelId)> ChannelsOf(SocketGuild guild, GuildConfig config)
     {
         ulong Default(ulong configured, ulong fallback) =>
             configured != 0 ? configured : guild.GetChannel(fallback) is not null ? fallback : 0;
 
         return new[]
         {
-            (HealthSlot.Game, Default(config.GameChannelId, PlynlingAnnouncer.DefaultGameChannelId)),
-            (HealthSlot.Bots, Default(config.BotsChannelId, BotsChannel.DefaultId)),
-            (HealthSlot.LevelUp, config.LevelUpChannelId),
-            (HealthSlot.Quiz, config.QuizChannelId),
-            (HealthSlot.Confess, config.ConfessChannelId),
-            (HealthSlot.FreeGames, config.FreeGamesChannelId),
-            (HealthSlot.Main, MorningGreetingService.MainChannelOf(config, guild.Id)),
+            (ChannelSlot.Game, Default(config.GameChannelId, PlynlingAnnouncer.DefaultGameChannelId)),
+            (ChannelSlot.Bots, Default(config.BotsChannelId, BotsChannel.DefaultId)),
+            (ChannelSlot.LevelUp, config.LevelUpChannelId),
+            (ChannelSlot.Quiz, config.QuizChannelId),
+            (ChannelSlot.Confess, config.ConfessChannelId),
+            (ChannelSlot.FreeGames, config.FreeGamesChannelId),
+            (ChannelSlot.Main, MorningGreetingService.MainChannelOf(config, guild.Id)),
         };
     }
 

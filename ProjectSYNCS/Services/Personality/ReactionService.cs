@@ -79,7 +79,7 @@ internal sealed class ReactionService
         // below prevents, and it never takes the mood reaction's turn.
         if (!_breakdown.IsActive(message.Channel.Id)
             && MessageCues.MentionsEnergyDrink(message.Content ?? string.Empty))
-            await ReactEnergyDrinkAsync(message);
+            await BotChat.ReactAsync(message, _picker.Pick(BotResponses.EnergyDrinkReactions), _logger, "energy drink reaction");
 
         // Anything aimed at the bot belongs to ChatterService, which answers it in
         // words. A reaction on top of a comeback is piling on.
@@ -112,7 +112,7 @@ internal sealed class ReactionService
         if (!_messageGate.TryClaim(message.Channel.Id)) return;
 
         var line = _picker.Pick(pool);
-        var emote = ParseEmote(line);
+        var emote = EmoteMarkup.Parse(line);
         if (emote is null)
         {
             // Malformed markup in the pool (e.g. a custom emote missing its snowflake
@@ -127,7 +127,7 @@ internal sealed class ReactionService
         {
             await message.AddReactionAsync(emote);
             if (Random.Shared.NextDouble() < HesitateChance)
-                HesitateLater(message, emote);
+                SecondThoughts.TakeBack(message, emote, _client.CurrentUser, _logger);
         }
         catch (HttpException ex) when (ex.DiscordCode is DiscordErrorCode.UnknownEmoji
             or DiscordErrorCode.TheSpecifiedEmojiIsInvalid)
@@ -144,44 +144,6 @@ internal sealed class ReactionService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Failed to react in channel {ChannelId}.", message.Channel.Id);
-        }
-    }
-
-    // Takes the reaction back 2–4 s later. Off the gateway handler on purpose: the wait
-    // would otherwise hold up every handler after this one in BotService's fan-out.
-    private void HesitateLater(SocketUserMessage message, IEmote emote) =>
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(2000, 4000)));
-                await message.RemoveReactionAsync(emote, _client.CurrentUser);
-                _logger.LogInformation("Took a reaction back in channel {ChannelId}.", message.Channel.Id);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Failed to take a reaction back in channel {ChannelId}.", message.Channel.Id);
-            }
-        });
-
-    private async Task ReactEnergyDrinkAsync(SocketUserMessage message)
-    {
-        var line = _picker.Pick(BotResponses.EnergyDrinkReactions);
-        var emote = ParseEmote(line);
-        if (emote is null)
-        {
-            _logger.LogWarning("Reaction pool entry failed to parse as an emote: {Markup}", line);
-            return;
-        }
-
-        try
-        {
-            await message.AddReactionAsync(emote);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to add an energy drink reaction in channel {ChannelId}.",
-                message.Channel.Id);
         }
     }
 
@@ -255,7 +217,7 @@ internal sealed class ReactionService
     // so a custom emote still matches on its id even if it was renamed since.
     private static bool IsMeanEmote(IEmote emote) =>
         BotResponses.MeanReactions
-            .Select(ParseEmote)
+            .Select(EmoteMarkup.Parse)
             .Any(mean => mean is not null && mean.Equals(emote));
 
     // Which curated pool fits the message, or null to leave it alone. The emotion
@@ -280,7 +242,6 @@ internal sealed class ReactionService
     }
 
     // Shared with BotFeedbackTracker, which reacts from the same pools.
-    private static IEmote? ParseEmote(string markup) => EmoteMarkup.Parse(markup);
 
     // Atomically checks the per-channel cooldown and claims it.
 

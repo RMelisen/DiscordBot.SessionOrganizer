@@ -25,10 +25,12 @@ namespace ProjectSYNCS.Helpers;
 /// Every problem becomes a <see cref="StoryError"/> with its line, and parsing goes on. Ranges, counts,
 /// lengths and cross-file rules are <see cref="VisitValidator"/>'s.
 /// </summary>
-public static class VisitParser
+public static partial class VisitParser
 {
-    private static readonly Regex ChoiceLine = new(@"^([*>])\s*([^|]*?)\s*\|\s*(.*)$", RegexOptions.Compiled);
-    private static readonly Regex HoursValue = new(@"^(\d{1,2})\s*-\s*(\d{1,2})$", RegexOptions.Compiled);
+    [GeneratedRegex(@"^([*>])\s*([^|]*?)\s*\|\s*(.*)$")]
+    private static partial Regex ChoiceLine();
+    [GeneratedRegex(@"^(\d{1,2})\s*-\s*(\d{1,2})$")]
+    private static partial Regex HoursValue();
 
     public static VisitScene? Parse(string file, string text, List<StoryError> errors)
     {
@@ -39,7 +41,7 @@ public static class VisitParser
         var start = lines.FindIndex(l => l.Text.Length > 0);
         if (start < 0) { errors.Add(new(new(file, 1), "empty file; it must start with '# visit: <key>' or '# confession: <key>'")); return null; }
         var first = lines[start];
-        var kind = StoryParser.KindLine.Match(first.Text);
+        var kind = StoryParser.KindLine().Match(first.Text);
         if (!kind.Success || first.Text.StartsWith("##") || kind.Groups[1].Value is not ("visit" or "confession"))
         {
             Error(first, "a visit file starts with '# visit: <key>' or '# confession: <key>'");
@@ -63,7 +65,7 @@ public static class VisitParser
         foreach (var l in header)
         {
             if (Structural(l, Error)) continue;
-            var m = StoryParser.FieldLine.Match(l.Text);
+            var m = StoryParser.FieldLine().Match(l.Text);
             if (!m.Success) { Error(l, $"expected 'field: value' in the header, got '{l.Text}'"); continue; }
             var (field, value) = (m.Groups[1].Value, m.Groups[2].Value.Trim());
             if (!seen.Add(field)) { Error(l, $"'{field}' given twice"); continue; }
@@ -79,7 +81,7 @@ public static class VisitParser
                     break;
                 case "hours":
                 {
-                    var hm = HoursValue.Match(value);
+                    var hm = HoursValue().Match(value);
                     var f = hm.Success ? int.Parse(hm.Groups[1].Value) : -1;
                     var t = hm.Success ? int.Parse(hm.Groups[2].Value) : -1;
                     if (f is >= 0 and <= 23 && t is >= 1 and <= 24 && f != t)
@@ -136,7 +138,7 @@ public static class VisitParser
         {
             if (l.Text.Length == 0) { if (current.Count > 0) { paragraphs.Add(current); current = new(); } continue; }
             if (Structural(l, error)) continue;
-            if (StoryParser.LooksLikeField.IsMatch(l.Text)) { error(l, $"'{l.Text}' looks like a header field; the header ends at the first blank line"); continue; }
+            if (StoryParser.LooksLikeField().IsMatch(l.Text)) { error(l, $"'{l.Text}' looks like a header field; the header ends at the first blank line"); continue; }
             if (l.Text.Contains('[') || l.Text.Contains(']')) { error(l, "no tags in the intro"); continue; }
             current.Add(l.Text);
         }
@@ -150,7 +152,7 @@ public static class VisitParser
         var head = chunk[0];
         var parts = StoryTags.Split(head.Text);
         if (parts.Problem is not null) { error(head, parts.Problem); return null; }
-        var m = ChoiceLine.Match(parts.Text);
+        var m = ChoiceLine().Match(parts.Text);
         if (!m.Success || parts.Leading.Count > 0)
         {
             error(head, "a choice line is '* <key> | <label>' (an option) or '> <key> | <label>' (a reaction), its tags after the label");
@@ -217,7 +219,7 @@ public static class VisitParser
                 continue;
             }
             // A half's text: a face tag may open its first line; any other bracket is a stray tag.
-            var (rest, faceTag) = PlynlingVisitStory.Untag(l.Text);
+            var (rest, faceTag) = PlynlingTemplate.Untag(l.Text);
             if ((faceTag is not null && into.Count > 0) || rest.Contains('[') || rest.Contains(']'))
             {
                 error(l, "a tag inside a half: only a face tag ([sad], [A:happy B:sad]) may open a half, and attributes go on the choice line");

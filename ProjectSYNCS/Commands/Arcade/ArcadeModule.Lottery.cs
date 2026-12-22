@@ -1,4 +1,3 @@
-using Discord;
 using Discord.Interactions;
 using Microsoft.Extensions.DependencyInjection;
 using ProjectSYNCS.Helpers;
@@ -24,28 +23,14 @@ public partial class ArcadeModule
         {
             await DeferAsync(ephemeral: true);
             var status = await lottery.StatusAsync(Context.Guild.Id, Context.User.Id, now);
-            await ModifyOriginalResponseAsync(m =>
-            {
-                m.Content = LotteryStatusText(status);
-                m.AllowedMentions = AllowedMentions.None;
-            });
+            await RewriteAsync(LotteryStatusText(status));
             return;
         }
 
         await DeferAsync();
         var result = await lottery.BuyAsync(Context.Guild.Id, Context.User.Id, count, now);
         var text = LotteryBuyReply(result, Context.User.Id);
-        if (result.Outcome == LotteryBuyOutcome.TooPoor)
-        {
-            await DeleteOriginalResponseAsync();
-            await FollowupAsync(text, ephemeral: true, allowedMentions: AllowedMentions.None);
-            return;
-        }
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Content = text;
-            m.AllowedMentions = AllowedMentions.None;
-        });
+        await (result.Outcome != LotteryBuyOutcome.TooPoor ? RewriteAsync(text) : RefuseAsync(text));
     }
 
     public static string LotteryStatusText(LotteryStatus s)
@@ -54,14 +39,14 @@ public partial class ArcadeModule
         if (s.Tickets == 0)
             return $"🎟️ Personne n'a encore joué cette semaine. {Lottery.TicketPrice} cailloux le ticket, et mon ticket gratuit ajoute sa part à la cagnotte.\n-# {draw}";
         var odds = s.Mine == 0 ? "" : $" · tes chances : {((double)s.Mine / (s.Tickets + 1) * 100).ToString("0.0", AppCulture.Fr)} %";
-        return $"🎟️ Cagnotte : **{PebbleEconomy.Cailloux(s.Pot)}** · {s.Tickets} ticket(s), {s.Players} joueur(s) + le mien"
+        return $"🎟️ Cagnotte : **{PebbleEconomy.Cailloux(s.Pot)}** · {FrenchText.Count(s.Tickets, "ticket", "tickets")}, {FrenchText.Count(s.Players, "joueur", "joueurs")} + le mien"
                + $"\nTes tickets : {s.Mine}{odds}\n-# {draw} Le gagnant prend 75 %, je brûle le reste.";
     }
 
     public static string LotteryBuyReply(LotteryBuy b, ulong userId) => b.Outcome switch
     {
         LotteryBuyOutcome.Bought =>
-            $"🎟️ <@{userId}> prend {b.Tickets} ticket(s) · cagnotte : **{PebbleEconomy.Cailloux(b.Status.Pot)}** · tirage <t:{b.Status.DrawAt.ToUnixTimeSeconds()}:R>",
-        _ => $"{b.Tickets} ticket(s), ça fait {PebbleEconomy.Cailloux(b.Cost)}, et tu as {PebbleEconomy.Cailloux(b.Balance)}.",
+            $"🎟️ <@{userId}> prend {FrenchText.Count(b.Tickets, "ticket", "tickets")} · cagnotte : **{PebbleEconomy.Cailloux(b.Status.Pot)}** · tirage <t:{b.Status.DrawAt.ToUnixTimeSeconds()}:R>",
+        _ => $"{FrenchText.Count(b.Tickets, "ticket", "tickets")}, ça fait {PebbleEconomy.Cailloux(b.Cost)}, et tu as {PebbleEconomy.Cailloux(b.Balance)}.",
     };
 }

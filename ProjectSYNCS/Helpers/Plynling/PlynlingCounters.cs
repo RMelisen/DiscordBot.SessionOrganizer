@@ -5,7 +5,7 @@ using ProjectSYNCS.Models;
 namespace ProjectSYNCS.Helpers;
 
 /// <summary>
-/// The per-Plynling counters behind /plynling stats (docs/agents/plynling.md, *Stats*). Every key is stored, so
+/// The per-Plynling counters behind /plynling stats (docs/agents/plynling/stats.md). Every key is stored, so
 /// **append-only, never renamed**. The writers never save: they ride the action's own save, beside its
 /// EconomyLog and PlynlingScore calls, so a refused action counts nothing. Settle is pure, so what it finds
 /// (a sick morning, an expired freeze) goes on Plynling.PendingCounters for FlushMomentsAsync.
@@ -82,13 +82,7 @@ public static class PlynlingCounters
     public static async Task AddAsync(AppDbContext db, Plynling p, string key, long amount)
     {
         if (amount <= 0) return;
-        var row = db.PlynlingCounters.Local.FirstOrDefault(r => r.PlynlingId == p.Id && r.Key == key)
-                  ?? await db.PlynlingCounters.FirstOrDefaultAsync(r => r.PlynlingId == p.Id && r.Key == key);
-        if (row is null)
-        {
-            row = new PlynlingCounter { PlynlingId = p.Id, Key = key };
-            db.PlynlingCounters.Add(row);
-        }
+        var row = await db.FindOrAddAsync(r => r.PlynlingId == p.Id && r.Key == key, () => new PlynlingCounter { PlynlingId = p.Id, Key = key });
         row.Value += amount;
     }
 
@@ -96,13 +90,7 @@ public static class PlynlingCounters
     public static async Task AddCarerAsync(AppDbContext db, Plynling p, ulong userId, long meals, long pets)
     {
         if (meals <= 0 && pets <= 0) return;
-        var row = db.PlynlingCarers.Local.FirstOrDefault(r => r.PlynlingId == p.Id && r.UserId == userId)
-                  ?? await db.PlynlingCarers.FirstOrDefaultAsync(r => r.PlynlingId == p.Id && r.UserId == userId);
-        if (row is null)
-        {
-            row = new PlynlingCarer { PlynlingId = p.Id, UserId = userId };
-            db.PlynlingCarers.Add(row);
-        }
+        var row = await db.FindOrAddAsync(r => r.PlynlingId == p.Id && r.UserId == userId, () => new PlynlingCarer { PlynlingId = p.Id, UserId = userId });
         row.Meals += meals;
         row.Pets += pets;
     }

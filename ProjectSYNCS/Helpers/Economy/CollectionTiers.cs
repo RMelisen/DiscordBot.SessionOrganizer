@@ -14,13 +14,7 @@ public static class CollectionTiers
     // Completions needed for Bronze, Argent, Or, Platine, Diamant — in CollectionTier order.
     public static readonly IReadOnlyList<int> Thresholds = new[] { 1, 2, 3, 5, 10 };
 
-    public static CollectionTier TierFor(int count)
-    {
-        var tier = CollectionTier.None;
-        for (var i = 0; i < Thresholds.Count && count >= Thresholds[i]; i++)
-            tier = (CollectionTier)(i + 1);
-        return tier;
-    }
+    public static CollectionTier TierFor(int count) => (CollectionTier)Thresholds.TakeWhile(t => count >= t).Count();
 
     /// <summary>The next tier up and the completions it needs; null once Diamant.</summary>
     public static (CollectionTier Tier, int At)? Next(int count)

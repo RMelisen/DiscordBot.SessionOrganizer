@@ -85,7 +85,7 @@ semaine dernière », « il y a 2 semaines », « il y a des mois »). Counted a
 
 Every reply `ChatterService` sends (its `ReplyWithTypingAsync`) is watched for an hour
 (`ReplyWatchService.Window`, in memory, 300 at most), with the text she answered and whether she read
-it as mean (`ChatterService.IsMean`). `BotService` feeds it `MessageUpdated` and `MessageDeleted`.
+it as mean (`MessageCues.IsMean`). `BotService` feeds it `MessageUpdated` and `MessageDeleted`.
 She then rewrites her reply after 1.5–3.5 s: her old words struck through, line by line, and under
 them one line (`EditReading.Struck`; just the new line past 2000 characters), mentions off.
 
@@ -126,7 +126,7 @@ expired) is not recognised and reads like any reply. Renaming one of those custo
   sondage »). Never right after a subject (« tu remontes à quelle heure ? », « on remonte la pente »)
   or an auxiliary (« je l'ai remonté », « il a été remonté »: « remonté » reads « remonte »). A
   negator after cancels (« le remonte pas »), not before (« tu peux pas
-  le remonter ? » asks). She replies, then `CardRepost` posts the card again at the bottom of the
+  le remonter ? » asks). She replies, then `PostedCards` posts the card again at the bottom of the
   channel, so it is the last message.
 - **`Rally`**: « votez », « faut voter », « venez », « bougez-vous », « personne a voté », « et
   vous ? » anywhere; the singular (« vote », « viens », « clique », « et toi ») and asking whether
@@ -181,9 +181,8 @@ the path, where the card's context line is the fallback. Papa gets the same as e
 reposts are the same whoever asks). The DB read runs off the gateway handler; titles are sanitised
 and everything goes out with mentions muted (the reply ping stays). Counted `card:<Intent>`.
 
-**`CardRepost`** (`Services/Scheduling/`) is the one repost path, shared with the `/when list`,
-`/vote list`, `/schedule list` and `/giveaway list` menus: delete the old card, redraw it through
-the module's builders, store the new location (and point a session's native event at it). Open to
+**`PostedCards.RepostAsync`** (`Services/Scheduling/`) is the one repost path, shared with the
+`/when list`, `/vote list`, `/schedule list` and `/giveaway list` menus (`scheduling.md`). Open to
 anyone, like the menus; a repost that throws gives the 5-minute gate back.
 - **NightLines are not registered**: `AmbientService` answers a reply to the 3 a.m. line itself,
   before `ChatterService` sees it.

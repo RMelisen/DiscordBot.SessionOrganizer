@@ -41,7 +41,7 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   Counted `open-answer`. Like the yes-or-no pools, every line must suit a rhetorical question.
 - **`DoYouLoveMe`** (« tu m'aimes ? », « tu me détestes ? », « tu m'en veux ? », « je suis ta préférée ? »),
   closing or before `_lovesMeFollowers`, with or without a `?`; « on est amis ? » too. « tu me hais ? »
-  scores mean, but `ChatterService.IsMean` lets it (and `RateMe`'s « je suis moche ? ») through: a
+  scores mean, but `MessageCues.IsMean` lets it (and `RateMe`'s « je suis moche ? ») through: a
   worry, not an insult. **`RememberMe`** (« tu te souviens de
   moi ? », « comment je m'appelle ? », « c'est quoi mon pseudo ? »; « tu me connais », « je suis qui »
   only asked: « tu me connais, je suis toujours en retard » says "you know me"). Both are **answered
@@ -61,7 +61,7 @@ first. Intents about the exchange itself: what is said to her, and how she takes
 - **`WhatsYourProblem`** (« c'est quoi ton problème », « t'as un problème avec moi ? »), **`YouDontKnowMe`**
   (« c'est mal me connaître », « tu me connais pas », « tu sais rien de moi »; asked, « tu me connais pas ? » stays
   `RememberMe`) and **`BackAtYou`** (« je te retourne / renvoie le compliment », « toi-même », « parle pour toi », « c'est celui qui dit qui
-  est »): someone answering her back, each with its pool, in `Replies.Conversation.cs`. `WhatsYourProblem` closes
+  est »): someone answering her back, each with its pool, in `BotResponses.Replies.Conversation.cs`. `WhatsYourProblem` closes
   the message or comes before `_whatsYourProblemFollowers` (« … avec ce boss ? », « t'as un problème de ping ? »
   are something else), with or without a `?`; the other two in ten words at most, « toi-même » closing a sentence
   (« fais-le toi-même demain »). All three are in `RoomIntents`: people say them to each other. Papa has no
@@ -72,7 +72,7 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   « … on dirait »): alone it answers « bonne nuit ».
 - **`Scam`** (« quelle arnaque », « c'est truqué », « les dés sont pipés », « tu triches », « tu m'as volé »,
   « rends-moi mes cailloux », « c'est du vol », « remboursez », « arnaqueuse »): cheated by
-  her games, her shop or her draws, she defends the house (`IntentLines[Scam]`, `Replies.Conversation.cs`).
+  her games, her shop or her draws, she defends the house (`IntentLines[Scam]`, `BotResponses.Replies.Conversation.cs`).
   Eight words at most (« y a une arnaque qui tourne sur Steam, faites gaffe » warns the room) and not negated
   (« c'est pas une arnaque »). No plural « arnaques » (« attention aux arnaques » warns), no bare « rembourse »
   (« je te rembourse demain » pays back), no bare « pipé »; « c'est du vol » with no flight after it (« … plané »,
@@ -90,7 +90,7 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   answer to her « et toi ? » past a « bof » (`_downAnswers`: « pas bien », « bof pas trop bien »; not
   « pas ouf », which also judges her line). Wanting to die (« j'ai envie de mourir ») gets this comfort
   rather than `Sharing`'s « euh… ok ? ». A sad message often swears (« journée de merde »), so
-  `ChatterService.IsMean` lets `Down` through the mean check like `Disbelief` — unless it speaks to
+  `MessageCues.IsMean` lets `Down` through the mean check like `Disbelief` — unless it speaks to
   someone (`MessageCues.SpeaksToSomeone`): « j'en ai marre de toi » stays an insult.
 - **Missing her** (« tu m'as manqué », « tu me manques ») is `Love`, from the same pool.
 - **`AreYouThere`**: « t'es là ? », « tu dors ? », « y a quelqu'un ? », closing the message or its
@@ -136,7 +136,7 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   « arrête de mentir », « mytho », « c'est du pipeau » (`_liarPhrases`, cancelled by a negator after
   them: « tu mens pas »; `_liarWords`, cancelled by one before: « t'es pas une menteuse », and only
   in a reply of two words or one speaking to her: « il est un menteur » is someone else). « menteuse »
-  is also a strong mean cue, so `ChatterService.IsMean` lets a Disbelief reading through the mean
+  is also a strong mean cue, so `MessageCues.IsMean` lets a Disbelief reading through the mean
   check on every path — Papa's included, whose mean pool would take it as hurt. The six-word cap
   keeps real insults roasted (« t'es une menteuse et une idiote en plus »), and on the name path
   only when said to her (« syncs est une menteuse » stays a backbite).

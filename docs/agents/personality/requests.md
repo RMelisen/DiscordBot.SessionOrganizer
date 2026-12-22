@@ -44,7 +44,9 @@ organise), a giveaway or a quiz question, an undo, the daily, a payment, a game,
   `OwnerRequestActionLines`, `{2}` what she read) and one button, `chatreq:session:{id}`,
   `chatreq:vote:{id}` or `chatreq:tonight:{id}`. The offer is in `ChatOffers` (singleton, in memory,
   an hour, gone on restart: the click then says so and names the command). **Only the asker may
-  press** (`RequestNotYoursLines`, private).
+  press** (`RequestNotYoursLines`, private). A click that opens a form reads the offer (`Open`); one that
+  does the thing takes it (`Take`), so of two clicks one does it, and puts it back when it was refused or
+  failed (`ChatRequestComponentHandler.RunAsync` is all of that).
 - **Her answer is public, so no flow may edit it.** A component's `DeferAsync` is an *update* of the
   message it sits on, and a modal opened from it updates that message on submit. So the session click
   answers with a new private message (`DeferLoadingAsync` then the preview, or the time step, or a
@@ -54,7 +56,7 @@ organise), a giveaway or a quiz question, an undo, the daily, a payment, a game,
 - **What stays private is done at once**: a reminder is saved (`/remindme`'s range and its 15-pending
   cap; « rappelle-moi demain 9h » with nothing to remind quotes the message's link) and her answer
   carries « Annuler » (`chatreq:remundo:{id}:{asker}`); teams are dealt in the asker's voice channel
-  (`TeamsModule.DrawAsync`, same card and « Remélanger »), or `TeamsNoVoiceLines`.
+  (`TeamCards.DrawAsync`, same card and « Remélanger »), or `TeamsNoVoiceLines`.
 - **A reminder for someone else** (`Helpers/Personality/ChatRequest/ChatRequest.ReminderFor.cs`,
   checks section 50) **with a time**, said anywhere (« à 18h, rappelle à @Luca de… »). Verbs: « rappelle
   à X », « rappelle X de… » (without « à », only with a link straight after: « rappelle Paul demain »
@@ -101,9 +103,9 @@ organise), a giveaway or a quiz question, an undo, the daily, a payment, a game,
     the only-session fallback; « au groupe » names nothing). Pronouns and a few nouns (« pour toi »,
     « sur steam ») are never titles. Done at once through
     **`SessionAnswers`** (the card buttons' own rules, shared with `EventComponentHandler`), the card
-    redrawn by `CardUpdater`, her line linking it.
+    redrawn by `PostedCards`, her line linking it.
   - **`Reminders`** (their own and the ones they asked for someone): « mes rappels ? » sends
-    `RemindModule.BuildListAsync` by DM; « annule / décale mon (dernier) rappel » picks it
+    `RemindCards.BuildListAsync` by DM; « annule / décale mon (dernier) rappel » picks it
     (`ChatActions.PickReminder`: the last set, the one sharing the most words, or the only one;
     then the one at the time or on the day the message names, « celui de 18h »; otherwise the list
     by DM); « annule tous mes rappels » cancels them all; « laisse tomber / plus besoin du rappel »,
@@ -143,12 +145,13 @@ organise), a giveaway or a quiz question, an undo, the daily, a payment, a game,
     RestoreAsync` puts the previous one back, or removes them; the card's rules apply, so a session
     filled since is refused), reminders set (cancelled), cancelled (re-added if still ahead), moved
     (moved back), a vote cast from chat (the previous options back, under the poll lock). Replied
-    under one of her answers, only that answer's action is taken back. Not undone: the daily, a
+    under one of her answers, only that answer's action is taken back. An undo that throws leaves the action
+    there to be asked again. Not undone: the daily, a
     payment, a game, an offer (its button is the confirmation). Works in DMs. `UndoneLines` + what,
     `NothingToUndoLines`.
   - **`Daily`**: « daily », « mon daily », « ma récompense du jour », « fais / claim mon daily »,
-    « donne-moi ma récompense du jour », « je récupère mes cailloux du jour ». Private, so done at once: `PebbleService.ClaimDailyAsync`, answered with
-    `EconomyModule.DailyReply` (the same text as `/daily`).
+    « donne-moi ma récompense du jour », « je récupère mes cailloux du jour ». Private, so done at once, through
+    `EarningService.DailyAsync` like `/daily`.
   - **`Pay`**: « donne 50 cailloux à @Luca », « paie @Luca 40 », « file-lui 20 cailloux » (a reply:
     « lui » is the replied author), a typed name through `MemberName` (« paie Luca 50 » only for the
     paying verbs), « fais un virement de… », « je veux donner… ». A bare number counts for « paie /
@@ -156,7 +159,7 @@ organise), a giveaway or a quiz question, an undo, the daily, a payment, a game,
     needs « cailloux » (« envoie 2 messages à Luca » is not). « moi » is
     no target; « toi » (her) and themself are refused, with the minimum and the cap. **Offered**:
     `PayOfferLines` shows the tax and the total, green `chatreq:pay:{offer}` runs `PebbleService.
-    PayAsync` (balance, cap and tax checked again), posts `EconomyModule.PayReply` publicly, muted.
+    PayAsync` (balance, cap and tax checked again), posts `EconomyCards.PayReply` publicly, muted.
   - **`Arcade`** (a game): « je (te) défie (@Luca) au morpion (pour 50) », « lance un puissance 4
     contre Luca », « duel contre @Luca », « tu veux jouer au morpion ? », « joue au morpion avec
     moi », « lance un qui a dit ça ». Games: duel (pierre-feuille-ciseaux), morpion, puissance 4,
@@ -165,9 +168,9 @@ organise), a giveaway or a quiz question, an undo, the daily, a payment, a game,
     alone is a question about a message, so that game needs its article (« un qui a dit ça ? »). How a
     game works (« comment on joue au puissance 4 ? ») is never an invitation. No
     one named is against her. **Offered**: blurple `chatreq:arcade:{offer}`, handled in
-    `ArcadeModule.Chat.cs`, which runs the command's own code (`DuelAsync`, `StartBoardAsync`,
-    `QuoteAsync`), so stakes, balances and one game at a time are checked there; her button greys
-    out only when a game opened (a new table, or a duel card that is not a private refusal).
+    `ArcadeModule.Chat.cs`, which runs the command's own code (`StartDuelAsync`, `StartBoardAsync`,
+    `StartQuoteAsync`), so stakes, balances and one game at a time are checked there; each says whether a
+    game opened, and her button greys out only then.
   - **`Vote`**: « syncs je vote pizza », « mon vote c'est samedi », « vote LoL pour moi » (the
     statement needs her name: « je vote non » to the room is news). Against the guild's open polls
     (`Text` and `DateSlots`), through `Helpers/Scheduling/PollPick`: pieces split on « et / puis »,

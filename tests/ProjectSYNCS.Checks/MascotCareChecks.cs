@@ -5,7 +5,7 @@ using ProjectSYNCS.Models;
 using ProjectSYNCS.Services;
 using Db = StatsChecks.Db;
 
-// 76. Ping-Qilin's care made visible and her own visits (docs/agents/plynling.md, *The mascot*): Tend's
+// 76. Ping-Qilin's care made visible and her own visits (docs/agents/plynling/mascot.md): Tend's
 // top-ups counted, the card's care line, the unseen-badge notice, the one-time rebuild, and her outings'
 // schedule, option and candidates.
 public static class MascotCareChecks
@@ -102,7 +102,7 @@ public static class MascotCareChecks
             r.Gender = PlynlingMascot.Gender;
         });
         using (var c = db.New())
-            await db.Service(c).GetByIdAsync(id, Now);
+            await db.Plynlings(c).GetByIdAsync(id, Now);
         Expect(db.Count(id, PlynlingCounters.Food(PlynlingLife.TendFood)) == 1, "meal.food.mushroom stored");
         Expect(db.Carer(id, Bot)?.Meals == 1, "SYNCS stored as a carer");
         using (var c = db.New())
@@ -140,9 +140,9 @@ public static class MascotCareChecks
 
         // On the card, inside the status text: no extra component.
         var alive = Mascot();
-        var bare = PlynlingModule.BuildCard(alive, Now, null).Components.Sum(StatsChecks.Count);
+        var bare = PlynlingCards.BuildCard(alive, Now, null).Components.Sum(StatsChecks.Count);
         alive.LastTendMealAt = meal;
-        var card = PlynlingModule.BuildCard(alive, Now, null);
+        var card = PlynlingCards.BuildCard(alive, Now, null);
         Expect(card.Components.Sum(StatsChecks.Count) == bare, "the care line costs no component");
         Expect(StatsChecks.Texts(card.Components).Any(t => t.Contains("Repas de SYNCS")), "the care line is on her card");
     }
@@ -166,7 +166,7 @@ public static class MascotCareChecks
     private static async Task<SweepItem?> SweepAsync(Db db, int id, DateTimeOffset at)
     {
         using var c = db.New();
-        return await db.Service(c).SweepOneAsync(id, at);
+        return await db.Plynlings(c).SweepOneAsync(id, at);
     }
 
     private static async Task BadgeNoticeAsync()
@@ -217,7 +217,7 @@ public static class MascotCareChecks
         var id = AddMascot(db, r => r.Meals = 49);
         FeedResult fed;
         using (var c = db.New())
-            fed = await db.Service(c).FeedAsync(id, Other, PlynlingFood.Mushroom, Now);
+            fed = await db.Plynlings(c).FeedAsync(id, Other, PlynlingFood.Mushroom, Now);
         Expect(fed.Outcome == CareOutcome.Done && fed.Badges?.Any(b => b.Key == "meals_50") == true, "the member's reply shows the badge");
         Expect(Badge(db, id, "meals_50") is { Unseen: false }, "a shown badge is not unseen");
         Expect((await SweepAsync(db, id, Now.AddMinutes(30)))?.MascotBadges.Count == 0, "the sweep does not post it again");
@@ -268,11 +268,11 @@ public static class MascotCareChecks
 
         // Unbound (before Ready): nothing.
         PlynlingMascot.Bind(0);
-        using (var c = db.New()) await db.Service(c).RebuildMascotCareAsync(G, Now);
+        using (var c = db.New()) await db.Plynlings(c).RebuildMascotCareAsync(G, Now);
         PlynlingMascot.Bind(Bot);
         Expect(!Reload(db, id).CareRebuilt && Reload(db, id).Meals == 0, "unbound: untouched");
 
-        using (var c = db.New()) await db.Service(c).RebuildMascotCareAsync(G, Now);
+        using (var c = db.New()) await db.Plynlings(c).RebuildMascotCareAsync(G, Now);
         var p = Reload(db, id);
         Expect(p.CareRebuilt && p.Meals == 50 && p.Pets == 133, $"counts rebuilt: {p.Meals} meals, {p.Pets} pets");
         Expect(db.Count(id, PlynlingCounters.Food(PlynlingLife.TendFood)) == 50, "meal.food.mushroom rebuilt");
@@ -292,7 +292,7 @@ public static class MascotCareChecks
         }
 
         // Once only.
-        using (var c = db.New()) await db.Service(c).RebuildMascotCareAsync(G, Now.AddHours(1));
+        using (var c = db.New()) await db.Plynlings(c).RebuildMascotCareAsync(G, Now.AddHours(1));
         Expect(Reload(db, id).Meals == 50, "a second rebuild changes nothing");
         Expect((await SweepAsync(db, id, Now.AddHours(1)))?.MascotBadges.Count == 0, "the next sweep announces none of them");
         Expect(Reload(db, member).Meals == 0 && !Reload(db, member).CareRebuilt, "a member's row is untouched");
@@ -311,7 +311,7 @@ public static class MascotCareChecks
         var counts = new int[3];
         for (; day < new DateTime(2036, 1, 1); day = day.AddDays(1))
         {
-            var key = day.Year * 10000 + day.Month * 100 + day.Day;
+            var key = AppTime.DayKey(day);
             var moments = MascotOuting.MomentsFor(key);
             days++;
             total += moments.Count;
@@ -365,25 +365,40 @@ public static class MascotCareChecks
         var cooldowns = new PlynlingCooldowns();
         var picker = new ResponsePicker();
         using var c = db.New();
-        var plynlings = db.Service(c);
-        var prep = await PlynlingModule.PrepareVisitAsync(plynlings, cooldowns, picker, G, Bot, Owner, hostIsBot: false, Now);
-        Expect(prep.Refusal is null && prep.Scene is not null && prep.Mine?.Id == her && prep.Theirs?.Id == host,
-            "she can open a visit: " + prep.Refusal);
-        if (prep.Scene is null || prep.Mine is null || prep.Theirs is null) return;
+        var plynlings = db.Plynlings(c);
+        var visits = new PlynlingVisitRunner(plynlings, cooldowns, picker);
+        var (visit, refusal) = await visits.PrepareAsync(G, Bot, Owner, Now);
+        Expect(refusal is null && visit?.Visitor.Id == her && visit.Host.Id == host, "she can open a visit: " + refusal);
+        if (visit is null) return;
 
-        var option = VisitOdds.MascotOption(prep.Scene, await plynlings.AxesAsync(prep.Mine));
-        Expect(prep.Scene.Options.Contains(option), "her option is one of the scene's");
-        var knock = PlynlingVisitCards.BuildKnock(prep.Scene, option, prep.Mine, prep.Theirs, Owner, Now + PlynlingLife.VisitInviteLife, Now);
+        var option = VisitOdds.MascotOption(visit.Scene, await plynlings.AxesAsync(visit.Visitor));
+        Expect(visit.Scene.Options.Contains(option), "her option is one of the scene's");
+        var knock = PlynlingVisitCards.BuildKnock(visit.Scene, option, visit.Visitor, visit.Host, Owner, Now + PlynlingLife.VisitInviteLife, Now);
         Expect(knock.Components.Sum(StatsChecks.Count) <= 40, "the knock fits in 40 components");
         Expect(StatsChecks.Texts(knock.Components).Any(t => t.Contains($"<@{Owner}>")), "the knock names the host's owner (the ping)");
 
         cooldowns.TryClaimVisit(Bot, Owner, AppTime.DayKey(Now));
-        var again = await PlynlingModule.PrepareVisitAsync(plynlings, cooldowns, picker, G, Bot, Owner, hostIsBot: false, Now);
-        Expect(again.Refusal == PlynlingText.VisitedToday(Owner), "already visited today: refused");
+        Expect((await visits.PrepareAsync(G, Bot, Owner, Now)).Refusal == PlynlingText.VisitedToday(Owner),
+            "already visited today: refused");
 
-        // A member's own visit still opens as before (the split changed nothing).
-        var opening = await PlynlingModule.PrepareVisitAsync(plynlings, new PlynlingCooldowns(), picker, G, Owner, Bot, hostIsBot: true, Now);
-        Expect(opening.Refusal is null && opening.Theirs?.Id == her, "a member may still visit her: " + opening.Refusal);
+        // A member's own visit opens on the visitor's options, and pings whoever is invited: nobody at her home.
+        db.Add(Other, "Beta", Now.AddDays(-30), r => { r.Hunger = r.Happiness = r.Hygiene = 0.9; });
+        var members = new PlynlingVisitRunner(plynlings, new PlynlingCooldowns(), picker);
+        Expect(await members.OpenAsync(G, Owner, Bot, Now) is { Card: not null, Refusal: null, Pings: false }, "a member may visit her, nobody pinged");
+        Expect(await members.OpenAsync(G, Owner, Other, Now) is { Card: not null, Refusal: null, Pings: true }, "a member may visit a member, who is pinged");
+        Expect(await members.OpenAsync(G, Owner, Owner, Now) is { Card: null, Refusal: PlynlingText.VisitSelf }, "nobody visits themselves");
+        Expect((await members.OpenAsync(G, Owner, 77, Now)).Refusal == PlynlingText.NoneFor(77), "nobody to visit there");
+        Expect((await members.OpenAsync(G, 78, Owner, Now)).Refusal == PlynlingText.NoPlynling, "no visit without a Plynling of one's own");
+
+        // Looking at one: the reader is told about themselves, a grave is still shown.
+        var care = new PlynlingCareService(plynlings, new PlynlingCooldowns(), picker);
+        Expect((await care.LookAsync(G, 78, 78, Now)).Refusal == PlynlingText.NoPlynling, "looking at one's own, without one");
+        Expect((await care.LookAsync(G, 78, Owner, Now)).Refusal == PlynlingText.NoneFor(78), "looking at someone's who has none");
+        var look = await care.LookAsync(G, Bot, Owner, Now);
+        Expect(look.Refusal is null && StatsChecks.Texts(look.Card!.Components).Any(t => ((string[])Check.Field("MascotViewLines")).Any(l => t.Contains(string.Format(l, PlynlingCardUi.SafeName(visit.Visitor.Name))))),
+            "hers opens on a line of hers");
+        db.Add(79, "Gamma", Now.AddDays(-30), r => r.DiedAt = Now.AddDays(-1));
+        Expect((await care.LookAsync(G, 79, Owner, Now)).Card is not null, "a grave is shown when there is nothing else");
     }
 
     // ---- Final review: a badge shown after the sweep's pass began is still never posted --------------------------
@@ -399,7 +414,7 @@ public static class MascotCareChecks
         var id = AddMascot(db, r => r.Meals = 49);
         // The pass started at Now; the member's meal lands 10 minutes later, before her row's turn.
         using (var c = db.New())
-            await db.Service(c).FeedAsync(id, Other, PlynlingFood.Mushroom, Now.AddMinutes(10));
+            await db.Plynlings(c).FeedAsync(id, Other, PlynlingFood.Mushroom, Now.AddMinutes(10));
         Expect((await SweepAsync(db, id, Now))?.MascotBadges.Count == 0, "the pass that began before the meal posts nothing");
         Expect((await SweepAsync(db, id, Now.AddHours(1)))?.MascotBadges.Count == 0, "nor does the next one: the meal's badge was shown");
 
@@ -411,7 +426,7 @@ public static class MascotCareChecks
             await c.SaveChangesAsync();
         }
         using (var c = db.New())
-            await db.Service(c).PetAsync(id, Other, Now.AddHours(2).AddMinutes(5));
+            await db.Plynlings(c).PetAsync(id, Other, Now.AddHours(2).AddMinutes(5));
         var item = await SweepAsync(db, id, Now.AddHours(3));
         Expect(item?.MascotBadges.SequenceEqual(new[] { "first_friend" }) == true,
             "the event's badge survives a shown one: " + string.Join(",", item?.MascotBadges ?? Array.Empty<string>()));
@@ -433,6 +448,6 @@ public static class MascotCareChecks
         Expect(!cooldowns.TryClaimOuting(G, Owner, day), "no second knock on the same host that day");
         Expect(cooldowns.OutingClaimed(G, Owner, day) && !cooldowns.OutingClaimed(G, Other, day), "OutingClaimed reads the claim");
         Expect(cooldowns.TryClaimOuting(G + 1, Owner, day), "another server is another host");
-        Expect(cooldowns.TryClaimOuting(G, Owner, PlynlingLife.NextDay(day)), "the next day, again");
+        Expect(cooldowns.TryClaimOuting(G, Owner, AppTime.NextDay(day)), "the next day, again");
     }
 }

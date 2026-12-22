@@ -12,7 +12,7 @@ namespace ProjectSYNCS.Helpers;
 // these messages and nothing else: the same bot's other traffic is fair game, but here
 // she has already had her say, and adding a reaction and a muttered line on top would
 // be three responses to one announcement.
-public static class LevelUpAnnouncement
+public static partial class LevelUpAnnouncement
 {
     public const ulong BotId = 437808476106784770;
 
@@ -20,8 +20,8 @@ public static class LevelUpAnnouncement
 
     // Pulls the level number out of the announcement: the first run of digits that
     // follows the phrase (skips any markdown like ** in between).
-    private static readonly Regex _levelNumber =
-        new(Phrase + @"\D*(\d+)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    [GeneratedRegex(Phrase + @"\D*(\d+)", RegexOptions.IgnoreCase)]
+    private static partial Regex LevelNumberRegex();
 
     /// <summary>
     /// True when this is the level-up bot announcing that someone gained a level.
@@ -33,7 +33,7 @@ public static class LevelUpAnnouncement
     /// <summary>The announced level, as written (kept as text — "67" is an easter egg).</summary>
     public static bool TryReadLevel(string? content, out string level)
     {
-        var match = _levelNumber.Match(content ?? string.Empty);
+        var match = LevelNumberRegex().Match(content ?? string.Empty);
         level = match.Success ? match.Groups[1].Value : string.Empty;
         return match.Success;
     }

@@ -72,9 +72,10 @@ command or option changes what people type: rarely, and in one batch.
 
 ## Architecture
 
-`Program.cs` is the composition root: DI, `MigrateAsync()`, hosted services. **`BotService`** does
-login, command registration, interaction dispatch and owns every message and reaction
-subscription; connection hooks (`Ready`…) live in the service that needs them. **Every
+`Registrations.cs` holds what she is made of: DI, and the hosted services in their start order
+(`RegistrationChecks` finds one forgotten). `Program.cs` starts her: logs, `MigrateAsync()`.
+**`BotService`** does login, command registration, interaction dispatch and owns every message and
+reaction subscription; connection hooks (`Ready`…) live in the service that needs them. **Every
 `BackgroundService` loop has its own interval on purpose** — never share one.
 
 Layers: `Commands/` (slash modules + `static` card builders), `Interactions/` (`Components/`
@@ -96,7 +97,7 @@ belongings, `/admin` moderation, `/config` settings, `/debug` the owner's tools,
 games, `/minecraft` her Minecraft life. **Discord allows 25 subcommands per top-level command**
 and the 26th throws at startup — count before adding. `/pl` re-registers `/plynling` (read
 `plynling.md` before touching `PlynlingModule`). Component handlers live in
-`Interactions/Components/`; modules keep the commands and the static builders.
+`Interactions/Components/`; modules keep the commands.
 
 **DI lifetimes are not arbitrary.** `AppDbContext` and services wrapping it are **transient**.
 Anything with in-memory state (cooldowns, bounded sets, line history, caches) is a **singleton** —
@@ -111,9 +112,12 @@ pinned for the process lifetime. All in-memory state resets on restart **by desi
 - **SQLite cannot translate `DateTimeOffset` comparisons.** Filter booleans/ids in SQL,
   `ToListAsync()`, then apply date windows and ordering in memory
   (`EventService.GetActiveEventsAsync`). `.Where(e => e.ScheduledAt > now)` throws at runtime.
-- **Snowflakes are `ulong`, SQLite integers signed**: every snowflake property needs
-  `.HasConversion<long>()`. A derived property needs `[NotMapped]` (`EmoteStat.Markup`) or EF wants
-  a column.
+- **Snowflakes are `ulong`, SQLite integers signed**: one convention in `AppDbContext` converts them
+  all, nothing to add per property. A derived property needs `[NotMapped]` (`EmoteStat.Markup`) or
+  EF wants a column.
+- **A row two people can change at once is `IVersioned`**: the second save throws instead of
+  overwriting the first, and its unit of work reruns on fresh values (`EconomySave.RetryAsync`,
+  `PlynlingService.UnitAsync`).
 - **Anything stored by int or string key is append-only**: int enums (`PlynlingSpecies`,
   `PlynlingBond`, `JournalKind`, `DeathCause`, `UptimeEventKind`, passions) and keys (item,
   cosmetic, badge, economy metric). Inserting mid-list or renaming silently turns or orphans rows.
@@ -142,16 +146,18 @@ through `AppCulture.Fr` (`Helpers/Core`), never a fresh `GetCultureInfo("fr-FR")
   `[NoPremiumPrank]` (personality, *Premium easter egg*), or a pranked use breaks.
 - **`[ComponentInteraction]` / `[ModalInteraction]` inside a `[Group]` need
   `ignoreGroupNames: true`**, or the handler silently never fires.
-- **Numbers in a custom-id** are read with `IdsOrRefuseAsync` (`SyncsModuleBase`, which component
-  handlers may derive from too): `if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr) is not [var pollId]) return;`.
+- **Component handlers derive from it too**: cards go through its `SendCardAsync`, `ShowCardAsync`
+  and `RewriteAsync`, refusals through `RefuseAsync`, and the numbers in a custom-id through
+  `if (await IdsOrRefuseAsync("Sondage invalide.", pollIdStr) is not [var pollId]) return;`.
 - **Custom-ids are a contract across files** (`PollModule` builds `schedule:finalize:…` for
-  `ScheduleModule`; `/vote list` reuses `poll:republish`): grep the project before renaming one.
+  `ScheduleModule`; the four lists share `card:republish:{kind}`): grep the project before renaming one.
 - **Every button row needs its own custom-id verb.** A message carrying the same custom-id twice
   (**disabled buttons included**) is rejected (`COMPONENT_CUSTOM_ID_DUPLICATED` — crashed prod).
   Give each row its own verb (`…:win:`, `…:view:`, `…:page:`) delegating to one shared `ShowAsync`.
 - **Modal DTOs and hand-built `ModalBuilder`s stay in sync** (`ScheduleModule.BuildEditModal`,
-  `OnRetryAsync`, `PollModule.OnCategoryPickedAsync`): a field changed in one place fails to bind.
-- **Card builders are `static` and shared** by module, handlers and loops.
+  `OnRetryTypedAsync`, `OnRetryWhenAsync`, `PollModule.OnCategoryPickedAsync`): a field changed in one place fails to bind.
+- **Card builders are `static` and shared**: in a `…Cards` class once a service, a loop or another
+  module draws the card, on the module while only it and its own buttons do.
 - **Every module reading `Context.Guild` carries `[CommandContextType(InteractionContextType.Guild)]`**:
   prod registers globally and global commands are DM-enabled, where `Context.Guild` is null.
   (`[EnabledInDm(false)]` is obsolete and fails `-warnaserror`.)
@@ -206,11 +212,15 @@ The one exception is the visit's « 💌 », green among blurple options because
 - **Discord side effects never break the flow**: swallow and log (`SessionEventSync` without Manage
   Events; reminder DMs catch `CannotSendMessageToUser`).
 - **Answer an interaction within 3 s**; the Pi's database can outrun that. A handler touching the
-  database before showing anything defers first (`DeferAsync`, then follow-ups /
-  `ModifyOriginalResponseAsync`), or the work saves while the click looks dead.
+  database before showing anything defers first (`DeferAsync`), or the work saves while the click
+  looks dead. Its refusals go through `RefuseAsync`: after a public defer, a plain follow-up shows
+  them to everyone.
+- **Work that would hold up a gateway handler or a click goes through `Background.Run`**, which logs
+  a failure; a bare `Task.Run` loses it.
 - **An in-memory claim taken before a save is released if the save throws.**
-- **An exception escaping a hosted loop stops the whole bot.** Every sweep catches **per item**, not
-  per pass; anything added to a sweep goes inside the existing per-item `try`
+- **An exception escaping a hosted loop stops the whole bot.** Loops are written with `Loop`
+  (`EveryAsync`, `AtAsync`, `SweepAsync`, `EachAsync`), which waits while disconnected and catches
+  **per item**, not per pass; anything added to a sweep goes inside the existing per-item `try`
   (`BackgroundServiceExceptionBehavior.Ignore` is not the fix — the loop dies silently). The real
   exposure is `SQLITE_BUSY` on the Pi.
 - **Never a database write per message.** High-frequency counts go through `ActivityCounter`
@@ -218,18 +228,29 @@ The one exception is the visit's « 💌 », green among blurple options because
 
 ### Shared helpers — use them, don't re-inline
 
-- **`CooldownGate<TKey>`** ("claimed recently?") and **`BoundedSet<T>`** ("seen before?") share the
-  mechanism, **never the policy**: each service owns its instances and durations; two trigger
-  populations never share one. `CooldownGate` owns its lock; `BoundedSet` owns none (callers need
-  the add atomic with their own state).
-- **`BotChat`** is the single send path for her chatter (typing pause inside the 3 s
-  `HandlerTimeout`, swallow-and-log); **`EmoteMarkup.Parse`** the single reaction parser.
+Look through `Helpers/Core` before writing a small tool. What the names there don't say:
+
+- **`CooldownGate<TKey>`** ("claimed recently?"), **`BoundedSet<T>`** ("seen before?") and
+  **`BoundedMap<TKey, TValue>`** (the same, with something attached) share the mechanism, **never the
+  policy**: each service owns its instances and durations; two trigger populations never share one.
+  `BoundedSet` alone owns no lock (callers need the add atomic with their own state).
+- **`BotChat`** is the single send path for her chatter, DMs and reactions included (typing pause
+  inside the 3 s `HandlerTimeout`, swallow-and-log); **`SecondThoughts`** for what she takes back or
+  denies seconds later; **`EmoteMarkup.Parse`** the single reaction parser.
+- **`PostedCards`** is the one way a session, poll, `/tonight` or giveaway card is posted, redrawn,
+  moved or removed.
+- Rows: `AppDbContext.ChangeAsync` / `DeleteAsync` for one by its id, **`FindOrAddAsync`** for one made
+  on first use (it sees one added earlier in the same save; a query doesn't, and the second breaks the
+  unique index).
+- Text: **`FrenchText`** (plurals, lists, cuts), **`TypedText`** (reading what people typed), `Paging`,
+  **`Suggestions`** (autocomplete, within Discord's limits). A fixed pattern is a `[GeneratedRegex]`.
 - **`Sticker`** holds the sticker markers: a line opts in with `+ Sticker.Bored`, only in pools sent
   through `BotChat` (see `personality/reactions.md`, *Sticker follow-ups*).
-- **Pick response lines with `ResponsePicker.Pick(pool)`**, which skips the pool's
-  `min(50, length / 2)` most recent lines — memory is **global** across channels and DMs. Pick the
-  template *before* `string.Format` (a stray brace throws). A pool spent once a day uses
-  **`DailyRotation`** (date-computed; a restart wipes the picker).
+- **Pick response lines with `ResponsePicker.Pick(pool)`**, or `Format(pool, values)` for lines with
+  holes: it skips the pool's `min(50, length / 2)` most recent lines — memory is **global** across
+  channels and DMs. What a restart must not change is computed from the date or an id instead (it wipes
+  the picker): a pool spent once a day with **`DailyRotation`**, a draw with `StableRoll`, her times of
+  the day with `DayMoments`.
 - **Time-of-day greetings go in a `TimedPool`** (`DayPart.cs`): « bonjour » in `day`, « bonsoir »
   in `evening` (Paris, day is 3 h–18 h), the rest in `anyTime`; pick from `.Now` or `.At(instant)`.
   A pool that only runs at one time stays a plain array. Checks section 45 polices the halves.

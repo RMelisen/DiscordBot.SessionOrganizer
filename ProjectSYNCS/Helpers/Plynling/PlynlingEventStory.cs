@@ -124,7 +124,7 @@ public static class PlynlingEventStory
     public static Func<string, string> Expander(PlynlingEventInstance inst, EventDef def, EventCast self, EventCast? target)
     {
         var traitText = inst.GainedTraitKey is { } keys && IsReveal(def)
-            ? string.Join(" et ", keys.Split(',').Select(PlynlingTraits.ByKey).OfType<TraitInfo>().Select(t => t.Name(self.Gender)))
+            ? FrenchText.JoinAnd(keys.Split(',').Select(PlynlingTraits.ByKey).OfType<TraitInfo>().Select(t => t.Name(self.Gender)))
             : null;
         return t => PlynlingEvents.Expand(t, self.Name, self.Gender, target?.Name ?? "quelqu'un", target?.Gender ?? PlynlingGender.Male, traitText);
     }
@@ -170,7 +170,7 @@ public static class PlynlingEventStory
         // Only what actually applied: alone, a negative modifier was skipped (outside a break).
         foreach (var m in (success ? option.OnSuccess : option.OnFailure).OfType<ApplyModifier>())
             if (PlynlingModifiers.ByKey(m.Key) is { } mod && PlynlingEventEngine.Applies(m, def, inst.DecidedAlone))
-                lines.Add($"-# {mod.Emoji} **{mod.Name(self.Gender)}** pour {(int)mod.Duration.TotalDays} jour{(mod.Duration.TotalDays >= 2 ? "s" : "")}");
+                lines.Add($"-# {mod.Emoji} **{mod.Name(self.Gender)}** pour {FrenchText.Days((long)mod.Duration.TotalDays)}");
         // Rewards: cailloux and items go to the owner (never the mascot's — it has no player), needs to it.
         var paid = self.OwnerId != PlynlingMascot.OwnerId;
         foreach (var effect in success ? option.OnSuccess : option.OnFailure)

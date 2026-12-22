@@ -36,6 +36,12 @@ public sealed class ResponsePicker
     public string Pick(string[] pool) => Pick(pool, int.MaxValue);
 
     /// <summary>
+    /// The same, filled in: « {0} » is the first of <paramref name="values"/>. In this order on purpose: what
+    /// she remembers is the template, and a value holding a brace can't break it.
+    /// </summary>
+    public string Format(string[] pool, params object?[] values) => string.Format(Pick(pool), values);
+
+    /// <summary>
     /// A random line from <paramref name="pool"/>, chosen among at most
     /// <paramref name="choices"/> lines: the ones she said least recently (lines never said
     /// count as the least recent). For small pools heard by the same few people in one

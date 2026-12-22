@@ -1,5 +1,4 @@
 using Discord;
-using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Helpers;
 
@@ -24,8 +23,12 @@ public static class StatsPeriodUi
         _ => "Depuis toujours",
     };
 
+    /// <summary>The window a custom-id names, or the command's own when it isn't one.</summary>
+    public static StatsPeriod Parse(string text, StatsPeriod fallback) =>
+        Enum.TryParse<StatsPeriod>(text, out var period) ? period : fallback;
+
     /// <summary>
-    /// Adds the filter buttons on <paramref name="row"/>. Ids are built as
+    /// Adds the filter buttons to a row. Ids are built as
     /// <c>{idPrefix}:{period}:0</c> — changing the window always resets to page 0,
     /// since the ranking is a different list and page 4 of the old one means nothing.
     /// The active filter is highlighted and disabled, so it reads as the current view
@@ -43,27 +46,6 @@ public static class StatsPeriodUi
     /// <para>This is not hypothetical: it shipped, and it takes 2+ pages and one click
     /// on "▶" to hit.</para>
     /// </remarks>
-    public static ComponentBuilder AddFilterRow(
-        this ComponentBuilder builder, string idPrefix, StatsPeriod active, int row = 0)
-    {
-        foreach (var period in All)
-        {
-            builder.WithButton(
-                Label(period),
-                $"{idPrefix}:{period}:0",
-                period == active ? ButtonStyle.Primary : ButtonStyle.Secondary,
-                disabled: period == active,
-                row: row);
-        }
-        return builder;
-    }
-
-    /// <summary>
-    /// The same row for a Components V2 message, which builds its rows explicitly
-    /// rather than by index. Same ids, same labels — <c>/leaderboard</c> passes
-    /// <c>level:view:{view}</c> as the prefix, which is why its custom-id orders the
-    /// view segment before the period one.
-    /// </summary>
     public static ActionRowBuilder AddFilterRow(
         this ActionRowBuilder builder, string idPrefix, StatsPeriod active)
     {

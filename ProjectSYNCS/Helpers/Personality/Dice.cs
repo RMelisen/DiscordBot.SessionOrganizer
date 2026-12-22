@@ -14,7 +14,7 @@ public readonly record struct DiceRoll(string Spec, string Result);
 /// <summary>
 /// Dice and random numbers asked in chat (« lance un dé », « 1d20 », « choisis un nombre entre 1 et
 /// 10 »). Pure but for the <see cref="Random"/> passed in. Read on the normalised text
-/// (<see cref="Rating.Normalize"/>), so « dé » is « de »: the die word only counts right after a count
+/// (<see cref="TypedText.Normalize"/>), so « dé » is « de »: the die word only counts right after a count
 /// and before nothing but a few closers, or « lance un de tes sorts » would roll.
 /// </summary>
 public static partial class Dice
@@ -70,7 +70,7 @@ public static partial class Dice
     public static DiceAsk? Read(string content)
     {
         if (string.IsNullOrWhiteSpace(content)) return null;
-        var t = Rating.Normalize(MentionOrEmoteRegex().Replace(content, " "))
+        var t = TypedText.Normalize(MentionOrEmoteRegex().Replace(content, " "))
             .Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (t.Length is 0 or > MaxTokens) return null;
 

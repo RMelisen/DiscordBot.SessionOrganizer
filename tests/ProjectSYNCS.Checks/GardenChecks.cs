@@ -30,21 +30,8 @@ public static class GardenChecks
         GardenStatsChecks.Run(_fail);
     }
 
-    // A fresh in-memory database per scenario; the connection keeps it alive.
-    internal sealed class Db : IDisposable
+    internal sealed class Db : TestDb
     {
-        private readonly Microsoft.Data.Sqlite.SqliteConnection _conn = new("DataSource=:memory:");
-        private readonly DbContextOptions<AppDbContext> _opts;
-
-        public Db()
-        {
-            _conn.Open();
-            _opts = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_conn).Options;
-            using var c = New();
-            c.Database.EnsureCreated();
-        }
-
-        public AppDbContext New() => new(_opts);
         public GardenService Svc(AppDbContext c) => new(c);
 
         public void Fund(ulong user, long balance)
@@ -74,7 +61,7 @@ public static class GardenChecks
         public async Task<GardenView> Start(ulong user, DateTimeOffset now)
         {
             using var c = New();
-            return await Svc(c).GetOrStartAsync(Guild, user, now);
+            return await Svc(c).GetOrStartAsync(Guild, user);
         }
 
         public async Task<GardenResult> Do(Func<GardenService, Task<GardenResult>> act)
@@ -112,8 +99,6 @@ public static class GardenChecks
             using var c = New();
             return c.EconomyDailyStats.Where(s => s.GuildId == Guild).GroupBy(s => s.Metric).ToDictionary(g => g.Key, g => g.Sum(s => s.Value));
         }
-
-        public void Dispose() => _conn.Dispose();
     }
 
     internal const ulong Guild = 10, A = 1, B = 2, C = 3, D = 4, E = 5;
@@ -134,8 +119,8 @@ public static class GardenChecks
             await db.Start(A, t0);
             Expect(db.New().GardenPlots.Count() == 1, "starting twice makes one plot");
             using var c = db.New();
-            Expect(await db.Svc(c).PeekAsync(Guild, B, t0) is null && !c.GardenProfiles.Any(p => p.UserId == B), "peeking creates nothing");
-            Expect(await db.Svc(c).PeekAsync(Guild, A, t0) is { } peek && peek.Plots.Count == 1, "peeking sees a garden");
+            Expect(await db.Svc(c).PeekAsync(Guild, B) is null && !c.GardenProfiles.Any(p => p.UserId == B), "peeking creates nothing");
+            Expect(await db.Svc(c).PeekAsync(Guild, A) is { } peek && peek.Plots.Count == 1, "peeking sees a garden");
         }
 
         // Sow, harvest, units fixed at sowing
@@ -398,7 +383,7 @@ public static class GardenChecks
             using (var c = db.New())
             {
                 Expect(db.Profile(C).HelpsGiven == 1, "the helper has a profile");
-                Expect(await db.Svc(c).PeekAsync(Guild, C, t0) is null, "a helper who never started a garden has none to peek");
+                Expect(await db.Svc(c).PeekAsync(Guild, C) is null, "a helper who never started a garden has none to peek");
             }
             Expect((await db.Do(s => s.HelpAsync(Guild, D, A, plot, false, false, t0))).Outcome == GardenOutcome.Done, "a third helper");
             Expect((await db.Do(s => s.HelpAsync(Guild, E, A, plot, false, false, t0))).Outcome == GardenOutcome.HelpsFull, "the fourth finds it full");
@@ -469,15 +454,12 @@ public static class GardenChecks
 
     private static async Task SellAsync()
     {
-        using var conn = new Microsoft.Data.Sqlite.SqliteConnection("DataSource=:memory:");
-        conn.Open();
-        var opts = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options;
-        using (var c = new AppDbContext(opts)) c.Database.EnsureCreated();
+        using var db = new TestDb();
         var now = new DateTimeOffset(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
         var carotte = GardenCatalog.Product("prod.carotte")!;
         var porc = GardenCatalog.Product("prod.porc")!;
 
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
             await InventoryService.AddAsync(c, G, Me, carotte.Key, 3, now);
             await InventoryService.AddAsync(c, G, Me, porc.Key, 2, now);
@@ -486,16 +468,16 @@ public static class GardenChecks
         }
 
         (InventoryService.GiveOutcome Outcome, long Earned, long Balance) r;
-        using (var c = new AppDbContext(opts)) r = await new InventoryService(c, null!).SellAsync(G, Me, carotte.Key, 3);
+        using (var c = db.New()) r = await new InventoryService(c, null!).SellAsync(G, Me, carotte.Key, 3);
         Expect(r.Outcome == InventoryService.GiveOutcome.Given, "selling produce goes through");
         Expect(r.Earned == 3 * carotte.Price, "paid per product");
-        using (var c = new AppDbContext(opts)) r = await new InventoryService(c, null!).SellAsync(G, Me, porc.Key, 2);
+        using (var c = db.New()) r = await new InventoryService(c, null!).SellAsync(G, Me, porc.Key, 2);
         Expect(r.Earned == 2 * porc.Price && r.Balance == 3 * carotte.Price + 2 * porc.Price, "the dearer product pays its own price, and the wallet adds up");
         long produce;
-        using (var c = new AppDbContext(opts)) r = await new InventoryService(c, null!).SellAsync(G, Me, "col.galet", 4);
+        using (var c = db.New()) r = await new InventoryService(c, null!).SellAsync(G, Me, "col.galet", 4);
         Expect(r.Earned == 4 * ItemCatalog.SellPrice(ItemRarity.Common), "a collectible still sells by rarity");
 
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
             var dashboard = await c.EconomyDailyStats.Where(s => s.GuildId == G).GroupBy(s => s.Metric).ToDictionaryAsync(g => g.Key, g => g.Sum(s => s.Value));
             produce = 3 * carotte.Price + 2 * porc.Price;
@@ -504,12 +486,24 @@ public static class GardenChecks
             var held = await c.InventoryItems.Where(i => i.GuildId == G && i.UserId == Me && i.Key == carotte.Key).SingleAsync();
             Expect(held.Quantity == 0, "the sold crop is gone (the row stays)");
         }
-        using (var c = new AppDbContext(opts)) r = await new InventoryService(c, null!).SellAsync(G, Me, carotte.Key, 1);
+        using (var c = db.New()) r = await new InventoryService(c, null!).SellAsync(G, Me, carotte.Key, 1);
         Expect(r.Outcome == InventoryService.GiveOutcome.NotEnough, "no selling what is not held");
 
-        Expect(new[] { EconomyLog.EarnProduce }.All(EconomyLog.Earnings.Contains) && EconomyLog.Spendings.Contains(EconomyLog.SpendGarden)
-               && EconomyLog.Activities.Contains(EconomyLog.ActHarvest) && EconomyLog.Activities.Contains(EconomyLog.ActGardenHelp)
-               && EconomyLog.Findings.Contains(EconomyLog.ItemHarvested), "the five metrics are on the dashboard's lists");
+        DashboardShowsEveryMetric();
+    }
+
+    // /admin dashboard: every metric the economy logs shows on the card.
+    private static void DashboardShowsEveryMetric()
+    {
+        var metrics = typeof(EconomyLog).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToList();
+        string Card(Dictionary<string, long[]> series)
+        {
+            var data = new DashboardData(DashboardWindow.Week, new[] { 20261201 }, series, null, 20261201);
+            return string.Join("\n", ProjectSYNCS.Commands.AdminCards.BuildDashboard(data).Embed.Fields.Select(f => f.Value));
+        }
+        var empty = Card(new());
+        var hidden = metrics.Where(m => Card(new() { [m] = new[] { 7L } }) == empty).ToList();
+        Expect(metrics.Count > 0 && hidden.Count == 0, "metrics missing from the dashboard: " + string.Join(", ", hidden));
     }
 
     // The « Récoltes » page, every product held in bulk and every icon uploaded (the longest markup):
@@ -522,7 +516,7 @@ public static class GardenChecks
         {
             foreach (var p in GardenCatalog.Products)
                 ItemEmojis.Set(p.Key, ItemEmojis.Markup(ItemEmojis.EmojiName(p.Key)!, 123456789012345678UL));
-            var (embed, components) = InventoryModule.BuildInventoryPage(held, 0, 123456789, InventoryPage.Produce);
+            var (embed, components) = InventoryCards.BuildInventoryPage(held, 0, 123456789, InventoryPage.Produce);
             Expect(embed.Length <= 6000, $"the produce page fits Discord's cap ({embed.Length})");
             Expect(embed.Fields.Sum(f => f.Value.Length) > 0 && embed.Fields.All(f => f.Value.Length <= 1024), "the produce page's field fits 1024");
             Expect(embed.Title.Contains("récoltes"), "the produce page is titled");
@@ -530,7 +524,7 @@ public static class GardenChecks
         }
         finally { ItemEmojis.Clear(); }
 
-        var (empty, _) = InventoryModule.BuildInventoryPage(new List<InventoryItem>(), 0, 0, InventoryPage.Produce);
+        var (empty, _) = InventoryCards.BuildInventoryPage(new List<InventoryItem>(), 0, 0, InventoryPage.Produce);
         Expect(empty.Fields.Length == 0 && empty.Description.Contains("Aucune récolte"), "an empty page says so plainly");
     }
 
@@ -646,18 +640,18 @@ public static class GardenChecks
         Expect(GardenText.Amount(Get("prod.carotte"), 16) == "16 kg de carottes" && GardenText.Amount(Get("prod.carotte"), 1) == "1 kg de carottes", "kg");
         Expect(GardenText.Amount(Get("prod.salade"), 1) == "1 salade" && GardenText.Amount(Get("prod.salade"), 24) == "24 salades", "pieces");
         Expect(GardenText.Amount(Get("prod.oeufs"), 20) == "20 boîtes d'œufs" && GardenText.Amount(Get("prod.miel"), 1) == "1 pot de miel", "units, elision");
-        Expect(GardenText.Amount(Get("prod.riz"), 1260) == $"{LevelCardUi.Xp(1260)} kg de riz", "thousands are grouped like every number she prints");
+        Expect(GardenText.Amount(Get("prod.riz"), 1260) == $"{FrenchText.Number(1260)} kg de riz", "thousands are grouped like every number she prints");
         Expect(GardenText.PriceLabel(Get("prod.carotte")) == "1 caillou le kg" && GardenText.PriceLabel(Get("prod.potiron")) == "12 cailloux pièce", "price per unit");
         Expect(GardenText.AreaLabel(TypeOf("aromates"), 2) == "1,5 m²" && GardenText.AreaLabel(TypeOf("verger"), 6) == "7 arbres" && GardenText.AreaLabel(TypeOf("potager"), 1) == "4 m²", "areas");
         Expect(GardenCatalog.Products.All(p => GardenText.Amount(p, 2).StartsWith("2 ") && !GardenText.Amount(p, 2).Contains("  ")), "every product reads");
-        Expect(GardenText.Harvested(new[] { new HarvestLine("prod.carotte", 16, 5), new HarvestLine("prod.carotte", 8, 5) }) == "🥕 24 kg de carottes", "a harvest line sums and reads in units");
+        Expect(GardenText.Harvested(new[] { new HarvestLine("prod.carotte", 16), new HarvestLine("prod.carotte", 8) }) == "🥕 24 kg de carottes", "a harvest line sums and reads in units");
         var bag = ItemCatalog.ByKey("prod.oeufs")!;
         Expect(ItemCatalog.Amount(bag, 3) == "🥚 3 boîtes d'œufs" && ItemCatalog.Amount(ItemCatalog.ByKey("col.galet")!, 3) == "🪨 Galet ×3", "items: produce in units, the rest ×n");
         // Review minors (9.1.0): pickers and the trade's holdings count produce in its unit.
         var carotteItem = ItemCatalog.ByKey("prod.carotte")!;
         var galet = ItemCatalog.ByKey("col.galet")!;
         Expect(ItemCatalog.CountLabel(carotteItem, 16) == "16 kg" && ItemCatalog.CountLabel(bag, 1) == "1 boîte" && ItemCatalog.CountLabel(ItemCatalog.ByKey("prod.salade")!, 24) == "24"
-            && ItemCatalog.CountLabel(galet, 3) == "3" && ItemCatalog.CountLabel(carotteItem, 1260) == $"{LevelCardUi.Xp(1260)} kg", "a count: the unit for produce, a bare number otherwise");
+            && ItemCatalog.CountLabel(galet, 3) == "3" && ItemCatalog.CountLabel(carotteItem, 1260) == $"{FrenchText.Number(1260)} kg", "a count: the unit for produce, a bare number otherwise");
         Expect(ItemCatalog.HeldLine(carotteItem, 16) == "🥕 carotte · 16 kg" && ItemCatalog.HeldLine(ItemCatalog.ByKey("prod.salade")!, 24) == "🥬 salade ×24"
             && ItemCatalog.HeldLine(galet, 3) == "🪨 Galet ×3", "a picker line: produce in its unit, pieces and the rest ×n");
         Expect(PlynlingText.TradeHolding(carotteItem, 1, 16, 2, 0).Contains("**16 kg**") && PlynlingText.TradeHolding(galet, 1, 3, 2, 0).Contains("**3**"), "trade holdings in units");

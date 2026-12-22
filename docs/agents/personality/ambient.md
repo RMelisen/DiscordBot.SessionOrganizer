@@ -67,9 +67,6 @@ doesn't make it certain. Messages aimed at her are skipped: `ChatterService` alr
 
 - **The timer and the gateway share one claim** (`TryClaimDay` / `TryClaimEarly`, under one lock).
   Claiming outside that lock is how she would say hello twice.
-- **The service is registered twice on one instance**: `AddSingleton` plus `AddHostedService(sp =>
-  sp.GetRequiredService<…>())`. A plain `AddHostedService<MorningGreetingService>()` would make the
-  host run a second instance whose claim `BotService` never sees.
 
 ## Ambient life
 
@@ -103,9 +100,8 @@ thresholds live in `Helpers/Personality/Ambient` (pure, Paris wall-clock hours, 
 | Channel milestone | `ChannelMilestoneService` (see admin, *Channel message milestones*) | a text channel's 1 000th, 10 000th, 100 000th, then every 100 000th message, **reached live**: a reply to it (`MilestoneLines`, `MilestoneBotLines`, `MilestoneSelfLines`), its author pinged; never one crossed while reading history |
 | Router return | `PiHealthService`, `Connected` | gateway back after ≥ 10 min, any hour, max 1/day: `RouterReturnLines` (what she missed in the main channel) or `RouterReturnQuietLines` |
 
-- **`AmbientService` is registered twice on one instance**, like `MorningGreetingService`: `BotService`
-  feeds it every human message (two quiet clocks: the main channel's, and all idle channels
-  together) and the host runs its 10-minute tick. The first tick seeds both from history (50
+- **Two quiet clocks**, fed by `BotService` with every human message: the main channel's, and all idle
+  channels together. The first tick seeds both from history (50
   messages in the main channel, 10 in each other one; a forum is skipped), or from the start time
   when none is human, so a restart is never followed straight away by an idle line. It also finds
   tonight's line in the bots channel (its id and channel, for the scolding), so a restart
@@ -119,12 +115,9 @@ thresholds live in `Helpers/Personality/Ambient` (pure, Paris wall-clock hours, 
   day, and a restart would wipe `ResponsePicker`. `NightLines` must stay distinct and newline-free:
   a restart inside the hour re-rolls the night, and she checks the last 50 messages for tonight's
   line by exact text before posting another.
-- **The wake line's memory is `ambient-state.json`** next to the SQLite file (`/data` in prod), not
-  the database: `LastVersion` (compared with `AppInfo.Version`) and `LastWakeDay`. Missing or
-  unreadable means "same version, not woken today". The version is written on every start, even
-  when she stays quiet.
-- **The hesitation runs off the gateway handler** (`Task.Run`): waiting inline would hold up every
-  handler after `ReactionService` in the fan-out. Not on the energy-drink can or the pile-on path.
+- **A line or a reaction she takes back goes through `SecondThoughts`** (the hesitation, the Synthia
+  flinch, the robot heart): the second half runs off the gateway handler, since waiting inline would hold up
+  every handler after it in the fan-out. No hesitation Not on the energy-drink can or the pile-on path.
 - Nothing fires in DMs, on bots, or during a breakdown; every send uses `AllowedMentions.None`. In the
   dev guild the channel never resolves, so only the night status is visible there.
 - Ghost typing and the hesitant reaction stay out of `README.md` and `/help`, like the easter eggs.
@@ -133,8 +126,6 @@ thresholds live in `Helpers/Personality/Ambient` (pure, Paris wall-clock hours, 
   samples every 30 days from 2026, interpolated, then a linear drift past 2035. To extend it, fetch
   the same query (Voyager 1, `-31`, from `500@399`, `QUANTITIES=21`) and append the values. Lines
   show it rounded to 5 minutes.
-- **Every `ambient-state.json` save starts from `LoadState()`**: the wake line and the letters
-  share the file, and building a fresh `AmbientState` would forget the other's fields.
 
 ### Her seat in voice — `VoiceSeatService`
 

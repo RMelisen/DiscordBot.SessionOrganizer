@@ -80,17 +80,6 @@ public sealed class GlitchService
     {
         _logger.LogInformation("Glitch: {What} came out corrupted.", what);
         var wait = Glitch.RestoreMin + (Glitch.RestoreMax - Glitch.RestoreMin) * Random.Shared.NextDouble();
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(wait);
-                await sent.ModifyAsync(p => p.Content = line);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Glitch: could not restore the {What}.", what);
-            }
-        });
+        Background.Run(_logger, $"restore the glitched {what}", () => sent.ModifyAsync(p => p.Content = line), wait);
     }
 }

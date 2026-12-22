@@ -156,8 +156,7 @@ public sealed class GuildConfigService
     /// there — the caller says so rather than reporting a change that did not happen.
     /// </summary>
     public Task<bool> AddExcludedChannelAsync(ulong guildId, ulong channelId) =>
-        AddRowAsync(guildId, db => db.GuildExcludedChannels,
-            c => c.GuildId == guildId && c.ChannelId == channelId,
+        AddRowAsync(guildId, c => c.GuildId == guildId && c.ChannelId == channelId,
             () => new GuildExcludedChannel { GuildId = guildId, ChannelId = channelId });
 
     /// <summary>
@@ -165,24 +164,20 @@ public sealed class GuildConfigService
     /// Cannot touch the hardcoded exclusions — those are not in this table at all.
     /// </summary>
     public Task<bool> RemoveExcludedChannelAsync(ulong guildId, ulong channelId) =>
-        RemoveRowAsync(guildId, db => db.GuildExcludedChannels,
-            c => c.GuildId == guildId && c.ChannelId == channelId);
+        RemoveRowAsync<GuildExcludedChannel>(guildId, c => c.GuildId == guildId && c.ChannelId == channelId);
 
     /// <summary>Adds an idle channel. Same contract as <see cref="AddExcludedChannelAsync"/>.</summary>
     public Task<bool> AddIdleChannelAsync(ulong guildId, ulong channelId) =>
-        AddRowAsync(guildId, db => db.GuildIdleChannels,
-            c => c.GuildId == guildId && c.ChannelId == channelId,
+        AddRowAsync(guildId, c => c.GuildId == guildId && c.ChannelId == channelId,
             () => new GuildIdleChannel { GuildId = guildId, ChannelId = channelId });
 
     /// <summary>Removes an admin-added idle channel. Returns false if it was not on the list.</summary>
     public Task<bool> RemoveIdleChannelAsync(ulong guildId, ulong channelId) =>
-        RemoveRowAsync(guildId, db => db.GuildIdleChannels,
-            c => c.GuildId == guildId && c.ChannelId == channelId);
+        RemoveRowAsync<GuildIdleChannel>(guildId, c => c.GuildId == guildId && c.ChannelId == channelId);
 
     /// <summary>Adds a /shame voter. Returns false if they were already on the list.</summary>
     public Task<bool> AddShameVoterAsync(ulong guildId, ulong userId) =>
-        AddRowAsync(guildId, db => db.GuildShameVoters,
-            v => v.GuildId == guildId && v.UserId == userId,
+        AddRowAsync(guildId, v => v.GuildId == guildId && v.UserId == userId,
             () => new GuildShameVoter { GuildId = guildId, UserId = userId });
 
     /// <summary>
@@ -190,25 +185,13 @@ public sealed class GuildConfigService
     /// touch ShameModule's hardcoded voters — those are not in this table at all.
     /// </summary>
     public Task<bool> RemoveShameVoterAsync(ulong guildId, ulong userId) =>
-        RemoveRowAsync(guildId, db => db.GuildShameVoters,
-            v => v.GuildId == guildId && v.UserId == userId);
+        RemoveRowAsync<GuildShameVoter>(guildId, v => v.GuildId == guildId && v.UserId == userId);
 
     /// <summary>Switches a feature on or off here (a ServerFeatures key). The row is kept even when it
     /// matches the default: staff chose, and a later change of default must not undo the choice.</summary>
-    public async Task SetFeatureAsync(ulong guildId, string feature, bool enabled)
-    {
-        await using var scope = _services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        var row = await db.GuildFeatureSettings.FirstOrDefaultAsync(f => f.GuildId == guildId && f.Feature == feature);
-        if (row is null)
-            db.GuildFeatureSettings.Add(new GuildFeatureSetting { GuildId = guildId, Feature = feature, Enabled = enabled });
-        else
-            row.Enabled = enabled;
-        await db.SaveChangesAsync();
-
-        Invalidate(guildId);
-    }
+    public Task SetFeatureAsync(ulong guildId, string feature, bool enabled) =>
+        SetRowAsync(guildId, f => f.GuildId == guildId && f.Feature == feature,
+            () => new GuildFeatureSetting { GuildId = guildId, Feature = feature }, f => f.Enabled = enabled);
 
     /// <summary>
     /// Sets the moderator role, or clears it with <paramref name="roleId"/> of zero.
@@ -216,33 +199,35 @@ public sealed class GuildConfigService
     public Task SetModeratorRoleAsync(ulong guildId, ulong roleId) =>
         UpdateSettingsAsync(guildId, s => s.ModeratorRoleId = roleId);
 
-    /// <summary>Sets the Plynling game channel, or goes back to the default with zero.</summary>
-    public Task SetGameChannelAsync(ulong guildId, ulong channelId) =>
-        UpdateSettingsAsync(guildId, s => s.GameChannelId = channelId);
+    /// <summary>
+    /// Points one of her channels at <paramref name="channelId"/>, or clears it with zero: back to its default, or
+    /// off for one that has none (the quiz, the confessions, the free games). The default itself is stored as zero,
+    /// so /config show says « par défaut » and a later change of default follows.
+    /// </summary>
+    public Task SetChannelAsync(ulong guildId, ChannelSlot slot, ulong channelId)
+    {
+        var id = channelId == DefaultOf(slot) ? 0 : channelId;
+        return UpdateSettingsAsync(guildId, slot switch
+        {
+            ChannelSlot.Game => s => s.GameChannelId = id,
+            ChannelSlot.Bots => s => s.BotsChannelId = id,
+            ChannelSlot.LevelUp => s => s.LevelUpChannelId = id,
+            ChannelSlot.Quiz => s => s.QuizChannelId = id,
+            ChannelSlot.Confess => s => s.ConfessChannelId = id,
+            ChannelSlot.FreeGames => s => s.FreeGamesChannelId = id,
+            ChannelSlot.Main => s => s.MainChannelId = id,
+            _ => throw new ArgumentOutOfRangeException(nameof(slot), slot, null),
+        });
+    }
 
-    /// <summary>Sets her main channel, or goes back to the default with zero.</summary>
-    public Task SetMainChannelAsync(ulong guildId, ulong channelId) =>
-        UpdateSettingsAsync(guildId, s => s.MainChannelId = channelId);
-
-    /// <summary>Sets her bots channel, or goes back to the default with zero.</summary>
-    public Task SetBotsChannelAsync(ulong guildId, ulong channelId) =>
-        UpdateSettingsAsync(guildId, s => s.BotsChannelId = channelId);
-
-    /// <summary>Sets the level-up channel, or goes back to the bots channel with zero.</summary>
-    public Task SetLevelUpChannelAsync(ulong guildId, ulong channelId) =>
-        UpdateSettingsAsync(guildId, s => s.LevelUpChannelId = channelId);
-
-    /// <summary>Sets the /confess channel, or turns confessions off with zero.</summary>
-    public Task SetConfessChannelAsync(ulong guildId, ulong channelId) =>
-        UpdateSettingsAsync(guildId, s => s.ConfessChannelId = channelId);
-
-    /// <summary>Sets the free Steam games channel, or turns the alerts off with zero.</summary>
-    public Task SetFreeGamesChannelAsync(ulong guildId, ulong channelId) =>
-        UpdateSettingsAsync(guildId, s => s.FreeGamesChannelId = channelId);
-
-    /// <summary>Sets the pop quiz channel, or turns the quiz off with zero.</summary>
-    public Task SetQuizChannelAsync(ulong guildId, ulong channelId) =>
-        UpdateSettingsAsync(guildId, s => s.QuizChannelId = channelId);
+    // Each belongs to one server, so its id alone says whether this one's default was picked.
+    private static ulong DefaultOf(ChannelSlot slot) => slot switch
+    {
+        ChannelSlot.Game => PlynlingAnnouncer.DefaultGameChannelId,
+        ChannelSlot.Bots => BotsChannel.DefaultId,
+        ChannelSlot.Main => MorningGreetingService.DefaultChannelId,
+        _ => 0,
+    };
 
     /// <summary>Sets the managed Plynling role, or stops managing one with zero.</summary>
     public Task SetPlynlingRoleAsync(ulong guildId, ulong roleId) =>
@@ -263,92 +248,58 @@ public sealed class GuildConfigService
         });
 
     /// <summary>Gives tier <paramref name="level"/> its role, adding the tier or replacing its role.</summary>
-    public async Task SetLevelRoleAsync(ulong guildId, int level, ulong roleId)
-    {
-        await using var scope = _services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        var row = await db.GuildLevelRoles.FirstOrDefaultAsync(r => r.GuildId == guildId && r.Level == level);
-        if (row is null)
-            db.GuildLevelRoles.Add(new GuildLevelRole { GuildId = guildId, Level = level, RoleId = roleId });
-        else
-            row.RoleId = roleId;
-        await db.SaveChangesAsync();
-
-        Invalidate(guildId);
-    }
+    public Task SetLevelRoleAsync(ulong guildId, int level, ulong roleId) =>
+        SetRowAsync(guildId, r => r.GuildId == guildId && r.Level == level,
+            () => new GuildLevelRole { GuildId = guildId, Level = level }, r => r.RoleId = roleId);
 
     /// <summary>Removes tier <paramref name="level"/>. Returns false if there was none.</summary>
     public Task<bool> RemoveLevelRoleAsync(ulong guildId, int level) =>
-        RemoveRowAsync(guildId, db => db.GuildLevelRoles,
-            r => r.GuildId == guildId && r.Level == level);
+        RemoveRowAsync<GuildLevelRole>(guildId, r => r.GuildId == guildId && r.Level == level);
 
     /// <summary>Records the week whose crown was just announced (QuizCrownService).</summary>
     public Task SetQuizCrownedWeekAsync(ulong guildId, int weekStart) =>
         UpdateSettingsAsync(guildId, s => s.QuizCrownedWeek = weekStart);
 
     // The settings row is created lazily, the first time anything is configured.
-    private async Task UpdateSettingsAsync(ulong guildId, Action<GuildSettings> apply)
-    {
-        await using var scope = _services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    private Task UpdateSettingsAsync(ulong guildId, Action<GuildSettings> apply) =>
+        SetRowAsync(guildId, s => s.GuildId == guildId, () => new GuildSettings { GuildId = guildId }, apply);
 
-        var settings = await db.GuildSettings.FirstOrDefaultAsync(s => s.GuildId == guildId);
-        if (settings is null)
+    private Task SetRowAsync<T>(ulong guildId, Expression<Func<T, bool>> match, Func<T> create, Action<T> change) where T : class =>
+        WriteAsync(guildId, async db =>
         {
-            settings = new GuildSettings { GuildId = guildId };
-            db.GuildSettings.Add(settings);
-        }
-
-        apply(settings);
-        await db.SaveChangesAsync();
-
-        Invalidate(guildId);
-    }
+            change(await db.FindOrAddAsync(match, create));
+            return true;
+        });
 
     // The three set-tables (excluded channels, idle channels, voters) share one shape: a
     // row per (guild, id), added once, removed if present.
-    private async Task<bool> AddRowAsync<T>(ulong guildId, Func<AppDbContext, DbSet<T>> table,
-        Expression<Func<T, bool>> match, Func<T> create) where T : class
-    {
-        await using var scope = _services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        var set = table(db);
-        if (await set.AnyAsync(match)) return false;
-
-        set.Add(create());
-        await db.SaveChangesAsync();
-
-        Invalidate(guildId);
-        return true;
-    }
-
-    private async Task<bool> RemoveRowAsync<T>(ulong guildId, Func<AppDbContext, DbSet<T>> table,
-        Expression<Func<T, bool>> match) where T : class
-    {
-        await using var scope = _services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        var set = table(db);
-        var row = await set.FirstOrDefaultAsync(match);
-        if (row is null) return false;
-
-        set.Remove(row);
-        await db.SaveChangesAsync();
-
-        Invalidate(guildId);
-        return true;
-    }
-
-    // Dropped rather than updated in place: the next read rebuilds it from the table
-    // that was just written, so there is no second place for the new value to be
-    // assembled slightly differently.
-    private void Invalidate(ulong guildId)
-    {
-        lock (_gate)
+    private Task<bool> AddRowAsync<T>(ulong guildId, Expression<Func<T, bool>> match, Func<T> create) where T : class =>
+        WriteAsync(guildId, async db =>
         {
-            _cache.Remove(guildId);
-        }
+            if (await db.Set<T>().AnyAsync(match)) return false;
+            db.Add(create());
+            return true;
+        });
+
+    private Task<bool> RemoveRowAsync<T>(ulong guildId, Expression<Func<T, bool>> match) where T : class =>
+        WriteAsync(guildId, async db =>
+        {
+            if (await db.Set<T>().FirstOrDefaultAsync(match) is not { } row) return false;
+            db.Remove(row);
+            return true;
+        });
+
+    // Every change here: its own context, one save unless it says there is nothing to, and the guild's cached
+    // settings dropped rather than updated in place. The next read rebuilds them from the tables just written,
+    // so there is no second place for the new value to be assembled slightly differently.
+    private async Task<bool> WriteAsync(ulong guildId, Func<AppDbContext, Task<bool>> write)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (!await write(db)) return false;
+        await db.SaveChangesAsync();
+
+        lock (_gate) _cache.Remove(guildId);
+        return true;
     }
 }

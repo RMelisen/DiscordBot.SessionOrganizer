@@ -225,7 +225,7 @@ public static class ChatMomentChecks
             if (ChannelMilestones.NextUnreached(9990, new HashSet<long> { 1000, 10000 }) != 100000
                 || ChannelMilestones.NextUnreached(500, new HashSet<long>()) != 1000)
                 Fail("milestones: the next unreached one");
-            var tenK = ChannelMilestones.Format(10000);
+            var tenK = FrenchText.Number(10000);
             if (tenK != 10000.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) || tenK.Contains(',') || tenK.Contains('.'))
                 Fail($"milestones: 10000 written « {tenK} »");
             // /debug milestones at its worst: a 100-character channel name, 45 milestones (three pages),
@@ -250,10 +250,10 @@ public static class ChatMomentChecks
                     Fail($"milestones: /debug card page {page} is {embed.Description.Length} / {embed.Length} chars");
             }
             string Shown(int page) => Card(manyReached, true, page).Description;
-            if (!Shown(0).Contains($"**{ChannelMilestones.Format(4_500_000)}**")
-                || Shown(0).Contains($"**{ChannelMilestones.Format(2_500_000)}**")
-                || !Shown(2).Contains($"**{ChannelMilestones.Format(100_000)}**")
-                || Shown(2).Contains($"**{ChannelMilestones.Format(600_000)}**")
+            if (!Shown(0).Contains($"**{FrenchText.Number(4_500_000)}**")
+                || Shown(0).Contains($"**{FrenchText.Number(2_500_000)}**")
+                || !Shown(2).Contains($"**{FrenchText.Number(100_000)}**")
+                || Shown(2).Contains($"**{FrenchText.Number(600_000)}**")
                 || Card(manyReached, true, 1).Footer?.Text != "Paliers 6 à 25 sur 45")
                 Fail("milestones: the pages don't slice newest first");
             var emptyCard = Card([], true, 0);

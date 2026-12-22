@@ -153,47 +153,29 @@ internal sealed partial class AmbientService : BackgroundService
         return base.StopAsync(cancellationToken);
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Loop.EveryAsync(_client, _logger, TickInterval, TickAsync, stoppingToken);
+
+    private async Task TickAsync()
     {
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            await Task.Delay(TickInterval, stoppingToken);
-            if (_client.ConnectionState != ConnectionState.Connected) continue;
+        await Loop.EachAsync(_logger, _client.Guilds, g => $"look in on the main channel of guild {g.Id}", TickAsync);
 
-            // One try per server and per step: an exception escaping a hosted loop stops the bot.
-            foreach (var guild in _client.Guilds)
-            {
-                IMessageChannel? main;
-                try { main = await MainChannelAsync(guild); }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Ambient: could not read guild {GuildId}'s config.", guild.Id);
-                    continue;
-                }
-                if (main is null) continue;
+        // Voyager writes to her, not to a server: home only, its own channel (the letter waits
+        // while the home server is silenced).
+        if (!_silence.IsSilent(HomeGuild.Id)) await TryVoyagerAsync(DateTimeOffset.UtcNow);
+    }
 
-                try { await SeedAsync(guild, main); }
-                catch (Exception ex) { _logger.LogWarning(ex, "Ambient: could not read guild {GuildId}'s history.", guild.Id); }
+    private async Task TickAsync(SocketGuild guild)
+    {
+        if (await MainChannelAsync(guild) is not { } main) return;
+        await Loop.TryAsync(_logger, $"read guild {guild.Id}'s history", () => SeedAsync(guild, main));
 
-                // Silence mode: the clocks are seeded, nothing is said.
-                if (_silence.IsSilent(guild.Id)) continue;
+        // Silence mode: the clocks are seeded, nothing is said.
+        if (_silence.IsSilent(guild.Id)) return;
 
-                var now = DateTimeOffset.UtcNow;
-                try { await TryNightLineAsync(guild.Id, main, now); }
-                catch (Exception ex) { _logger.LogWarning(ex, "Ambient: night line failed in guild {GuildId}.", guild.Id); }
-
-                try { await TryIdleAsync(guild.Id, main, now); }
-                catch (Exception ex) { _logger.LogWarning(ex, "Ambient: idle turn failed in guild {GuildId}.", guild.Id); }
-            }
-
-            // Voyager writes to her, not to a server: home only, its own channel (the letter waits
-            // while the home server is silenced).
-            if (!_silence.IsSilent(HomeGuild.Id))
-            {
-                try { await TryVoyagerAsync(DateTimeOffset.UtcNow); }
-                catch (Exception ex) { _logger.LogWarning(ex, "Ambient: Voyager's letter failed."); }
-            }
-        }
+        var now = DateTimeOffset.UtcNow;
+        await Loop.TryAsync(_logger, $"say a night line in guild {guild.Id}", () => TryNightLineAsync(guild.Id, main, now));
+        await TryIdleAsync(guild.Id, main, now);
     }
 
     /// <summary>

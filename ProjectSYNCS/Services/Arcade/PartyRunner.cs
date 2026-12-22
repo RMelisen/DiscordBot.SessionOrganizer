@@ -5,16 +5,14 @@ using ProjectSYNCS.Helpers;
 namespace ProjectSYNCS.Services;
 
 /// <summary>
-/// Runs the newer /arcade games past the click that started them: lobbies that close, races
-/// and rockets that move, fuses that burn, rounds that time out — and every settlement, through
-/// ArcadeRunner's single path. Singleton with no state of its own (that's ArcadeTables). Each
-/// ending is claimed with <see cref="ArcadeTables.End"/> first, so a timer and a click racing to
-/// end the same game can't both settle it.
+/// Runs the other /arcade games past the click that started them: lobbies that close, races and rockets that
+/// move, fuses that burn, rounds that time out. Timers, cards and settlements go through <see cref="ArcadeRunner"/>;
+/// like it, no state of its own, and every ending claimed first (<see cref="ArcadeTables.End"/>). A « Finish »
+/// settles an ended game and gives its last card: its caller has claimed the end.
 /// </summary>
 public sealed class PartyRunner
 {
     private static readonly TimeSpan RaceFrame = TimeSpan.FromSeconds(3);
-    private static readonly TimeSpan Watch = TimeSpan.FromSeconds(30);
 
     private readonly ArcadeTables _tables;
     private readonly ArcadeRunner _arcade;
@@ -23,424 +21,300 @@ public sealed class PartyRunner
 
     public PartyRunner(ArcadeTables tables, ArcadeRunner arcade, ResponsePicker picker, BadgeAwarder badges)
     {
-        _badges = badges;
         _tables = tables;
         _arcade = arcade;
         _picker = picker;
+        _badges = badges;
     }
 
-    private string Pick(string[] pool, params object[] args) =>
-        args.Length == 0 ? _picker.Pick(pool) : string.Format(_picker.Pick(pool), args);
-
-    private static string Mentions(IEnumerable<ulong> ids) => string.Join(" ", ids.Select(id => $"<@{id}>"));
+    // Whoever came out ahead, once the settlement is saved.
+    private void CountWins(ArcadeGame game, IEnumerable<ulong> winners)
+    {
+        foreach (var winner in winners) _badges.Increment(game.GuildId, winner, MemberBadges.Keys.Arcade);
+    }
 
     // ---- Race -------------------------------------------------------------------------------------
 
-    public void ScheduleRace(RaceGame race) => _arcade.Run($"race {race.Id}", async () =>
-    {
-        var wait = race.StartsAt - DateTimeOffset.UtcNow;
-        if (wait > TimeSpan.Zero) await Task.Delay(wait);
-        await RunRaceAsync(race.Id);
-    });
+    public void ScheduleRace(RaceGame race) => _arcade.Run($"run race {race.Id}", () => RunRaceAsync(race), race.StartsAt);
 
-    private async Task RunRaceAsync(int id)
+    private async Task RunRaceAsync(RaceGame race)
     {
-        // Snapshot the bets as the gates close: a late click is told the race has started.
-        var snapshot = _tables.With<RaceGame, (RaceGame Race, Dictionary<ulong, (int Runner, long Stake)> Bets)?>(id, r =>
+        // From here no bet gets in: a late click is told the race has started.
+        var starts = _tables.With<RaceGame, bool>(race.Id, r =>
         {
-            if (r is null || r.Started) return null;
+            if (r is null || r.Started) return false;
             r.Started = true;
-            return (r, new Dictionary<ulong, (int Runner, long Stake)>(r.Bets));
+            return true;
         });
-        if (snapshot is not { } s) return;
-        var race = s.Race;
+        if (!starts) return;
 
         try
         {
             var frames = Race.Simulate(race.Runners.Select(x => x.Strength).ToList(), Random.Shared);
-            await _arcade.EditAsync(race, PartyCards.RaceFrame(race, new double[race.Runners.Count], Pick(BotResponses.RaceStartLines)),
-                new ComponentBuilder().Build());
-            for (var f = 0; f < frames.Length - 1; f++)
+            await _arcade.EditAsync(race, PartyCards.RaceFrame(race, new double[race.Runners.Count], _picker.Pick(BotResponses.RaceStartLines)));
+            foreach (var frame in frames[..^1])
             {
                 await Task.Delay(RaceFrame);
-                var leader = Array.IndexOf(frames[f], frames[f].Max());
-                await _arcade.EditAsync(race, PartyCards.RaceFrame(race, frames[f], Pick(BotResponses.RaceLeadLines, race.Runners[leader].Name)), null);
+                var leader = Array.IndexOf(frame, frame.Max());
+                await _arcade.EditAsync(race, PartyCards.RaceFrame(race, frame, _picker.Format(BotResponses.RaceLeadLines, race.Runners[leader].Name)));
             }
             await Task.Delay(RaceFrame);
 
             var winner = Race.Winner(frames);
             var champion = race.Runners[winner];
-            var stakes = s.Bets.Select(b => (b.Key, b.Value.Stake)).ToList();
             var bonusTo = champion.OwnerId;
             var paysBonus = bonusTo != 0 && bonusTo != _arcade.BotId;
-            if (paysBonus && !s.Bets.ContainsKey(bonusTo)) stakes.Add((bonusTo, 0));
+            var stakes = race.Bets.Select(b => (b.Key, b.Value.Stake)).ToList();
+            if (paysBonus && !race.Bets.ContainsKey(bonusTo)) stakes.Add((bonusTo, 0));
 
-            var settled = await _arcade.SettleAsync(race.GuildId, stakes, payers =>
+            var settled = await _arcade.SettleAsync(race, stakes, payers =>
             {
-                var paying = s.Bets.Where(b => payers.Contains(b.Key)).ToDictionary(b => b.Key, b => b.Value);
+                var paying = race.Bets.Where(b => payers.Contains(b.Key)).ToDictionary(b => b.Key, b => b.Value);
                 var nets = Race.Nets(paying, winner);
                 if (paysBonus && payers.Contains(bonusTo)) nets[bonusTo] = nets.GetValueOrDefault(bonusTo) + Race.OwnerBonus;
                 return nets;
             });
 
-            var lines = settled.Nets.Where(n => s.Bets.ContainsKey(n.Key) && n.Value > 0)
-                .Select(n => $"<@{n.Key}> +{PebbleEconomy.Cailloux(n.Value)}").ToList();
-            // Bettors who came out ahead (not the owner's bonus alone), once the settlement is saved.
-            foreach (var n in settled.Nets.Where(n => s.Bets.ContainsKey(n.Key) && n.Value > 0))
-                _badges.Increment(race.GuildId, n.Key, MemberBadges.Keys.Arcade);
-            var result = Pick(BotResponses.RaceWinLines, champion.Name, $"<@{champion.OwnerId}>") + "\n\n" +
-                         (lines.Count > 0 ? "**Gagnants** : " + string.Join(" · ", lines) : "-# Personne n'avait parié sur le vainqueur. La cagnotte reste chez moi.") +
+            // Bettors who came out ahead (not the owner's bonus alone).
+            var ahead = settled.Nets.Where(n => race.Bets.ContainsKey(n.Key) && n.Value > 0).ToList();
+            CountWins(race, ahead.Select(n => n.Key));
+            var result = _picker.Format(BotResponses.RaceWinLines, champion.Name, $"<@{champion.OwnerId}>") + "\n\n" +
+                         (ahead.Count > 0
+                             ? "**Gagnants** : " + string.Join(" · ", ahead.Select(n => $"<@{n.Key}> +{PebbleEconomy.Cailloux(n.Value)}"))
+                             : "-# Personne n'avait parié sur le vainqueur. La cagnotte reste chez moi.") +
                          (paysBonus ? $"\n-# <@{champion.OwnerId}> reçoit {PebbleEconomy.Cailloux(Race.OwnerBonus)} pour son champion." : "");
-            await _arcade.EditAsync(race, PartyCards.RaceFrame(race, frames[^1], result, finished: true, winner: winner), null);
+            await _arcade.EditAsync(race, PartyCards.RaceFrame(race, frames[^1], result, finished: true, winner: winner));
 
-            var ping = s.Bets.Keys.Append(champion.OwnerId).Where(u => u != _arcade.BotId).Distinct().ToList();
-            await _arcade.PostAsync(race, $"🏁 {champion.Name} gagne la course ! {Mentions(ping)}", ping);
+            var ping = race.Bets.Keys.Append(champion.OwnerId).Where(u => u != _arcade.BotId).Distinct().ToList();
+            await _arcade.PostAsync(race, $"🏁 {champion.Name} gagne la course ! {FrenchText.Mentions(ping)}", ping);
         }
         finally
         {
-            _tables.End(id);
+            _tables.End(race.Id);
         }
     }
 
     // ---- Crash ------------------------------------------------------------------------------------
 
-    public void ScheduleCrash(CrashGame crash) => _arcade.Run($"crash {crash.Id}", async () =>
-    {
-        var wait = crash.LobbyEndsAt - DateTimeOffset.UtcNow;
-        if (wait > TimeSpan.Zero) await Task.Delay(wait);
-        await FlyAsync(crash.Id);
-    });
+    public void ScheduleCrash(CrashGame crash) => _arcade.Run($"fly rocket {crash.Id}", () => FlyAsync(crash), crash.LobbyEndsAt);
 
-    public void LaunchCrashNow(int id) => _arcade.Run($"crash {id}", () => FlyAsync(id));
+    public void LaunchCrashNow(CrashGame crash) => _arcade.Run($"fly rocket {crash.Id}", () => FlyAsync(crash));
 
-    private async Task FlyAsync(int id)
+    private async Task FlyAsync(CrashGame crash)
     {
-        var crash = _tables.With<CrashGame, CrashGame?>(id, c =>
+        // The timer and the button race: one of them launches it. From here no bet gets in.
+        var launched = _tables.With<CrashGame, bool>(crash.Id, c =>
         {
-            if (c is null || c.Phase != CrashPhase.Lobby) return null;
+            if (c is null || c.Phase != CrashPhase.Lobby) return false;
             c.Phase = CrashPhase.Flying;
             c.LaunchedAt = DateTimeOffset.UtcNow;
-            return c;
+            return true;
         });
-        if (crash is null) return;
-
-        if (_tables.With<CrashGame, int>(id, c => c?.Bets.Count ?? 0) == 0)
+        if (!launched) return;
+        if (crash.Bets.Count == 0)
         {
-            if (_tables.End(id))
-                await _arcade.EditAsync(crash, PartyCards.CrashBoom(crash, Pick(BotResponses.CrashEmptyLines)), null);
+            if (_tables.End(crash.Id)) await _arcade.EditAsync(crash, PartyCards.CrashBoom(crash, _picker.Pick(BotResponses.CrashEmptyLines)));
             return;
         }
 
         while (true)
         {
             var m = Crash.MultiplierAt(DateTimeOffset.UtcNow - crash.LaunchedAt);
-            var everyoneOut = _tables.With<CrashGame, bool>(id, c => c is not null && c.Bets.Keys.All(c.CashedOut.ContainsKey));
+            var everyoneOut = _tables.With<CrashGame, bool>(crash.Id, c => c is not null && c.Bets.Keys.All(c.CashedOut.ContainsKey));
             if (m >= crash.CrashPoint || everyoneOut) break;
-            var card = _tables.With<CrashGame, Embed>(id, c => PartyCards.CrashFlight(c!, m));
-            await _arcade.EditAsync(crash, card, PartyCards.CrashFlightComponents(crash));
+            await _arcade.RedrawAsync(crash, c => PartyCards.CrashFlight(c, m));
             await Task.Delay(Crash.Frame);
         }
 
-        if (!_tables.End(id)) return;
-        var (bets, cashed) = _tables.With<CrashGame, (Dictionary<ulong, long>, Dictionary<ulong, double>)>(id, _ =>
-            (new Dictionary<ulong, long>(crash.Bets), new Dictionary<ulong, double>(crash.CashedOut)));
-        var settled = await _arcade.SettleAsync(crash.GuildId, bets.Select(b => (b.Key, b.Value)).ToList(), payers =>
-            payers.ToDictionary(p => p, p => cashed.TryGetValue(p, out var mult) ? Crash.Payout(bets[p], mult) - bets[p] : -bets[p]));
-        foreach (var n in settled.Nets.Where(n => n.Value > 0))
-            _badges.Increment(crash.GuildId, n.Key, MemberBadges.Keys.Arcade);   // cashed out ahead of the crash
+        if (!_tables.End(crash.Id)) return;
+        var settled = await _arcade.SettleAsync(crash, crash.Bets.Select(b => (b.Key, b.Value)).ToList(), payers => payers.ToDictionary(p => p, p =>
+            crash.CashedOut.TryGetValue(p, out var mult) ? Crash.Payout(crash.Bets[p], mult) - crash.Bets[p] : -crash.Bets[p]));
+        CountWins(crash, settled.Nets.Where(n => n.Value > 0).Select(n => n.Key));   // cashed out ahead of the crash
 
-        var line = crash.CrashPoint <= 1 ? Pick(BotResponses.CrashGroundedLines) : Pick(BotResponses.CrashBoomLines, $"×{crash.CrashPoint:0.00}");
-        await _arcade.EditAsync(crash, PartyCards.CrashBoom(crash, line), null);
-    }
-
-    /// <summary>Cash-out at the multiplier of this very instant. Null when it's too late or not theirs.</summary>
-    public (double Multiplier, long Payout)? CashOut(int id, ulong user)
-    {
-        return _tables.With<CrashGame, (double, long)?>(id, c =>
-        {
-            if (c is null || c.Phase != CrashPhase.Flying || !c.Bets.TryGetValue(user, out var stake) || c.CashedOut.ContainsKey(user))
-                return null;
-            var m = Crash.MultiplierAt(DateTimeOffset.UtcNow - c.LaunchedAt);
-            if (m >= c.CrashPoint) return null;
-            c.CashedOut[user] = m;
-            return (m, Crash.Payout(stake, m));
-        });
+        await _arcade.EditAsync(crash, PartyCards.CrashBoom(crash, crash.CrashPoint <= 1
+            ? _picker.Pick(BotResponses.CrashGroundedLines)
+            : _picker.Format(BotResponses.CrashBoomLines, $"×{crash.CrashPoint:0.00}")));
     }
 
     // ---- Blackjack --------------------------------------------------------------------------------
 
-    public void WatchBlackjack(int id) => _arcade.Run($"blackjack {id}", async () =>
-    {
-        while (true)
-        {
-            await Task.Delay(Watch);
-            var idle = _tables.With<BlackjackGame, bool?>(id, g => g is null ? null : DateTimeOffset.UtcNow - g.LastActionAt > Blackjack.IdleLimit);
-            if (idle is null) return;
-            if (idle == true)
-            {
-                var g = _tables.With<BlackjackGame, BlackjackGame?>(id, x => x);
-                if (g is not null && _tables.End(id))
-                {
-                    var (embed, _) = await FinishBlackjackAsync(g, bust: false);
-                    await _arcade.EditAsync(g, embed, null);
-                }
-                return;
-            }
-        }
-    });
+    /// <summary>A hand left idle is played as it stands.</summary>
+    public void WatchBlackjack(BlackjackGame game) => _arcade.Watch(game, async g => await _arcade.EditAsync(g, await FinishBlackjackAsync(g)));
 
-    /// <summary>
-    /// Plays her hand (unless the player bust), settles and returns the final card. The caller has
-    /// already claimed the end.
-    /// </summary>
-    public async Task<(Embed Embed, MessageComponent Components)> FinishBlackjackAsync(BlackjackGame g, bool bust)
+    /// <summary>She plays her hand (unless the player bust), and the stake follows.</summary>
+    public async Task<(Embed Embed, MessageComponent Buttons)> FinishBlackjackAsync(BlackjackGame g)
     {
+        var bust = Blackjack.Total(g.Player) > 21;
         if (!bust) Blackjack.PlayDealer(g.Dealer, Random.Shared);
         var outcome = Blackjack.Judge(g.Player, g.Dealer);
         var net = Blackjack.Net(outcome, g.Stake);
-        var settled = await _arcade.SettleAsync(g.GuildId, new[] { (g.PlayerId, g.Stake) }, p =>
-            p.ToDictionary(x => x, _ => net));
+        var settled = await _arcade.SettleAsync(g, new[] { g.PlayerId }, g.Stake, p => p.ToDictionary(x => x, _ => net));
         // A natural or a win, settled (a torn-up hand settles nothing and counts for nothing).
-        if (settled.Payers.Count > 0 && outcome is Blackjack.Outcome.Natural or Blackjack.Outcome.Win)
-            _badges.Increment(g.GuildId, g.PlayerId, MemberBadges.Keys.Arcade);
+        if (settled.Payers.Count > 0 && outcome is Blackjack.Outcome.Natural or Blackjack.Outcome.Win) CountWins(g, settled.Payers);
 
         var pool = outcome switch
         {
             Blackjack.Outcome.Natural => BotResponses.BlackjackNaturalLines,
             Blackjack.Outcome.Win => BotResponses.BlackjackWinLines,
             Blackjack.Outcome.Push => BotResponses.BlackjackPushLines,
-            _ when Blackjack.Total(g.Player) > 21 => BotResponses.BlackjackBustLines,
-            _ => BotResponses.BlackjackLoseLines,
+            _ => bust ? BotResponses.BlackjackBustLines : BotResponses.BlackjackLoseLines,
         };
-        var money = settled.Payers.Count == 0
-            ? "-# Plus de quoi payer la mise : je déchire tes cartes, rien ne bouge."
-            : net switch
-            {
-                > 0 => $"-# <@{g.PlayerId}> gagne **{PebbleEconomy.Cailloux(net)}**.",
-                < 0 => $"-# <@{g.PlayerId}> perd **{PebbleEconomy.Cailloux(-net)}**.",
-                _ => "-# Égalité : la mise est rendue.",
-            };
-        return (PartyCards.BlackjackTable(g, reveal: true, $"{Pick(pool, $"<@{g.PlayerId}>")}\n{money}"),
-            PartyCards.BlackjackButtons(g, over: true));
+        return PartyCards.BlackjackCard(g, $"{_picker.Format(pool, $"<@{g.PlayerId}>")}\n{SoloStakesLine(g.PlayerId, net, settled)}");
     }
+
+    // What a game alone against her moved.
+    private static string SoloStakesLine(ulong player, long net, ArcadeSettlement settled) =>
+        settled.Payers.Count == 0 ? "-# Plus de quoi payer la mise : rien ne bouge."
+        : net > 0 ? $"-# <@{player}> gagne **{PebbleEconomy.Cailloux(net)}**."
+        : net < 0 ? $"-# <@{player}> perd **{PebbleEconomy.Cailloux(-net)}**."
+        : "-# La mise est rendue.";
 
     // ---- Guess (plus ou moins) --------------------------------------------------------------------
 
-    // Five idle minutes lose the game: the stake is gone, the number shown.
-    public void WatchGuess(int id) => _arcade.Run($"guess {id}", async () =>
-    {
-        while (true)
-        {
-            await Task.Delay(Watch);
-            var idle = _tables.With<GuessGame, bool?>(id, g => g is null ? null : DateTimeOffset.UtcNow - g.LastActionAt > NumberGuess.IdleLimit);
-            if (idle is null) return;
-            if (idle == true)
-            {
-                var g = _tables.With<GuessGame, GuessGame?>(id, x => x);
-                if (g is not null && _tables.End(id))
-                {
-                    var embed = await FinishGuessAsync(g);
-                    await _arcade.EditAsync(g, embed, PartyCards.GuessButtons(g, over: true));
-                }
-                return;
-            }
-        }
-    });
+    /// <summary>Left idle, the game is lost: the stake is gone, the number shown.</summary>
+    public void WatchGuess(GuessGame game) => _arcade.Watch(game, async g => await _arcade.EditAsync(g, await FinishGuessAsync(g)));
 
-    /// <summary>
-    /// Settles a finished (or abandoned) game and returns its last card. The caller has already
-    /// claimed the end. Only a win that gains cailloux feeds the arcade badge (NumberGuess.CountsForBadge).
-    /// </summary>
-    public async Task<Embed> FinishGuessAsync(GuessGame g)
+    /// <summary>Only a win that gains cailloux feeds the arcade badge (NumberGuess.CountsForBadge).</summary>
+    public async Task<(Embed Embed, MessageComponent Buttons)> FinishGuessAsync(GuessGame g)
     {
-        var won = g.Won;                // the end is claimed: no guess can land any more
-        var net = NumberGuess.Net(won, g.Stake);
-        var settled = await _arcade.SettleAsync(g.GuildId, new[] { (g.PlayerId, g.Stake) }, p => p.ToDictionary(x => x, _ => net));
-        if (NumberGuess.CountsForBadge(won, g.Stake) && settled.Payers.Count > 0)
-            _badges.Increment(g.GuildId, g.PlayerId, MemberBadges.Keys.Arcade);
+        var net = NumberGuess.Net(g.Won, g.Stake);
+        var settled = await _arcade.SettleAsync(g, new[] { g.PlayerId }, g.Stake, p => p.ToDictionary(x => x, _ => net));
+        if (NumberGuess.CountsForBadge(g.Won, g.Stake)) CountWins(g, settled.Payers);
 
-        var line = Pick(won ? BotResponses.GuessWinLines : BotResponses.GuessLoseLines, $"<@{g.PlayerId}>");
-        var money = g.Stake == 0 ? ""
-            : settled.Payers.Count == 0 ? "\n-# Plus de quoi couvrir la mise : rien ne bouge."
-            : net > 0 ? $"\n-# <@{g.PlayerId}> gagne **{PebbleEconomy.Cailloux(net)}**."
-            : net < 0 ? $"\n-# <@{g.PlayerId}> perd **{PebbleEconomy.Cailloux(-net)}**."
-            : "\n-# La mise est rendue.";
-        return PartyCards.GuessCard(g, line + money);
+        var line = _picker.Format(g.Won ? BotResponses.GuessWinLines : BotResponses.GuessLoseLines, $"<@{g.PlayerId}>");
+        return PartyCards.GuessCard(g, g.Stake == 0 ? line : $"{line}\n{SoloStakesLine(g.PlayerId, net, settled)}");
     }
 
     // ---- Bomb -------------------------------------------------------------------------------------
 
-    public void ScheduleBomb(BombGame bomb) => _arcade.Run($"bomb {bomb.Id}", async () =>
-    {
-        var wait = bomb.LobbyEndsAt - DateTimeOffset.UtcNow;
-        if (wait > TimeSpan.Zero) await Task.Delay(wait);
-        await LightAsync(bomb.Id);
-    });
+    public void ScheduleBomb(BombGame bomb) => _arcade.Run($"light bomb {bomb.Id}", () => LightAsync(bomb), bomb.LobbyEndsAt);
 
-    public void LightNow(int id) => _arcade.Run($"bomb {id}", () => LightAsync(id));
+    public void LightNow(BombGame bomb) => _arcade.Run($"light bomb {bomb.Id}", () => LightAsync(bomb));
 
-    private async Task LightAsync(int id)
+    private async Task LightAsync(BombGame bomb)
     {
-        var bomb = _tables.With<BombGame, BombGame?>(id, b =>
+        // The timer and the button race: one of them lights it. From here nobody joins or leaves.
+        var (lit, alone) = _tables.With<BombGame, (bool, bool)>(bomb.Id, b =>
         {
-            if (b is null || b.Lit || b.Players.Count < Bomb.MinPlayers) return b is { Lit: false } ? b : null;
+            if (b is null || b.Lit) return (false, false);
+            if (b.Players.Count < Bomb.MinPlayers) return (false, _tables.End(b.Id));
             b.Lit = true;
             b.Holder = b.Players[Random.Shared.Next(b.Players.Count)];
-            return b;
+            b.Line = _picker.Pick(BotResponses.BombLitLines);
+            return (true, false);
         });
-        if (bomb is null) return;
+        if (alone) await _arcade.EditAsync(bomb, PartyCards.BombOver(_picker.Pick(BotResponses.BombCancelLines), "-# Personne ne paie.", exploded: false));
+        if (!lit) return;
 
-        if (!bomb.Lit)
-        {
-            // Not enough players when the lobby closed.
-            if (_tables.End(id))
-                await _arcade.EditAsync(bomb, PartyCards.BombOver(Pick(BotResponses.BombCancelLines), "-# Personne ne paie.", exploded: false), null);
-            return;
-        }
-
-        var line = Pick(BotResponses.BombLitLines);
-        var players = _tables.With<BombGame, List<ulong>>(id, b => b!.Players.ToList());
-        await _arcade.EditAsync(bomb, _tables.With<BombGame, Embed>(id, b => PartyCards.BombLive(b!, line)), PartyCards.BombLiveComponents(bomb));
-        await _arcade.PostAsync(bomb, $"💣 La mèche est allumée ! {Mentions(players)}", players);
+        await _arcade.RedrawAsync(bomb, PartyCards.BombLive);
+        await _arcade.PostAsync(bomb, $"💣 La mèche est allumée ! {FrenchText.Mentions(bomb.Players)}", bomb.Players);
 
         await Task.Delay(Bomb.Fuse(Random.Shared));
-        if (!_tables.End(id)) return;
+        if (!_tables.End(bomb.Id)) return;
 
-        var loser = _tables.With<BombGame, ulong>(id, _ => bomb.Holder);
-        var settled = await _arcade.SettleAsync(bomb.GuildId, players.Select(p => (p, Bomb.Stake)).ToList(), payers =>
+        var loser = bomb.Holder;
+        var settled = await _arcade.SettleAsync(bomb, bomb.Players, Bomb.Stake, payers =>
             payers.Contains(loser) ? Bomb.Nets(payers, loser) : new Dictionary<ulong, long>());
-        if (settled.Payers.Contains(loser))   // settled: everyone who paid in and did not hold the bomb wins
-            foreach (var survivor in settled.Payers.Where(p => p != loser))
-                _badges.Increment(bomb.GuildId, survivor, MemberBadges.Keys.Arcade);
-        var details = settled.Payers.Contains(loser)
+        var paid = settled.Payers.Contains(loser);
+        if (paid) CountWins(bomb, settled.Payers.Where(p => p != loser));   // everyone who paid in and did not hold the bomb
+        var details = paid
             ? $"-# <@{loser}> perd **{PebbleEconomy.Cailloux(Bomb.Stake)}** · les autres gagnent " +
               $"**{PebbleEconomy.Cailloux(Bomb.Nets(settled.Payers, loser).Values.Max())}** chacun."
             : "-# Celui ou celle qui tenait la bombe n'avait plus de quoi payer. Personne ne paie.";
-        await _arcade.EditAsync(bomb, PartyCards.BombOver(Pick(BotResponses.BombBoomLines, $"<@{loser}>"), details, exploded: true), null);
+        await _arcade.EditAsync(bomb, PartyCards.BombOver(_picker.Format(BotResponses.BombBoomLines, $"<@{loser}>"), details, exploded: true));
     }
 
     // ---- Quote ------------------------------------------------------------------------------------
 
-    public void ScheduleQuote(QuoteRound q) => _arcade.Run($"quote {q.Id}", async () =>
+    public void ScheduleQuote(QuoteRound quote) => _arcade.Run($"close quote {quote.Id}", async () =>
     {
-        await Task.Delay(QuoteRules.Window);
-        if (!_tables.End(q.Id)) return;
-        await _arcade.EditAsync(q, PartyCards.QuoteCard(q, Pick(BotResponses.QuoteTimeoutLines, $"<@{q.AuthorId}>")), PartyCards.QuoteButtons(q, over: true));
-    });
+        if (_tables.End(quote.Id))
+            await _arcade.EditAsync(quote, PartyCards.QuoteCard(quote, _picker.Format(BotResponses.QuoteTimeoutLines, $"<@{quote.AuthorId}>")));
+    }, DateTimeOffset.UtcNow + QuoteRules.Window);
+
+    public async Task<(Embed Embed, MessageComponent Buttons)> FinishQuoteAsync(QuoteRound q)
+    {
+        await _arcade.RewardAsync(q, q.FoundBy, QuoteRules.Reward);
+        CountWins(q, [q.FoundBy]);
+        return PartyCards.QuoteCard(q, _picker.Format(BotResponses.QuoteWinLines, $"<@{q.FoundBy}>", $"<@{q.AuthorId}>") +
+                                       $"\n-# +{PebbleEconomy.Cailloux(QuoteRules.Reward)} pour <@{q.FoundBy}>.");
+    }
 
     // ---- Temperature ------------------------------------------------------------------------------
 
-    public void ScheduleTemperature(TemperatureRound t) => _arcade.Run($"temperature {t.Id}", async () =>
-    {
-        var wait = t.EndsAt - DateTimeOffset.UtcNow;
-        if (wait > TimeSpan.Zero) await Task.Delay(wait);
-        if (!_tables.End(t.Id)) return;
+    public void ScheduleTemperature(TemperatureRound round) => _arcade.Run($"read temperature {round.Id}", () => ReadTemperatureAsync(round), round.EndsAt);
 
-        var guesses = _tables.With<TemperatureRound, Dictionary<ulong, double>>(t.Id, _ => new Dictionary<ulong, double>(t.Guesses));
-        var milli = PiHardware.TryReadCpuMilliCelsius();
-        if (milli is null || guesses.Count < TemperatureRules.MinPlayers)
+    private async Task ReadTemperatureAsync(TemperatureRound round)
+    {
+        if (!_tables.End(round.Id)) return;
+
+        var guesses = round.Guesses;
+        if (PiHardware.TryReadCpuMilliCelsius() is not { } milli || guesses.Count < TemperatureRules.MinPlayers)
         {
-            await _arcade.EditAsync(t, PartyCards.TemperatureResult(t, Pick(BotResponses.TempCancelLines) + "\n-# Personne ne paie.", null, Array.Empty<ulong>()), null);
+            await _arcade.EditAsync(round, PartyCards.TemperatureResult(round, _picker.Pick(BotResponses.TempCancelLines) + "\n-# Personne ne paie.", null, []));
             return;
         }
 
-        var actual = Math.Round(milli.Value / 1000.0, 1);
+        var actual = Math.Round(milli / 1000.0, 1);
         List<ulong> winners = new();
-        var settled = await _arcade.SettleAsync(t.GuildId, guesses.Keys.Select(k => (k, TemperatureRules.Stake)).ToList(), payers =>
+        var settled = await _arcade.SettleAsync(round, guesses.Keys, TemperatureRules.Stake, payers =>
         {
             var paying = guesses.Where(g => payers.Contains(g.Key)).ToDictionary(g => g.Key, g => g.Value);
             return paying.Count == 0 ? new Dictionary<ulong, long>() : TemperatureRules.Nets(paying, actual, out winners);
         });
-        foreach (var winner in winners.Where(settled.Payers.Contains))   // settled above
-            _badges.Increment(t.GuildId, winner, MemberBadges.Keys.Arcade);
-        var line = Pick(BotResponses.TempWinLines, $"{actual:0.#} °C", Mentions(winners));
-        await _arcade.EditAsync(t, PartyCards.TemperatureResult(t, line, actual, winners), null);
-        await _arcade.PostAsync(t, $"🌡️ {actual:0.#} °C. {Mentions(guesses.Keys)}", guesses.Keys.ToList());
-    });
+        CountWins(round, winners.Where(settled.Payers.Contains));
+        var line = _picker.Format(BotResponses.TempWinLines, $"{actual:0.#} °C", FrenchText.Mentions(winners));
+        await _arcade.EditAsync(round, PartyCards.TemperatureResult(round, line, actual, winners));
+        await _arcade.PostAsync(round, $"🌡️ {actual:0.#} °C. {FrenchText.Mentions(guesses.Keys)}", guesses.Keys);
+    }
 
     // ---- Boards -----------------------------------------------------------------------------------
 
-    /// <summary>
-    /// A challenge nobody answers expires; an accepted game whose player to move stays idle
-    /// for five minutes is lost by that player.
-    /// </summary>
-    public void WatchBoard(int id) => _arcade.Run($"board {id}", async () =>
+    /// <summary>A challenge nobody answers expires; once accepted, whoever leaves the other waiting loses.</summary>
+    public void WatchBoard(BoardGame game) => _arcade.Watch(game, async g =>
     {
-        while (true)
+        if (!g.Accepted)
         {
-            await Task.Delay(Watch);
-            var state = _tables.With<BoardGame, (bool Gone, bool Expired, bool Idle, BoardGame? Game)>(id, g =>
-                g is null ? (true, false, false, null)
-                : (false, !g.Accepted && DateTimeOffset.UtcNow - g.LastMoveAt > Duel.AcceptWindow,
-                    g.Accepted && DateTimeOffset.UtcNow - g.LastMoveAt > Blackjack.IdleLimit, g));
-            if (state.Gone) return;
-            if (state.Expired && _tables.End(id))
-            {
-                var g = state.Game!;
-                await _arcade.EditAsync(g, PartyCards.BoardCard(g, Pick(BotResponses.BoardExpiredLines)), null);
-                return;
-            }
-            if (state.Idle)
-            {
-                var g = state.Game!;
-                var idle = g.PlayerFor(g.Turn);
-                var (embed, components) = await FinishBoardAsync(g, winnerTurn: 3 - g.Turn, reason: Pick(BotResponses.BoardTimeoutLines, $"<@{idle}>"));
-                if (embed is not null) await _arcade.EditAsync(g, embed, components);
-                return;
-            }
+            await _arcade.EditAsync(g, PartyCards.BoardCard(g, _picker.Pick(BotResponses.BoardExpiredLines)));
+            return;
         }
+        var late = g.PlayerFor(g.Turn);
+        g.Leave(late);
+        await _arcade.EditAsync(g, await FinishBoardAsync(g, _picker.Format(BotResponses.BoardTimeoutLines, $"<@{late}>")));
     });
 
-    /// <summary>
-    /// Ends a board game — <paramref name="winnerTurn"/> 1 or 2, or 0 for a draw — settles it and
-    /// returns the final card; null when someone else already ended it.
-    /// </summary>
-    public async Task<(Embed? Embed, MessageComponent? Components)> FinishBoardAsync(BoardGame g, int winnerTurn, string? reason = null)
+    /// <summary><paramref name="reason"/> opens her line, when the board alone doesn't say why it's over.</summary>
+    public async Task<(Embed Embed, MessageComponent Buttons)> FinishBoardAsync(BoardGame g, string? reason = null)
     {
-        if (!_tables.End(g.Id)) return (null, null);
-
-        string line;
-        if (winnerTurn == 0)
-            line = g.AgainstHer ? Pick(BotResponses.BoardHerDrawLines, $"<@{g.Player1}>") : Pick(BotResponses.BoardDrawLines);
-        else if (g.AgainstHer)
-            line = winnerTurn == 2 ? Pick(BotResponses.BoardHerWinLines, $"<@{g.Player1}>") : Pick(BotResponses.BoardBeatHerLines, $"<@{g.Player1}>");
-        else
-            line = Pick(BotResponses.BoardWinLines, $"<@{g.PlayerFor(winnerTurn)}>", $"<@{g.PlayerFor(3 - winnerTurn)}>");
-        if (reason is not null) line = $"{reason}\n{line}";
-
-        var money = "";
-        var settledOk = winnerTurn != 0;   // a stake nobody could cover cancels the game below
-        if (g.Stake > 0 && winnerTurn != 0)
+        var winnerTurn = g.Result();
+        var line = (winnerTurn, g.AgainstHer) switch
+        {
+            (0, true) => _picker.Format(BotResponses.BoardHerDrawLines, $"<@{g.ChallengerId}>"),
+            (0, _) => _picker.Pick(BotResponses.BoardDrawLines),
+            (2, true) => _picker.Format(BotResponses.BoardHerWinLines, $"<@{g.ChallengerId}>"),
+            (_, true) => _picker.Format(BotResponses.BoardBeatHerLines, $"<@{g.ChallengerId}>"),
+            _ => _picker.Format(BotResponses.BoardWinLines, $"<@{g.PlayerFor(winnerTurn)}>", $"<@{g.PlayerFor(3 - winnerTurn)}>"),
+        };
+        var stakes = "";
+        if (winnerTurn != 0)
         {
             var winner = g.PlayerFor(winnerTurn);
-            var loser = g.PlayerFor(3 - winnerTurn);
-            var gain = Duel.WinnerGain(g.Stake);
-            // Against her, only the human's wallet moves: she pays from nowhere, and keeps nothing.
-            var players = g.AgainstHer ? new[] { g.Player1 } : new[] { winner, loser };
-            var settled = await _arcade.SettleAsync(g.GuildId, players.Select(p => (p, g.Stake)).ToList(), payers =>
-                payers.Count < players.Length ? new Dictionary<ulong, long>()
-                : players.ToDictionary(p => p, p => p == winner ? gain : -g.Stake));
-            settledOk = settled.Payers.Count == players.Length;
-            money = settled.Payers.Count < players.Length
-                ? "\n-# Quelqu'un n'avait plus la mise : personne ne paie."
-                : g.AgainstHer
-                    ? (winner == g.Player1 ? $"\n-# <@{winner}> gagne **{PebbleEconomy.Cailloux(gain)}**." : $"\n-# <@{loser}> perd **{PebbleEconomy.Cailloux(g.Stake)}**.")
-                    : $"\n-# <@{winner}> gagne **{PebbleEconomy.Cailloux(gain)}** · <@{loser}> perd **{PebbleEconomy.Cailloux(g.Stake)}**.";
+            stakes = ArcadeCards.StakesLine(g, winner, await _arcade.SettleBetweenAsync(g, winner));
         }
-
-        // The winning human, once settled (stake 0 has nothing to settle). Her own wins earn nothing.
-        if (settledOk && !(g.AgainstHer && winnerTurn == 2))
-            _badges.Increment(g.GuildId, g.PlayerFor(winnerTurn), MemberBadges.Keys.Arcade);
-
-        return (PartyCards.BoardCard(g, line + money), PartyCards.BoardButtons(g, over: true));
+        return PartyCards.BoardCard(g, string.Join('\n', new[] { reason, line, stakes }.Where(part => !string.IsNullOrEmpty(part))));
     }
 
     // ---- Quokka -----------------------------------------------------------------------------------
 
-    public void ScheduleQuokka(QuokkaVisit v) => _arcade.Run($"quokka {v.Id}", async () =>
+    public void ScheduleQuokka(QuokkaVisit visit) => _arcade.Run($"send Quokka {visit.Id} home", async () =>
     {
-        await Task.Delay(QuokkaRaid.Stay);
-        if (!_tables.End(v.Id)) return;
-        await _arcade.EditAsync(v, PartyCards.QuokkaCard(v, Pick(BotResponses.QuokkaFledLines)), PartyCards.QuokkaButtons(v, over: true));
-    });
+        if (_tables.End(visit.Id)) await _arcade.EditAsync(visit, PartyCards.QuokkaCard(visit, _picker.Pick(BotResponses.QuokkaFledLines)));
+    }, DateTimeOffset.UtcNow + QuokkaRaid.Stay);
+
+    public async Task<(Embed Embed, MessageComponent Buttons)> FinishQuokkaAsync(QuokkaVisit visit, ulong hitBy)
+    {
+        await _arcade.RewardAsync(visit, hitBy, visit.Reward);
+        _badges.Award(visit.GuildId, hitBy, MemberBadges.Keys.Quokka);
+        return PartyCards.QuokkaCard(visit, _picker.Format(BotResponses.QuokkaHitLines, $"<@{hitBy}>", PebbleEconomy.Cailloux(visit.Reward)));
+    }
 }

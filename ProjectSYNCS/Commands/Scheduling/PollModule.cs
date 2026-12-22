@@ -1,7 +1,5 @@
 using Discord;
 using Discord.Interactions;
-using Discord.WebSocket;
-using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Interactions.Autocomplete;
 using ProjectSYNCS.Interactions.Modals;
@@ -18,12 +16,9 @@ namespace ProjectSYNCS.Commands;
 // config.yaml ships register_globally: true (a global command is DM-enabled by
 // default). Without this it is reachable somewhere it can only throw.
 [CommandContextType(InteractionContextType.Guild)]
-public class PollModule : SyncsModuleBase
+public class PollModule : PollModuleBase
 {
-    private readonly PollService _pollService;
-    private readonly EventService _eventService;
-    private readonly CardRepost _repost;
-    private readonly ILogger<PollModule> _logger;
+    private readonly EventService _events;
 
     // The slots a user is assembling before publishing. The wizard adds them one
     // at a time, so the in-progress poll lives here (keyed by user) rather than
@@ -42,14 +37,13 @@ public class PollModule : SyncsModuleBase
         public PollSettings Settings { get; init; } = PollSettings.Default;
         // The slots came typed with the command: the title modal publishes straight away.
         public bool PublishOnTitle { get; init; }
+        // Of those, what wasn't understood: said once it's published.
+        public IReadOnlyList<string> Rejected { get; init; } = Array.Empty<string>();
     }
 
-    public PollModule(PollService pollService, EventService eventService, CardRepost repost, ILogger<PollModule> logger)
+    public PollModule(PollService polls, EventService events, PostedCards cards) : base(PollKind.DateSlots, polls, cards)
     {
-        _pollService = pollService;
-        _eventService = eventService;
-        _repost = repost;
-        _logger = logger;
+        _events = events;
     }
 
     // ---- Entry: typed slots publish at once, the wizard otherwise --------
@@ -78,57 +72,69 @@ public class PollModule : SyncsModuleBase
                 return;
             }
 
-            var draft = new PollDraft { Title = title.Trim(), Settings = settings, PublishOnTitle = true };
-            draft.Slots.AddRange(parsed);
-            if (draft.Title.Length == 0)
+            var typed = new PollDraft { Title = title.Trim(), Settings = settings, PublishOnTitle = true, Rejected = rejected };
+            typed.Slots.AddRange(parsed);
+            if (typed.Title.Length > 0)
             {
-                _drafts.Set(Context.User.Id, draft);
-                await RespondWithModalAsync<PollModal>("poll:start");
+                await PublishTypedAsync(typed);
                 return;
             }
-
-            await DeferAsync(ephemeral: true);
-            var (poll, error) = await PublishAsync(draft);
-            await FollowupAsync(error ?? Published(poll!, rejected), ephemeral: true);
+            _drafts.Set(Context.User.Id, typed);
+            await RespondWithModalAsync<PollModal>("poll:start");
             return;
         }
 
-        if (title.Trim().Length > 0)
-        {
-            _drafts.Set(Context.User.Id, new PollDraft { Title = title.Trim(), Settings = settings });
-            await RespondAsync("Ajoute un créneau — **Quel jour ?**", components: BuildDayStep(), ephemeral: true);
-            return;
-        }
-
-        _drafts.Set(Context.User.Id, new PollDraft { Settings = settings });
-        await RespondWithModalAsync<PollModal>("poll:start");
+        _drafts.Set(Context.User.Id, new PollDraft { Title = title.Trim(), Settings = settings });
+        if (title.Trim().Length > 0) await AskDayAsync();
+        else await RespondWithModalAsync<PollModal>("poll:start");
     }
 
     [ModalInteraction("poll:start", ignoreGroupNames: true)]
     public async Task OnPollStartAsync(PollModal modal)
     {
-        if (!_drafts.TryGet(Context.User.Id, out var draft))
-            draft = new PollDraft();
+        // Taken, not read: a form sent twice publishes once.
+        if (!_drafts.TryTake(Context.User.Id, out var draft)) draft = new PollDraft();
         draft.Title = modal.PollTitle.Trim();
-        _drafts.Set(Context.User.Id, draft);
-
         if (draft.PublishOnTitle)
         {
-            if (!_drafts.TryTake(Context.User.Id, out draft))
-            {
-                await RespondAsync("Ce sondage a expiré. Relance `/when create`.", ephemeral: true);
-                return;
-            }
-            await DeferAsync(ephemeral: true);
-            var (poll, error) = await PublishAsync(draft);
-            if (poll is null) _drafts.Set(Context.User.Id, draft);
-            await FollowupAsync(error ?? Published(poll!, new List<string>()), ephemeral: true);
+            await PublishTypedAsync(draft);
             return;
         }
 
-        await RespondAsync("Ajoute un créneau — **Quel jour ?**",
-            components: BuildDayStep(), ephemeral: true);
+        _drafts.Set(Context.User.Id, draft);
+        await AskDayAsync();
     }
+
+    // Everything came typed with the command: it goes out at once, and a private line says so.
+    private async Task PublishTypedAsync(PollDraft draft)
+    {
+        await DeferAsync(ephemeral: true);
+        if (await PublishAsync(draft) is not { } poll) return;
+
+        var line = Published(poll);
+        if (draft.Rejected.Count > 0)
+            line += $"\n⚠️ Pas compris, donc pas ajouté : {string.Join(", ", draft.Rejected.Select(r => $"« {Format.Sanitize(r)} »"))}.";
+        await FollowupAsync(line, ephemeral: true);
+    }
+
+    private Task<Poll?> PublishAsync(PollDraft draft) => PublishAsync(_drafts, draft, () =>
+        Polls.CreatePollAsync(Context.Guild.Id, Context.Channel.Id, Context.User.Id, draft.Title, draft.Slots, draft.Settings));
+
+    // The wizard's own message, private: every step after this one rewrites it.
+    private Task AskDayAsync() => RespondAsync(AddSlotText, components: BuildDayStep(), ephemeral: true);
+
+    private const string AddSlotText = "Ajoute un créneau — **Quel jour ?**";
+
+    // The draft a step works on, or an answer saying it's gone.
+    private async Task<PollDraft?> DraftAsync()
+    {
+        if (_drafts.TryGet(Context.User.Id, out var draft)) return draft;
+        await RespondAsync("Ce sondage a expiré. Relance `/when create`.", ephemeral: true);
+        return null;
+    }
+
+    private Task ShowDraftAsync(PollDraft draft, string note = "") =>
+        RewriteAsync(note + BuildDraftSummary(draft), buttons: BuildReviewStep(draft));
 
     // ---- Slot wizard: day -> hour -> minutes, or a typed date ------------
 
@@ -142,22 +148,13 @@ public class PollModule : SyncsModuleBase
             return;
         }
 
-        var component = (SocketMessageComponent)Context.Interaction;
-        await component.UpdateAsync(msg =>
-        {
-            msg.Content = "**À quelle heure ?**";
-            msg.Components = BuildHourStep(date);
-        });
+        await RewriteAsync("**À quelle heure ?**", buttons: BuildHourStep(date));
     }
 
     [ModalInteraction("poll:typedslot", ignoreGroupNames: true)]
     public async Task OnTypedSlotAsync(PollSlotModal modal)
     {
-        if (!_drafts.TryGet(Context.User.Id, out var draft))
-        {
-            await RespondAsync("Ce sondage a expiré. Relance `/when create`.", ephemeral: true);
-            return;
-        }
+        if (await DraftAsync() is not { } draft) return;
 
         var slot = SessionTime.Parse(modal.When, DateTimeOffset.UtcNow);
         var note = slot is null
@@ -165,44 +162,25 @@ public class PollModule : SyncsModuleBase
             : string.Empty;
         if (slot is { } s) AddSlot(draft, s);
 
-        await ((SocketModal)Context.Interaction).UpdateAsync(msg =>
-        {
-            msg.Content = note + BuildDraftSummary(draft);
-            msg.Components = BuildReviewStep(draft);
-        });
+        await ShowDraftAsync(draft, note);
     }
 
     [ComponentInteraction("poll:hour:*", ignoreGroupNames: true)]
     public async Task OnHourSelectedAsync(string date, string[] values)
     {
-        var hour = values[0];
-        var component = (SocketMessageComponent)Context.Interaction;
-        await component.UpdateAsync(msg =>
-        {
-            msg.Content = "**À quelle heure ?**";
-            msg.Components = BuildMinuteStep(date, hour);
-        });
+        await RewriteAsync("**À quelle heure ?**", buttons: BuildMinuteStep(date, values[0]));
     }
 
     [ComponentInteraction("poll:min:*:*:*", ignoreGroupNames: true)]
     public async Task OnMinuteSelectedAsync(string date, string hour, string minute)
     {
-        if (!_drafts.TryGet(Context.User.Id, out var draft))
-        {
-            await RespondAsync("Ce sondage a expiré. Relance `/when create`.", ephemeral: true);
-            return;
-        }
+        if (await DraftAsync() is not { } draft) return;
 
         if (AppTime.TryParseWallClock($"{date}T{hour}:{minute}", "yyyy-MM-ddTHH:mm", out var slot)
             && slot > DateTimeOffset.UtcNow)
             AddSlot(draft, slot);
 
-        var component = (SocketMessageComponent)Context.Interaction;
-        await component.UpdateAsync(msg =>
-        {
-            msg.Content = BuildDraftSummary(draft);
-            msg.Components = BuildReviewStep(draft);
-        });
+        await ShowDraftAsync(draft);
     }
 
     private static void AddSlot(PollDraft draft, DateTimeOffset slot)
@@ -214,193 +192,37 @@ public class PollModule : SyncsModuleBase
     // ---- Review step: add another, remove one, finish, or cancel ---------
 
     [ComponentInteraction("poll:add", ignoreGroupNames: true)]
-    public async Task OnAddAnotherAsync()
-    {
-        var component = (SocketMessageComponent)Context.Interaction;
-        await component.UpdateAsync(msg =>
-        {
-            msg.Content = "Ajoute un créneau — **Quel jour ?**";
-            msg.Components = BuildDayStep();
-        });
-    }
+    public Task OnAddAnotherAsync() => RewriteAsync(AddSlotText, buttons: BuildDayStep());
 
     [ComponentInteraction("poll:rmslot", ignoreGroupNames: true)]
     public async Task OnRemoveSlotAsync(string[] values)
     {
-        if (!_drafts.TryGet(Context.User.Id, out var draft))
-        {
-            await RespondAsync("Ce sondage a expiré. Relance `/when create`.", ephemeral: true);
-            return;
-        }
+        if (await DraftAsync() is not { } draft) return;
         if (long.TryParse(values[0], out var unix))
             draft.Slots.Remove(DateTimeOffset.FromUnixTimeSeconds(unix));
 
-        await ((SocketMessageComponent)Context.Interaction).UpdateAsync(msg =>
-        {
-            msg.Content = BuildDraftSummary(draft);
-            msg.Components = BuildReviewStep(draft);
-        });
+        await ShowDraftAsync(draft);
     }
 
     [ComponentInteraction("poll:canceldraft", ignoreGroupNames: true)]
     public async Task OnCancelDraftAsync()
     {
         _drafts.Remove(Context.User.Id);
-        var component = (SocketMessageComponent)Context.Interaction;
-        await component.UpdateAsync(msg =>
-        {
-            msg.Content = "Sondage annulé.";
-            msg.Components = new ComponentBuilder().Build();
-        });
+        await RewriteAsync("Sondage annulé.");
     }
 
     [ComponentInteraction("poll:finish", ignoreGroupNames: true)]
-    public async Task OnFinishAsync()
-    {
-        // Claimed first: of two clicks on « Terminer », one publishes.
-        if (!_drafts.TryTake(Context.User.Id, out var draft) || draft.Slots.Count == 0)
-        {
-            if (draft is { Slots.Count: 0 }) _drafts.Set(Context.User.Id, draft);
-            await RespondAsync("Ajoute au moins un créneau avant de terminer.", ephemeral: true);
-            return;
-        }
+    public Task OnFinishAsync() => FinishAsync(_drafts, d => d.Slots.Count > 0, "Ajoute au moins un créneau avant de terminer.", PublishAsync);
 
-        // Two writes, a read and a send before the wizard can close: defer first.
-        await DeferAsync();
-
-        var (poll, error) = await PublishAsync(draft);
-        if (poll is null)
-        {
-            _drafts.Set(Context.User.Id, draft);
-            await FollowupAsync(error, ephemeral: true);
-            return;
-        }
-
-        await DeleteOriginalResponseAsync();
-    }
-
-    // Creates the poll and posts its card here. A card that can't be posted takes the poll with it.
-    private async Task<(Poll? Poll, string? Error)> PublishAsync(PollDraft draft)
-    {
-        var poll = await _pollService.CreatePollAsync(
-            Context.Guild.Id, Context.Channel.Id, Context.User.Id, draft.Title, draft.Slots, draft.Settings);
-        var full = (await _pollService.GetPollWithVotesAsync(poll.Id))!;
-        try
-        {
-            var message = await PollCards.SendAsync(Context.Channel, full);
-            await _pollService.SetMessageIdAsync(poll.Id, message.Id);
-            return (full, null);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to post the card of poll {PollId}; removing it.", poll.Id);
-            await _pollService.DeletePollAsync(poll.Id);
-            return (null, CardPostFailure.Explain(Context.Guild, Context.Channel, "le sondage"));
-        }
-    }
-
-    private static string Published(Poll poll, List<string> rejected)
-    {
-        var line = $"Sondage **#{poll.Id}** publié, {poll.Options.Count} créneau(x), fin <t:{poll.ClosesAt.ToUnixTimeSeconds()}:R>.";
-        if (rejected.Count > 0)
-            line += $"\n⚠️ Pas compris, donc pas ajouté : {string.Join(", ", rejected.Select(r => $"« {Format.Sanitize(r)} »"))}.";
-        return line;
-    }
-
-    // ---- Listing + republishing active polls -----------------------------
+    // ---- The open polls ----------------------------------------------------
 
     [SlashCommand("list", "Lister les sondages actifs du serveur")]
-    public async Task PollListAsync()
-    {
-        await DeferAsync(ephemeral: true);
-
-        var polls = await _pollService.GetActivePollsAsync(Context.Guild.Id, PollKind.DateSlots);
-        if (polls.Count == 0)
-        {
-            await FollowupAsync("Aucun sondage actif pour le moment.", ephemeral: true);
-            return;
-        }
-
-        var sb = new StringBuilder();
-        foreach (var p in polls.Take(25))
-            sb.AppendLine($"**#{p.Id}** 📊 {Format.Sanitize(p.Title)} — {p.Options.Count} créneaux — 🗳️ {PollRules.VoterCount(p)} votant(s) — fin <t:{p.ClosesAt.ToUnixTimeSeconds()}:R>");
-
-        var embed = new EmbedBuilder()
-            .WithTitle($"Sondages actifs ({polls.Count})")
-            .WithDescription(sb.ToString())
-            .WithColor(Color.Purple)
-            .Build();
-
-        // Up to 25 options in a select menu.
-        var menu = new SelectMenuBuilder()
-            .WithCustomId("poll:republish")
-            .WithPlaceholder("Republier un sondage dans ce salon");
-        foreach (var p in polls.Take(25))
-        {
-            string label = $"#{p.Id} — {p.Title}";
-            if (label.Length > 100) label = label[..100];
-            menu.AddOption(label, p.Id.ToString());
-        }
-
-        var components = new ComponentBuilder().WithSelectMenu(menu).Build();
-        await FollowupAsync(embed: embed, components: components, ephemeral: true);
-    }
-
-    [ComponentInteraction("poll:republish", ignoreGroupNames: true)]
-    public async Task OnRepublishAsync(string[] values)
-    {
-        await DeferAsync(ephemeral: true);
-
-        if (!int.TryParse(values[0], out int pollId))
-        {
-            await FollowupAsync("ID de sondage invalide.", ephemeral: true);
-            return;
-        }
-
-        var result = await _repost.RepostAsync(Context.Guild, Context.Channel, new CardRef(CardKind.Poll, pollId));
-        await FollowupAsync(result switch
-        {
-            RepostResult.NotFound => "Sondage introuvable.",
-            RepostResult.Closed => "Ce sondage est clôturé.",
-            _ => $"Sondage **#{pollId}** republié ici.",
-        }, ephemeral: true);
-    }
+    public Task PollListAsync() => ListOpenAsync();
 
     [SlashCommand("delete", "Supprimer un sondage que tu as créé")]
-    public async Task PollDeleteAsync(
-        [Summary("poll-id", "Le sondage à supprimer"), Autocomplete(typeof(PollIdAutocompleteHandler))] int pollId)
-    {
-        await DeferAsync(ephemeral: true);
-
-        var poll = await _pollService.GetPollWithVotesAsync(pollId);
-        if (poll is null || poll.GuildId != Context.Guild.Id || poll.Kind != PollKind.DateSlots)
-        {
-            await FollowupAsync("Sondage introuvable.", ephemeral: true);
-            return;
-        }
-
-        if (!SessionPermissions.CanManage(Context.User, poll))
-        {
-            await FollowupAsync("Seul l'organisateur ou un administrateur peut supprimer ce sondage.", ephemeral: true);
-            return;
-        }
-
-        await DeleteCardAsync(Context.Guild, poll);
-        await _pollService.DeletePollAsync(pollId);
-        await FollowupAsync($"Sondage **#{pollId}** supprimé.", ephemeral: true);
-    }
-
-    // Removes the card if it still exists (/when delete, /vote delete).
-    public static async Task DeleteCardAsync(SocketGuild guild, Poll poll)
-    {
-        if (poll.MessageId == 0 || guild.GetTextChannel(poll.ChannelId) is not { } channel) return;
-        try
-        {
-            var msg = await channel.GetMessageAsync(poll.MessageId);
-            if (msg is not null) await msg.DeleteAsync();
-        }
-        catch { /* already gone — ignore */ }
-    }
+    public Task PollDeleteAsync(
+        [Summary("poll-id", "Le sondage à supprimer"), Autocomplete(typeof(PollIdAutocompleteHandler))] int pollId) =>
+        DeletePollAsync(pollId);
 
     // ---- Poll -> Session: turn the chosen slot into a real session -------
 
@@ -416,7 +238,7 @@ public class PollModule : SyncsModuleBase
 
         // Reads (and, for her poll, the sessions) before the first step can show: defer first.
         await DeferAsync(ephemeral: true);
-        var poll = await _pollService.GetPollWithVotesAsync(pollId);
+        var poll = await Polls.GetPollWithVotesAsync(pollId);
         if (poll is null || poll.GuildId != Context.Guild.Id)
         {
             await FollowupAsync("Sondage introuvable.", ephemeral: true);
@@ -425,9 +247,9 @@ public class PollModule : SyncsModuleBase
 
         // A session was already made from this poll: say where, rather than make a second.
         if (poll.SessionEventId is { } linkedId
-            && await _eventService.GetEventWithParticipantsAsync(linkedId) is { IsCancelled: false } linked)
+            && await _events.GetEventWithParticipantsAsync(linkedId) is { IsCancelled: false } linked)
         {
-            await FollowupAsync($"La session de ce sondage existe déjà : {SessionCards.Link(linked)}", ephemeral: true);
+            await FollowupAsync($"La session de ce sondage existe déjà : {MessageFormat.Link(linked)}", ephemeral: true);
             return;
         }
 
@@ -464,7 +286,7 @@ public class PollModule : SyncsModuleBase
         // winning evening, the others are told instead of creating a second session.
         if (ownPoll)
         {
-            var planned = await _eventService.GetActiveEventsAsync(Context.Guild.Id);
+            var planned = await _events.GetActiveEventsAsync(Context.Guild.Id);
             var taken = winners.FirstOrDefault(o => planned.Any(e => e.ScheduledAt == o.ScheduledAt));
             if (taken is not null)
             {
@@ -507,12 +329,8 @@ public class PollModule : SyncsModuleBase
             await RespondAsync("Créneau invalide.", ephemeral: true);
             return;
         }
-        var component = (SocketMessageComponent)Context.Interaction;
-        await component.UpdateAsync(msg =>
-        {
-            msg.Content = "**Quel type de session ?**";
-            msg.Components = BuildSessionCategoryStep(pollId, DateTimeOffset.FromUnixTimeSeconds(unix));
-        });
+        await RewriteAsync("**Quel type de session ?**",
+            buttons: BuildSessionCategoryStep(pollId, DateTimeOffset.FromUnixTimeSeconds(unix)));
     }
 
     [ComponentInteraction("poll:catpick:*:*", ignoreGroupNames: true)]
@@ -535,7 +353,7 @@ public class PollModule : SyncsModuleBase
         foreach (var o in slots.Take(25))
         {
             string label = PollCards.ShortLabel(o.ScheduledAt);
-            if (o.Votes.Count > 0) label += $" — {o.Votes.Count} vote(s)";
+            if (o.Votes.Count > 0) label += $" — {FrenchText.Count(o.Votes.Count, "vote", "votes")}";
             menu.AddOption(label, o.ScheduledAt.ToUnixTimeSeconds().ToString());
         }
         return new ComponentBuilder().WithSelectMenu(menu).Build();
@@ -642,15 +460,5 @@ public class PollModule : SyncsModuleBase
             foreach (var s in draft.Slots.OrderBy(s => s))
                 sb.AppendLine($"• <t:{s.ToUnixTimeSeconds()}:F>");
         return sb.ToString();
-    }
-
-    // « Se termine 2 jours après la publication · plusieurs choix · noms visibles »
-    public static string SettingsLine(PollSettings settings)
-    {
-        var hours = (int)settings.Lifetime.TotalHours;
-        var ends = hours % 24 == 0 ? $"{hours / 24} jour{(hours / 24 > 1 ? "s" : "")}" : $"{hours} h";
-        return $"Se termine {ends} après la publication · "
-            + (settings.SingleChoice ? "un seul choix" : "plusieurs choix") + " · "
-            + (settings.Anonymous ? "anonyme" : "noms visibles");
     }
 }

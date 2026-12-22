@@ -46,7 +46,7 @@ public sealed class McHitStreaks
         var count = _streaks.TryGetValue(player, out var streak) && now - streak.Last <= Window ? streak.Count + 1 : 1;
         _streaks[player] = (count, now);
         // Old streaks go as new hits come in, so the map stays the size of one evening's brawlers.
-        foreach (var gone in _streaks.Where(s => now - s.Value.Last > Window).Select(s => s.Key).ToList()) _streaks.Remove(gone);
+        _streaks.RemoveWhere((_, s) => now - s.Last > Window);
         return count;
     }
 

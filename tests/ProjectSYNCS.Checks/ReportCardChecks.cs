@@ -121,13 +121,10 @@ public static class ReportCardChecks
                 Enumerable.Range(0, 150).Select(i => $"config some-group-name sub-{i}").ToList(),
                 new Dictionary<string, long>(), Array.Empty<CommandLine>());
             var t6Month = ReportWindow.From(StatsPeriod.Month, DateTimeOffset.UtcNow);
-            foreach (var t6Names in new[] { true, false })
-            {
-                T6Fits("activity", ProjectSYNCS.Commands.ReportCards.BuildActivity(new(t6Act, t6Act), t6Month, t6Names), t6Names);
-                T6Fits("commands", ProjectSYNCS.Commands.ReportCards.BuildCommands(new(t6Cmd, t6Cmd), t6Month, t6Names), t6Names);
-            }
+            T6Fits("activity", ProjectSYNCS.Commands.ReportCards.BuildActivity(new(t6Act, t6Act), t6Month), true);
+            T6Fits("commands", ProjectSYNCS.Commands.ReportCards.BuildCommands(new(t6Cmd, t6Cmd), t6Month), true);
             var t6Quiet = ActivityReport.Compute(Array.Empty<ProjectSYNCS.Models.ActivityHourStat>(), Array.Empty<ProjectSYNCS.Models.ChannelDailyStat>(), Array.Empty<ChannelInfo>());
-            T6Fits("empty activity", ProjectSYNCS.Commands.ReportCards.BuildActivity(new(t6Quiet, null), ReportWindow.From(StatsPeriod.AllTime, DateTimeOffset.UtcNow), true), true);
+            T6Fits("empty activity", ProjectSYNCS.Commands.ReportCards.BuildActivity(new(t6Quiet, null), ReportWindow.From(StatsPeriod.AllTime, DateTimeOffset.UtcNow)), true);
             // /report minecraft: her time in game, orders and adventures, from the daily buckets.
             ProjectSYNCS.Models.MinecraftDailyStat T6Mc(int day, string key, long count) => new() { Day = day, Key = key, Count = count };
             var t6McData = MinecraftReport.Compute(new[]
@@ -253,7 +250,7 @@ public static class ReportCardChecks
 
             var t9ManyServer = Enumerable.Range(0, 80).Select(i => new ServerEmote(1000 + (ulong)i, $"<a:a_long_emote_name_{i}:{1_234_567_890_123_456_789 + (ulong)i}>")).ToList();
             var t9Worst = EmoteReport.Compute(t9ManyServer.Take(40).Select(e => T9Row(e.Id, "", 999_999, 999_999)).ToList(), t9ManyServer, t9Markup);
-            var t9Embed = ProjectSYNCS.Commands.ReportCards.BuildEmotes(new(t9Worst, t9Before), ReportWindow.From(StatsPeriod.Month, DateTimeOffset.UtcNow), true);
+            var t9Embed = ProjectSYNCS.Commands.ReportCards.BuildEmotes(new(t9Worst, t9Before), ReportWindow.From(StatsPeriod.Month, DateTimeOffset.UtcNow));
             batch2Widest["emotes"] = t9Embed.Length;
             if (t9Embed.Length > 6000 || t9Embed.Fields.Any(f => f.Value.Length is 0 or > 1024)) Fail($"emotes embed {t9Embed.Length}");
             // Every emote that opens must close: a cut one leaves a « <:name » with no full « <:name:id> ».

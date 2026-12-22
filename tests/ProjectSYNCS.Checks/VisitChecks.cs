@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using ProjectSYNCS.Helpers;
 
-// 56. Visit scenes (docs/agents/plynling-storylines.md, Visit files; docs/agents/plynling.md, Visits):
+// 56. Visit scenes (docs/agents/plynling-storylines.md, Visit files; docs/agents/plynling/visits.md):
 // the parser, the validator and the catalog, the odds, the cards, the runner.
 public static class VisitChecks
 {
@@ -94,7 +94,7 @@ public static class VisitChecks
             {
                 await using var c = db.New();
                 var s = db.Service(c, cooldowns);
-                var runner = new ProjectSYNCS.Services.PlynlingVisitRunner(s, cooldowns);
+                var runner = new ProjectSYNCS.Services.PlynlingVisitRunner(s, cooldowns, new());
                 var (o, refusal, _) = await runner.RunAsync((await s.GetByIdAsync(boy, T0))!, (await s.GetByIdAsync(girl, T0))!,
                     scene, scene.Options[0], scene.Reactions[0], T0);
                 Expect(o is { TooLate: false } && refusal is null, $"a visit runs: {refusal}");
@@ -102,7 +102,7 @@ public static class VisitChecks
             {
                 await using var c = db.New();
                 var s = db.Service(c, cooldowns);
-                var runner = new ProjectSYNCS.Services.PlynlingVisitRunner(s, cooldowns);
+                var runner = new ProjectSYNCS.Services.PlynlingVisitRunner(s, cooldowns, new());
                 var (o, refusal, _) = await runner.RunAsync((await s.GetByIdAsync(boy, T0))!, (await s.GetByIdAsync(girl, T0))!,
                     scene, scene.Options[1], scene.Reactions[1], T0);
                 Expect(o is null && refusal is not null && refusal.Contains("déjà vus"), $"a second reaction the same day is « déjà vus »: {refusal}");
@@ -124,10 +124,32 @@ public static class VisitChecks
                 row.FrozenAt = T0;
                 await w.SaveChangesAsync();
             }
-            var runner = new ProjectSYNCS.Services.PlynlingVisitRunner(s, cooldowns);
+            var runner = new ProjectSYNCS.Services.PlynlingVisitRunner(s, cooldowns, new());
             var (o, refusal, _) = await runner.RunAsync(visitor, host, scene, scene.Options[0], scene.Reactions[0], T0);
             Expect(o is null && refusal is not null, "a visitor frozen since the pick: refused");
             Expect(!cooldowns.VisitedToday(visitor.OwnerId, host.OwnerId, AppTime.DayKey(T0)), "…and the claim released");
+        }
+        // Changed since the message was posted: refused with the reason, whoever asks, and nothing claimed.
+        foreach (var (what, spoil, at, expected) in new (string, Action<ProjectSYNCS.Models.Plynling, ProjectSYNCS.Models.Plynling>, DateTimeOffset, string)[]
+        {
+            ("a frozen host", (_, host) => host.FrozenAt = T0, T0, PlynlingText.VisitFrozen),
+            ("the night", (_, _) => { }, T0.AddHours(14), PlynlingText.Asleep(ProjectSYNCS.Models.PlynlingGender.Female)),
+            ("a sick visitor", (visitor, _) => visitor.SickSince = T0, T0, PlynlingText.VisitSick("Pix")),
+            ("a sick host", (_, host) => host.SickSince = T0, T0, PlynlingText.VisitSick("Mochi")),
+        })
+        {
+            using var db = new Db();
+            var (boy, girl) = await PairAsync(db, PlynlingBond.Friends, 30);
+            var cooldowns = new ProjectSYNCS.Services.PlynlingCooldowns();
+            await using var c = db.New();
+            var s = db.Service(c, cooldowns);
+            var visitor = (await s.GetByIdAsync(boy, T0))!;
+            var host = (await s.GetByIdAsync(girl, T0))!;
+            spoil(visitor, host);
+            var (o, refusal, _) = await new ProjectSYNCS.Services.PlynlingVisitRunner(s, cooldowns, new())
+                .RunAsync(visitor, host, scene, scene.Options[0], scene.Reactions[0], at);
+            Expect(o is null && refusal == expected, $"{what} stops the visit: {refusal}");
+            Expect(!cooldowns.VisitedToday(visitor.OwnerId, host.OwnerId, AppTime.DayKey(at)), $"{what}: …and nothing claimed");
         }
         using (var db = new Db())
         {
@@ -139,7 +161,7 @@ public static class VisitChecks
             var visitor = (await s.GetByIdAsync(boy, T0))!;
             var host = (await s.GetByIdAsync(girl, T0))!;
             host.OwnerId = visitor.OwnerId;
-            var runner = new ProjectSYNCS.Services.PlynlingVisitRunner(s, cooldowns);
+            var runner = new ProjectSYNCS.Services.PlynlingVisitRunner(s, cooldowns, new());
             var (o, refusal, _) = await runner.RunAsync(visitor, host, scene, scene.Options[0], scene.Reactions[0], T0);
             Expect(o is null && refusal == PlynlingText.VisitSelf, $"one owner's two Plynlings: refused, {refusal}");
             Expect(!cooldowns.VisitedToday(visitor.OwnerId, visitor.OwnerId, AppTime.DayKey(T0)), "…and nothing claimed");
@@ -150,7 +172,7 @@ public static class VisitChecks
             var cooldowns = new ProjectSYNCS.Services.PlynlingCooldowns();
             await using var c = db.New();
             var s = db.Service(c, cooldowns);
-            var runner = new ProjectSYNCS.Services.PlynlingVisitRunner(s, cooldowns);
+            var runner = new ProjectSYNCS.Services.PlynlingVisitRunner(s, cooldowns, new());
             var visitor = (await s.GetByIdAsync(boy, T0))!;
             var host = (await s.GetByIdAsync(girl, T0))!;
             var (o, refusal, _) = await runner.RunAsync(visitor, host, confession, confession.Options[0], confession.Reactions[0], T0);
@@ -340,31 +362,14 @@ public static class VisitChecks
         Expect(VisitOdds.MascotReaction(scene, new Dictionary<AiAxis, int>()).Key == "stay", "a tie goes to file order");
     }
 
-    // A fresh in-memory database per scenario, as BribeChecks does; the connection keeps it alive.
-    private sealed class Db : IDisposable
+    private sealed class Db : TestDb
     {
-        private readonly Microsoft.Data.Sqlite.SqliteConnection _conn = new("DataSource=:memory:");
-        private readonly Microsoft.EntityFrameworkCore.DbContextOptions<ProjectSYNCS.Data.AppDbContext> _opts;
-
-        public Db()
-        {
-            _conn.Open();
-            _opts = Microsoft.EntityFrameworkCore.SqliteDbContextOptionsBuilderExtensions
-                .UseSqlite(new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<ProjectSYNCS.Data.AppDbContext>(), _conn).Options;
-            using var c = New();
-            c.Database.EnsureCreated();
-        }
-
-        public ProjectSYNCS.Data.AppDbContext New() => new(_opts);
-
         public ProjectSYNCS.Services.PlynlingService Service(ProjectSYNCS.Data.AppDbContext c, ProjectSYNCS.Services.PlynlingCooldowns? cooldowns = null) =>
             new(c, Microsoft.Extensions.Logging.Abstractions.NullLogger<ProjectSYNCS.Services.PlynlingService>.Instance,
                 cooldowns ?? new ProjectSYNCS.Services.PlynlingCooldowns(),
                 new ProjectSYNCS.Services.BadgeAwarder(new Microsoft.Extensions.DependencyInjection.ServiceCollection().BuildServiceProvider(),
                     new Discord.WebSocket.DiscordSocketClient(),
                     Microsoft.Extensions.Logging.Abstractions.NullLogger<ProjectSYNCS.Services.BadgeAwarder>.Instance));
-
-        public void Dispose() => _conn.Dispose();
     }
 
     private const ulong Guild = 1000;

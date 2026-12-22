@@ -47,15 +47,9 @@ public class GiveawayService
             .Include(g => g.Entries)
             .FirstOrDefaultAsync(g => g.Id == giveawayId);
 
-    public async Task SetMessageLocationAsync(int giveawayId, ulong channelId, ulong messageId)
-    {
-        var giveaway = await _db_context.Giveaways.FindAsync(giveawayId);
-        if (giveaway is null) return;
-
-        giveaway.ChannelId = channelId;
-        giveaway.MessageId = messageId;
-        await _db_context.SaveChangesAsync();
-    }
+    // Where its card is: posted, or brought back down, possibly in another channel.
+    public Task SetMessageLocationAsync(int giveawayId, ulong channelId, ulong messageId) =>
+        _db_context.ChangeAsync<Giveaway>(giveawayId, g => (g.ChannelId, g.MessageId) = (channelId, messageId));
 
     /// <summary>
     /// The guild's running giveaways, soonest to end first.
@@ -194,12 +188,5 @@ public class GiveawayService
     }
 
     /// <summary>Removes the giveaway and, by cascade, its entries.</summary>
-    public async Task DeleteAsync(int giveawayId)
-    {
-        var giveaway = await _db_context.Giveaways.FindAsync(giveawayId);
-        if (giveaway is null) return;
-
-        _db_context.Giveaways.Remove(giveaway);
-        await _db_context.SaveChangesAsync();
-    }
+    public Task DeleteAsync(int giveawayId) => _db_context.DeleteAsync<Giveaway>(giveawayId);
 }

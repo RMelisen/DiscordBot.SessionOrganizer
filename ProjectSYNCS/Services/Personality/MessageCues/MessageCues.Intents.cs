@@ -20,7 +20,7 @@ internal static partial class MessageCues
         if (Relay.Read(content) is not null) return ChatIntent.Relay;
         // « rappelle à @Luca de voter ce soir », « n'oublie pas de rappeler à Léa de… à 18h »: a reminder
         // for someone else, before any word in what to remind is read as something else.
-        if (IsReminderForSomeone(content, TokenizeOrdered(StripAddress(_mentionMarkup.Replace(content, " ")))))
+        if (IsReminderForSomeone(content, TypedText.Words(StripAddress(MentionMarkupRegex().Replace(content, " ")))))
             return ChatIntent.Request;
         // « inscris-moi samedi », « mes rappels ? », « annule la session de ce soir »: acting on what exists
         // (ChatActions), before any word in it is read as something else.
@@ -34,12 +34,12 @@ internal static partial class MessageCues
 
         // Reported speech is someone else's words (« il a écrit « je t'aime » à sa copine »): quotes are
         // dropped when something is said outside them. A message that is only a quote keeps it.
-        var unquoted = _quotedSpeech.Replace(content, " ");
-        if (TokenizeOrdered(_mentionMarkup.Replace(unquoted, " ")).Count > 0) content = unquoted;
+        var unquoted = QuotedSpeechRegex().Replace(content, " ");
+        if (TypedText.Words(MentionMarkupRegex().Replace(unquoted, " ")).Count > 0) content = unquoted;
 
-        var unaddressed = _aPlus.Replace(_link.Replace(_customEmote.Replace(_mentionMarkup.Replace(content, " "), " "), " "), " a plus ");
+        var unaddressed = APlusRegex().Replace(LinkRegex().Replace(CustomEmoteRegex().Replace(MentionMarkupRegex().Replace(content, " "), " "), " "), " a plus ");
         // « syncs ? » alone is checked on the name itself, before the address is dropped below.
-        var nameAlone = TokenizeOrdered(unaddressed) is { Count: > 0 } named && named.All(w => _selfNames.Contains(Squash(w)));
+        var nameAlone = TypedText.Words(unaddressed) is { Count: > 0 } named && named.All(w => _selfNames.Contains(Squash(w)));
         // Her name as an address (« syncs, organise une session », « merci syncs ») is dropped, so the
         // rules that look at the first or last word see the message itself.
         var stripped = StripAddress(unaddressed);
@@ -47,7 +47,7 @@ internal static partial class MessageCues
         // talked-about line, not a reply to read.
         if (nameAlone && !unaddressed.Contains('?') && stripped.Trim(' ', ',', '.', '!', ':').Length == 0)
             return ChatIntent.None;
-        var t = TokenizeOrdered(stripped);
+        var t = TypedText.Words(stripped);
         var asks = stripped.Contains('?');
 
         // « Pardon ? » alone is "what did you say", not an apology.
@@ -233,11 +233,11 @@ internal static partial class MessageCues
     public static ChatIntent? ReadAnswer(string content)
     {
         if (string.IsNullOrWhiteSpace(content)) return null;
-        var stripped = _trailingAddress.Replace(
-            _leadingAddress.Replace(_link.Replace(_customEmote.Replace(_mentionMarkup.Replace(content, " "), " "), " "), " "), "");
+        var stripped = TrailingAddressRegex().Replace(
+            _leadingAddress.Replace(LinkRegex().Replace(CustomEmoteRegex().Replace(MentionMarkupRegex().Replace(content, " "), " "), " "), " "), "");
         if (stripped.Contains('?')) return null;
 
-        var t = TokenizeOrdered(stripped);
+        var t = TypedText.Words(stripped);
         if (t.Count is 0 or > MaxAnswerTokens) return null;
         var words = new List<string>();
         foreach (var w in t.Select(Squash))
@@ -258,23 +258,24 @@ internal static partial class MessageCues
     public static string? ReadShortAnswer(string content)
     {
         if (string.IsNullOrWhiteSpace(content) || content.Contains('?')) return null;
-        var text = _trailingAddress.Replace(
-            _leadingAddress.Replace(_link.Replace(_customEmote.Replace(_mentionMarkup.Replace(content, " "), " "), " "), " "), "");
-        var t = TokenizeOrdered(text);
+        var text = TrailingAddressRegex().Replace(
+            _leadingAddress.Replace(LinkRegex().Replace(CustomEmoteRegex().Replace(MentionMarkupRegex().Replace(content, " "), " "), " "), " "), "");
+        var t = TypedText.Words(text);
         if (t.Count is 0 or > MaxShortAnswerTokens || t.Any(_secondPerson.Contains)) return null;
-        text = _whitespaceRun.Replace(text, " ").Trim().TrimEnd('.', '!', '…', ',', ';', ':', ' ');
+        text = WhitespaceRunRegex().Replace(text, " ").Trim().TrimEnd('.', '!', '…', ',', ';', ':', ' ');
         return text.Length is 0 or > MaxShortAnswerLength ? null : text;
     }
 
     private const int MaxShortAnswerTokens = 5;
     private const int MaxShortAnswerLength = 60;
-    private static readonly Regex _whitespaceRun = new(@"\s+", RegexOptions.Compiled);
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex WhitespaceRunRegex();
 
     // A laugh anywhere: a laughter word or run (« mdr », « hahaha »), a phrase, an emoji, GigaLaugh.
     private static bool IsLaughing(List<string> t, string stripped, string content) =>
         t.Any(w => _laughterWords.Contains(w) || _laughterWords.Contains(Shorten(w))
                    || _laughterWords.Contains(Squash(w))
-                   || (Squash(w).Length >= 4 && _laughRun.IsMatch(Squash(w))))
+                   || (Squash(w).Length >= 4 && LaughRunRegex().IsMatch(Squash(w))))
         || FindPhrase(t, _laughterPhrases, cancelAfter: false, cancelBefore: true)
         || _laughterSymbols.Any(stripped.Contains)
         || _laughterEmoteIds.Any(content.Contains);
@@ -295,9 +296,7 @@ internal static partial class MessageCues
             for (var i = 0; i + length < t.Count; i++)
             {
                 if (!PhraseStartsAt(t, i, subject)) continue;
-                var j = i + length;
-                var skipped = 0;
-                while (j < t.Count && skipped < 2 && _downIntensifiers.Contains(t[j])) (j, skipped) = (j + 1, skipped + 1);
+                var j = PastIntensifiers(t, i + length);
                 if (j < t.Count && _downAdjectives.Contains(t[j]) && IsDownAdjective(t, j)) return true;
             }
         }
@@ -384,7 +383,7 @@ internal static partial class MessageCues
 
     private static bool AsksWhatHerNameMeans(string unaddressed)
     {
-        var named = TokenizeOrdered(unaddressed).Select(w => _selfNames.Contains(Squash(w)) ? "syncs" : w).ToList();
+        var named = TypedText.Words(unaddressed).Select(w => _selfNames.Contains(Squash(w)) ? "syncs" : w).ToList();
         return FindPhrase(named, _nameMeaningPhrases, cancelAfter: false, cancelBefore: false)
                || IsClosingAsk(named, _nameMeaningClosing, QuestionBreaks(unaddressed), _noFollowers);
     }

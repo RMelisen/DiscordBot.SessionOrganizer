@@ -1,5 +1,7 @@
 using Discord;
 using ProjectSYNCS.Helpers;
+using ProjectSYNCS.Models;
+using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Commands;
 
@@ -12,6 +14,14 @@ namespace ProjectSYNCS.Commands;
 // ids. The clicks are handled in PlynlingStatsHandler; this class only draws.
 public static class PlynlingStatsCards
 {
+    /// <summary>One Plynling's sheet, read and drawn: for the command and its tabs.</summary>
+    public static async Task<MessageComponent> BuildAsync(PlynlingService plynlings, Plynling plynling, StatsTab tab, DateTimeOffset now) =>
+        Build(await plynlings.GetStatSheetAsync(plynling, now), tab);
+
+    /// <summary>The same for two side by side.</summary>
+    public static async Task<MessageComponent> BuildDuelAsync(PlynlingService plynlings, Plynling a, Plynling b, StatsTab tab, DateTimeOffset now) =>
+        BuildDuel(await plynlings.GetStatSheetAsync(a, now), await plynlings.GetStatSheetAsync(b, now), tab, await plynlings.GetStatPairAsync(a, b));
+
     public static MessageComponent Build(PlynlingStatSheet s, StatsTab tab)
     {
         var p = s.Plynling;

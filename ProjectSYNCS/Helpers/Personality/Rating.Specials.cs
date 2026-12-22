@@ -20,7 +20,7 @@ public enum RateSpecial
 }
 
 // How a subject is read, for /rate and /ship alike. Everything here is for recognising only: the
-// hash runs on Rating.Normalize's text, so no score she has already given moves.
+// hash runs on TypedText.Normalize's text, so no score she has already given moves.
 public static partial class Rating
 {
     /// <summary>
@@ -264,7 +264,7 @@ public static partial class Rating
     /// </summary>
     public static HeartCharacter? ReadHeart(string side)
     {
-        var padded = $" {Normalize(side)} ";
+        var padded = $" {TypedText.Normalize(side)} ";
         var scrubbed = Scrub(padded);
         var read = Services.MessageCues.ReadHeartCharacter(scrubbed == padded ? side : scrubbed);
         if (read is not null || side.Contains('<')) return read;

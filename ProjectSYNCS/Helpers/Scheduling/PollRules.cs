@@ -9,6 +9,17 @@ namespace ProjectSYNCS.Helpers;
 /// </summary>
 public static class PollRules
 {
+    /// <summary>« sondage » for a date poll, « vote » for a text one. Both masculine: « ce {noun} », « le {noun} ».</summary>
+    public static string Noun(PollKind kind) => kind == PollKind.Text ? "vote" : "sondage";
+
+    /// <summary>« 3 créneaux », « 2 options ».</summary>
+    public static string OptionCount(Poll poll) => poll.Kind == PollKind.Text
+        ? FrenchText.Count(poll.Options.Count, "option", "options")
+        : FrenchText.Count(poll.Options.Count, "créneau", "créneaux");
+
+    /// <summary>A vote needs two options to mean anything; a date poll, one slot.</summary>
+    public static int MinOptions(PollKind kind) => kind == PollKind.Text ? 2 : 1;
+
     /// <summary>Options per poll or vote: two rows of five buttons.</summary>
     public const int MaxOptions = 10;
 
@@ -87,12 +98,16 @@ public static class PollRules
         return leaders.Count == 1 ? leaders[0] : null;
     }
 
-    /// <summary>Who voted for the slot at <paramref name="slot"/>, once each, in voting order.</summary>
-    public static List<PollVote> VotersAt(Poll poll, DateTimeOffset slot) =>
+    /// <summary>
+    /// Who voted for the slot at <paramref name="slot"/>, once each, in voting order: « peut-être » on the
+    /// session made from it.
+    /// </summary>
+    public static List<Participant> VotersAt(Poll poll, DateTimeOffset slot) =>
         poll.Options.Where(o => o.ScheduledAt == slot)
             .SelectMany(o => o.Votes)
             .OrderBy(v => v.VotedAt)
             .DistinctBy(v => v.UserId)
+            .Select(v => new Participant { UserId = v.UserId, Username = v.Username, Status = ParticipantStatus.Maybe })
             .ToList();
 
     /// <summary>The card's order: slots by date, text options as they were entered.</summary>

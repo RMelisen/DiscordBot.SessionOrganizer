@@ -59,7 +59,7 @@ public static class PlynlingPlayChecks
             for (var seed = 0; seed < 20; seed++)
                 PlayThrough(game, seed, aimToWin: seed % 2 == 0, s =>
                 {
-                    var session = new ProjectSYNCS.Services.PlynlingGameSession("abc123def456", 1, 2, 3, s, now);
+                    var session = new ProjectSYNCS.Services.PlynlingGameSession("abc123def456", 2, 3, s, now);
                     var what = $"card: {game} seed {seed} {s.Status}";
                     Discord.MessageComponent card;
                     try { card = ProjectSYNCS.Commands.PlynlingPlayCards.BuildGame(session, plynling, now, s.Status == GameStatus.Playing ? null : "Fin."); }
@@ -112,10 +112,10 @@ public static class PlynlingPlayChecks
         var play = new ProjectSYNCS.Services.PlynlingPlayService();
         var now = new DateTimeOffset(2026, 7, 15, 12, 0, 0, TimeSpan.Zero);
         var rng = new Random(7);
-        var without = Enumerable.Range(0, 600).Select(_ => play.Start(1, 2, 3, now, rng, Array.Empty<string>()).State.Game).ToHashSet();
+        var without = Enumerable.Range(0, 600).Select(_ => play.Start(2, 3, now, rng, Array.Empty<string>()).State.Game).ToHashSet();
         Expect(!without.Contains(PlynlingGame.Memory), "draw: Mémoire drawn with no mushroom emojis loaded");
         Expect(without.Count == Enum.GetValues<PlynlingGame>().Length - 1, $"draw: without mushrooms only {without.Count} games drawn");
-        var with = Enumerable.Range(0, 600).Select(_ => play.Start(1, 2, 3, now, rng, Mushrooms).State.Game).ToHashSet();
+        var with = Enumerable.Range(0, 600).Select(_ => play.Start(2, 3, now, rng, Mushrooms).State.Game).ToHashSet();
         Expect(with.Count == Enum.GetValues<PlynlingGame>().Length, $"draw: with mushrooms only {with.Count} games drawn");
     }
 

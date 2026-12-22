@@ -13,7 +13,7 @@ public enum BidOutcome { Leading, TooLow, TooPoor }
 public sealed record BidResult(BidOutcome Outcome, int ForDay, long Amount, long Minimum, long Balance, ulong? Outbid, long Cost);
 
 // The auction open now (ForDay), its leader if any, and how many won dedications wait for a hello.
-public sealed record ShoutoutStatus(int ForDay, DateTimeOffset ClosesAt, ulong? Leader, long Amount, long Minimum, int Queued);
+public sealed record ShoutoutStatus(int ForDay, ulong? Leader, long Amount, long Minimum, int Queued);
 
 /// <summary>
 /// /shoutout: the auction for a dedication in her morning hello (Helpers/Economy/Shoutouts), and the
@@ -77,7 +77,7 @@ public class ShoutoutService
         var today = AppTime.DayKey(now);
         var row = await _db_context.ShoutoutBids.AsNoTracking().FirstOrDefaultAsync(b => b.GuildId == guildId && b.ForDay == day);
         var queued = await _db_context.ShoutoutBids.CountAsync(b => b.GuildId == guildId && b.ShownDay == 0 && b.ForDay <= today);
-        return new ShoutoutStatus(day, Shoutouts.ClosesAt(day), row?.UserId, row?.Amount ?? 0, Shoutouts.Minimum(row?.Amount), queued);
+        return new ShoutoutStatus(day, row?.UserId, row?.Amount ?? 0, Shoutouts.Minimum(row?.Amount), queued);
     }
 
     /// <summary>

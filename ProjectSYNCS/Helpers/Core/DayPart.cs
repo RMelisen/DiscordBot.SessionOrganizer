@@ -25,8 +25,6 @@ public static class DayParts
         return time >= DayStart && time < EveningStart ? DayPart.Day : DayPart.Evening;
     }
 
-    public static DayPart Now => At(DateTimeOffset.UtcNow);
-
     /// <summary>From here until <see cref="EveningStart"/> it is broad daylight: a « bonne nuit »
     /// then is a nap. Earlier than this, someone going to bed at 5 a.m. is just very late.</summary>
     public static readonly TimeSpan DaylightStart = TimeSpan.FromHours(8);

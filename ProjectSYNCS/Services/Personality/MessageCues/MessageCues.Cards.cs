@@ -1,3 +1,5 @@
+using ProjectSYNCS.Helpers;
+
 namespace ProjectSYNCS.Services;
 
 // What a reply under one of her cards (a poll, a vote, a session, /tonight, a giveaway) is doing.
@@ -5,7 +7,7 @@ namespace ProjectSYNCS.Services;
 internal enum CardReplyIntent
 {
     None,
-    // « remonte le sondage », « up », « remets-le en bas »: she brings the card back down (CardRepost).
+    // « remonte le sondage », « up », « remets-le en bas »: she brings the card back down (PostedCards).
     Repost,
     // « votez ! », « @Luca vote », « @Luca t'as voté ? », a bare tag: rallying the others, she backs them up.
     Rally,
@@ -79,7 +81,7 @@ internal static partial class MessageCues
     public static NamedRepost ReadNamedRepost(string content)
     {
         if (ReadCardReply(content, tagsSomeone: false) != CardReplyIntent.Repost) return NamedRepost.None;
-        var t = TokenizeOrdered(_mentionMarkup.Replace(content, " "));
+        var t = TypedText.Words(MentionMarkupRegex().Replace(content, " "));
 
         var all = SaysAll(t);
         for (var i = 0; i < t.Count; i++)
@@ -306,11 +308,11 @@ internal static partial class MessageCues
     {
         if (string.IsNullOrWhiteSpace(content)) return CardReplyIntent.None;
 
-        var unquoted = _quotedSpeech.Replace(content, " ");
-        if (TokenizeOrdered(_mentionMarkup.Replace(unquoted, " ")).Count > 0) content = unquoted;
-        var cleaned = _link.Replace(_customEmote.Replace(_mentionMarkup.Replace(content, " "), " "), " ");
-        var stripped = _trailingAddress.Replace(_leadingAddress.Replace(cleaned, " "), "");
-        var t = TokenizeOrdered(stripped);
+        var unquoted = QuotedSpeechRegex().Replace(content, " ");
+        if (TypedText.Words(MentionMarkupRegex().Replace(unquoted, " ")).Count > 0) content = unquoted;
+        var cleaned = LinkRegex().Replace(CustomEmoteRegex().Replace(MentionMarkupRegex().Replace(content, " "), " "), " ");
+        var stripped = TrailingAddressRegex().Replace(_leadingAddress.Replace(cleaned, " "), "");
+        var t = TypedText.Words(stripped);
         var asks = stripped.Contains('?');
 
         // Nothing but tags (« @Luca @Sandra », « @Luca 👀 »): pointing people at the card.

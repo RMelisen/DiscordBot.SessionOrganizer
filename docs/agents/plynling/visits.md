@@ -5,7 +5,7 @@ Part of `docs/agents/plynling.md`: read that first. The visit file format is in 
 **Played, not told** (since 8.2.0): each owner makes one choice, and the whole visit lives in **one
 message**, edited from the first pick to the ending. No pager.
 
-1. **The visitor starts it** — `/plynling visit` or `;pl visit @x`. `OpenVisitAsync` runs every check,
+1. **The visitor starts it** — `/plynling visit` or `;pl visit @x`. `PlynlingVisitRunner.OpenAsync` runs every check,
    then `PlynlingVisitRunner.DrawScene` draws a scene for the bond **before** the visit, the Paris hour
    and both stages (`VisitCatalog.Eligible`), through `ResponsePicker` over `visit-scene:<key>` so the
    same scene doesn't come twice running. `BuildChoice` posts the place, the visitor, the intro and its
@@ -16,16 +16,18 @@ message**, edited from the first pick to the ending. No pager.
    at her home. Every edit after it sends `AllowedMentions.None`.
 2. **`pvc:`, the visitor's option** → the message becomes **the knock** (`BuildKnock`): what the visitor
    chose, and the host's 2–4 reactions for the invited owner. It defers and reads both Plynlings (the
-   knock names the host, and the visitor's owner is not in the id).
+   knock names the host, and the visitor's owner is not in the id). At her home there is no knock: she
+   reacts at once and the visit plays (`plynling/mascot.md`).
 3. **`pvx:`, « 💌 »** → the same message becomes the confession scene's choice: its options are ways of
    confessing, with no « 💌 ». It asks `MayConfessNowAsync` first (offer day aside): a pair that stopped
    qualifying since step 1 is told privately (`ConfessionGone`) and the message goes back to the scene's
    own options, rather than finding out after the host's reaction.
 4. **`pvr:`, the host's reaction — that is accepting the visit.** Within two hours (`VisitInviteLife`,
-   counted from step 1; the expiry rides in every id). It defers, runs the refusal chain (gone, frozen,
-   asleep, sick: ephemeral follow-ups, message unchanged), then `PlynlingVisitRunner.RunAsync`, and
-   `BuildEnding` replaces the message. The visit is saved by then, so `ShowEndingAsync` never lets a
-   refused edit swallow it: it falls back to a closed card with the outcome lines, and logs.
+   counted from step 1; the expiry rides in every id). It defers, then `PlynlingVisitRunner.RunAsync`
+   checks everything again (frozen, asleep, sick, met today: a private refusal, message unchanged) and
+   plays the visit, and `BuildEnding` replaces the message. The visit is saved by then, so
+   `ShowEndingAsync` never lets a refused edit swallow it: it falls back to a closed card with the
+   outcome lines, and logs.
 
 - **Ids**: `pvc:{visitor}:{hostOwner}:{expiry}:{scene}:{option}`, `pvx:{visitor}:{hostOwner}:{expiry}:{scene}`,
   `pvr:…:{scene}:{option}:{reaction}` — everything the handler needs, nothing secret, each step its own
@@ -35,10 +37,6 @@ message**, edited from the first pick to the ending. No pager.
   visitor's buttons, `NotYourInvite` on the host's. The host's check comes **before** the expiry's, so a
   stranger never closes someone's knock. `RunAsync` refuses two Plynlings of one owner (`VisitSelf`)
   whatever the id says.
-- **Old messages**: a knock from before 8.2.0 (`plyn:visit:*:*:*`, « Accueillir ») closes as expired, no
-  visit. Told stories keep paging (`vis:*`, `VisitStories`, `VisitStoryRecord`, the `VisitStory` /
-  `VisitCast` / `VisitBeat` records) until `KeepDays` (30) after 8.2.0; **then remove all of it in a later
-  version**, the table with a migration.
 
 **Once a day per pair, either direction**, in two halves: **stored** as `PlynlingRelation.LastVisitDay`
 (set in the visit's own save, re-checked there as the backstop when two visits race), because a visit
@@ -48,7 +46,7 @@ finds items and moves the bond and a restart must not reopen the day; and **in m
 last step, so a throw means nothing happened — a held claim would answer « déjà vus » for a visit that
 never took place). **Every click after the first defers before any database work**: on the Pi the reads
 and the save outran Discord's 3 s (« Accueillir » once saved a visit whose knock never closed), so
-refusals are ephemeral follow-ups and the message moves through `ModifyOriginalResponseAsync`. **A visit
+refusals are ephemeral follow-ups and the message moves through `ShowCardAsync`. **A visit
 pays no cailloux** (two accounts could farm it). `Plays`, `PlaysWon` and `Visits` are recorded for badges.
 
 **The odds are hidden** (`VisitOdds`). The base is `PlynlingBonds.GoodSceneChance` (compatibility, the
@@ -75,11 +73,11 @@ counts as a good scene (+12…17, finds, closeness), then the answer rolls on `A
 acceptance chance shifted like the scene); a refusal costs `HeartbreakLoss` and sets `LastRefusalAt`.
 
 **The ending** is two halves and the outcome: the visitor's option's half, the host's reaction's half —
-`good` / `bad`, or `yes` / `no` in the confession — then `PlynlingPlayCards.VisitOutcomeLines`. A host's
-half must read right after any of the visitor's options. Faces: good → `Faces(MoodFor(true, After))`'s
-narration face; bad → sad between friends or closer, angry otherwise; `OutcomeFace` overrides when the
-visit broke something (refusal, break-up: sad; new couple: happy; new enemies: angry). A face tag at the
-start of a half (`[sad]` for that half's Plynling, `[A:… B:…]` for each) wins. `PlynlingMood.Angry` is for
+`good` / `bad`, or `yes` / `no` in the confession — then `PlynlingVisitCards.OutcomeLines`. A host's
+half must read right after any of the visitor's options. Faces (`PlynlingVisitCards.Faces`): what the
+visit broke or made decides first (refusal, break-up: sad; new couple: happy; enemies: angry), then how
+it went (good: happy between friends or closer, content otherwise; bad: sad, angry otherwise). A face tag
+at the start of a half (`[sad]` for that half's Plynling, `[A:… B:…]` for each) wins. `PlynlingMood.Angry` is for
 visits only (`PlynlingLife.Mood` never returns it). Both sprites go through `PlynlingArt.VisitSprite`
 (`_visit` files, a larger transparent canvas — `VISIT_CANVAS` in `tools/plynling-art/export.py`, 80 % —
 because a gallery of two spans the width), and stay clean.
@@ -92,7 +90,7 @@ so a restart finds the same moments and the loop takes only those after now — 
 third. It skips a moment under `/debug silence`, while she is frozen, or with no game channel. **The host is
 uniform random** (the owner's choice) among living Plynlings that `CanHost` (not hers, frozen, sick or
 asleep) whose owner is a non-bot member and that she has not met today; each candidate goes through
-`PlynlingModule.PrepareVisitAsync` — **the same checks and scene draw as a member's visit** — and the first
+`PlynlingVisitRunner.PrepareAsync` — **the same checks and scene draw as a member's visit** — and the first
 that passes is visited. **One knock per host and day**, answered or not (`PlynlingCooldowns.TryClaimOuting`,
 in memory): a visit is claimed only when it plays, so an unanswered knock would leave the host free for her
 second outing — two pings for one visitor. Her option is `VisitOdds.MascotOption` (her axes, file-order ties); she skips the
@@ -110,6 +108,6 @@ every stage (`CanConfess` only needs best friends), so an all-stage lovers scene
 **Every bond × stage pair needs a scene at every hour** (`VisitValidator.Coverage`, at startup and in the
 checks), or a visit could find nothing to draw. Templates: `{A}` is always the visitor, `{B}` the host,
 `{ils}` / `{Ils}` the pair (« elles » only for two girls), `{a:m|f}` / `{b:m|f}` / `{p:m|f}` agreements —
-`PlynlingVisitStory.Expand`. Button labels carry the names raw (a button renders no markdown); text
+`PlynlingTemplate.Expand`. Button labels carry the names raw (a button renders no markdown); text
 displays carry `SafeName`. The writing follows `docs/plynling-writing-style.md` and `docs/village-lore.md`;
 Claude writes a sheet in French, the owner reviews it, and the files are copied from the approved sheet.

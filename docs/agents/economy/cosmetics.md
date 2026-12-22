@@ -21,7 +21,7 @@ thème or cadre), so a newcomer has a choice; checks section 61 pins the two.
 - **Cosmetics cannot be sold** (`GiveOutcome.NotSellable`) — a buy-back price invites loops.
 - On the card a thème costs one component (its banner); titre and accessoire ride in the heading
   text — and the accessoire is also **drawn on the Plynling's picture** (8.5.0, `PlynlingArt.SpriteOf`,
-  see `plynling.md` *Art*).
+  see `plynling/art.md`).
 - **Three accessories** (two in 8.9.0, three in 8.16.0): a Plynling wears up to `AccessoryFit.MaxWorn`
   (3), in `AccessoryKey`, `Accessory2Key`, `Accessory3Key`, never one under an empty earlier slot (the
   Accessoire slot is one slot with a picker per worn item plus one for the next:
@@ -71,7 +71,7 @@ thème or cadre), so a newcomer has a choice; checks section 61 pins the two.
   « Aura X » like « Thème X »; the card says « 🫧 Entouré de bulles » under the accessory line, « d' » before a vowel
   (« Entouré d'éclairs », `AccessoryNotices.StartsWithVowelSound`). Not drawn on
   the sick and frozen faces: the try-on then says « Son aura ne se voit pas tant qu'il est malade ou gelé. »
-  Art and file cost: `plynling.md` *Art*. **A new aura costs ~126 layer files**: draw it in
+  Art and file cost: `plynling/art.md`. **A new aura costs ~126 layer files**: draw it in
   `auras.py`, add its key to `AURAS`, `python export.py layers`, a 16×16 icon in `tools/item-art/icons.py`, a catalogue
   line, and its `Entry` in section 64. A new accessory or style likewise costs only its layers: draw it
   in `accessories.py`, `python export.py layers`.
@@ -116,7 +116,7 @@ shop, `/plynling wardrobe` on the wardrobe (`/inventory craft` was folded into i
 click defers, then `CosmeticComponentHandler` re-reads everything (`CosmeticCards.LoadAsync`) and
 redraws in place.
 
-- **The try-on is the real card head.** `PlynlingModule.CardHead` (colour, banner, heading, sprite)
+- **The try-on is the real card head.** `PlynlingCards.CardHead` (colour, banner, heading, sprite)
   is shared by the card and the screen; the screen passes a copy of the `Outfit` with the picked item
   put on (`Outfit.With`), so a preview never writes to the tracked Plynling. Anything that changes
   how a worn cosmetic shows goes through `Outfit`, so the card and the try-on stay identical. A cadre

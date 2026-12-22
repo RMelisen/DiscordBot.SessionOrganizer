@@ -1,6 +1,7 @@
 using Discord;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
+using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Commands;
 
@@ -10,8 +11,6 @@ namespace ProjectSYNCS.Commands;
 public static class PlynlingJournalCards
 {
     public const int MomentsPerPage = 6;
-
-    public static int Pages(int moments) => Math.Max(1, (moments + MomentsPerPage - 1) / MomentsPerPage);
 
     /// <summary>
     /// The card's whole text, split out so it can be checked as a string. Moments come newest
@@ -24,19 +23,18 @@ public static class PlynlingJournalCards
         var info = PlynlingCatalog.Info(p.Species);
         var name = PlynlingCardUi.SafeName(p.Name);
         var g = p.Gender;
-        var age = LevelCardUi.Duration((long)PlynlingLife.Age(p, now).TotalMinutes);
+        var age = FrenchText.Duration((long)PlynlingLife.Age(p, now).TotalMinutes);
 
         var header = $"## 📖 Journal de {name}\n" +
                      $"{g.Symbol()} {info.Name} · {PlynlingCardUi.StageLabel(PlynlingLife.Stage(p, now), g)} · " +
                      $"{g.Agree("âgé", "âgée")} de {age}" + (p.DiedAt is null ? "" : $" · 🪦 {g.Agree("mort", "morte")}") + "\n" +
-                     $"🍄 {Plural(p.Meals, "repas", "repas")} · 🤲 {Plural(p.Pets, "caresse", "caresses")} · " +
-                     $"🎲 {Plural(p.Plays, "partie", "parties")} ({Plural(p.PlaysWon, "gagnée", "gagnées")}) · " +
-                     $"🏡 {Plural(p.Visits, "visite", "visites")}" + RelationsLine(relations);
+                     $"🍄 {FrenchText.Count(p.Meals, "repas", "repas")} · 🤲 {FrenchText.Count(p.Pets, "caresse", "caresses")} · " +
+                     $"🎲 {FrenchText.Count(p.Plays, "partie", "parties")} ({FrenchText.Count(p.PlaysWon, "gagnée", "gagnées")}) · " +
+                     $"🏡 {FrenchText.Count(p.Visits, "visite", "visites")}" + RelationsLine(relations);
 
         var badgeText = BadgeText(p, badges, facts);
 
-        var pages = Pages(moments.Count);
-        page = Math.Clamp(page, 0, pages - 1);
+        (page, var pages) = Paging.Of(moments.Count, MomentsPerPage, page);
         var shown = moments.Skip(page * MomentsPerPage).Take(MomentsPerPage)
             .Select(m => $"<t:{m.At.ToUnixTimeSeconds()}:d> · {PlynlingJournalUi.Line(m.Kind, m.Detail, name, g)}")
             .ToList();
@@ -44,6 +42,16 @@ public static class PlynlingJournalCards
                          $"\n-# Page {page + 1}/{pages}";
 
         return header + "\n\n" + badgeText + "\n\n" + momentText;
+    }
+
+    /// <summary>The card with all it shows loaded, for the command and its pages.</summary>
+    public static async Task<MessageComponent> BuildJournalAsync(PlynlingService plynlings, Plynling plynling, int page, DateTimeOffset now)
+    {
+        var (badges, moments) = await plynlings.GetJournalAsync(plynling.Id);
+        var relations = await plynlings.GetRelationsAsync(plynling.Id);
+        // Progress toward the next tiers, for the living only: a grave's ladders are done.
+        var facts = plynling.DiedAt is null ? await plynlings.BadgeFactsAsync(plynling, now) : null;
+        return BuildJournal(plynling, badges, moments, page, now, relations, facts);
     }
 
     /// <summary>
@@ -75,8 +83,7 @@ public static class PlynlingJournalCards
         IReadOnlyList<(PlynlingRelation Relation, Plynling Other)>? relations = null, BadgeFacts? facts = null)
     {
         var info = PlynlingCatalog.Info(p.Species);
-        var pages = Pages(moments.Count);
-        page = Math.Clamp(page, 0, pages - 1);
+        (page, var pages) = Paging.Of(moments.Count, MomentsPerPage, page);
         var picture = p.DiedAt is null
             ? PlynlingArt.SpriteOf(p, now)
             : PlynlingArt.Memorial(p.Species, PlynlingCatalog.MemorialTier(p));
@@ -119,8 +126,8 @@ public static class PlynlingJournalCards
     /// closest bond. An embed, so the owners' mentions never ping. At most
     /// <see cref="RelationsListed"/>, then how many more.
     /// </summary>
-    public static Embed BuildRelationsEmbed(Plynling p, IReadOnlyList<(PlynlingRelation Relation, Plynling Other)> relations,
-        bool dead = false)
+    public static (Embed Embed, MessageComponent Buttons) BuildRelations(Plynling p,
+        IReadOnlyList<(PlynlingRelation Relation, Plynling Other)> relations, bool dead = false)
     {
         var name = PlynlingCardUi.SafeName(p.Name);
         var ordered = relations
@@ -138,22 +145,20 @@ public static class PlynlingJournalCards
             ? $"**{name}** n'a encore rencontré personne. `/plynling visit` pour lui faire des amis !"
             : dead ? "*Aucune de ses relations n'est morte.*"
             : "*Aucune de ses relations n'est encore en vie.*";
-        return new EmbedBuilder()
+        var embed = new EmbedBuilder()
             .WithTitle(dead ? $"🪦 Les relations disparues de {name}" : $"💞 Les relations de {name}")
             .WithColor(new Color(PlynlingCatalog.Info(p.Species).Accent))
             .WithDescription(lines.Count == 0 ? empty : string.Join("\n", lines))
             .Build();
+        return (embed, RelationsTabs(p, relations, dead));
     }
 
-    /// <summary>
-    /// The two tabs under /plynling relations, the shown one blurple and disabled. None when it
-    /// has never lost anyone: a « 🪦 » tab that can only be empty is noise.
-    /// </summary>
-    public static MessageComponent? BuildRelationsTabs(Plynling p,
-        IReadOnlyList<(PlynlingRelation Relation, Plynling Other)> relations, bool dead = false)
+    // The living and the dead, the shown tab blurple and disabled. None when it has never lost anyone: a
+    // « 🪦 » tab that can only be empty is noise.
+    private static MessageComponent RelationsTabs(Plynling p, IReadOnlyList<(PlynlingRelation Relation, Plynling Other)> relations, bool dead)
     {
         var lost = relations.Count(r => r.Other.DiedAt is not null);
-        if (lost == 0 && !dead) return null;
+        if (lost == 0 && !dead) return new ComponentBuilder().Build();
         return new ComponentBuilder()
             .WithButton($"Vivants ({relations.Count - lost})", $"plyn:rel:{p.Id}:alive",
                 dead ? ButtonStyle.Secondary : ButtonStyle.Primary, disabled: !dead)
@@ -161,6 +166,4 @@ public static class PlynlingJournalCards
                 dead ? ButtonStyle.Primary : ButtonStyle.Secondary, disabled: dead)
             .Build();
     }
-
-    private static string Plural(long n, string one, string many) => $"{n} {(n > 1 ? many : one)}";
 }

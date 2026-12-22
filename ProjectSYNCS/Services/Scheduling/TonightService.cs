@@ -48,23 +48,9 @@ public class TonightService
         return open.Where(c => c.ExpiresAt > now).OrderBy(c => c.CreatedAt).FirstOrDefault();
     }
 
-    public async Task SetMessageAsync(int id, ulong messageId)
-    {
-        var call = await _db_context.TonightCalls.FindAsync(id);
-        if (call is null) return;
-        call.MessageId = messageId;
-        await _db_context.SaveChangesAsync();
-    }
-
-    // Where the card lives after a repost (CardRepost).
-    public async Task SetMessageLocationAsync(int id, ulong channelId, ulong messageId)
-    {
-        var call = await _db_context.TonightCalls.FindAsync(id);
-        if (call is null) return;
-        call.ChannelId = channelId;
-        call.MessageId = messageId;
-        await _db_context.SaveChangesAsync();
-    }
+    // Where its card is: posted, or brought back down, possibly in another channel.
+    public Task SetMessageLocationAsync(int id, ulong channelId, ulong messageId) =>
+        _db_context.ChangeAsync<TonightCall>(id, c => (c.ChannelId, c.MessageId) = (channelId, messageId));
 
     // Add or switch an answer, never a toggle. Returns whether anything changed.
     public async Task<bool> AnswerAsync(int id, ulong userId, TonightStatus status)

@@ -17,7 +17,7 @@ public static class PlynlingEventStakes
     /// what failure brings; a padlock and its requirement instead of all that when the option is shown
     /// but cannot be picked; « on verra bien » in place of the rewards of a mystery option.
     /// </summary>
-    public static string Line(EventOption o, EventDef def, EventContext ctx, PlynlingGender g, string? otherName)
+    public static string Line(EventOption o, EventContext ctx, PlynlingGender g, string? otherName)
     {
         if (o.Gate is StoryGate gate && !PlynlingEventEngine.Visible(o, ctx))
             return "🔒 " + LockLine(gate, ctx, g, otherName);

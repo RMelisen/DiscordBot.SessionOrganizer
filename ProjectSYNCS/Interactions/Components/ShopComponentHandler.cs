@@ -11,7 +11,7 @@ namespace ProjectSYNCS.Interactions.Components;
 // sees, so whoever clicks is whoever it is for; every click re-reads the inventory and redraws it.
 // Both read the database before they can answer, so both defer first. A purchase that went through
 // gets its own ephemeral receipt (ShopCards.Receipt) and a clean card; a refusal is the card's notice.
-public class ShopComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class ShopComponentHandler : SyncsModuleBase
 {
     private readonly InventoryService _inventory;
     private readonly ILogger<ShopComponentHandler> _logger;
@@ -66,16 +66,6 @@ public class ShopComponentHandler : InteractionModuleBase<SocketInteractionConte
         }
     }
 
-    private async Task RedrawAsync(string? picked, string? notice)
-    {
-        var held = (await _inventory.GetAllAsync(Context.Guild.Id, Context.User.Id)).ToDictionary(i => i.Key, i => i.Quantity);
-        var balance = await _inventory.BalanceAsync(Context.Guild.Id, Context.User.Id);
-        var (embed, components) = ShopCards.BuildShop(held, balance, picked, notice);
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Embed = embed;
-            m.Components = components;
-            m.AllowedMentions = AllowedMentions.None;
-        });
-    }
+    private async Task RedrawAsync(string? picked, string? notice) =>
+        await ShowCardAsync(await ShopCards.ShopAsync(_inventory, Context.Guild.Id, Context.User.Id, picked, notice));
 }

@@ -41,6 +41,9 @@ public static class McOrderSweepChecks
         Mc("syncs va voir", McOrder.Unknown);
         if (McCommand.PlaceKey("Forêt  Noire !") != "foret noire" || McCommand.PlaceName("syncs retiens ici la Forêt", "foret") != "forêt")
             Fail("place key and name");
+        // The joined letters: the key spells them out, her line keeps them as written.
+        if (McCommand.PlaceKey("le Cœur") != "le coeur" || McCommand.PlaceName("syncs retiens ici le Cœur", "coeur") != "cœur")
+            Fail($"places: a joined letter, key « {McCommand.PlaceKey("le Cœur")} », name « {McCommand.PlaceName("syncs retiens ici le Cœur", "coeur")} »");
         // Someone else's place: « de X » or « chez X » (X's home), X one of the players; only when it's about a place.
         var placeOwners = new[] { "Rodhengard", "Papa", "xX_Bob_Xx" };
         void McOf(string text, McOrder order, string? place, string? of)

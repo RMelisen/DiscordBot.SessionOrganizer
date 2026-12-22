@@ -44,7 +44,7 @@ internal sealed class PresenceService : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // Discord drops the presence on every reconnect, so it has to be re-applied
         // on Ready rather than just once at startup. This also covers the cold start:
@@ -56,16 +56,7 @@ internal sealed class PresenceService : BackgroundService
         // Likewise for the start and end of a breakdown (do not disturb).
         _breakdown.ActiveChanged += RotateAsync;
 
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            await Task.Delay(RotateInterval, stoppingToken);
-
-            // Setting a presence while disconnected achieves nothing; Ready will fire
-            // and set one as soon as the gateway is back.
-            if (_client.ConnectionState != ConnectionState.Connected) continue;
-
-            await RotateAsync();
-        }
+        return Loop.EveryAsync(_client, _logger, RotateInterval, RotateAsync, stoppingToken);
     }
 
     private async Task RotateAsync()
@@ -79,11 +70,11 @@ internal sealed class PresenceService : BackgroundService
         // Someone streaming in her call wins (she "watches" — she can't see a thing), then Papa.
         var line = seat is { } s
             ? s.Streamer is { } streamer
-                ? string.Format(_picker.Pick(BotResponses.SeatStreamPresenceLines),
+                ? _picker.Format(BotResponses.SeatStreamPresenceLines,
                     streamer.Id == AvailabilityService.OwnerId ? "Papa" : BotResponses.DisplayNameFor(streamer))
                 : s.WithOwner
                     ? _picker.Pick(BotResponses.SeatPresenceOwnerLines)
-                    : string.Format(_picker.Pick(BotResponses.SeatPresenceLines), s.Channel.Name)
+                    : _picker.Format(BotResponses.SeatPresenceLines, s.Channel.Name)
             : asleep ? _picker.Pick(BotResponses.NightPresenceFillers) : PickAwakeLine();
 
         try
@@ -113,7 +104,7 @@ internal sealed class PresenceService : BackgroundService
     {
         if (_health.CurrentMilli is { } milli && milli >= PiHealth.HotMilli
             && Random.Shared.NextDouble() < PiHealth.StatusChance)
-            return string.Format(_picker.Pick(BotResponses.HotPresenceFillers), PiHealth.Celsius(milli));
+            return _picker.Format(BotResponses.HotPresenceFillers, PiHealth.Celsius(milli));
         return _picker.Pick(BotResponses.PresenceFillers);
     }
 }

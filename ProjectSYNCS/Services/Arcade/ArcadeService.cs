@@ -33,28 +33,17 @@ public class ArcadeService
             .FirstOrDefaultAsync();
 
     /// <summary>
-    /// Re-reads every player's wallet, leaves out whoever can no longer cover
-    /// <paramref name="stake"/>, asks <paramref name="decide"/> what each payer's balance moves by
-    /// (never below −stake), applies it and logs it, in one save.
+    /// Re-reads every player's wallet, leaves out whoever can no longer cover their own stake, asks
+    /// <paramref name="decide"/> what each payer's balance moves by (never below minus that stake), applies it and
+    /// logs it, in one save. A stake of 0 always pays: that's how a reward with nothing at risk (a quote guessed, a
+    /// race owner's bonus) goes through here too.
     /// </summary>
     /// <remarks>
-    /// The log records the *net* flows (<c>earn.arcade</c> for the positives, <c>spend.arcade</c>
-    /// for the negatives), so a duel's winner doesn't show as having spent and earned their own
-    /// stake back.
-    /// </remarks>
-    public Task<ArcadeSettlement> SettleAsync(ulong guildId, IReadOnlyList<ulong> players, long stake,
-        Func<IReadOnlyList<ulong>, IReadOnlyDictionary<ulong, long>> decide) =>
-        SettleAsync(guildId, players.Distinct().Select(p => (p, stake)).ToList(), decide);
-
-    /// <summary>
-    /// The same, with a stake per player (a race's bets, a crash's): each must still cover their
-    /// own, and a net never goes below minus that stake. A stake of 0 always pays: that's how a
-    /// reward with nothing at risk (a quiz-like win, a race owner's bonus) goes through here too.
-    /// </summary>
-    /// <remarks>
-    /// Through <see cref="EconomySave"/>: two games settling for the same player at once both land,
+    /// <para>The log records the *net* flows (<c>earn.arcade</c> for the positives, <c>spend.arcade</c> for the
+    /// negatives), so a duel's winner doesn't show as having spent and earned their own stake back.</para>
+    /// <para>Through <see cref="EconomySave"/>: two games settling for the same player at once both land,
     /// one after the other. A retry asks <paramref name="decide"/> again, so it must only compute
-    /// (what it captures is reassigned by the run that is saved).
+    /// (what it captures is reassigned by the run that is saved).</para>
     /// </remarks>
     public Task<ArcadeSettlement> SettleAsync(ulong guildId, IReadOnlyList<(ulong Player, long Stake)> stakes,
         Func<IReadOnlyList<ulong>, IReadOnlyDictionary<ulong, long>> decide) =>

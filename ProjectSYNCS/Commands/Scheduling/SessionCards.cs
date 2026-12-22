@@ -5,13 +5,9 @@ using ProjectSYNCS.Models;
 
 namespace ProjectSYNCS.Commands;
 
-// The session card, the one render path for it: /schedule create, the buttons, /tonight, the
-// lifecycle pass, a weekly series and CardRepost all draw through here. Static and Context-free,
-// so the checks can build the worst case.
-//
-// Components V2, so (root CLAUDE.md): no content and no embeds — ApplyTo clears both, which is
-// also what turns a legacy embed card into this one on its next update —, the flag re-asserted
-// on every edit, and AllowedMentions.None on every send, since the roster's <@id> are TextDisplays.
+// The session card, the one render path for it: the buttons, and PostedCards for everything else.
+// Static and Context-free, so the checks can build the worst case. A Components V2 card (root
+// CLAUDE.md).
 public static class SessionCards
 {
     public const int FillBarWidth = 10;
@@ -89,24 +85,6 @@ public static class SessionCards
     public static MessageComponent Build(SessionEvent session, IGuild? guild) =>
         Build(session, Organizer(guild, session));
 
-    /// <summary>Sets a message to this card: components, the V2 flag, no content, no embeds, no pings.</summary>
-    public static void ApplyTo(MessageProperties props, SessionEvent session, IGuild? guild)
-    {
-        props.Components = Build(session, guild);
-        props.Flags = MessageFlags.ComponentsV2;
-        props.Content = string.Empty;
-        props.Embeds = Array.Empty<Embed>();
-        props.AllowedMentions = AllowedMentions.None;
-    }
-
-    public static Task<IUserMessage> SendAsync(IMessageChannel channel, SessionEvent session, IGuild? guild) =>
-        channel.SendMessageAsync(components: Build(session, guild), flags: MessageFlags.ComponentsV2,
-            allowedMentions: AllowedMentions.None);
-
-    /// <summary>The card's message link, for DMs that send people to it.</summary>
-    public static string Link(SessionEvent session) =>
-        $"https://discord.com/channels/{session.GuildId}/{session.ChannelId}/{session.MessageId}";
-
     private static Color Accent(SessionEvent session, SessionPhase phase, bool full)
     {
         if (session.IsCancelled) return Color.DarkRed;
@@ -155,7 +133,7 @@ public static class SessionCards
     {
         // Capped (SessionSeats.MaxCardNames): a crowd can't push the card past Discord's limits.
         static string Names(List<Participant> people) =>
-            SessionSeats.Mentions(people.Select(p => p.UserId).ToList(), SessionSeats.MaxCardNames, ", ");
+            FrenchText.Mentions(people.Select(p => p.UserId), ", ", SessionSeats.MaxCardNames);
 
         var lines = new List<string>();
         if (session.MaxPlayers == 0)

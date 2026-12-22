@@ -3,6 +3,23 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.10.0 — 2026-12-22
+
+- Undoing something from chat that fails keeps it undoable, instead of losing it.
+- Something asked from chat that can't be posted leaves nothing behind, and its button stays usable.
+- A `/when` or `/vote` whose card can't be posted keeps its draft, and a card that can't be reposted keeps its old message.
+- A session made from a poll or a `/tonight` call has its people on it from the start.
+- The pages of `/goodbot`, `/emotestats`, `/shame`, `/inventory` and `/teams` no longer miss clicks when the database is slow.
+- Counts, durations and shortened texts read the same way everywhere, and a shortened text never cuts an emoji in half.
+- `/plynling journal`, `relations` and the moves of `/plynling play` no longer miss clicks either.
+- Arcade: one message when you're too poor to play, a refused second duel or heist links to the running one, boards show the referee's share, and accepting a board pings the challenger.
+- An inventory trade that fails to save keeps its offer open, and a visit whose visitor died is refused at the first pick.
+- Session reminders, poll results and `/tonight` closings wait for Discord to come back after an outage instead of being lost.
+- A `/remindme` that can't be sent privately, whatever the reason, is said in the channel.
+- In Minecraft, « tu me hais ? » and « je suis moche ? » get an answer, as on Discord, instead of a roast.
+- The buttons of visit messages from before 8.2.0 no longer answer: their stored stories are removed from the database.
+- Internal cleanup: unused code removed, and one shared path for cards, polls, texts, pages, arcade games and background loops.
+
 ## 9.9.0 — 2026-12-17
 
 - « syncs, annule ça » takes back the last thing she did for you in the past ten minutes: a sign-up, a reminder set, cancelled or moved, a vote.

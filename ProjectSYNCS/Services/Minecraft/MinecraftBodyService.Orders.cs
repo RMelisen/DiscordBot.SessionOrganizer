@@ -90,9 +90,11 @@ public sealed partial class MinecraftBodyService
         {
             McOrder.Come => new { op = "come", player },
             McOrder.Follow => new { op = "follow", player },
-            McOrder.GoTo => request.Coordinates! is [var x, var z]
-                ? new { op = "goto", player, x, y = (int?)null, z }
-                : new { op = "goto", player, x = request.Coordinates![0], y = (int?)request.Coordinates[1], z = request.Coordinates[2] },
+            McOrder.GoTo => request.Coordinates! switch
+            {
+                [var x, var z] => new { op = "goto", player, x, y = (int?)null, z },
+                var at => new { op = "goto", player, x = at[0], y = (int?)at[1], z = at[2] },
+            },
             McOrder.GoToPlace => new { op = "goto", player, x = place!.X, y = (int?)place.Y, z = place.Z, dimension = place.Dimension },
             McOrder.Guide => new { op = "guide", player, x = place!.X, y = place.Y, z = place.Z, dimension = place.Dimension },
             McOrder.Guard => new { op = "guard", player },

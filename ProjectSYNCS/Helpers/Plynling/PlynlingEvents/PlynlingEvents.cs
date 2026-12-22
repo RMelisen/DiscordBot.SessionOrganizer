@@ -46,5 +46,5 @@ public static partial class PlynlingEvents
     // replaced first, so a trait name is never read as a template.
     public static string Expand(string template, string a, PlynlingGender ga, string? b = null, PlynlingGender gb = PlynlingGender.Male,
         string? traits = null) =>
-        PlynlingVisitStory.Expand(template.Replace("{T}", traits is null ? "" : $"**{traits}**"), a, ga, b ?? "", gb);
+        PlynlingTemplate.Expand(template.Replace("{T}", traits is null ? "" : $"**{traits}**"), a, ga, b ?? "", gb);
 }

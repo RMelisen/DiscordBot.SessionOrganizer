@@ -1,5 +1,3 @@
-using System.Globalization;
-
 namespace ProjectSYNCS.Helpers;
 
 /// <summary>What a goal reached unlocks, in rotation. Not stored: the order only decides the next one.</summary>
@@ -44,18 +42,11 @@ public static class Jar
         return (level, filled);
     }
 
-    /// <summary>The Paris day after <paramref name="dayKey"/> (yyyymmdd).</summary>
-    public static int NextDay(int dayKey)
-    {
-        var date = DateOnly.ParseExact(dayKey.ToString(CultureInfo.InvariantCulture), "yyyyMMdd", CultureInfo.InvariantCulture);
-        return int.Parse(date.AddDays(1).ToString("yyyyMMdd", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
-    }
-
     /// <summary>
     /// One more bonus day: tomorrow when nothing is pending, else the day after the pending range.
     /// </summary>
     public static (int From, int Until) Extend(int from, int until, int tomorrow) =>
-        until < tomorrow ? (tomorrow, tomorrow) : (from, NextDay(until));
+        until < tomorrow ? (tomorrow, tomorrow) : (from, AppTime.NextDay(until));
 
     public static bool Covers(int from, int until, int day) => from != 0 && from <= day && day <= until;
 }

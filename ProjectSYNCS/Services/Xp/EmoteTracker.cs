@@ -9,14 +9,14 @@ namespace ProjectSYNCS.Services;
 // in messages, plus emotes added/removed as reactions. Counts go to ActivityCounter
 // (in memory), which ActivityFlushService writes every few minutes: never a database
 // write per message or per reaction.
-internal sealed class EmoteTracker
+internal sealed partial class EmoteTracker
 {
     private readonly DiscordSocketClient _client;
     private readonly ActivityCounter _counter;
 
     // Matches Discord custom-emote markup: <:name:id> or animated <a:name:id>.
-    private static readonly Regex _customEmoteRegex =
-        new(@"<(a?):(\w+):(\d+)>", RegexOptions.Compiled);
+    [GeneratedRegex(@"<(a?):(\w+):(\d+)>")]
+    private static partial Regex CustomEmoteRegex();
 
     public EmoteTracker(DiscordSocketClient client, ActivityCounter counter)
     {
@@ -36,7 +36,7 @@ internal sealed class EmoteTracker
         var counts = new Dictionary<EmoteRef, int>();
 
         // Custom emotes: <:name:id> / <a:name:id>.
-        foreach (Match m in _customEmoteRegex.Matches(message.Content))
+        foreach (Match m in CustomEmoteRegex().Matches(message.Content))
         {
             if (!ulong.TryParse(m.Groups[3].Value, out var id)) continue;
             var emote = EmoteRef.Custom(id, m.Groups[2].Value, m.Groups[1].Value == "a");
@@ -45,7 +45,7 @@ internal sealed class EmoteTracker
 
         // Strip custom-emote markup first so its digits aren't mistaken for emoji,
         // then scan the rest for unicode emoji grapheme clusters.
-        var withoutCustom = _customEmoteRegex.Replace(message.Content, " ");
+        var withoutCustom = CustomEmoteRegex().Replace(message.Content, " ");
         foreach (var cluster in EnumerateEmojis(withoutCustom))
         {
             var emote = EmoteRef.FromUnicode(cluster);

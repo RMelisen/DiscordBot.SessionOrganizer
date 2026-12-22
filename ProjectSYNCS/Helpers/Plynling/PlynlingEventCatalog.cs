@@ -100,7 +100,7 @@ public sealed record EventOption(
 
 /// <summary>
 /// One event. <see cref="Key"/> is stored and never renamed. Text is templated: {A}/{B} names,
-/// {a:m|f}/{b:m|f} agreements (PlynlingVisitStory.Expand), {T} the new trait(s) in a trait reveal.
+/// {a:m|f}/{b:m|f} agreements (PlynlingTemplate.Expand), {T} the new trait(s) in a trait reveal.
 /// Weight 100 is ordinary; <see cref="WeightByTrait"/> and <see cref="WeightByModifier"/> multiply it
 /// for a held trait or an active modifier. <see cref="BreakLevel"/> > 0 marks the mental break for
 /// that stress level (triggered only). <see cref="Trigger"/> is the on-action that brings it;
@@ -119,8 +119,7 @@ public sealed record EventDef(
 // rule (PlynlingBonds.MayConfess: best friends, close enough, a boy and a girl, neither taken, no refusal
 // in the last three days) — the
 // one fact a condition on the target alone could not tell.
-public sealed record TargetInfo(Plynling Target, PlynlingBond Bond, int Affinity, int Compatibility, bool EitherInCouple,
-    bool CanCouple = false);
+public sealed record TargetInfo(Plynling Target, PlynlingBond Bond, int Affinity, int Compatibility, bool CanCouple = false);
 
 // What the rules read about the Plynling an event happens to, and the other one if there is one.
 public sealed record EventContext(Plynling Self, IReadOnlyList<TraitInfo> Traits, IReadOnlyList<StatLine> Stats, PlynlingStage Stage,

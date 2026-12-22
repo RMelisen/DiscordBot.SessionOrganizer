@@ -99,10 +99,7 @@ public sealed partial class MinecraftBodyService
     }
 
     // Her in-game name read as « syncs » by the chat cues, which only know that one (« SYNCS_bot ça va ? »).
-    private string HerNameAsSyncs(string text) =>
-        McTalkReader.IsHerName(_username) ? text
-            : System.Text.RegularExpressions.Regex.Replace(text, $@"(?<![\w]){System.Text.RegularExpressions.Regex.Escape(_username)}(?![\w])", "syncs",
-                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    private string HerNameAsSyncs(string text) => _herOwnName?.Replace(text, "syncs") ?? text;
 
     // Whether this player's hello, goodbye, « gg », « merci » or call gets her words: the first of a burst does, and
     // Papa and Tata always do (the owner's call). Family still claims the gate, so the others after them get the gesture.

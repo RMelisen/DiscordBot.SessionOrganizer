@@ -98,7 +98,7 @@ public sealed class PiHealthService : BackgroundService
         _herMessages = herMessages;
         _logger = logger;
 
-        _dbPath = Path.GetFullPath(config["Database:Path"] ?? "ProjectSYNCS.db");
+        _dbPath = StateFile.DatabasePath(config);
         _stateFile = new StateFile(config, "health-state.json", logger);
     }
 
@@ -159,27 +159,17 @@ public sealed class PiHealthService : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // The stop found on start goes on record for the monthly report.
-        try { await RecordAbruptStopAsync(); }
-        catch (Exception ex) { _logger.LogWarning(ex, "Pi health: could not record the last stop."); }
-        try { await RecordCleanStopAsync(); }
-        catch (Exception ex) { _logger.LogWarning(ex, "Pi health: could not record the clean stop."); }
+        await Loop.TryAsync(_logger, "record the last stop", RecordAbruptStopAsync);
+        await Loop.TryAsync(_logger, "record the clean stop", RecordCleanStopAsync);
         // Every start, an update's included, for /report incidents: each one wipes her in-memory state.
         _activity.CountIncident(IncidentKinds.Restart, LastStop.ToString(), DateTimeOffset.UtcNow);
 
-        while (!stoppingToken.IsCancellationRequested)
+        await Loop.EveryAsync(null, _logger, TickInterval, async () =>
         {
-            // Each step in its own try: an exception escaping a hosted loop stops the bot.
-            try { Heartbeat(); }
-            catch (Exception ex) { _logger.LogWarning(ex, "Pi health: heartbeat failed."); }
-
-            try { await SampleAsync(); }
-            catch (Exception ex) { _logger.LogWarning(ex, "Pi health: temperature sample failed."); }
-
-            try { await SampleBodyAsync(); }
-            catch (Exception ex) { _logger.LogWarning(ex, "Pi health: body sample failed."); }
-
-            await Task.Delay(TickInterval, stoppingToken);
-        }
+            await Loop.TryAsync(_logger, "note that she is alive", () => { Heartbeat(); return Task.CompletedTask; });
+            await Loop.TryAsync(_logger, "take the Pi's temperature", SampleAsync);
+            await SampleBodyAsync();
+        }, stoppingToken, TimeSpan.Zero);
     }
 
     /// <summary>
@@ -224,7 +214,7 @@ public sealed class PiHealthService : BackgroundService
             events = await db.UptimeEvents.AsNoTracking().ToListAsync();
         }
 
-        var weekStart = AppTime.KeyDaysAgo(6);
+        var weekStart = StatsPeriod.Week.FirstDay();
         var week = maxima.Where(d => d.Day >= weekStart).ToList();
         var month = events.Where(e => now - e.EndedAt < OutageTallyWindow).ToList();
 
@@ -375,21 +365,9 @@ public sealed class PiHealthService : BackgroundService
         await using (var scope = _services.CreateAsyncScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var row = await db.PiThermalDays.FindAsync(day);
-            if (row is null)
-            {
-                row = new PiThermalDay { Day = day, MinMilli = t, MaxMilli = t, MaxAt = now };
-                db.PiThermalDays.Add(row);
-            }
-            else
-            {
-                row.MinMilli = Math.Min(row.MinMilli, t);
-                if (t > row.MaxMilli)
-                {
-                    row.MaxMilli = t;
-                    row.MaxAt = now;
-                }
-            }
+            var row = await db.FindOrAddAsync(d => d.Day == day, () => new PiThermalDay { Day = day, MinMilli = t, MaxMilli = t, MaxAt = now });
+            row.MinMilli = Math.Min(row.MinMilli, t);
+            if (t > row.MaxMilli) (row.MaxMilli, row.MaxAt) = (t, now);
             row.SumMilli += t;
             row.Samples++;
             row.HotMinutes += hotMinutes;
@@ -428,13 +406,7 @@ public sealed class PiHealthService : BackgroundService
         var day = AppTime.DayKey(DateTimeOffset.UtcNow);
         await using var scope = _services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var row = await db.PiBodyDays.FindAsync(day);
-        if (row is null)
-        {
-            row = new PiBodyDay { Day = day };
-            db.PiBodyDays.Add(row);
-        }
-        PiBodyReport.Add(row, sample);
+        PiBodyReport.Add(await db.FindOrAddAsync(d => d.Day == day, () => new PiBodyDay { Day = day }), sample);
         await db.SaveChangesAsync();
     }
 

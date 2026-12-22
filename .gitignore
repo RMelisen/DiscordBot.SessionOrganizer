@@ -41,14 +41,8 @@ coverage*/
 *.db
 *.db-shm
 *.db-wal
-# State files the services write next to the database (PiHealthService, AmbientService,
-# MorningGreetingService, SeasonalAvatarService)
-health-state.json
-ambient-state.json
-morning-state.json
-avatar-state.json
-minecraft-state.json
-silence-state.json
+# State files the services write next to the database (docs/agents/deployment.md)
+*-state.json
 
 # Secrets & config overrides
 appsettings.Development.json

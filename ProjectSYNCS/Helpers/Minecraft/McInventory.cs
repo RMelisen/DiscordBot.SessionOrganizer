@@ -72,11 +72,6 @@ public sealed record McInventory(IReadOnlyList<McStack> Worn, McStack? Held, McS
             all.Add(parts.Count == 0
                 ? others == 1 ? "un truc" : $"{others} trucs"
                 : others == 1 ? "un autre truc" : $"{others} autres trucs");
-        return all.Count switch
-        {
-            0 => "",
-            1 => all[0],
-            _ => string.Join(", ", all.Take(all.Count - 1)) + " et " + all[^1],
-        };
+        return FrenchText.JoinAnd(all);
     }
 }

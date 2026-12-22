@@ -164,8 +164,7 @@ public static partial class ChatRequest
         var (text, words) = Words(details.Masked);
         var when = FindWhen(text, words, w => SessionTime.Parse(w, nowUtc));
         var title = Rest(text, words, when, SessionStrip, InputCaps.Title, tail: SessionTail);
-        if (title.Length > 0) title = char.ToUpperInvariant(title[0]) + title[1..];
-        return new SessionAsk(title, when?.At, details.Places, details.Minutes, details.Weekly, details.Category);
+        return new SessionAsk(FrenchText.Capitalise(title), when?.At, details.Places, details.Minutes, details.Weekly, details.Category);
     }
 
     public static TonightAsk ReadTonight(string content, DateTimeOffset nowUtc)
@@ -260,7 +259,7 @@ public static partial class ChatRequest
     {
         var (text, words) = Words(source);
         var rest = TrimTail(Rest(text, words, null, VoteTitleStrip, InputCaps.Title).TrimEnd('?', '!', '.', ' '));
-        return rest.Length == 0 ? rest : char.ToUpperInvariant(rest[0]) + rest[1..];
+        return FrenchText.Capitalise(rest);
     }
 
     // The question a vote is for, from the words after the vote word (or after its colon):
@@ -357,7 +356,7 @@ public static partial class ChatRequest
         if (from >= words.Count) return null;
         var rest = TrimTail(text[words[from].Start..].Trim().TrimEnd('?', '!', '.', ' ', '…'));
         if (rest.Length == 0) return null;
-        return char.ToUpperInvariant(rest[0]) + rest[1..] + " ?";
+        return FrenchText.Capitalise(rest) + " ?";
     }
 
     // « si … »: Oui / Non, unless an « ou » (or a comma list) makes it a choice, whose options are

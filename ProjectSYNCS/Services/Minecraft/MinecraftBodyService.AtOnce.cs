@@ -62,14 +62,13 @@ public sealed partial class MinecraftBodyService
             return;
         }
         Reply(player, whispered, BotResponses.McTimerSetLines, DurationText(seconds));
-        _ = Task.Run(async () =>
+        Background.Run(_logger, "ring a Minecraft timer", () =>
         {
-            await Task.Delay(TimeSpan.FromSeconds(seconds));
             bool fire;
             lock (_gate)
             {
                 // Another body since: its timers were cleared, this one died with the old one.
-                if (!ReferenceEquals(_body, body)) return;
+                if (!ReferenceEquals(_body, body)) return Task.CompletedTask;
                 if (_timers.TryGetValue(player, out var left))
                 {
                     if (left <= 1) _timers.Remove(player);
@@ -77,10 +76,10 @@ public sealed partial class MinecraftBodyService
                 }
                 fire = _players.Contains(player, StringComparer.OrdinalIgnoreCase);
             }
-            if (!fire) return;
-            if (note is null) Reply(player, whispered, BotResponses.McTimerDoneLines, DurationText(seconds));
-            else Reply(player, whispered, BotResponses.McTimerNoteLines, note);
-        });
+            if (fire && note is null) Reply(player, whispered, BotResponses.McTimerDoneLines, DurationText(seconds));
+            else if (fire) Reply(player, whispered, BotResponses.McTimerNoteLines, note!);
+            return Task.CompletedTask;
+        }, TimeSpan.FromSeconds(seconds));
     }
 
     // « 30 secondes », « 1 minute », « 5 minutes », « 1 heure », « 1 h 30 ».
@@ -89,11 +88,10 @@ public sealed partial class MinecraftBodyService
         if (seconds < 60) return $"{seconds} secondes";
         if (seconds < 3600)
         {
-            var minutes = (int)Math.Round(seconds / 60.0);
-            return minutes == 1 ? "1 minute" : $"{minutes} minutes";
+            return FrenchText.Count((long)Math.Round(seconds / 60.0), "minute", "minutes");
         }
         var hours = seconds / 3600;
         var rest = (seconds % 3600) / 60;
-        return rest > 0 ? $"{hours} h {rest:00}" : hours == 1 ? "1 heure" : $"{hours} heures";
+        return rest > 0 ? $"{hours} h {rest:00}" : FrenchText.Count(hours, "heure", "heures");
     }
 }

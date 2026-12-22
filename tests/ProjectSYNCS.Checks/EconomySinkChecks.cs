@@ -17,30 +17,9 @@ public static class EconomySinkChecks
         if (!ok) _fail("economy sinks: " + what);
     }
 
-    // A fresh database per scenario; the connection keeps the in-memory database alive.
-    private sealed class Db : IDisposable
+    private sealed class Db : TestDb
     {
-        private readonly Microsoft.Data.Sqlite.SqliteConnection _conn = new("DataSource=:memory:");
-        private readonly DbContextOptions<AppDbContext> _opts;
-
-        public Db()
-        {
-            _conn.Open();
-            _opts = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_conn).Options;
-            using var c = New();
-            c.Database.EnsureCreated();
-        }
-
-        public AppDbContext New() => new(_opts);
-
-        public void Wallet(ulong user, long balance)
-        {
-            using var c = New();
-            c.PebbleWallets.Add(new PebbleWallet { GuildId = G, UserId = user, Balance = balance });
-            c.SaveChanges();
-        }
-
-        public void Dispose() => _conn.Dispose();
+        public void Wallet(ulong user, long balance) => Wallet(G, user, balance);
     }
 
     public static async Task Run(Action<string> fail)
@@ -120,7 +99,7 @@ public static class EconomySinkChecks
             PayResult r;
             using (var c = db.New()) r = await new PebbleService(c).PayAsync(G, Me, You, 500, now);
             Expect(r.Outcome == PayOutcome.Paid && r.Amount == 500 && r.Tax == 50 && r.Balance == 450, $"pay 500: {r}");
-            var (paidText, paidRefused) = ProjectSYNCS.Commands.EconomyModule.PayReply(r, Me, You);
+            var (paidText, paidRefused) = ProjectSYNCS.Commands.EconomyCards.PayReply(r, Me, You);
             Expect(!paidRefused && paidText == $"💸 <@{Me}> a donné **500 cailloux** à <@{You}> · taxe : 50 cailloux", "pay text: " + paidText);
             Expect(Balance(db, Me) == 450 && Balance(db, You) == 500, $"pay 500 moved {Balance(db, Me)} / {Balance(db, You)}");
             using var c2 = db.New();
@@ -135,7 +114,7 @@ public static class EconomySinkChecks
             PayResult r;
             using (var c = db.New()) r = await new PebbleService(c).PayAsync(G, Me, You, 100, now);
             Expect(r.Outcome == PayOutcome.TooPoor && r.Amount + r.Tax == 110, $"pay 100 with 105: {r}");
-            Expect(ProjectSYNCS.Commands.EconomyModule.PayReply(r, Me, You).Text.Contains("110 cailloux"), "too poor does not name the total");
+            Expect(ProjectSYNCS.Commands.EconomyCards.PayReply(r, Me, You).Text.Contains("110 cailloux"), "too poor does not name the total");
             using var c2 = db.New();
             Expect(Balance(db, Me) == 105 && !c2.PebbleWallets.Any(w => w.UserId == You && w.Balance != 0), "a refused pay moved something");
             Expect(!c2.EconomyDailyStats.Any(s => s.Metric == EconomyLog.SpendTax), "a refused pay logged a tax");
@@ -151,7 +130,7 @@ public static class EconomySinkChecks
             PayResult r;
             using (var c = db.New()) r = await new PebbleService(c).PayAsync(G, Me, You, 200, now);
             Expect(r.Outcome == PayOutcome.OverCap && r.RoomLeft == 100 && Balance(db, Me) == 10_000, $"pay over the cap: {r}");
-            Expect(ProjectSYNCS.Commands.EconomyModule.PayReply(r, Me, You).Text.Contains("100 cailloux"), "over cap does not name the room left");
+            Expect(ProjectSYNCS.Commands.EconomyCards.PayReply(r, Me, You).Text.Contains("100 cailloux"), "over cap does not name the room left");
             using (var c = db.New()) r = await new PebbleService(c).PayAsync(G, Me, You, 200, now.AddDays(1));
             Expect(r.Outcome == PayOutcome.Paid, $"pay the next Paris day: {r}");
             using var c2 = db.New();
@@ -159,7 +138,7 @@ public static class EconomySinkChecks
             Expect(w.PayDay == AppTime.DayKey(now.AddDays(1)) && w.PaidToday == 200, $"pay stamp: {w.PayDay} {w.PaidToday}");
             using (var c = db.New()) r = await new PebbleService(c).PayAsync(G, Me, You, 9, now.AddDays(1));
             Expect(r.Outcome == PayOutcome.TooSmall, $"pay 9: {r}");
-            Expect(ProjectSYNCS.Commands.EconomyModule.PayReply(r, Me, You).Refused, "pay 9 answered publicly");
+            Expect(ProjectSYNCS.Commands.EconomyCards.PayReply(r, Me, You).Refused, "pay 9 answered publicly");
         }
 
         // A self-pay that gets past the command is still refused, before any tax is burned.
@@ -169,14 +148,14 @@ public static class EconomySinkChecks
             PayResult r;
             using (var c = db.New()) r = await new PebbleService(c).PayAsync(G, Me, Me, 100, now);
             Expect(r.Outcome == PayOutcome.Self && Balance(db, Me) == 1000, $"self-pay in the service: {r}, balance {Balance(db, Me)}");
-            var (selfText, selfRefused) = ProjectSYNCS.Commands.EconomyModule.PayReply(r, Me, Me);
-            Expect(selfRefused && selfText == ProjectSYNCS.Commands.EconomyModule.PaySelfRefusal, "self-pay reply: " + selfText);
+            var (selfText, selfRefused) = ProjectSYNCS.Commands.EconomyCards.PayReply(r, Me, Me);
+            Expect(selfRefused && selfText == ProjectSYNCS.Commands.EconomyCards.PaySelfRefusal, "self-pay reply: " + selfText);
             using var c2 = db.New();
             Expect(!c2.MemberXps.Any(x => x.CaillouxSpent > 0), "a self-pay counted as spent");
         }
 
         // Room left under the minimum: nothing more can be sent today, so no amount is suggested.
-        var under = ProjectSYNCS.Commands.EconomyModule.PayReply(new PayResult(PayOutcome.OverCap, 10, 1, 5000, 5), Me, You).Text;
+        var under = ProjectSYNCS.Commands.EconomyCards.PayReply(new PayResult(PayOutcome.OverCap, 10, 1, 5000, 5), Me, You).Text;
         Expect(!under.Contains("ne peux plus donner que") && under.Contains("minuit"), "room 5 under the minimum: " + under);
 
         // The cap resets at midnight Paris time, not UTC: 22:30 UTC on 17 Nov is still the 17th in Paris

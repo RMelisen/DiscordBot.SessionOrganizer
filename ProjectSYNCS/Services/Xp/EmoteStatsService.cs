@@ -48,10 +48,7 @@ public class EmoteStatsService
                 .ToList();
         }
 
-        // Inclusive lower bound: 6 days ago plus today is a week. Day is an int, so
-        // unlike every DateTimeOffset window in this project this really is filtered
-        // by the database rather than in memory.
-        var since = AppTime.KeyDaysAgo(period == StatsPeriod.Week ? 6 : 29);
+        var since = period.FirstDay();
 
         var buckets = await _db_context.EmoteDailyStats
             .Where(b => b.GuildId == guildId && b.Day >= since)

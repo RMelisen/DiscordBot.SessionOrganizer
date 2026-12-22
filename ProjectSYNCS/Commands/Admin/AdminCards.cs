@@ -20,7 +20,7 @@ public static class AdminCards
         var sets = string.Join("\n", s.Completions.Select(c => $"{c.Set.Emoji} {c.Set.Name} : {c.Completions}"));
         var popular = s.PopularCosmetics.Count == 0
             ? "Aucun pour l'instant."
-            : string.Join("\n", s.PopularCosmetics.Select(p => $"{p.Cosmetic.Emoji} {CosmeticCatalog.Label(p.Cosmetic)} — {p.Holders} {(p.Holders > 1 ? "personnes" : "personne")}"));
+            : string.Join("\n", s.PopularCosmetics.Select(p => $"{p.Cosmetic.Emoji} {CosmeticCatalog.Label(p.Cosmetic)} — {FrenchText.Count(p.Holders, "personne", "personnes")}"));
 
         return new EmbedBuilder()
             .WithTitle("Statistiques du serveur")
@@ -74,9 +74,8 @@ public static class AdminCards
     };
 
     // Sparklines and trends are drawn by Helpers/Core/TextChart, shared with /report.
-    private static string Sparkline(IReadOnlyList<long> values) => TextChart.Sparkline(values);
 
-    public static (Embed Embed, MessageComponent Components) BuildDashboard(DashboardData d)
+    public static (Embed Embed, MessageComponent Buttons) BuildDashboard(DashboardData d)
     {
         long Sum(IEnumerable<(string Metric, string Label)> labels) => labels.Sum(l => d.Total(l.Metric));
         long? PrevSum(IEnumerable<(string Metric, string Label)> labels) =>
@@ -96,14 +95,14 @@ public static class AdminCards
             : string.Join(" · ", labels.Select(l => (l.Label, V: d.Total(l.Metric))).Where(x => x.V > 0).OrderByDescending(x => x.V)
                 .Select(x => $"{x.Label} {Math.Round(x.V * 100.0 / total)} %"));
         string Line((string Metric, string Label) l) =>
-            $"{l.Label} : **{LevelCardUi.Xp(d.Total(l.Metric))}**{Trend(d.Total(l.Metric), d.PreviousTotal(l.Metric))} `{Sparkline(d.Series(l.Metric))}`";
+            $"{l.Label} : **{FrenchText.Number(d.Total(l.Metric))}**{Trend(d.Total(l.Metric), d.PreviousTotal(l.Metric))} `{TextChart.Sparkline(d.Series(l.Metric))}`";
 
         var earned = Sum(EarnLabels);
         var spent = Sum(SpendLabels);
         var net = earned - spent;
         var economy =
-            $"Gagnés : **{PebbleEconomy.Cailloux(earned)}**{Trend(earned, PrevSum(EarnLabels))} `{Sparkline(Combined(EarnLabels))}`\n" +
-            $"Dépensés : **{PebbleEconomy.Cailloux(spent)}**{Trend(spent, PrevSum(SpendLabels))} `{Sparkline(Combined(SpendLabels))}`\n" +
+            $"Gagnés : **{PebbleEconomy.Cailloux(earned)}**{Trend(earned, PrevSum(EarnLabels))} `{TextChart.Sparkline(Combined(EarnLabels))}`\n" +
+            $"Dépensés : **{PebbleEconomy.Cailloux(spent)}**{Trend(spent, PrevSum(SpendLabels))} `{TextChart.Sparkline(Combined(SpendLabels))}`\n" +
             $"Solde : **{(net >= 0 ? "+" : "−")}{PebbleEconomy.Cailloux(Math.Abs(net))}**\n" +
             $"-# Gagnés : {Shares(EarnLabels, earned)}\n" +
             $"-# Dépensés : {Shares(SpendLabels, spent)}";
@@ -115,7 +114,7 @@ public static class AdminCards
             _ => "Tableau de bord — depuis le début",
         };
         var footer = d.FirstDay is { } first
-            ? $"Données depuis le {EconomyDashboardService.FromKey(first):dd'/'MM'/'yyyy}" +
+            ? $"Données depuis le {AppTime.FromDayKey(first):dd'/'MM'/'yyyy}" +
               (d.Window == DashboardWindow.All ? "." : " · tendance comparée à la période d'avant, de même durée.")
             : "Rien n'a encore été enregistré.";
 
@@ -145,7 +144,7 @@ public static class AdminCards
 
     // "1 avertissement actif", "3 avertissements actifs".
     public static string ActiveWarnings(int n) =>
-        n == 1 ? "**1** avertissement actif" : $"**{n}** avertissements actifs";
+        $"**{n}** {FrenchText.Plural(n, "avertissement actif", "avertissements actifs")}";
 
     /// <summary>
     /// The DM to the person warned: her line, the reason quoted, where they stand. No moderator
@@ -207,7 +206,7 @@ public static class AdminCards
             .WithDescription($"<@{userId}> · {ActiveWarnings(active)} sur {history.Count}\n\n" + string.Join("\n\n", lines));
         var footer = $"Un avertissement compte {WarningRules.Lifetime.Days} jours. /admin unwarn pour en révoquer un.";
         if (history.Count > MaxWarningsShown)
-            footer = $"Et {history.Count - MaxWarningsShown} plus ancien(s) non affiché(s). " + footer;
+            footer = $"Et {FrenchText.Count(history.Count - MaxWarningsShown, "plus ancien non affiché", "plus anciens non affichés")}. " + footer;
         return builder.WithFooter(footer).Build();
     }
 }

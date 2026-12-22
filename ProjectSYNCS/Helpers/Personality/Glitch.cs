@@ -43,17 +43,17 @@ public static class Glitch
         if (eligible.Count == 0) return null;
 
         // Two effects, sometimes three, each on its own word where the line allows.
-        var effects = new List<Action<int>>
-        {
+        Action<int>[] effects =
+        [
             i => words[i] = Swap(words[i], rng),
             i => words[i] = Stutter(words[i]),
             i => words[i] = Smear(words[i], rng),
-        };
-        Shuffle(effects, rng);
+        ];
+        rng.Shuffle(effects);
         var count = rng.Next(2, 4);
         var targets = eligible.OrderBy(_ => rng.Next()).ToList();
         for (var k = 0; k < count; k++)
-            effects[k % effects.Count](targets[k % targets.Count]);
+            effects[k % effects.Length](targets[k % targets.Count]);
 
         var result = string.Join(' ', words);
 
@@ -113,14 +113,5 @@ public static class Glitch
             if (char.IsLetter(c)) sb.Append(Strokes[rng.Next(Strokes.Length)]);
         }
         return sb.ToString();
-    }
-
-    private static void Shuffle<T>(IList<T> list, Random rng)
-    {
-        for (var i = list.Count - 1; i > 0; i--)
-        {
-            var j = rng.Next(i + 1);
-            (list[i], list[j]) = (list[j], list[i]);
-        }
     }
 }

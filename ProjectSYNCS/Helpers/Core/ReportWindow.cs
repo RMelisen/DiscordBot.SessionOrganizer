@@ -1,5 +1,3 @@
-using ProjectSYNCS.Services;
-
 namespace ProjectSYNCS.Helpers;
 
 /// <summary>
@@ -14,7 +12,7 @@ public readonly record struct ReportPace(int Days, int PreviousDays);
 
 /// <summary>
 /// The days one /report (or the monthly digest) covers: inclusive Paris day keys
-/// (<see cref="AppTime.DayKey"/>), so daily buckets filter <c>Day &gt;= FromDay &amp;&amp; Day &lt;= ToDay</c>
+/// (<see cref="AppTime.DayKey(DateTimeOffset)"/>), so daily buckets filter <c>Day &gt;= FromDay &amp;&amp; Day &lt;= ToDay</c>
 /// in SQL, and DateTimeOffset rows (sessions, polls, outages) filter in memory through
 /// <see cref="Contains(DateTimeOffset)"/>, which SQLite needs anyway.
 /// </summary>
@@ -28,7 +26,7 @@ public sealed record ReportWindow(int FromDay, int ToDay, string Label, StatsPer
     public bool IsAllTime => FromDay == 0;
 
     /// <summary>How long the window is, in days; 0 for « depuis toujours », which has no first day.</summary>
-    public int TotalDays => IsAllTime ? 0 : ToDate.DayNumber - FromDate.DayNumber + 1;
+    public int TotalDays => IsAllTime ? 0 : (ToDate - FromDate).Days + 1;
 
     /// <summary>
     /// How many of the window's days a counter covers, when its first row is <paramref name="firstDay"/>
@@ -37,7 +35,7 @@ public sealed record ReportWindow(int FromDay, int ToDay, string Label, StatsPer
     public int CountedDays(int? firstDay)
     {
         if (firstDay is not { } first || first <= FromDay) return TotalDays;
-        return first > ToDay ? 0 : ToDate.DayNumber - DateOnly.FromDateTime(AppTime.FromDayKey(first)).DayNumber + 1;
+        return first > ToDay ? 0 : (ToDate - AppTime.FromDayKey(first)).Days + 1;
     }
 
     /// <summary>The counter started inside this window, so its figures don't cover the whole of it.</summary>
@@ -47,23 +45,18 @@ public sealed record ReportWindow(int FromDay, int ToDay, string Label, StatsPer
     public ReportPace Pace(int? firstDay) => new(CountedDays(firstDay), Previous?.CountedDays(firstDay) ?? 0);
 
     /// <summary>The rolling window a /report period names, ending today (Paris).</summary>
-    public static ReportWindow From(StatsPeriod period, DateTimeOffset now)
+    public static ReportWindow From(StatsPeriod period, DateTimeOffset now) => new(period.FirstDay(now), AppTime.DayKey(now), period switch
     {
-        var today = AppTime.DayKey(now);
-        return period switch
-        {
-            StatsPeriod.Week => new(AppTime.DayKey(now.AddDays(-6)), today, "7 derniers jours", period),
-            StatsPeriod.Month => new(AppTime.DayKey(now.AddDays(-29)), today, "30 derniers jours", period),
-            _ => new(0, today, "depuis le début des relevés", period),
-        };
-    }
+        StatsPeriod.Week => "7 derniers jours",
+        StatsPeriod.Month => "30 derniers jours",
+        _ => "depuis le début des relevés",
+    }, period);
 
     /// <summary>One calendar month, the digest's window: « octobre 2026 ».</summary>
     public static ReportWindow CalendarMonth(int year, int month)
     {
-        var first = new DateOnly(year, month, 1);
-        var last = first.AddMonths(1).AddDays(-1);
-        return new(Key(first), Key(last), $"{AppCulture.Fr.DateTimeFormat.GetMonthName(month)} {year}", null);
+        var first = new DateTime(year, month, 1);
+        return new(AppTime.DayKey(first), AppTime.DayKey(first.AddMonths(1).AddDays(-1)), $"{AppCulture.Fr.DateTimeFormat.GetMonthName(month)} {year}", null);
     }
 
     /// <summary>
@@ -75,19 +68,17 @@ public sealed record ReportWindow(int FromDay, int ToDay, string Label, StatsPer
         get
         {
             if (IsAllTime) return null;
-            var from = FromDate;
             if (Period is null)
             {
-                var month = from.AddMonths(-1);
+                var month = FromDate.AddMonths(-1);
                 return CalendarMonth(month.Year, month.Month);
             }
-            var length = ToDate.DayNumber - from.DayNumber + 1;
-            return new(Key(from.AddDays(-length)), Key(from.AddDays(-1)), "période précédente", Period);
+            return new(AppTime.DayKey(FromDate.AddDays(-TotalDays)), AppTime.DayKey(FromDate.AddDays(-1)), "période précédente", Period);
         }
     }
 
-    public DateOnly FromDate => DateOnly.FromDateTime(AppTime.FromDayKey(FromDay));
-    public DateOnly ToDate => DateOnly.FromDateTime(AppTime.FromDayKey(ToDay));
+    private DateTime FromDate => AppTime.FromDayKey(FromDay);
+    private DateTime ToDate => AppTime.FromDayKey(ToDay);
 
     public bool Contains(int dayKey) => dayKey >= FromDay && dayKey <= ToDay;
 
@@ -102,11 +93,8 @@ public sealed record ReportWindow(int FromDay, int ToDay, string Label, StatsPer
     {
         var from = Math.Max(start, FromDay);
         if (from == 0 || from > ToDay) return Array.Empty<int>();
-        var first = DateOnly.FromDateTime(AppTime.FromDayKey(from));
         var days = new List<int>();
-        for (var d = first; d <= ToDate; d = d.AddDays(1)) days.Add(Key(d));
+        for (var d = from; d <= ToDay; d = AppTime.NextDay(d)) days.Add(d);
         return days;
     }
-
-    private static int Key(DateOnly d) => d.Year * 10000 + d.Month * 100 + d.Day;
 }

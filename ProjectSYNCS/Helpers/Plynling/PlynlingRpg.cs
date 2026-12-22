@@ -95,7 +95,7 @@ public static class PlynlingRpg
         return UnspentPoints(p) is var points and > 0 ? $"{line} · {PointsToPlace(points)}" : line;
     }
 
-    public static string PointsToPlace(int points) => points == 1 ? "1 point à placer" : $"{points} points à placer";
+    public static string PointsToPlace(int points) => FrenchText.Count(points, "point à placer", "points à placer");
 
     /// <summary>
     /// One drill of a body stat: spends <see cref="DrillCost"/> Énergie (the caller checked there was

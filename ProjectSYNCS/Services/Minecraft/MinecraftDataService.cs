@@ -25,8 +25,7 @@ public class MinecraftDataService
     /// <summary>Links the member to the player, replacing the member's own previous link. The caller checked the name is free.</summary>
     public async Task SaveLinkAsync(ulong userId, string player)
     {
-        var link = await LinkOfUserAsync(userId);
-        if (link is null) _db.MinecraftLinks.Add(link = new MinecraftLink { UserId = userId });
+        var link = await _db.FindOrAddAsync(l => l.UserId == userId, () => new MinecraftLink { UserId = userId });
         link.Player = player;
         link.PlayerKey = player.ToLowerInvariant();
         link.LinkedAt = DateTimeOffset.UtcNow;
@@ -35,7 +34,7 @@ public class MinecraftDataService
 
     /// <summary>
     /// Adds a batch of counts to her stats (McTally.Drain): the totals and <paramref name="day"/>'s bucket
-    /// (<see cref="AppTime.DayKey"/>), in one save.
+    /// (<see cref="AppTime.DayKey(DateTimeOffset)"/>), in one save.
     /// </summary>
     public async Task AddStatsAsync(IReadOnlyDictionary<string, long> counts, int day)
     {
@@ -63,7 +62,7 @@ public class MinecraftDataService
         return new(current, previous, await _db.MinecraftDailyStats.MinAsync(s => (int?)s.Day));
     }
 
-    public Task<Dictionary<string, long>> StatsAsync() => _db.MinecraftStats.ToDictionaryAsync(s => s.Key, s => s.Count);
+    public Task<Dictionary<string, long>> StatsAsync() => _db.MinecraftStats.AsNoTracking().ToDictionaryAsync(s => s.Key, s => s.Count);
 
     /// <summary>Deletes the member's link; false when they had none.</summary>
     public async Task<bool> RemoveLinkAsync(ulong userId)

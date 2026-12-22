@@ -17,7 +17,7 @@ first. Intents answered from her records, her commands or a message passed on.
   plays); uninvited, petty: she organises every evening. Papa has twins for both. In `RoomIntents`:
   people invite each other. Not in game.
 - **`Opinion`** (`Helpers/Personality/Opinion`): « t'en penses quoi de X ? », « ton avis sur X »,
-  « X, t'en penses quoi ? », « tu aimes X ? » → `/rate`'s verdict on X (`RateModule.Verdict`, shared
+  « X, t'en penses quoi ? », « tu aimes X ? » → `/rate`'s verdict on X (`Verdicts.Rate`, shared
   with the command, so chat and command agree), framed by `OpinionLines` (`{2}` = X, `{3}` = the
   verdict). « tu préfères X ou Y ? » → `PreferLines`, the side `Opinion.Prefers` ranks higher: fixed
   verdicts first (herself, Papa, then the ones she adores), the nemesis and the devil last, the rest
@@ -26,7 +26,7 @@ first. Intents answered from her records, her commands or a message passed on.
   mention path) is dropped when something is left. Sent with mentions muted (`QuotedMentions`): the
   reply ping stays, nothing quoted pings. The same for everyone, Papa included.
 - **`Ship`** (`Helpers/Personality/ShipAsk`, `ShipAskKind`) → `/ship`'s whole answer
-  (`ShipModule.Render`, shared with the command, so chat and command agree), muted mentions, the
+  (`Verdicts.Ship`, shared with the command, so chat and command agree), muted mentions, the
   same for everyone, Papa included. « moi » is the asker and « toi » is her, as `/ship` reads them.
   Four kinds:
   - **`Pair`**: « ship X et Y », « le ship entre X et Y », « compatibilité entre X et Y », « love
@@ -41,7 +41,7 @@ first. Intents answered from her records, her commands or a message passed on.
     `ShipChatLines`.
   - **`Us`**: « on irait bien ensemble ? », « on ferait un beau couple ? », « tu nous ship ? », « on va
     finir ensemble ? », « tu nous vois en couple ? », eight words at most. « on » is the person
-    tagged, else the one replied to, else her (`UsPartner`).
+    tagged, else the one replied to, else her (`ChatterService.OtherPerson`).
   - **`BestMatch`** / **`WorstMatch`**: « c'est qui mon âme sœur ? », « avec qui tu me ship ? »,
     « qui irait bien avec moi ? », « qui va m'épouser ? », « mon futur mari », « je vais finir avec
     qui ? » (closing only: « je finis avec qui en équipe ? » is a team), « trouve-moi l'âme sœur »,
@@ -50,7 +50,7 @@ first. Intents answered from her records, her commands or a message passed on.
     wins, ties to the lowest id, so it is the answer `/ship` gives for that pair. In
     `ShipBestMatchLines` / `ShipWorstMatchLines`. Guild only.
 
-  A random side is drawn from the server (`ShipModule.TryDrawRandom`); in a DM there is no ship.
+  A random side is drawn from the server (`Verdicts.DrawSides`); in a DM there is no ship.
   **The guards are what keep it off gaming talk**: a side is three words at most and holds no subject
   pronoun (« toi et moi on joue ensemble ? » is not « toi » × « moi on joue »); plural
   « compatibles » only (« la manette et le PC c'est compatible ? »); no bare « ensemble », « ça

@@ -34,16 +34,11 @@ public class BotFeedbackService
     {
         if (kind == FeedbackKind.None) return;
 
-        var row = await _db_context.BotFeedbacks
-            .FirstOrDefaultAsync(f => f.GuildId == guildId && f.UserId == userId);
-
-        if (row is null)
-        {
-            row = new BotFeedback { GuildId = guildId, UserId = userId };
-            _db_context.BotFeedbacks.Add(row);
-        }
-
-        var bucket = await GetOrCreateDailyAsync(guildId, userId, AppTime.TodayKey);
+        var row = await _db_context.FindOrAddAsync(f => f.GuildId == guildId && f.UserId == userId,
+            () => new BotFeedback { GuildId = guildId, UserId = userId });
+        var today = AppTime.TodayKey;
+        var bucket = await _db_context.FindOrAddAsync(b => b.GuildId == guildId && b.UserId == userId && b.Day == today,
+            () => new BotFeedbackDailyStat { GuildId = guildId, UserId = userId, Day = today });
 
         if (kind == FeedbackKind.Good)
         {
@@ -84,10 +79,7 @@ public class BotFeedbackService
             return Rank(all.Select(f => new FeedbackTally(f.UserId, f.GoodCount, f.BadCount)));
         }
 
-        // Inclusive lower bound: 6 days ago plus today is a week. Day is an int, so
-        // unlike every DateTimeOffset window in this project this really is filtered
-        // by the database rather than in memory.
-        var since = AppTime.KeyDaysAgo(period == StatsPeriod.Week ? 6 : 29);
+        var since = period.FirstDay();
 
         var buckets = await _db_context.BotFeedbackDailyStats
             .Where(b => b.GuildId == guildId && b.Day >= since)
@@ -111,7 +103,7 @@ public class BotFeedbackService
             return new FeedbackTally(userId, row?.GoodCount ?? 0, row?.BadCount ?? 0);
         }
 
-        var since = AppTime.KeyDaysAgo(period == StatsPeriod.Week ? 6 : 29);
+        var since = period.FirstDay();
         var buckets = await _db_context.BotFeedbackDailyStats.AsNoTracking()
             .Where(b => b.GuildId == guildId && b.UserId == userId && b.Day >= since)
             .ToListAsync();
@@ -124,17 +116,4 @@ public class BotFeedbackService
             .OrderByDescending(t => t.Good)
             .ThenBy(t => t.Bad)
             .ToList();
-
-    private async Task<BotFeedbackDailyStat> GetOrCreateDailyAsync(ulong guildId, ulong userId, int day)
-    {
-        var row = await _db_context.BotFeedbackDailyStats.FirstOrDefaultAsync(b =>
-            b.GuildId == guildId && b.UserId == userId && b.Day == day);
-
-        if (row is null)
-        {
-            row = new BotFeedbackDailyStat { GuildId = guildId, UserId = userId, Day = day };
-            _db_context.BotFeedbackDailyStats.Add(row);
-        }
-        return row;
-    }
 }

@@ -35,7 +35,8 @@ public partial class ConfigModule
             _logger = logger;
         }
 
-        private ManagedRole Setup(int level) => new(RoleKind.LevelTier(level), $"du niveau {level}", $"Niveau {level}",
+        private ManagedRole Setup(int level, GuildConfig config) => new(RoleKind.LevelTier(level), $"du niveau {level}", $"Niveau {level}",
+            $"{Band(config, level)} {RenameFreely}", c => c.LevelRoles.FirstOrDefault(t => t.Level == level).RoleId,
             id => _config.SetLevelRoleAsync(Context.Guild.Id, level, id),
             () => _roles.LoadHoldersAsync(Context.Guild.Id, level));
 
@@ -56,10 +57,7 @@ public partial class ConfigModule
                 return;
             }
 
-            ulong current = config.LevelRoles.FirstOrDefault(t => t.Level == level).RoleId;
-            await CreateManagedRoleAsync(Context, _mirror, _logger, Setup(level), current, name,
-                Band(config, level)
-                + " Renomme-le ou change sa couleur comme tu veux : moi, je ne fais que le donner et le retirer ദ്ദി◝ ⩊ ◜.ᐟ");
+            await CreateManagedRoleAsync(Context, _mirror, _logger, Setup(level, config), config, name);
             _roles.StartGuildSync(Context.Guild, NeighbourPassDelay);
         }
 
@@ -79,11 +77,11 @@ public partial class ConfigModule
                 return;
             }
 
-            ulong previous = config.LevelRoles.FirstOrDefault(t => t.Level == level).RoleId;
+            var setup = Setup(level, config);
+            ulong previous = setup.Current(config);
             if (previous == role.Id) previous = 0;
             string replaced = previous != 0 ? ReleaseNote(Context.Guild, level, previous) : "";
-            await SetManagedRoleAsync(Context, _mirror, Setup(level), role,
-                $"est maintenant le rôle du niveau {level}. {Band(config, level)}{replaced}");
+            await SetManagedRoleAsync(Context, _mirror, setup, role, $" {Band(config, level)}{replaced}");
             StartResync(level, previous);
         }
 

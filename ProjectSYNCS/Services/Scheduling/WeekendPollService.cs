@@ -3,7 +3,6 @@ using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 
@@ -53,29 +52,10 @@ internal sealed class WeekendPollService : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            await Task.Delay(CheckInterval, stoppingToken);
-            if (_client.ConnectionState != ConnectionState.Connected) continue;
-
-            if (!WeekendPoll.IsDue(DateTimeOffset.UtcNow, out var wednesday)) continue;
-
-            // One try per server: an exception escaping ExecuteAsync stops the whole host.
-            foreach (var guild in _client.Guilds)
-            {
-                try
-                {
-                    await TickAsync(guild, wednesday);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Weekend poll tick failed in guild {GuildId}.", guild.Id);
-                }
-            }
-        }
-    }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => Loop.EveryAsync(_client, _logger, CheckInterval,
+        () => WeekendPoll.IsDue(DateTimeOffset.UtcNow, out var wednesday)
+            ? Loop.EachAsync(_logger, _client.Guilds, g => $"post the weekend poll in guild {g.Id}", g => TickAsync(g, wednesday))
+            : Task.CompletedTask, stoppingToken);
 
     private async Task TickAsync(SocketGuild guild, DateTime wednesday)
     {
@@ -105,7 +85,6 @@ internal sealed class WeekendPollService : BackgroundService
         // Claimed before the send: a failed send costs this week's poll, never a second one.
         _decided[guild.Id] = wednesday;
         var poll = await polls.CreatePollAsync(guild.Id, channel.Id, botId, Title, WeekendPoll.Slots(wednesday));
-        var full = await polls.GetPollWithVotesAsync(poll.Id);
         IUserMessage? line = null;
         try
         {
@@ -114,8 +93,7 @@ internal sealed class WeekendPollService : BackgroundService
             line = await channel.SendMessageAsync(_picker.Pick(BotResponses.WeekendPollLines),
                 allowedMentions: AllowedMentions.None);
             _herMessages.Remember(line, ReplyContext.WeekendPoll);
-            var card = await PollCards.SendAsync(channel, full!);
-            await polls.SetMessageIdAsync(poll.Id, card.Id);
+            await scope.ServiceProvider.GetRequiredService<PostedCards>().PostAsync(guild, channel, poll);
             _logger.LogInformation("Weekend poll {PollId} posted.", poll.Id);
         }
         catch (Exception ex)

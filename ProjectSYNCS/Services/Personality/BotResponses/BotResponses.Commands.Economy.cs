@@ -132,7 +132,7 @@ internal static partial class BotResponses
         "Mes ventilateurs tournent, mes logs sont à jour, et ta récompense t'attend. Une seule de ces choses dépend de toi.",
     };
 
-    // The line on top of a /daily claim (EconomyModule.DailyReply, shared with ;daily), above the
+    // The line on top of a /daily claim (EarningService.DailyReply, shared with ;daily), above the
     // streak and the cailloux. Sent as is: no placeholder, never through string.Format. Said on day 1
     // as on day 365, so no line assumes a streak or a reset. Her system, so warm with a pinch: she
     // keeps the register, she likes people who come back and won't quite say so. Never gendered.

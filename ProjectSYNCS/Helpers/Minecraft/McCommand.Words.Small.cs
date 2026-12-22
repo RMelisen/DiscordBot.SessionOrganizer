@@ -27,7 +27,8 @@ public static partial class McCommand
         "je vais au lit", "je vais dodo", "see you", "see ya", "good night", "gn",
     };
     // « a+ », « @+ », « ++ »: Normalize drops the « + », so they become « à plus » before it.
-    private static readonly Regex SeeYou = new(@"(?<![\p{L}\p{N}+])(?:[aà@]\s?\+|\+\+)(?![\p{L}\p{N}+])", RegexOptions.Compiled);
+    [GeneratedRegex(@"(?<![\p{L}\p{N}+])(?:[aà@]\s?\+|\+\+)(?![\p{L}\p{N}+])")]
+    private static partial Regex SeeYou();
     // Compliments and thanks: read only where a call would be (McCommand.ParseWords), so « bravo syncs » isn't « oui ? ».
     // Interjections alone; an adjective only said to her (« t'es géniale »), as « syncs la base est jolie » is about the
     // base. Not « forte » alone: « syncs t'es assez forte » is a dare, not a compliment.
@@ -73,20 +74,22 @@ public static partial class McCommand
         "chrono", "chronometre", "alarme", "compte a rebours", "remind me", "ping me", "tell me", "warn me",
     };
     // « 1h30 », « 2 h 15 ».
-    private static readonly Regex HoursMinutes = new(@"\b(?<h>\d{1,2})\s*h\s*(?<m>\d{2})\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    [GeneratedRegex(@"\b(?<h>\d{1,2})\s*h\s*(?<m>\d{2})\b", RegexOptions.IgnoreCase)]
+    private static partial Regex HoursMinutes();
     // « ping moi dans 5 »: a bare number after « dans » is minutes.
-    private static readonly Regex BareMinutes = new(@"\b(?:dans|timer|minuteur|chrono|alarme)\s+(?<n>\d{1,3})\b(?!\s*\p{L})",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    [GeneratedRegex(@"\b(?:dans|timer|minuteur|chrono|alarme)\s+(?<n>\d{1,3})\b(?!\s*\p{L})", RegexOptions.IgnoreCase)]
+    private static partial Regex BareMinutes();
     // « réveille-moi à 20h »: a time of day, not twenty hours. Timers only take a delay.
-    private static readonly Regex ClockTime = new(@"\b(?:a|à|vers|pour)\s+\d{1,2}\s*h(?:\s*\d{2})?\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    [GeneratedRegex(@"\b(?:a|à|vers|pour)\s+\d{1,2}\s*h(?:\s*\d{2})?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex ClockTime();
     /// <summary>The longest note a reminder carries back.</summary>
     public const int NoteMax = 80;
     // A length of time, read from the raw text: « dans 5 min », « 10mn », « une demi-heure », « un quart d'heure », « 30 s ».
-    private static readonly Regex Duration = new(
-        @"(?:\b(?:dans|d['’]ici|pendant|pour|in)\s+)?(?:\b(?<quart>un\s+quart\s+d['’]\s*heure)\b|\b(?<demi>une\s+demi[-\s]?heure)\b"
+    [GeneratedRegex(@"(?:\b(?:dans|d['’]ici|pendant|pour|in)\s+)?(?:\b(?<quart>un\s+quart\s+d['’]\s*heure)\b|\b(?<demi>une\s+demi[-\s]?heure)\b"
         + @"|\b(?<n>\d{1,4}|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt|trente|quarante|cinquante|soixante)"
-        + @"\s*(?<u>secondes?|seconds?|secs?|s|minutes?|mins?|mn|m|heures?|hours?|h)\b)",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        + @"\s*(?<u>secondes?|seconds?|secs?|s|minutes?|mins?|mn|m|heures?|hours?|h)\b)", RegexOptions.IgnoreCase)]
+    private static partial Regex Duration();
     // Where the note starts, once the duration is out: the first « de », « pour », « que » (« rappelle-moi de sortir le fer »).
-    private static readonly Regex NoteStart = new(@"(?:^|[\s,])(?:de|pour|que)\s+|(?:^|[\s,])(?:d|qu)['’]\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    [GeneratedRegex(@"(?:^|[\s,])(?:de|pour|que)\s+|(?:^|[\s,])(?:d|qu)['’]\s*", RegexOptions.IgnoreCase)]
+    private static partial Regex NoteStart();
 }

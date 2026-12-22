@@ -89,6 +89,10 @@ public partial class PlynlingService
     public Task<Plynling?> GetByIdAsync(int id, DateTimeOffset now) =>
         UnitAsync(async () => await SettledAsync(await _db_context.Plynlings.FirstOrDefaultAsync(x => x.Id == id), now));
 
+    /// <summary>The Plynling a custom-id names; null when it was abandoned since, or when that isn't a number.</summary>
+    public async Task<Plynling?> FindAsync(string idText, DateTimeOffset now) =>
+        int.TryParse(idText, out var id) ? await GetByIdAsync(id, now) : null;
+
     public async Task<Plynling?> GetLatestDeadAsync(ulong guildId, ulong ownerId)
     {
         // Ordered in memory: SQLite cannot translate DateTimeOffset ordering.

@@ -48,17 +48,7 @@ public class ShoutoutModule : SyncsModuleBase
         await DeferAsync();
         var result = await _shoutouts.BidAsync(Context.Guild.Id, Context.User.Id, amount, DateTimeOffset.UtcNow);
         var text = BidReply(result, Context.User.Id);
-        if (result.Outcome != BidOutcome.Leading)
-        {
-            await DeleteOriginalResponseAsync();
-            await FollowupAsync(text, ephemeral: true, allowedMentions: AllowedMentions.None);
-            return;
-        }
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Content = text;
-            m.AllowedMentions = AllowedMentions.None;
-        });
+        await (result.Outcome == BidOutcome.Leading ? RewriteAsync(text) : RefuseAsync(text));
     }
 
     [SlashCommand("status", "Où en sont les enchères pour la prochaine dédicace")]
@@ -72,11 +62,7 @@ public class ShoutoutModule : SyncsModuleBase
 
         await DeferAsync(ephemeral: true);
         var status = await _shoutouts.StatusAsync(Context.Guild.Id, DateTimeOffset.UtcNow);
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Content = StatusText(status);
-            m.AllowedMentions = AllowedMentions.None;
-        });
+        await RewriteAsync(StatusText(status));
     }
 
     // What a bid answers. The lead names the day, the amount, who got their bid back, the next
@@ -103,7 +89,7 @@ public class ShoutoutModule : SyncsModuleBase
               + $"Prochaine enchère : au moins {PebbleEconomy.Cailloux(status.Minimum)}."
             : $"📣 Dédicace du {Day(status.ForDay)} : personne n'a encore enchéri. Ouverture à {PebbleEconomy.Cailloux(status.Minimum)}.";
         var queued = status.Queued > 0
-            ? $"\n-# {status.Queued} dédicace{(status.Queued > 1 ? "s gagnées attendent" : " gagnée attend")} un bonjour."
+            ? $"\n-# {FrenchText.Count(status.Queued, "dédicace gagnée attend", "dédicaces gagnées attendent")} un bonjour."
             : "";
         return $"{head}\n-# Clôture {Close(status.ForDay)}.{queued}";
     }

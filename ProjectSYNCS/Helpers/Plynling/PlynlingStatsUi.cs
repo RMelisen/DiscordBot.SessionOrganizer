@@ -1,4 +1,5 @@
 using ProjectSYNCS.Models;
+using static ProjectSYNCS.Helpers.FrenchText;
 
 namespace ProjectSYNCS.Helpers;
 
@@ -34,9 +35,7 @@ public static class PlynlingStatsUi
         _ => "Collection",
     };
 
-    public static string N(long n) => n.ToString("N0", AppCulture.Fr);
     public static string Percent(long part, long whole) => whole <= 0 ? "—" : $"{Math.Round(100.0 * part / whole):0} %";
-    private static string Days(long n) => n == 1 ? "1 jour" : $"{N(n)} jours";
     private static string Date(DateTimeOffset at) => $"<t:{at.ToUnixTimeSeconds()}:D>";
 
     public static string Rank(StatRank r) => $"{(r.Rank == 1 ? "1er" : $"{r.Rank}e")} / {r.Of}";
@@ -86,8 +85,7 @@ public static class PlynlingStatsUi
             PlynlingBond.Enemies => f ? "Ennemies" : "Ennemis",
             _ => "Se connaissent",
         };
-        var meetings = x.Meetings == 1 ? "1 rencontre" : $"{N(x.Meetings)} rencontres";
-        return $"**{bond}** depuis le {Date(x.Since)} · {meetings}";
+        return $"**{bond}** depuis le {Date(x.Since)} · {Count(x.Meetings, "rencontre", "rencontres")}";
     }
 
     /// <summary>Fourteen days of points as a bar per day, scaled to the best of them, oldest first.</summary>
@@ -180,11 +178,11 @@ public static class PlynlingStatsUi
     };
 
     private static SheetLine Num(string id, string label, long n, Better better, bool since = false, StatRank? rank = null) =>
-        new(id, label, N(n), n, better, since, rank);
+        new(id, label, Number(n), n, better, since, rank);
 
     // « au bout de 2 j 04 h » from its adoption, compared in minutes (sooner wins).
     private static SheetLine After(string id, string label, TimeSpan after) =>
-        new(id, label, "au bout de " + LevelCardUi.Duration((long)after.TotalMinutes), Math.Floor(after.TotalMinutes), Better.Lower, false);
+        new(id, label, "au bout de " + FrenchText.Duration((long)after.TotalMinutes), Math.Floor(after.TotalMinutes), Better.Lower, false);
 
     private static StatRank? R(PlynlingStatSheet s, RankedStat stat) => s.Ranks.GetValueOrDefault(stat);
 
@@ -193,7 +191,7 @@ public static class PlynlingStatsUi
         var p = s.Plynling;
         var h = s.History;
         var age = PlynlingLife.Age(p, s.Now);
-        yield return new SheetLine("age", "Âge", LevelCardUi.Duration((long)age.TotalMinutes), age.TotalMinutes, Better.Higher, false);
+        yield return new SheetLine("age", "Âge", FrenchText.Duration((long)age.TotalMinutes), age.TotalMinutes, Better.Higher, false);
         yield return new SheetLine("stage", "Stade", PlynlingCardUi.StageLabel(PlynlingLife.Stage(p, s.Now), p.Gender), null, Better.None, false);
         yield return new SheetLine("adopted", "Adoption", Date(p.AdoptedAt), null, Better.None, false);
         if (p.DiedAt is { } died)
@@ -203,8 +201,8 @@ public static class PlynlingStatsUi
         yield return Num("week", "Points sur 7 jours", h.Week, Better.Higher, rank: R(s, RankedStat.Week));
         if (h.BestDay > 0)
         {
-            var day = AppTime.AtWallClock(new DateTime(h.BestDay / 10000, h.BestDay / 100 % 100, h.BestDay % 100, 12, 0, 0));
-            yield return new SheetLine("bestday", "Meilleure journée", $"{N(h.BestDayPoints)} points, le <t:{day.ToUnixTimeSeconds()}:d>",
+            var day = AppTime.AtWallClock(AppTime.FromDayKey(h.BestDay).AddHours(12));
+            yield return new SheetLine("bestday", "Meilleure journée", $"{Count(h.BestDayPoints, "point", "points")}, le <t:{day.ToUnixTimeSeconds()}:d>",
                 h.BestDayPoints, Better.Higher, false);
         }
         if (h.Last14.Any(d => d > 0))
@@ -214,7 +212,7 @@ public static class PlynlingStatsUi
             yield return new SheetLine("streak", "Série en cours", Days(h.Streak), h.Streak, Better.Higher, false);
         yield return new SheetLine("beststreak", "Meilleure série", Days(h.BestStreak), h.BestStreak, Better.Higher, false);
         yield return Num("level", "Niveau", PlynlingRpg.Level(p.RpgXp), Better.Higher, rank: R(s, RankedStat.Level));
-        yield return new SheetLine("stress", "Stress", $"{N(p.Stress)} / 400", p.Stress, Better.Lower, false);
+        yield return new SheetLine("stress", "Stress", $"{Number(p.Stress)} / 400", p.Stress, Better.Lower, false);
         yield return Num("sick", "Fois malade", s.Facts.TimesSick, Better.Lower);
         yield return Num("sickdays", "Matins de maladie", s.Count(PlynlingCounters.SickDays), Better.Lower, since: true);
         yield return Num("warning", "Alertes de faim", s.Count(PlynlingCounters.Warning), Better.Lower, since: true);
@@ -234,7 +232,7 @@ public static class PlynlingStatsUi
         if (foods.Any(f => f.N > 0))
         {
             var fav = foods.OrderByDescending(f => f.N).ThenBy(f => f.Food).First();
-            yield return new SheetLine("favourite", "Plat préféré", $"{PlynlingCatalog.Info(fav.Food).Name} ({N(fav.N)})", null, Better.None, true);
+            yield return new SheetLine("favourite", "Plat préféré", $"{PlynlingCatalog.Info(fav.Food).Name} ({Number(fav.N)})", null, Better.None, true);
         }
         foreach (var (food, n) in foods)
             yield return Num("food." + food.ToString().ToLowerInvariant(), "· " + PlynlingCatalog.Info(food).Name, n, Better.Higher, since: true);
@@ -248,10 +246,10 @@ public static class PlynlingStatsUi
         var fan = s.Carers.Where(c => c.UserId != p.OwnerId).OrderByDescending(c => c.Meals + c.Pets).ThenBy(c => c.UserId).FirstOrDefault();
         if (fan is not null)
             yield return new SheetLine("fan", "Plus grand fan",
-                $"<@{fan.UserId}> ({N(fan.Meals)} repas, {N(fan.Pets)} caresses)", null, Better.None, true);
+                $"<@{fan.UserId}> ({Number(fan.Meals)} repas, {Count(fan.Pets, "caresse", "caresses")})", null, Better.None, true);
         var free = s.Count(PlynlingCounters.BathFree);
         var soap = s.Count(PlynlingCounters.BathSoap);
-        yield return new SheetLine("baths", "Bains", soap > 0 ? $"{N(free + soap)} (dont {N(soap)} au savon)" : N(free + soap),
+        yield return new SheetLine("baths", "Bains", soap > 0 ? $"{Number(free + soap)} (dont {Number(soap)} au savon)" : Number(free + soap),
             free + soap, Better.Higher, true, R(s, RankedStat.Baths));
         yield return Num("medicine", "Médicaments", s.Count(PlynlingCounters.Medicine), Better.None, since: true);
     }
@@ -271,14 +269,14 @@ public static class PlynlingStatsUi
             var played = s.Count(PlynlingCounters.Game(game));
             var won = s.Count(PlynlingCounters.GameWon(game));
             yield return new SheetLine("game." + game.ToString().ToLowerInvariant(), "· " + GameName(game),
-                $"{N(played)} {(played > 1 ? "parties" : "partie")} · {Percent(won, played)}", played, Better.Higher, true);
+                $"{Count(played, "partie", "parties")} · {Percent(won, played)}", played, Better.Higher, true);
         }
         yield return Num("drills", "Entraînements", p.Drills, Better.Higher, rank: R(s, RankedStat.Drills));
         var drills = PlynlingStats.Body.Select(st => (Stat: st, N: s.Count(PlynlingCounters.Drill(st)))).ToList();
         if (drills.Any(d => d.N > 0))
         {
             var fav = drills.OrderByDescending(d => d.N).ThenBy(d => d.Stat).First();
-            yield return new SheetLine("favstat", "Stat la plus travaillée", $"{PlynlingStats.Name(fav.Stat)} ({N(fav.N)})", null, Better.None, true);
+            yield return new SheetLine("favstat", "Stat la plus travaillée", $"{PlynlingStats.Name(fav.Stat)} ({Number(fav.N)})", null, Better.None, true);
         }
         foreach (var (stat, n) in drills)
             yield return Num("drill." + stat.ToString().ToLowerInvariant(), "· " + PlynlingStats.Name(stat), n, Better.Higher, since: true);
@@ -289,11 +287,11 @@ public static class PlynlingStatsUi
             ("cadeaux", PlynlingCounters.FindGift), ("histoires", PlynlingCounters.FindEvent),
         }.Select(f => (f.Item1, N: s.Count(f.Item2))).ToList();
         var found = finds.Sum(f => f.N);
-        var detail = string.Join(", ", finds.Where(f => f.N > 0).Select(f => $"{f.Item1} {N(f.N)}"));
-        yield return new SheetLine("finds", "Objets trouvés", found > 0 ? $"{N(found)} ({detail})" : "0", found, Better.Higher, true);
+        var detail = string.Join(", ", finds.Where(f => f.N > 0).Select(f => $"{f.Item1} {Number(f.N)}"));
+        yield return new SheetLine("finds", "Objets trouvés", found > 0 ? $"{Number(found)} ({detail})" : "0", found, Better.Higher, true);
         var gifts = s.Count(PlynlingCounters.GiftCailloux) + s.Count(PlynlingCounters.GiftItems);
         var giftCailloux = s.Count(PlynlingCounters.GiftCaillouxTotal);
-        yield return new SheetLine("gifts", "Cadeaux trouvés", giftCailloux > 0 ? $"{N(gifts)} · {N(giftCailloux)} cailloux en tout" : N(gifts),
+        yield return new SheetLine("gifts", "Cadeaux trouvés", giftCailloux > 0 ? $"{Number(gifts)} · {PebbleEconomy.Cailloux(giftCailloux)} en tout" : Number(gifts),
             gifts, Better.Higher, true);
         var earned = s.Count(PlynlingCounters.EarnGame) + s.Count(PlynlingCounters.EarnBadge) + s.Count(PlynlingCounters.EarnEvent) + giftCailloux;
         yield return Num("earned", "Cailloux rapportés", earned, Better.Higher, since: true);
@@ -308,9 +306,9 @@ public static class PlynlingStatsUi
         yield return Num("visithosted", "Visites reçues", p.Hosted, Better.Higher, since: true, rank: R(s, RankedStat.Hosted));
         yield return Num("visitgood", "Bonnes visites", s.Count(PlynlingCounters.VisitGood), Better.Higher, since: true);
         yield return Num("meetings", "Rencontres", f.Meetings, Better.Higher);
-        yield return new SheetLine("met", "Plynlings rencontrés", $"{N(f.Met)} / {N(f.Population)}", f.Met, Better.Higher, false);
+        yield return new SheetLine("met", "Plynlings rencontrés", $"{Number(f.Met)} / {Number(f.Population)}", f.Met, Better.Higher, false);
         if (f.MostMetName is { } name)
-            yield return new SheetLine("mostmet", "Le plus rencontré", $"**{PlynlingCardUi.SafeName(name)}** ({N(f.MostMetMeetings)})", null, Better.None, false);
+            yield return new SheetLine("mostmet", "Le plus rencontré", $"**{PlynlingCardUi.SafeName(name)}** ({Number(f.MostMetMeetings)})", null, Better.None, false);
         if (f.Partner is { } partner)
             yield return new SheetLine("partner", "En couple avec", $"**{PlynlingCardUi.SafeName(partner.Name)}**, depuis le {Date(partner.Since)}",
                 null, Better.None, false);
@@ -332,25 +330,25 @@ public static class PlynlingStatsUi
         yield return Num("alone", "Décidés sans son humain", f.DecidedAlone, Better.Lower);
         if (f.ChallengesTried > 0)
             yield return new SheetLine("challenges", "Défis réussis",
-                $"{N(f.ChallengesWon)} / {N(f.ChallengesTried)} ({Percent(f.ChallengesWon, f.ChallengesTried)})", f.ChallengesWon, Better.Higher, false);
+                $"{Number(f.ChallengesWon)} / {Number(f.ChallengesTried)} ({Percent(f.ChallengesWon, f.ChallengesTried)})", f.ChallengesWon, Better.Higher, false);
         if (f.LuckiestPercent is { } luck)
             yield return new SheetLine("luck", "Plus beau coup de chance", $"réussi avec {luck} % de chances", luck, Better.Lower, false);
         if (f.EventsLived > 0)
             yield return new SheetLine("eventstress", "Stress laissé par les histoires",
-                f.EventStress > 0 ? "+" + N(f.EventStress) : N(f.EventStress), f.EventStress, Better.Lower, false);
+                f.EventStress > 0 ? "+" + Number(f.EventStress) : Number(f.EventStress), f.EventStress, Better.Lower, false);
         yield return Num("stories", "Histoires terminées", f.StoriesFinished, Better.Higher);
     }
 
     private static IEnumerable<SheetLine> CollectionLines(PlynlingStatSheet s)
     {
         var f = s.Facts;
-        yield return new SheetLine("badges", "Badges", $"{N(f.Badges)} / {N(PlynlingBadges.All.Count)}", f.Badges, Better.Higher, false,
+        yield return new SheetLine("badges", "Badges", $"{Number(f.Badges)} / {Number(PlynlingBadges.All.Count)}", f.Badges, Better.Higher, false,
             R(s, RankedStat.Badges));
         var traits = f.Traits.Values.Sum();
         var parts = new[] { (TraitKind.Childhood, "enfance"), (TraitKind.Personality, "caractère"), (TraitKind.Coping, "refuge") }
             .Where(t => f.Traits.GetValueOrDefault(t.Item1) > 0)
             .Select(t => $"{t.Item2} {f.Traits[t.Item1]}");
-        yield return new SheetLine("traits", "Traits", traits > 0 ? $"{N(traits)} ({string.Join(", ", parts)})" : "0", traits, Better.None, false);
+        yield return new SheetLine("traits", "Traits", traits > 0 ? $"{Number(traits)} ({string.Join(", ", parts)})" : "0", traits, Better.None, false);
         yield return Num("memories", "Souvenirs d'histoires", f.Memories, Better.Higher);
         foreach (var kind in Enum.GetValues<MarkKind>())
             yield return Num("mark." + kind.ToString().ToLowerInvariant(), MarkName(kind), f.Marks.GetValueOrDefault(kind), Better.Higher);

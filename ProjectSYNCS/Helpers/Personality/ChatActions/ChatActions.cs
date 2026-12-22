@@ -45,7 +45,7 @@ public sealed record ChatActionAsk(ChatActionKind Kind, bool Last = false, bool 
 /// Things asked of her in chat that act on what already exists, pure: a session answer, the asker's
 /// reminders, a session they organise; and, in the other files of this folder, taking back her last
 /// action (Undo), the cailloux (Economy: /daily, /pay), polls (Polls: a vote, a /when) and games
-/// (Games: an /arcade challenge, the leaderboard asked). Read on the folded text (<see cref="Rating.Normalize"/>: no
+/// (Games: an /arcade challenge, the leaderboard asked). Read on the folded text (<see cref="TypedText.Normalize"/>: no
 /// accents, no case, « inscris-moi » is « inscris moi »), tags dropped. Statements need something
 /// that names a session (a session word or a day): « je viens » alone, « je viens de manger » are
 /// nothing. The caller checks it was said to her.
@@ -238,7 +238,7 @@ public static partial class ChatActions
             prize = PrizeLeadRegex().Replace(prize, "").Trim(' ', ',', '.', '!', '?', ':', '-');
             if (prize.Length is < 2 or > InputCaps.Prize) return null;
 
-            var folded = Rating.Normalize(content);
+            var folded = TypedText.Normalize(content);
             var minutes = 60;
             if (GiveawayLengthRegex().Match(folded) is { Success: true } len)
             {
@@ -287,7 +287,7 @@ public static partial class ChatActions
         if (words.Count > 0)
         {
             var scored = pending
-                .Select(r => (r.Id, Score: Rating.Normalize(r.Text).Split(' ').Distinct().Count(words.Contains)))
+                .Select(r => (r.Id, Score: TypedText.Normalize(r.Text).Split(' ').Distinct().Count(words.Contains)))
                 .Where(x => x.Score > 0).OrderByDescending(x => x.Score).ToList();
             if (scored.Count == 1 || (scored.Count > 1 && scored[0].Score > scored[1].Score)) return scored[0].Id;
             if (scored.Count > 1) return null;
@@ -310,7 +310,7 @@ public static partial class ChatActions
 
     /// <summary>The text as the cues read it: tags dropped, her name as an address dropped, folded.</summary>
     public static string Fold(string content) =>
-        AddressRegex().Replace(Rating.Normalize(MarkupRegex().Replace(content, " ")), " ").Trim();
+        AddressRegex().Replace(TypedText.Normalize(MarkupRegex().Replace(content, " ")), " ").Trim();
 
     [GeneratedRegex(@"<@!?(\d+)>", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex UserTagRegex();
@@ -326,7 +326,7 @@ public static partial class ChatActions
     public static string FoldTags(string content)
     {
         var tagged = UserTagRegex().Replace(content, " tag$1 ");
-        var folded = LeadingTagsRegex().Replace(Rating.Normalize(MarkupRegex().Replace(tagged, " ")), "");
+        var folded = LeadingTagsRegex().Replace(TypedText.Normalize(MarkupRegex().Replace(tagged, " ")), "");
         folded = AddressRegex().Replace(folded, " ").Trim();
         return LeadingTagsRegex().Replace(folded, "").Trim();
     }
@@ -378,7 +378,7 @@ public static partial class ChatActions
             // viens pas ce soir ») needs her name in it too: said in passing, or under one of her posts
             // about something else, it is news, not an ask. A question is a question (« je viens
             // samedi ou pas ? »).
-            var toHer = NamedRegex().IsMatch(Rating.Normalize(content)) && !content.Contains('?');
+            var toHer = NamedRegex().IsMatch(TypedText.Normalize(content)) && !content.Contains('?');
             bool Target(Match m) => TargetRegex().Match(text[(m.Index + m.Length)..]) is { Success: true } t
                 && !NotTarget.Contains(t.Groups["w"].Value);
             ChatActionAsk Ask(ChatActionKind kind, Match m) => new(kind, ByTitle: !names && Target(m));

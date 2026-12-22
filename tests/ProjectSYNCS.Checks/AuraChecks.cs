@@ -309,13 +309,10 @@ public static class AuraChecks
     // A gift or trade taking the last copy of the worn aura takes it off, like any slot.
     private static async Task LosingTheLastTakesItOffAsync()
     {
-        using var conn = new Microsoft.Data.Sqlite.SqliteConnection("DataSource=:memory:");
-        conn.Open();
-        var opts = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options;
+        using var data = new TestDb();
         var at = new DateTimeOffset(2026, 11, 1, 12, 0, 0, TimeSpan.Zero);
-        using (var db = new AppDbContext(opts))
+        using (var db = data.New())
         {
-            db.Database.EnsureCreated();
             db.InventoryItems.Add(new InventoryItem { GuildId = 1, UserId = 7, Key = "cos.aura.bulles", Quantity = 1, DiscoveredAt = at });
             db.Plynlings.Add(new Plynling
             {
@@ -324,12 +321,12 @@ public static class AuraChecks
             });
             db.SaveChanges();
         }
-        using (var db = new AppDbContext(opts))
+        using (var db = data.New())
         {
             Expect(await InventoryService.TakeAsync(db, 1, 7, "cos.aura.bulles", 1), "could not take the aura");
             await db.SaveChangesAsync();
         }
-        using (var db = new AppDbContext(opts))
+        using (var db = data.New())
         {
             var p = db.Plynlings.Single();
             Expect(p.AuraKey is null && p.AccessoryKey == "cos.accessory.noeud", $"after losing the last Bulles: aura {p.AuraKey}, accessory {p.AccessoryKey}");

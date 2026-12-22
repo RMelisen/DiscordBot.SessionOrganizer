@@ -20,7 +20,7 @@ public sealed partial class McLinkCodes
         var code = Random.Shared.Next(10000).ToString("D4");
         lock (_lock)
         {
-            foreach (var stale in _byUser.Where(e => e.Value.Until <= now).Select(e => e.Key).ToList()) _byUser.Remove(stale);
+            _byUser.RemoveWhere((_, pending) => pending.Until <= now);
             _byUser[userId] = (player, code, now + Lifetime);
         }
         return code;

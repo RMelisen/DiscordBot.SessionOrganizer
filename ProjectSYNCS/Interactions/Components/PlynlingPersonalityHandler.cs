@@ -8,9 +8,8 @@ namespace ProjectSYNCS.Interactions.Components;
 
 // « 📜 Personnalité » on the Plynling card: its traits and stats, answered privately to whoever
 // pressed — with the RPG's point buttons when its owner pressed and points wait, so a dismissed drill
-// answer never strands them. Its own module rather than PlynlingComponentHandler, which is already long; never on
-// PlynlingModule (registered twice, /plynling and /pl).
-public class PlynlingPersonalityHandler : InteractionModuleBase<SocketInteractionContext>
+// answer never strands them.
+public class PlynlingPersonalityHandler : SyncsModuleBase
 {
     private readonly PlynlingService _plynlings;
 
@@ -19,16 +18,10 @@ public class PlynlingPersonalityHandler : InteractionModuleBase<SocketInteractio
     [ComponentInteraction("plyn:traits:*", ignoreGroupNames: true)]
     public async Task OnTraitsAsync(string idStr)
     {
-        if (!int.TryParse(idStr, out var id))
-        {
-            await RespondAsync(PlynlingText.Unknown, ephemeral: true);
-            return;
-        }
-        // Two reads before anything can be shown: defer first (the Pi can outrun Discord's 3 s).
+        // It reads before anything can be shown: defer first (the Pi can outrun Discord's 3 s).
         await DeferAsync(ephemeral: true);
         var now = DateTimeOffset.UtcNow;
-        var plynling = await _plynlings.GetByIdAsync(id, now);
-        if (plynling is null)
+        if (await _plynlings.FindAsync(idStr, now) is not { } plynling)
         {
             await FollowupAsync(PlynlingText.Unknown, ephemeral: true);
             return;

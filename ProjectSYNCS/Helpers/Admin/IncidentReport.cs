@@ -45,8 +45,8 @@ public static class IncidentKinds
     }
 }
 
-/// <summary>One thing that went wrong, and how often. <paramref name="Kind"/> is an IncidentKinds key.</summary>
-public sealed record IncidentLine(string Kind, string Key, long Count);
+/// <summary>One thing that went wrong, and how often.</summary>
+public sealed record IncidentLine(string Key, long Count);
 
 /// <summary>What /report incidents shows. Built by <see cref="IncidentReport.Compute"/>.</summary>
 public sealed record IncidentReportData(
@@ -82,7 +82,7 @@ public static class IncidentReport
         IReadOnlyList<IncidentLine> Top(params string[] kinds) => rows
             .Where(r => kinds.Contains(r.Kind))
             .GroupBy(r => (r.Kind, r.Key))
-            .Select(g => new IncidentLine(g.Key.Kind, g.Key.Key, g.Sum(r => r.Count)))
+            .Select(g => new IncidentLine(g.Key.Key, g.Sum(r => r.Count)))
             .OrderByDescending(l => l.Count).ThenBy(l => l.Key, StringComparer.Ordinal)
             .Take(Listed)
             .ToList();

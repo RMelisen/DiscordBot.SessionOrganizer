@@ -1,12 +1,10 @@
-using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 using ProjectSYNCS.Models;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Helpers;
 
-public sealed record PassionInfo(PlynlingPassion Passion, string Emoji, string Label, string[] Keywords);
+public sealed record PassionInfo(PlynlingPassion Passion, string Label, string[] Keywords);
 
 /// <summary>
 /// One passion a Plynling has: a catalog one (rich, hand-written lines) or a custom text taught by
@@ -19,49 +17,45 @@ public sealed record Passion(PlynlingPassion? Catalog, string? Custom)
     public string Key => Catalog is { } c ? "cat:" + c : "txt:" + PlynlingPassions.Normalize(Custom ?? "");
     public bool SameAs(Passion other) => Key == other.Key;
 
-    /// <summary>For {P} and SYNCS's lines: « la cuisine », or the typed text in « guillemets ».</summary>
+    /// <summary>For the card, {P} and SYNCS's lines: « la cuisine », or the typed text in « guillemets ».</summary>
     public string Render() => Catalog is { } c ? PlynlingPassions.Info(c).Label : $"« {PlynlingCardUi.SafeName(Custom ?? "")} »";
-
-    /// <summary>For the card: the same as <see cref="Render"/>. The catalog emoji used to lead it;
-    /// the owner took it off the card.</summary>
-    public string Display() => Render();
 }
 
 /// <summary>
 /// The passions. Pure: no database, no clock. An innate passion is one of the catalog below; a taught
 /// one is free text, upgraded to a catalog passion when <see cref="Resolve"/> recognises it.
 /// Here are its keywords; SYNCS quotes a passion on the card and in her care lines (PickLines, Thought).
-/// Visits no longer use passions (since 8.2.0, a visit is a played scene: docs/agents/plynling.md).
+/// Visits no longer use passions (since 8.2.0, a visit is a played scene: docs/agents/plynling/visits.md).
 /// </summary>
-public static class PlynlingPassions
+public static partial class PlynlingPassions
 {
     public static readonly TimeSpan TeachCooldown = TimeSpan.FromHours(24);
 
     public static readonly IReadOnlyList<PassionInfo> All = new PassionInfo[]
     {
-        new(PlynlingPassion.Cooking, "🍳", "la cuisine",
+        new(PlynlingPassion.Cooking, "la cuisine",
             new[] { "cuisine", "cuisiner", "recette", "recettes", "patisserie", "gateau", "gateaux", "crepe", "crepes", "cuisson", "chef" }),
-        new(PlynlingPassion.Music, "🎵", "la musique",
+        new(PlynlingPassion.Music, "la musique",
             new[] { "musique", "chanson", "chansons", "chanter", "chant", "piano", "guitare", "violon", "flute", "batterie", "melodie" }),
-        new(PlynlingPassion.Gaming, "🎮", "les jeux vidéo",
+        new(PlynlingPassion.Gaming, "les jeux vidéo",
             new[] { "jeux video", "jeu video", "gaming", "console", "manette", "minecraft" }),
-        new(PlynlingPassion.Astronomy, "🔭", "l'astronomie",
+        new(PlynlingPassion.Astronomy, "l'astronomie",
             new[] { "astronomie", "etoile", "etoiles", "planete", "planetes", "lune", "espace", "galaxie", "cosmos", "constellation", "constellations" }),
-        new(PlynlingPassion.Gardening, "🌱", "le jardinage",
+        new(PlynlingPassion.Gardening, "le jardinage",
             new[] { "jardinage", "jardin", "jardiner", "plante", "plantes", "fleur", "fleurs", "potager", "graine", "graines" }),
-        new(PlynlingPassion.Rocks, "🪨", "les cailloux",
+        new(PlynlingPassion.Rocks, "les cailloux",
             new[] { "caillou", "cailloux", "pierre", "pierres", "galet", "galets", "roche", "roches", "mineraux", "cristaux" }),
-        new(PlynlingPassion.Stories, "📚", "les histoires",
+        new(PlynlingPassion.Stories, "les histoires",
             new[] { "histoire", "histoires", "lecture", "lire", "livre", "livres", "conte", "contes", "roman", "romans" }),
-        new(PlynlingPassion.Dance, "💃", "la danse",
+        new(PlynlingPassion.Dance, "la danse",
             new[] { "danse", "danser", "ballet", "valse", "tango" }),
-        new(PlynlingPassion.Painting, "🎨", "la peinture",
+        new(PlynlingPassion.Painting, "la peinture",
             new[] { "peinture", "peindre", "dessin", "dessiner", "aquarelle", "tableau", "tableaux" }),
-        new(PlynlingPassion.Sport, "🏃", "le sport",
+        new(PlynlingPassion.Sport, "le sport",
             new[] { "sport", "course", "courir", "football", "foot", "natation", "nager", "velo", "escalade", "tennis" }),
-        new(PlynlingPassion.Insects, "🐞", "les insectes",
+        new(PlynlingPassion.Insects, "les insectes",
             new[] { "insecte", "insectes", "fourmi", "fourmis", "coccinelle", "coccinelles", "papillon", "papillons", "scarabee", "abeille", "abeilles" }),
-        new(PlynlingPassion.Naps, "😴", "les siestes",
+        new(PlynlingPassion.Naps, "les siestes",
             new[] { "sieste", "siestes", "dormir", "sommeil", "dodo", "roupiller" }),
     };
 
@@ -69,24 +63,21 @@ public static class PlynlingPassions
 
     public static PlynlingPassion RollInnate(Random rng) => (PlynlingPassion)rng.Next(All.Count);
 
-    private static readonly Regex LeadingArticle = new(@"^(de la |de l'|du |des |les |le |la |l'|un |une )", RegexOptions.Compiled);
-    private static readonly Regex NotWord = new(@"[^a-z0-9' ]+", RegexOptions.Compiled);
-    private static readonly Regex Spaces = new(@"\s+", RegexOptions.Compiled);
+    [GeneratedRegex(@"^(de la |de l'|du |des |les |le |la |l'|un |une )")]
+    private static partial Regex LeadingArticle();
+    [GeneratedRegex(@"[^a-z0-9' ]+")]
+    private static partial Regex NotWord();
 
     /// <summary>Lowercase, no accents, no leading article, no punctuation, single spaces.</summary>
     public static string Normalize(string text)
     {
-        var decomposed = text.Replace('’', '\'').ToLowerInvariant().Normalize(NormalizationForm.FormD);
-        var bare = new StringBuilder(decomposed.Length);
-        foreach (var ch in decomposed)
-            if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark) bare.Append(ch);
-        var s = Spaces.Replace(NotWord.Replace(bare.ToString(), " "), " ").Trim();
-        s = LeadingArticle.Replace(s, "");          // the apostrophe is still there, so « l' » is caught
-        return Spaces.Replace(s.Replace("'", " "), " ").Trim();
+        var s = FrenchText.OneLine(NotWord().Replace(TypedText.Fold(text.Replace('’', '\'')), " "));
+        s = LeadingArticle().Replace(s, "");          // the apostrophe is still there, so « l' » is caught
+        return FrenchText.OneLine(s.Replace("'", " "));
     }
 
     /// <summary>What gets stored: line breaks and runs of spaces collapsed, trimmed.</summary>
-    public static string Clean(string? raw) => raw is null ? "" : Spaces.Replace(raw, " ").Trim();
+    public static string Clean(string? raw) => FrenchText.OneLine(raw ?? "");
 
     public static bool ContainsLink(string text)
     {
@@ -112,8 +103,8 @@ public static class PlynlingPassions
 
     /// <summary>
     /// The taught passion when it stayed free text — one the catalog did not recognise. This is what
-    /// gets quoted back, Tomodachi-style: SYNCS's card lines and the visits drop the owner's own words
-    /// into ordinary moments (see <see cref="PickLines"/> and <see cref="PlynlingVisitStory"/>).
+    /// gets quoted back, Tomodachi-style: SYNCS's card lines and what it thinks of drop the owner's own
+    /// words into ordinary moments (see <see cref="PickLines"/> and <see cref="Thought"/>).
     /// </summary>
     public static Passion? Typed(Plynling p) => Taught(p) is { Catalog: null } t ? t : null;
 

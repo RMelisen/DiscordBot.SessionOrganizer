@@ -1,8 +1,17 @@
+using ProjectSYNCS.Models;
+
 namespace ProjectSYNCS.Helpers;
 
 // Shared rendering for text the bot relays on someone's behalf.
 public static class MessageFormat
 {
+    /// <summary>The address of a message, for someone who isn't looking at it.</summary>
+    public static string Link(ulong guildId, ulong channelId, ulong messageId) =>
+        $"https://discord.com/channels/{guildId}/{channelId}/{messageId}";
+
+    /// <summary>The address of a row's card; empty while it isn't posted.</summary>
+    public static string Link(ICardRow row) => row.MessageId == 0 ? string.Empty : Link(row.GuildId, row.ChannelId, row.MessageId);
+
     /// <summary>
     /// Truncates to <paramref name="maxLength"/> and renders every line as a
     /// Markdown blockquote, so relayed text is visibly not the bot's own words.

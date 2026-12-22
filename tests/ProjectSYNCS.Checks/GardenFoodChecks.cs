@@ -62,17 +62,11 @@ public static class GardenFoodChecks
 
     private static async Task FeedAsync()
     {
-        using var conn = new Microsoft.Data.Sqlite.SqliteConnection("DataSource=:memory:");
-        conn.Open();
-        var opts = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options;
-        using (var c = new AppDbContext(opts)) c.Database.EnsureCreated();
-        var services = new ServiceCollection().AddDbContext<AppDbContext>(o => o.UseSqlite(conn)).BuildServiceProvider();
-        PlynlingService Service(AppDbContext c) => new(c, NullLogger<PlynlingService>.Instance, new PlynlingCooldowns(),
-            new BadgeAwarder(services, new Discord.WebSocket.DiscordSocketClient(), NullLogger<BadgeAwarder>.Instance));
+        using var db = new TestDb();
 
         int Add()
         {
-            using var c = new AppDbContext(opts);
+            using var c = db.New();
             var row = PlynlingLife.Create(G, Owner, "Alpha", PlynlingSpecies.Cepe, PlynlingGender.Female, Now.AddDays(-1));
             row.Hunger = 0.3;
             row.Happiness = 0.3;
@@ -83,13 +77,13 @@ public static class GardenFoodChecks
             c.SaveChanges();
             return row.Id;
         }
-        void Hungry(int id) { using var c = new AppDbContext(opts); var p = c.Plynlings.Single(x => x.Id == id); p.Hunger = 0.3; p.Happiness = 0.3; p.NeedsAsOf = Now; c.SaveChanges(); }
-        Plynling Read(int id) { using var c = new AppDbContext(opts); return c.Plynlings.AsNoTracking().Single(x => x.Id == id); }
-        long Balance(ulong user) { using var c = new AppDbContext(opts); return c.PebbleWallets.Where(w => w.UserId == user).Select(w => w.Balance).Single(); }
-        int Held(ulong user, string key) { using var c = new AppDbContext(opts); return InventoryService.CountAsync(c, G, user, key).GetAwaiter().GetResult(); }
-        async Task Give(ulong user, string key, int n) { using var c = new AppDbContext(opts); await InventoryService.AddAsync(c, G, user, key, n, Now); await c.SaveChangesAsync(); }
+        void Hungry(int id) { using var c = db.New(); var p = c.Plynlings.Single(x => x.Id == id); p.Hunger = 0.3; p.Happiness = 0.3; p.NeedsAsOf = Now; c.SaveChanges(); }
+        Plynling Read(int id) { using var c = db.New(); return c.Plynlings.AsNoTracking().Single(x => x.Id == id); }
+        long Balance(ulong user) { using var c = db.New(); return c.PebbleWallets.Where(w => w.UserId == user).Select(w => w.Balance).Single(); }
+        int Held(ulong user, string key) { using var c = db.New(); return InventoryService.CountAsync(c, G, user, key).GetAwaiter().GetResult(); }
+        async Task Give(ulong user, string key, int n) { using var c = db.New(); await InventoryService.AddAsync(c, G, user, key, n, Now); await c.SaveChangesAsync(); }
 
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
             (await PebbleService.GetOrCreateWalletAsync(c, G, Owner)).Balance = 1000;
             (await PebbleService.GetOrCreateWalletAsync(c, G, Other)).Balance = 1000;
@@ -100,21 +94,21 @@ public static class GardenFoodChecks
         // Honey in the pantry, a stale card's « Miel »: OffMenu, nothing taken, nothing eaten.
         FeedResult r;
         await Give(Owner, "prod.miel", 3);
-        using (var c = new AppDbContext(opts)) r = await Service(c).FeedAsync(a, Owner, PlynlingFood.Honey, Now);
+        using (var c = db.New()) r = await db.Plynlings(c).FeedAsync(a, Owner, PlynlingFood.Honey, Now);
         Expect(r.Outcome == CareOutcome.OffMenu, $"honey: OffMenu, got {r.Outcome}");
         Expect(Balance(Owner) == 1000 && Held(Owner, "prod.miel") == 3 && Read(a).Meals == 0, "a refused meal takes and feeds nothing");
 
         // Someone else's, with eggs: the same.
         await Give(Other, "prod.oeufs", 2);
-        using (var c = new AppDbContext(opts)) r = await Service(c).FeedAsync(a, Other, PlynlingFood.Eggs, Now);
+        using (var c = db.New()) r = await db.Plynlings(c).FeedAsync(a, Other, PlynlingFood.Eggs, Now);
         Expect(r.Outcome == CareOutcome.OffMenu && Balance(Other) == 1000 && Held(Other, "prod.oeufs") == 2, "a friend's eggs: OffMenu, nothing taken");
 
         // A mushroom is still paid for when the pantry is empty.
         Hungry(a);
-        using (var c = new AppDbContext(opts)) r = await Service(c).FeedAsync(a, Owner, PlynlingFood.Mushroom, Now);
+        using (var c = db.New()) r = await db.Plynlings(c).FeedAsync(a, Owner, PlynlingFood.Mushroom, Now);
         Expect(r.Outcome == CareOutcome.Done && r.PantryUsed == 0 && r.Price == 15 && Balance(Owner) < 1000, $"a mushroom is still bought with cailloux ({r.Outcome}, {Balance(Owner)})");
 
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
             Expect(!await c.PlynlingCounters.AnyAsync(x => x.PlynlingId == a && x.Key == "meal.food.honey"), "no honey meal counted");
     }
 }

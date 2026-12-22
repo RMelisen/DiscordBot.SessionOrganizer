@@ -62,7 +62,6 @@ public static class PebbleEconomy
     // What they may still send today. PaidToday counts only while PayDay is today.
     public static long PayRoom(int payDay, long paidToday, int today) => Math.Max(0, PayDailyCap - (payDay == today ? paidToday : 0));
 
-    // "0 caillou", "1 caillou", "47 cailloux": the French plural is irregular (-oux), and 0
-    // and 1 are singular, so every amount goes through here instead of appending an "s".
-    public static string Cailloux(long n) => $"{LevelCardUi.Xp(n)} {(Math.Abs(n) <= 1 ? "caillou" : "cailloux")}";
+    // "0 caillou", "1 caillou", "47 cailloux": every amount goes through here.
+    public static string Cailloux(long n) => FrenchText.Count(n, "caillou", "cailloux");
 }

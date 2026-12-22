@@ -66,7 +66,6 @@ public sealed class DraftBox<TValue>
     private void Prune()
     {
         var cutoff = _clock() - _ttl;
-        foreach (var (key, item) in _items)
-            if (item.At < cutoff) _items.TryRemove(key, out _);
+        _items.RemoveWhere((_, item) => item.At < cutoff);
     }
 }

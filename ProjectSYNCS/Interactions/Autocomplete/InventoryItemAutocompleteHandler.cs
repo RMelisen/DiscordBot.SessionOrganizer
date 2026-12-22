@@ -19,18 +19,15 @@ namespace ProjectSYNCS.Interactions.Autocomplete;
 /// </remarks>
 public sealed class InventoryItemAutocompleteHandler : AutocompleteHandler
 {
-    // Discord rejects a response carrying more than this.
-    private const int MaxSuggestions = 25;
-
     public override async Task<AutocompletionResult> GenerateSuggestionsAsync(
         IInteractionContext context,
         IAutocompleteInteraction interaction,
         IParameterInfo parameter,
         IServiceProvider services)
     {
-        if (context.Guild is null) return AutocompletionResult.FromSuccess();
+        if (context.Guild is null) return Suggestions.None;
 
-        var typed = interaction.Data.Current.Value as string ?? string.Empty;
+        var typed = Suggestions.Typed(interaction);
         await using var scope = services.CreateAsyncScope();
         var inventory = scope.ServiceProvider.GetRequiredService<InventoryService>();
         var held = await inventory.GetAllAsync(context.Guild.Id, context.User.Id);
@@ -46,19 +43,12 @@ public sealed class InventoryItemAutocompleteHandler : AutocompleteHandler
             otherName = await TradeAutocomplete.NameAsync(context.Guild, otherId);
         }
 
-        var results = held
-            .Where(i => i.Quantity > 0)
-            .Select(i => (Row: i, Info: ItemCatalog.ByKey(i.Key)))
-            .Where(x => x.Info is not null)
-            .Where(x => typed.Length == 0 || x.Info!.Name.Contains(typed, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(x => x.Info!.Kind).ThenBy(x => x.Info!.Name, StringComparer.Create(AppCulture.Fr, true))
-            .Take(MaxSuggestions)
+        return Suggestions.Of(TradeAutocomplete.Holdings(held, typed)
             .Select(x =>
             {
-                var line = ItemCatalog.HeldLine(x.Info!, x.Row.Quantity);
-                if (theirs is not null) line += $" · {otherName} en a {ItemCatalog.CountLabel(x.Info!, theirs.GetValueOrDefault(x.Info!.Key))}";
-                return new AutocompleteResult(TradeAutocomplete.Clamp(line), x.Info!.Key);
-            });
-        return AutocompletionResult.FromSuccess(results);
+                var line = ItemCatalog.HeldLine(x.Info, x.Quantity);
+                if (theirs is not null) line += $" · {otherName} en a {ItemCatalog.CountLabel(x.Info, theirs.GetValueOrDefault(x.Info.Key))}";
+                return (line, (object)x.Info.Key);
+            }));
     }
 }

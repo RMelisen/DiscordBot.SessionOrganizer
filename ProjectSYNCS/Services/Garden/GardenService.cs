@@ -5,20 +5,9 @@ using ProjectSYNCS.Models;
 
 namespace ProjectSYNCS.Services;
 
-// Not stored. Each action checks in its own order (see the method), not in the order of this list.
-public enum GardenOutcome
-{
-    Done, NotOwner, UnknownPlot, Locked, WrongType, Busy, NotReady, Idle, TooPoor, MaxSize,
-    OwnGarden, AlreadyHelpedToday, HelpsFull, Bot,
-    AlreadyReady,   // a help on a crop that is already ripe
-    Stale,          // a purchase or an enlargement confirmed at a price that is no longer the next one; nothing charged
-}
-
 // A garden as shown: the profile, its plots by slot, and for each plot the neighbours who helped its
 // current sowing.
 public sealed record GardenView(GardenProfile Profile, IReadOnlyList<GardenPlot> Plots, IReadOnlyDictionary<int, IReadOnlyList<ulong>> HelpersByPlot);
-
-public sealed record HarvestLine(string ProductKey, int Units, long Xp);
 
 // Spent is what an accepted purchase cost (0 otherwise). NewLevel is the actor's new garden level when
 // the action raised it, else 0. View is the garden acted on, after the change (null if it has none).
@@ -42,7 +31,7 @@ public class GardenService
     // ---- Reading -------------------------------------------------------------------------------
 
     /// <summary>The person's garden, created on first sight with a free size-1 Potager in slot 1.</summary>
-    public Task<GardenView> GetOrStartAsync(ulong guildId, ulong userId, DateTimeOffset now) =>
+    public Task<GardenView> GetOrStartAsync(ulong guildId, ulong userId) =>
         EconomySave.RetryAsync(_db, () => GetOrStartOnceAsync(guildId, userId));
 
     private async Task<GardenView> GetOrStartOnceAsync(ulong guildId, ulong userId)
@@ -56,7 +45,7 @@ public class GardenService
     }
 
     /// <summary>Someone's garden without creating it: null when they have none.</summary>
-    public Task<GardenView?> PeekAsync(ulong guildId, ulong userId, DateTimeOffset now) => ViewAsync(guildId, userId);
+    public Task<GardenView?> PeekAsync(ulong guildId, ulong userId) => ViewAsync(guildId, userId);
 
     // ---- Sowing and harvesting -----------------------------------------------------------------
 
@@ -126,7 +115,7 @@ public class GardenService
         foreach (var plot in ripe)
         {
             var product = GardenCatalog.Product(plot.CropKey!)!;
-            lines.Add(new HarvestLine(product.Key, plot.Units, product.Xp));
+            lines.Add(new HarvestLine(product.Key, plot.Units));
             await InventoryService.AddAsync(_db, guildId, userId, product.Key, plot.Units, now);
             await EconomyLog.AddAsync(_db, guildId, EconomyLog.ActHarvest, 1, now);
             await EconomyLog.AddAsync(_db, guildId, EconomyLog.ItemHarvested, plot.Units, now);
@@ -328,17 +317,8 @@ public class GardenService
         });
 
     // The person's profile, created (not saved) when missing.
-    private async Task<GardenProfile> ProfileAsync(ulong guildId, ulong userId)
-    {
-        var profile = _db.GardenProfiles.Local.FirstOrDefault(p => p.GuildId == guildId && p.UserId == userId)
-                      ?? await _db.GardenProfiles.FirstOrDefaultAsync(p => p.GuildId == guildId && p.UserId == userId);
-        if (profile is null)
-        {
-            profile = new GardenProfile { GuildId = guildId, UserId = userId };
-            _db.GardenProfiles.Add(profile);
-        }
-        return profile;
-    }
+    private Task<GardenProfile> ProfileAsync(ulong guildId, ulong userId) =>
+        _db.FindOrAddAsync(p => p.GuildId == guildId && p.UserId == userId, () => new GardenProfile { GuildId = guildId, UserId = userId });
 
     // The plot, only when it is this person's in this guild.
     private async Task<GardenPlot?> OwnPlotAsync(ulong guildId, ulong userId, int plotId)

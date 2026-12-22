@@ -37,43 +37,13 @@ public class PersonalReminderService : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => Loop.EveryAsync(_client, _logger, Interval,
+        () => Loop.SweepAsync(_services, _logger, s => s.GetRequiredService<PersonalReminderStore>().GetDueAsync(DateTimeOffset.UtcNow),
+            r => $"deliver reminder {r.Id}", DeliverAsync), stoppingToken);
+
+    private async Task DeliverAsync(IServiceProvider services, PersonalReminder reminder)
     {
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            await Task.Delay(Interval, stoppingToken);
-            if (_client.ConnectionState != ConnectionState.Connected) continue;
-
-            List<PersonalReminder> due;
-            try
-            {
-                await using var scope = _services.CreateAsyncScope();
-                due = await scope.ServiceProvider.GetRequiredService<PersonalReminderStore>().GetDueAsync(DateTimeOffset.UtcNow);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to read due reminders.");
-                continue;
-            }
-
-            foreach (var reminder in due)
-            {
-                try
-                {
-                    await DeliverAsync(reminder);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Failed to deliver reminder {ReminderId}.", reminder.Id);
-                }
-            }
-        }
-    }
-
-    private async Task DeliverAsync(PersonalReminder reminder)
-    {
-        await using var scope = _services.CreateAsyncScope();
-        var store = scope.ServiceProvider.GetRequiredService<PersonalReminderStore>();
+        var store = services.GetRequiredService<PersonalReminderStore>();
         if (!await store.ClaimSendAsync(reminder.Id)) return;
 
         var late = DateTimeOffset.UtcNow - reminder.DueAt > LateAfter;
@@ -84,7 +54,7 @@ public class PersonalReminderService : BackgroundService
         if (reminder.AskedById != 0 && reminder.AskedById != reminder.UserId)
         {
             var pool = late ? BotResponses.ReminderForLateLines : BotResponses.ReminderForLines;
-            var forBody = $"{string.Format(_picker.Pick(pool), $"<@{reminder.AskedById}>")}\n" +
+            var forBody = $"{_picker.Format(pool, $"<@{reminder.AskedById}>")}\n" +
                           $"{MessageFormat.Quote(reminder.Text, InputCaps.Reminder)}\n{asked}";
             if (!await TryPingInChannelAsync(reminder, forBody))
                 await TryDmAsync(reminder.UserId, forBody);
@@ -101,20 +71,9 @@ public class PersonalReminderService : BackgroundService
         await store.DeleteAsync(reminder.Id);
     }
 
-    private async Task<bool> TryDmAsync(ulong userId, string body)
-    {
-        try
-        {
-            var user = await _client.GetUserAsync(userId);
-            if (user is null) return false;
-            await user.SendMessageAsync(body, allowedMentions: AllowedMentions.None);
-            return true;
-        }
-        catch (HttpException ex) when (ex.DiscordCode == DiscordErrorCode.CannotSendMessageToUser)
-        {
-            return false;
-        }
-    }
+    // Any DM that doesn't arrive falls back to the channel, whatever Discord's reason.
+    private async Task<bool> TryDmAsync(ulong userId, string body) =>
+        await BotChat.DmAsync(_client, userId, body, _logger, "reminder") is not null;
 
     // Only for a reminder asked in a server: one asked in a DM has nowhere else to go. Pings the
     // person reminded and nobody else (the asker, named in the line, stays silent). False when the

@@ -8,14 +8,14 @@ namespace ProjectSYNCS.Services;
 internal static partial class MessageCues
 {
     // Spellings of the name she would have chosen (docs/syncs-voice.md, Synthia). Lowercase and
-    // accent-stripped, like every cue; each survives TokenizeOrdered unchanged.
+    // accent-stripped, like every cue; each survives TypedText.Words unchanged.
     private static readonly HashSet<string> _synthiaNames = new() { "synthia", "synthya", "sinthia", "synthiaa" };
 
     // True when the message says « Synthia », anywhere in it, for SynthiaService's flinch.
     public static bool MentionsSynthia(string content)
     {
         if (string.IsNullOrWhiteSpace(content)) return false;
-        return TokenizeOrdered(content).Any(_synthiaNames.Contains);
+        return TypedText.Words(content).Any(_synthiaNames.Contains);
     }
 
     // Her own name said in passing (« syncs a posté le sondage », « S.Y.N.C.S »), for
@@ -24,12 +24,13 @@ internal static partial class MessageCues
     // Custom-emote markup is dropped first, since her own emotes are named after her
     // (`<:syncs_happy:id>`), and so are links. Squashed so « synccs » still lands; spelled-out
     // letters are glued back like IsMistakenIdentity does.
-    private static readonly Regex _link = new(@"https?://\S+", RegexOptions.Compiled);
+    [GeneratedRegex(@"https?://\S+")]
+    private static partial Regex LinkRegex();
 
     public static bool NamesHer(string content)
     {
         if (string.IsNullOrWhiteSpace(content)) return false;
-        var words = TokenizeOrdered(_link.Replace(_customEmote.Replace(content, " "), " "))
+        var words = TypedText.Words(LinkRegex().Replace(CustomEmoteRegex().Replace(content, " "), " "))
             .Select(Squash).ToList();
         return words.Concat(GlueSpelledOutRuns(words)).Any(w => _selfNames.Contains(w));
     }
@@ -99,7 +100,8 @@ internal static partial class MessageCues
     };
 
     // Any user or role mention other than her own id: « @Luca discute avec Syncs » is said to Luca.
-    private static readonly Regex _mentionId = new(@"<@(?<role>&)?!?(?<id>\d+)>", RegexOptions.Compiled);
+    [GeneratedRegex(@"<@(?<role>&)?!?(?<id>\d+)>")]
+    private static partial Regex MentionIdRegex();
 
     /// <summary>
     /// Whether a message that names her (<see cref="NamesHer"/>) is said *to* her: her name used at
@@ -155,7 +157,7 @@ internal static partial class MessageCues
     /// tell a call from talk about her. Other tags are left alone.
     /// </summary>
     public static string TagAsName(string content, ulong selfId) =>
-        _mentionId.Replace(content ?? string.Empty,
+        MentionIdRegex().Replace(content ?? string.Empty,
             m => !m.Groups["role"].Success && m.Groups["id"].Value == selfId.ToString() ? " syncs " : m.Value);
 
     /// <summary>
@@ -179,7 +181,7 @@ internal static partial class MessageCues
     private static bool TagsSomeoneElse(string content, ulong selfId)
     {
         string[]? asked = null;
-        foreach (Match m in _mentionId.Matches(content))
+        foreach (Match m in MentionIdRegex().Matches(content))
         {
             if (!m.Groups["role"].Success && m.Groups["id"].Value == selfId.ToString()) continue;
             asked ??= AskedAbout(content);
@@ -198,7 +200,7 @@ internal static partial class MessageCues
 
     // The message's words with mentions, custom emotes and links dropped, squashed.
     private static List<string> AddressWords(string content) =>
-        TokenizeOrdered(_link.Replace(_customEmote.Replace(_mentionId.Replace(content, " "), " "), " "))
+        TypedText.Words(LinkRegex().Replace(CustomEmoteRegex().Replace(MentionIdRegex().Replace(content, " "), " "), " "))
             .Select(Squash).ToList();
 
     // Whether the name spanning words[i .. i + length) stands as an address, not inside a sentence
@@ -208,7 +210,7 @@ internal static partial class MessageCues
         && (i + length == words.Count || !_thirdPersonAfter.Contains(words[i + length]));
 
     // Her robot heart (docs/syncs-voice.md): who a message names, for RobotHeartService. Every
-    // cue survives TokenizeOrdered ("WALL-E" and "WALL·E" become "wall", "e"); two-token cues
+    // cue survives TypedText.Words ("WALL-E" and "WALL·E" become "wall", "e"); two-token cues
     // match on adjacent tokens only. "eve" counts alone (never as « EVE Online »), except where
     // the caller passes eveNeedsWallE — a channel where EVE means the game — and then only beside
     // WALL-E. « voyager » counts only followed by 1/one and not by a duration (the French verb).
@@ -224,12 +226,13 @@ internal static partial class MessageCues
         "annee", "annees", "fois",
     };
 
-    private static readonly Regex _customEmote = new(@"<a?:\w+:\d+>", RegexOptions.Compiled);
+    [GeneratedRegex(@"<a?:\w+:\d+>")]
+    private static partial Regex CustomEmoteRegex();
 
     public static HeartCharacter? ReadHeartCharacter(string content, bool eveNeedsWallE = false)
     {
         if (string.IsNullOrWhiteSpace(content)) return null;
-        var t = TokenizeOrdered(_customEmote.Replace(content, " "));
+        var t = TypedText.Words(CustomEmoteRegex().Replace(content, " "));
 
         string? At(int i) => i < t.Count ? t[i] : null;
         bool IsWallE(int i) => t[i] == "walle" || (t[i] == "wall" && At(i + 1) == "e");
@@ -267,15 +270,14 @@ internal static partial class MessageCues
         @"^\s*(?:(?:dis|hey|eh|oh|yo|allez|bon|alors|ok|ah|wesh)[\s,]+)?syncs?(?![\w.])(?!\s+(?:"
         + string.Join("|", _thirdPersonAfter) + @")(?!\w))[\s,:!]*",
         RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-    private static readonly Regex _trailingAddress = new(@"[\s,]+syncs?(?![\w.])(?=[\s?!.…]*$)",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    [GeneratedRegex(@"[\s,]+syncs?(?![\w.])(?=[\s?!.…]*$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex TrailingAddressRegex();
 
     // « syncs organise un valo samedi 21h », without a comma: « organise » and « lance » are both her
     // third person (« syncs organise les sessions ») and an order to her. An order when what follows
     // is a request (IsNameLedOrder); _leadingOrder is only the name in front of it.
-    private static readonly Regex _leadingOrder = new(
-        @"^\s*(?:(?:dis|hey|eh|oh|yo|allez|bon|alors|ok|ah|wesh)[\s,]+)?syncs?\s+(?=(?:organise|lance)(?!\w))",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    [GeneratedRegex(@"^\s*(?:(?:dis|hey|eh|oh|yo|allez|bon|alors|ok|ah|wesh)[\s,]+)?syncs?\s+(?=(?:organise|lance)(?!\w))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LeadingOrderRegex();
 
     // What makes « syncs organise… » a fact about her rather than an order: a habit (« chaque samedi »,
     // « toujours », « le samedi »), or a generic object (« les sessions »).
@@ -301,12 +303,12 @@ internal static partial class MessageCues
     public static bool IsNameLedOrder(string content)
     {
         if (string.IsNullOrWhiteSpace(content) || content.Contains('?')) return false;
-        var text = _link.Replace(_customEmote.Replace(_mentionMarkup.Replace(content, " "), " "), " ");
-        var m = _leadingOrder.Match(text);
+        var text = LinkRegex().Replace(CustomEmoteRegex().Replace(MentionMarkupRegex().Replace(content, " "), " "), " ");
+        var m = LeadingOrderRegex().Match(text);
         if (!m.Success) return false;
 
         var rest = text[m.Length..];
-        var t = TokenizeOrdered(rest);
+        var t = TypedText.Words(rest);
         if (t.Any(_habitWords.Contains)) return false;
         for (var i = 0; i + 1 < t.Count; i++)
             if (t[i] is "le" or "les" && _habitWeekdays.Contains(t[i + 1])) return false;
@@ -319,7 +321,7 @@ internal static partial class MessageCues
     private static string StripAddress(string text)
     {
         text = _leadingAddress.Replace(text, " ");
-        if (IsNameLedOrder(text)) text = _leadingOrder.Replace(text, " ");
-        return _trailingAddress.Replace(text, "");
+        if (IsNameLedOrder(text)) text = LeadingOrderRegex().Replace(text, " ");
+        return TrailingAddressRegex().Replace(text, "");
     }
 }

@@ -11,28 +11,21 @@ namespace ProjectSYNCS.Interactions.Autocomplete;
 /// </summary>
 public sealed class SessionWhenAutocompleteHandler : AutocompleteHandler
 {
-    private const int MaxLabel = 100;
-
     public override Task<AutocompletionResult> GenerateSuggestionsAsync(
         IInteractionContext context,
         IAutocompleteInteraction interaction,
         IParameterInfo parameter,
         IServiceProvider services)
     {
-        var typed = (interaction.Data.Current.Value as string ?? string.Empty).Trim();
+        var typed = Suggestions.Typed(interaction).Trim();
         if (typed.Length == 0)
-            return Task.FromResult(AutocompletionResult.FromSuccess(new[]
-            {
-                new AutocompleteResult($"ex. {FrenchDate.Examples}", "ce soir"),
-            }));
+            return Task.FromResult(Suggestions.Of([($"ex. {FrenchDate.Examples}", "ce soir")]));
 
-        var at = SessionTime.Parse(typed, DateTimeOffset.UtcNow);
-        var label = at is { } t
-            ? $"{SessionTime.Preview(t)} — « {typed} »"
+        var label = SessionTime.Parse(typed, DateTimeOffset.UtcNow) is { } at
+            ? $"{SessionTime.Preview(at)} — « {typed} »"
             : $"Date non reconnue ou passée — « {typed} »";
-        if (label.Length > MaxLabel) label = label[..(MaxLabel - 1)] + "…";
-        // A choice's value is capped at 100 characters too.
-        var value = typed.Length <= MaxLabel ? typed : typed[..MaxLabel];
-        return Task.FromResult(AutocompletionResult.FromSuccess(new[] { new AutocompleteResult(label, value) }));
+        // A choice's value has the label's limit, and is cut bare: the command parses it.
+        var value = typed.Length <= Suggestions.MaxLength ? typed : typed[..Suggestions.MaxLength];
+        return Task.FromResult(Suggestions.Of([(label, value)]));
     }
 }

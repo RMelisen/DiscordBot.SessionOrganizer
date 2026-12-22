@@ -2,7 +2,7 @@ using ProjectSYNCS.Models;
 
 namespace ProjectSYNCS.Helpers;
 
-/// <summary>The stats with a server rank on /plynling stats (docs/agents/plynling.md, *Stats*). Never stored; appended anyway.</summary>
+/// <summary>The stats with a server rank on /plynling stats (docs/agents/plynling/stats.md). Never stored; appended anyway.</summary>
 public enum RankedStat { Score, Level, Meals, Pets, Plays, Drills, Visits, EventsLived, Badges, Hosted, Baths, WinRate, Week }
 
 /// <summary>A place on the server: 1 is first; Of is every Plynling of the guild, dead included, never the mascot.</summary>
@@ -41,19 +41,17 @@ public sealed record StatScore(long Week, int BestDay, long BestDayPoints, int S
     /// <summary>Reads the buckets (day key → points) as of <paramref name="today"/>'s key. Pure.</summary>
     public static StatScore From(IReadOnlyDictionary<int, long> byDay, int today)
     {
-        static DateOnly D(int k) => new(k / 10000, k / 100 % 100, k % 100);
-        static int K(DateOnly d) => d.Year * 10000 + d.Month * 100 + d.Day;
-        var t = D(today);
-        var active = byDay.Where(kv => kv.Value > 0).Select(kv => D(kv.Key)).ToHashSet();
+        var t = AppTime.FromDayKey(today);
+        var active = byDay.Where(kv => kv.Value > 0).Select(kv => AppTime.FromDayKey(kv.Key)).ToHashSet();
 
-        var last14 = Enumerable.Range(0, 14).Select(i => byDay.GetValueOrDefault(K(t.AddDays(i - 13)))).ToList();
+        var last14 = Enumerable.Range(0, 14).Select(i => byDay.GetValueOrDefault(AppTime.DayKey(t.AddDays(i - 13)))).ToList();
         var week = last14.Skip(7).Sum();
         var best = byDay.Where(kv => kv.Value > 0).OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key).FirstOrDefault();
 
         var streak = 0;
         for (var d = active.Contains(t) ? t : t.AddDays(-1); active.Contains(d); d = d.AddDays(-1)) streak++;
         int bestStreak = 0, run = 0;
-        DateOnly? prev = null;
+        DateTime? prev = null;
         foreach (var d in active.OrderBy(d => d))
         {
             run = prev is { } p && p.AddDays(1) == d ? run + 1 : 1;

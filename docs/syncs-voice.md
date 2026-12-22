@@ -135,7 +135,8 @@ roast into an owner pool. A pool's comment says what it's for; read it.
 5. **She is a bot and says so.** Feelings come out as variables, logs and fans. She never claims to
    be human — except in the breakdown, which is the point of it.
 6. **The existential nerve stays in its places**: shutdown and ban threats, the owner hurting her, status
-   lines, the wake lines after a restart (`WakeLines`: waking from a bad dream), the breakdown, and
+   lines, the wake lines after a power cut or a crash (`PowerCutWakeLines`, `CrashWakeLines`,
+   `GlitchWakeLines`: a bad dream that wasn't one; an ordinary restart is silent), the breakdown, and
    `/rate` on a storm, a power cut or a restart (short, untagged, never a joke), and `/ship` on an
    update and a restart. Not in ordinary roasts.
 7. **Her own systems get warmth, rivals get the pettiness.** `XpLevelUpLines` stays warm and never

@@ -2,6 +2,7 @@ using Discord;
 using Discord.Interactions;
 using Microsoft.Extensions.DependencyInjection;
 using ProjectSYNCS.Helpers;
+using ProjectSYNCS.Models;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Interactions.Autocomplete;
@@ -14,19 +15,14 @@ namespace ProjectSYNCS.Interactions.Autocomplete;
 /// </summary>
 public sealed class TradeWantAutocompleteHandler : AutocompleteHandler
 {
-    // Discord rejects a response carrying more than this.
-    private const int MaxSuggestions = 25;
-
     public override async Task<AutocompletionResult> GenerateSuggestionsAsync(
         IInteractionContext context,
         IAutocompleteInteraction interaction,
         IParameterInfo parameter,
         IServiceProvider services)
     {
-        if (context.Guild is null) return AutocompletionResult.FromSuccess();
-        var typed = interaction.Data.Current.Value as string ?? string.Empty;
-        bool Matches(ItemInfo i) => typed.Length == 0 || i.Name.Contains(typed, StringComparison.OrdinalIgnoreCase);
-        var french = StringComparer.Create(AppCulture.Fr, true);
+        if (context.Guild is null) return Suggestions.None;
+        var typed = Suggestions.Typed(interaction);
 
         await using var scope = services.CreateAsyncScope();
         var inventory = scope.ServiceProvider.GetRequiredService<InventoryService>();
@@ -35,42 +31,33 @@ public sealed class TradeWantAutocompleteHandler : AutocompleteHandler
 
         var userOption = interaction.Data.Options.FirstOrDefault(o => o.Name == "user")?.Value?.ToString();
         if (!ulong.TryParse(userOption, out var userId))
-        {
-            return AutocompletionResult.FromSuccess(ItemCatalog.All.Where(Matches)
-                .OrderBy(i => i.Kind).ThenBy(i => i.Name, french)
-                .Take(MaxSuggestions)
-                .Select(i => new AutocompleteResult(TradeAutocomplete.Clamp($"{ItemCatalog.TextEmoji(i)}{ItemCatalog.ClearName(i)}{Mine(i)}"), i.Key)));
-        }
+            return Suggestions.Of(TradeAutocomplete.InOrder(ItemCatalog.All.Where(i => Suggestions.Fits(typed, i.Name)), i => i)
+                .Select(i => ($"{ItemCatalog.TextEmoji(i)}{ItemCatalog.ClearName(i)}{Mine(i)}", (object)i.Key)));
 
-        var held = await inventory.GetAllAsync(context.Guild.Id, userId);
-        return AutocompletionResult.FromSuccess(held
-            .Where(r => r.Quantity > 0)
-            .Select(r => (Row: r, Info: ItemCatalog.ByKey(r.Key)))
-            .Where(x => x.Info is not null && Matches(x.Info))
-            .OrderBy(x => x.Info!.Kind).ThenBy(x => x.Info!.Name, french)
-            .Take(MaxSuggestions)
-            .Select(x => new AutocompleteResult(
-                TradeAutocomplete.Clamp($"{ItemCatalog.HeldLine(x.Info!, x.Row.Quantity)}{Mine(x.Info!)}"),
-                x.Info!.Key)));
+        return Suggestions.Of(TradeAutocomplete.Holdings(await inventory.GetAllAsync(context.Guild.Id, userId), typed)
+            .Select(x => ($"{ItemCatalog.HeldLine(x.Info, x.Quantity)}{Mine(x.Info)}", (object)x.Info.Key)));
     }
 }
 
 // What the two trade autocompletes share.
 internal static class TradeAutocomplete
 {
-    // Discord caps a suggestion's display at 100 characters.
-    private const int MaxDisplay = 100;
     private const int MaxName = 20;
 
-    public static string Clamp(string line) => line.Length <= MaxDisplay ? line : line[..(MaxDisplay - 1)] + "…";
+    // What someone holds, narrowed to what was typed.
+    public static IEnumerable<(ItemInfo Info, int Quantity)> Holdings(IEnumerable<InventoryItem> held, string typed) =>
+        InOrder(held.Where(r => r.Quantity > 0)
+            .Select(r => (Info: ItemCatalog.ByKey(r.Key)!, r.Quantity))
+            .Where(x => x.Info is not null && Suggestions.Fits(typed, x.Info.Name)), x => x.Info);
+
+    public static IEnumerable<T> InOrder<T>(IEnumerable<T> items, Func<T, ItemInfo> info) =>
+        items.OrderBy(i => info(i).Kind).ThenBy(i => info(i).Name, StringComparer.Create(AppCulture.Fr, true));
 
     // The other side's name, short enough to leave room for the item; « l'autre » when they
     // aren't in the member cache.
     public static async Task<string> NameAsync(IGuild guild, ulong userId)
     {
         var user = await guild.GetUserAsync(userId, CacheMode.CacheOnly);
-        if (user is null) return "l'autre";
-        var name = BotResponses.DisplayNameFor(user);
-        return name.Length <= MaxName ? name : name[..(MaxName - 1)] + "…";
+        return user is null ? "l'autre" : FrenchText.Clip(BotResponses.DisplayNameFor(user), MaxName);
     }
 }

@@ -17,7 +17,7 @@ public enum SessionPhase
     Finished
 }
 
-public class SessionEvent
+public class SessionEvent : ICardRow
 {
     public int Id { get; set; }
 

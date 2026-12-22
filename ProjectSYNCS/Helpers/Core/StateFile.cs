@@ -26,12 +26,12 @@ public sealed class StateFile
         _logger = logger;
     }
 
+    /// <summary>The database itself.</summary>
+    public static string DatabasePath(IConfiguration config) => System.IO.Path.GetFullPath(config["Database:Path"] ?? "ProjectSYNCS.db");
+
     /// <summary>Where <paramref name="fileName"/> lives: beside the database.</summary>
-    public static string PathFor(IConfiguration config, string fileName)
-    {
-        var dbPath = System.IO.Path.GetFullPath(config["Database:Path"] ?? "ProjectSYNCS.db");
-        return System.IO.Path.Combine(System.IO.Path.GetDirectoryName(dbPath) ?? ".", fileName);
-    }
+    public static string PathFor(IConfiguration config, string fileName) =>
+        System.IO.Path.Combine(System.IO.Path.GetDirectoryName(DatabasePath(config)) ?? ".", fileName);
 
     /// <summary>The file parsed by <paramref name="parse"/>; default when missing or unreadable.</summary>
     public T? Read<T>(Func<string, T?> parse, string ifUnreadable)

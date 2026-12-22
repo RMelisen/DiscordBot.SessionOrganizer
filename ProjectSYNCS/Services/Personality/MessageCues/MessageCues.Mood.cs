@@ -7,6 +7,30 @@ namespace ProjectSYNCS.Services;
 internal static partial class MessageCues
 {
     /// <summary>
+    /// Whether what is said to her is an insult: a mean reading, let through when it is really one of these.
+    /// <list type="bullet">
+    /// <item>Calling her a liar (« t'es une menteuse », « pourquoi tu mens ? »): short and aimed at her it is
+    /// teasing, and Disbelief answers it, from Papa too, whose mean pool would take it as hurt. A longer insult
+    /// stays one (Disbelief is six words at most).</item>
+    /// <item>Feeling down, when it speaks to nobody: « journée de merde » swears at the day, « j'en ai marre de
+    /// toi » at her.</item>
+    /// <item>A relay: the words are someone else's, and she refuses to carry an insult rather than roast the one
+    /// who asked.</item>
+    /// <item>Asking whether she hates them, or whether they are ugly: a worry, answered.</item>
+    /// </list>
+    /// </summary>
+    public static bool IsMean(MessageMood mood, string content)
+    {
+        if (mood.Emotion != EmotionKind.Mean) return false;
+        var intent = ReadIntent(content);
+        return intent is not (ChatIntent.Disbelief or ChatIntent.Relay or ChatIntent.DoYouLoveMe or ChatIntent.RateMe)
+               && !(intent == ChatIntent.Down && !SpeaksToSomeone(content));
+    }
+
+    /// <summary>The same, from the text alone.</summary>
+    public static bool IsMean(string content) => IsMean(Analyze(content), content);
+
+    /// <summary>
     /// Reads a message: which emotion it carries, and whether it also greets. Mean
     /// wins a tie with Nice, preserving the rule that one nasty word cancels a kind
     /// reading — but now by margin rather than absolutely, so "super nul" reads mean
@@ -18,7 +42,7 @@ internal static partial class MessageCues
 
         // Elongation is squashed so "nuuuul" still matches "nul", while the fact
         // that it *was* elongated survives as an emphasis signal below.
-        var tokens = TokenizeOrdered(content).Select(Shorten).ToList();
+        var tokens = TypedText.Words(content).Select(Shorten).ToList();
         var (youAreNice, youAreMean) = YouAreScore(tokens);
 
         var nice = ScoreWords(tokens, _niceCueSet)
@@ -281,7 +305,7 @@ internal static partial class MessageCues
     {
         if (string.IsNullOrWhiteSpace(content)) return false;
 
-        var tokens = TokenizeOrdered(content).Select(Shorten).ToList();
+        var tokens = TypedText.Words(content).Select(Shorten).ToList();
         if (tokens.Count is 0 or > MaxBarePraiseTokens) return false;
 
         var joined = string.Join(' ', tokens);
@@ -410,7 +434,7 @@ internal static partial class MessageCues
     {
         if (string.IsNullOrWhiteSpace(content)) return null;
 
-        var tokens = TokenizeOrdered(content);
+        var tokens = TypedText.Words(content);
         if (tokens.Count == 0) return null;
 
         var last = tokens[^1];
@@ -418,7 +442,7 @@ internal static partial class MessageCues
                  : _quoiBait.Contains(Squash(last)) ? Squash(last)
                  : null;
 
-        return word is null ? null : char.ToUpperInvariant(word[0]) + word[1..] + "coubeh " + Emotes.Sparkle;
+        return word is null ? null : FrenchText.Capitalise(word) + "coubeh " + Emotes.Sparkle;
     }
 
     // Endings that sound like "si". Matched as suffixes of the last word, so "merci",
@@ -441,7 +465,7 @@ internal static partial class MessageCues
     {
         if (string.IsNullOrWhiteSpace(content)) return false;
 
-        var tokens = TokenizeOrdered(content);
+        var tokens = TypedText.Words(content);
         if (tokens.Count == 0) return false;
 
         var last = tokens[^1];
@@ -470,7 +494,7 @@ internal static partial class MessageCues
         if (string.IsNullOrWhiteSpace(content)) return false;
 
         // Raw or squashed, so "monsteeer" still lands while "redbull" keeps its double l.
-        var tokens = TokenizeOrdered(content);
+        var tokens = TypedText.Words(content);
         for (var i = 0; i < tokens.Count; i++)
         {
             var word = _energyDrinkWords.Contains(tokens[i]) ? tokens[i]

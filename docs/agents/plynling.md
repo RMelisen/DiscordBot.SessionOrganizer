@@ -1,11 +1,23 @@
 # Plynlings
 
-The virtual pet. `/plynling` (`PlynlingModule`), card buttons in `PlynlingComponentHandler`, state
-rules in `Helpers/Plynling/PlynlingLife`. Money, items and cosmetics are in `economy.md`. **Before writing any
-Plynling line, read `docs/plynling-writing-style.md`.**
+The virtual pet. `/plynling` (`PlynlingModule`), the card's buttons in `PlynlingComponentHandler` and every
+other screen's in a handler of its own (`Interactions/Components/Plynling…Handler.cs`), state rules in
+`Helpers/Plynling/PlynlingLife`. Money, items and cosmetics are in `economy.md`; traits, stats, the
+personality title, events, stress and modifiers in `plynling-events.md`. **Before writing any Plynling
+line, read `docs/plynling-writing-style.md`.**
 
-Traits, stats, the personality title, events, stress and modifiers are in
-`plynling-events.md`.
+This file holds what every part shares: the commands, the computed state, the card, the journal. The rest is
+split by topic under `docs/agents/plynling/`: read this file, then **only the topic file you are changing**.
+
+| Topic | File |
+|---|---|
+| Visits: who starts one, the scene draw, the cards, the endings, her outings | `plynling/visits.md` |
+| Relations: compatibility, affinity, couples, the odds and their simulation, grief | `plynling/relations.md` |
+| Ping-Qilin, her mascot | `plynling/mascot.md` |
+| Pictures: sprites, redraws, dressed pictures, memorials | `plynling/art.md` |
+| The hidden score and the tombstones | `plynling/score.md` |
+| The `/plynling stats` sheet, its counters, ranks and duel | `plynling/stats.md` |
+| Badges | `plynling/badges.md` |
 
 **`/pl` is a shortcut for `/plynling`**, asked for by people on phones ("/pl v" finds "pl view",
 never "plynling view"). Discord has no aliases, so `PlynlingModule` is **abstract and group-less**
@@ -27,10 +39,9 @@ one that matches nothing sets `Shortcut.BadPlace` and is answered with `Plynling
 exact first word counts, so `;-;` or `;plop` stay chatter); `PlynlingShortcutService` runs them,
 first in `BotService`'s message fan-out, and **a handled message goes no further** — no XP, no
 passive cailloux, no chatter, like the slash command it stands for.
-- **They run the slash command's own code**, never a copy: `PlynlingModule.ViewLineAsync` (the
-  daily gift included), `BuildCardAsync`, `ForageReply`, `OpenVisitAsync` (every visit check, the scene drawn and
-  the first visit card), `EconomyModule.WorkReply` and `EconomyModule.DailyReply`. A behaviour change goes there, and
-  both entry points follow.
+- **They run the slash command's own code**, never a copy: `PlynlingCareService.LookAsync` (the
+  daily gift included), `EarningService`, `PlynlingVisitRunner.OpenAsync` (every visit check, the scene
+  drawn and the first visit card). A behaviour change goes there, and both entry points follow.
 - **A message cannot be answered privately**: a refusal is a reply that deletes itself after 15 s.
   Successes are the same public answers as the commands, as replies.
 - **The first visit card does not ping** from `;pl visit @x` — the person's own message already did.
@@ -40,6 +51,14 @@ passive cailloux, no chatter, like the slash command it stands for.
 - Only the commands that are routine and need no form: anything with a modal (`passion`,
   `abandon`) or several options stays a slash command. An unknown `;pl …` gets the usage line.
 - Its own `CooldownGate` per (person, shortcut), 3 s, drops repeats silently.
+
+## A new Plynling action
+
+It runs as one unit (*Concurrency*), and beside its save go its `EconomyLog` line (`act.*`,
+`economy/cailloux.md`), its points (`PlynlingScore.AddAsync`, `plynling/score.md`), its counter
+(`PlynlingCounters`, `plynling/stats.md`) and its badges (`AwardAsync`). After the save: the `nanny` member
+badge when someone else than the owner did it (`xp.md`), and `SyncMemberAsync` when it creates or ends a
+living Plynling (*The Plynling role*).
 
 ## State is computed; nothing ticks
 
@@ -199,13 +218,11 @@ view user:`. `PlynlingCareService` is what the buttons call.
   `CooldownGate` keyed on (petter, Plynling), released when the pet is refused; the refusal shows
   the ready time via `CooldownGate.TryClaim`'s overload as `<t:…:R>`.
 - **« 💞 En couple avec … »** comes from `PlynlingService.GetPartnerAsync` (living partner only,
-  none on a dead card), loaded with the rest by `PlynlingModule.BuildCardAsync`, which every call site uses.
+  none on a dead card), loaded with the rest by `PlynlingCards.BuildCardAsync`, which every call site uses.
 - **Everything that shows the card defers first** (the care buttons; `adopt`, `view`, `freeze`,
   `thaw` and the passion modal): each reads and saves before it knows what to show, and the card
-  reads more, which on the Pi can outrun Discord's 3 s. A care button's refusal is an ephemeral
-  follow-up and the card is redrawn through `ModifyOriginalResponseAsync`. A command defers
-  publicly (the card is public), so its refusal deletes the deferred reply and follows up privately
-  (`RefuseAsync`). Checks that need no database (an empty name, a cooldown in memory, staff rights)
+  reads more, which on the Pi can outrun Discord's 3 s. A refusal goes through `RefuseAsync`, private even
+  after a command's public defer. Checks that need no database (an empty name, a cooldown in memory, staff rights)
   still refuse before deferring.
 
 **Freezing has two owners.** A self-freeze (`FrozenByStaff = false`) follows rules that exist only
@@ -245,17 +262,12 @@ session's `Gate`, so exactly one move finishes the game, ends the session and pa
 `PlynlingService.FinishPlayAsync` (happiness, counts, cailloux in one save). The hourly limit is
 claimed at **start**, so abandoning never rerolls. A restart ends games in progress.
 
-## Visits — `Helpers/Plynling/Visits`, `PlynlingVisitCards`
-
-**Played, not told** (since 8.2.0): one choice per owner, one message. **Everything about visits is in `plynling/visits.md`** — who starts one, the scene draw, the cards and buttons, the endings and their results. Read it before touching `/plynling visit`, `;pl visit`, `PlynlingVisitRunner` or `PlynlingVisitCards`.
-
-### Passions
+## Passions
 
 `Plynling.Passion` is one of 12 in `Helpers/Plynling/PlynlingPassions`, stored as an int (**append-only**),
-rolled at adoption. **`TaughtPassion` is hostile free text** from `/plynling passion` (2–40 chars, no
+rolled at adoption (derived from the id, a thirteenth would change every existing one). **`TaughtPassion` is hostile free text** from `/plynling passion` (2–40 chars, no
 links, 24 h cooldown; staff clear it with `/admin plynling passion-reset`), sanitised and sent with
-pings off. `PlynlingPassions.Resolve` upgrades a typed text naming a catalog passion. **Visits no longer
-use passions** (8.2.0 removed the conversations, the activities and the pair combos).
+pings off. `PlynlingPassions.Resolve` upgrades a typed text naming a catalog passion. Visits don't use passions.
 
 **A typed passion is quoted back, Tomodachi-style** — one that stayed free text
 (`PlynlingPassions.Typed`, not recognised by the catalog) is the owner's own words. On the card,
@@ -266,52 +278,6 @@ follows « de » or « à » (« parler de les trains »).
 `/plynling view` adds a thought bubble: `PlynlingPassions.Thought` returns `PlynlingThoughtTypedLines`
 (or `PlynlingDreamTypedLines` asleep) 25% (`ThoughtChance`) of the time, never dead or frozen, and
 only when no gift line fills the card.
-
-## Relationships — `Helpers/Plynling/PlynlingBonds`
-
-One `PlynlingRelation` per pair, **lower id first** (unique index); cascades with either Plynling,
-survives a death. Hidden compatibility is **derived from the two ids**, never stored. `PlynlingBond`
-is an int, **append-only**.
-
-**Where a pair ends up is decided by compatibility, with wide scatter — not by how often it visits.**
-`BaseSceneChance` (55%) sits a little above break-even (~51%, good scenes +12…17, bad −12…18);
-`AffinityPull` draws affinity toward about +17 + 4 × compatibility (compatibility −20…+20, so
-−63…+97). Over 100 visits bonds spread roughly 12% enemies / 18% rivals / 21% acquaintances / 19%
-friends / 13% best friends / 16% couples; a boy and a girl are a couple within 60 visits 30% of the
-time (median 51 visits at compatibility +10, 24 at +20). A refused confession costs
-`HeartbreakLoss` (25), which leaves the pair friends or better. Changing the range
-reshuffles every existing pair. A couple feels no pull and gets `LoversBonus` instead. `BondMargin`
-(10) stops a pair on a band edge flipping (and being announced) every visit. **Retune by re-running
-the simulation, never by feel.**
-
-**Visits with choices keep that pace** (`VisitOdds`, simulated by `VisitSimulation` in the checks:
-`dotnet run --project tests/ProjectSYNCS.Checks -- visit-sim`, and `-- visit-sweep` for other softness
-values). The simulation first replays the old rules (11 / 18 / 21 / 19 / 14 / 17 %, 29 %, median 53 at +10
-and 24 at +20: the figures above, within noise), then the new ones.
-Random choices, pressing « 💌 » whenever it shows: 11 / 17 / 20 / 19 / 13 / 19 %, a boy and a girl a
-couple within 60 visits 34 % of the time, median 45 at +10 (21 at +20). The best choices every time: 10 / 16 / 20 /
-19 / 15 / 20 %, 37 %, median 39 at +10 and 20 at +20 (the floor: 0.7 × the old 53; random play's couples
-within 8 points of the old rate). The knobs: `LeanSoftness` 1000, `MaxShiftPerChoice` 0.075, and
-**`PlynlingBonds.ConfessionOfferChance` 0.35, the owner's choice** — « 💌 » shows on 35 % of an
-eligible pair's days (hashed by pair and day, so a restarted visit cannot reroll it). 25 % kept the old
-pace (median 45 best, 51 random); the owner raised it in 8.24.0 for more chances, accepting couples a
-little faster. Offered every eligible day, an owner confessing at the first chance made couples twice as
-fast (median 24 at +10) whatever the softness, and a longer `RefusalCooldown` barely helped (30 days
-still gave 28).
-
-The bond follows affinity (`BondFor`), except a couple: only a confession makes one, only a slide
-below +40 undoes it. **Confessions are a boy and a girl only — the owner's explicit choice, keep
-it** — and one living partner at a time (`InCoupleAsync` counts living partners only, or a widow
-could never love again). `VisitAsync` takes a `Random` so scenes are checkable. **Grief** (best
-friends and partner fall to 20%) runs on death, from the sweep, and on abandonment before the row
-is deleted.
-
-## Stats — `/plynling stats`
-
-**Everything about the stats sheet, its counters (`PlynlingCounters`, append-only keys, never-saving
-writers, `PendingCounters`), its ranks and the duel is in `plynling/stats.md`.** Read it before
-touching a counter hook or the sheet. A new Plynling action that should show there needs its counter
-beside its `EconomyLog` call, like its score.
 
 ## Badges and journal
 
@@ -331,8 +297,7 @@ whole journal is dropped, not a newer memory. Both tables cascade: an abandoned 
 journal with it; a dead one keeps it.
 
 **Her nannying feeds the `nanny` member badge** (`PlynlingService`, `BadgeAwarder.Increment` after the
-action's save, never for the owner's own care, see `xp.md`). A new care path that another member can
-do must count there too.
+action's save, never for the owner's own care, see `xp.md`).
 
 ## Gender
 
@@ -341,105 +306,9 @@ a `GenderedLines(M, F)`; a call site must use `.For(p.Gender)`. A girl is *une P
 about one specific Plynling (`/plynling help`, `/help`, README, command descriptions, person-level
 refusals like `NoPlynling`) stays generic masculine. Short words go through `PlynlingGrammar.Agree`.
 The `plynlingui` harness bans `il`, `-le`, `mort` in `F` and `elle`, `-la`, `morte` in `M` (whole
-words, allow-list for *la mort*). `PetCooldown` has no gender (refused before the Plynling loads).
-
-## The mascot — Ping-Qilin
-
-A girl Amanite whose passion is naps, **one per guild**, an ordinary row owned by the bot's user id —
-so view, pet, feed, list and journal need no special case. `Helpers/Plynling/PlynlingMascot` holds her data
-and the owner id, **bound on Ready by `PlynlingMascotService`, never hardcoded** (dev and prod are
-different applications). It creates her row in any guild lacking one (any bot-owned row counts) on
-every Ready and on `JoinedGuild`.
-
-- **She cannot die**: `Settle` hands her row to `Tend`, so it holds on every read. `Tend` tops a need
-  up to 90% (happiness 80%, hygiene 100%) when it falls under 50% — not to full, so others' meals
-  still matter — cures illness silently, and marks mornings played without rolling. A staff freeze is
-  left alone. Grief or a refused confession fades on her next read.
-- **She wears a daily outfit** (`Helpers/Plynling/MascotWardrobe`, 8.24.0): whole looks picked by
-  the owner (thème, titre, accessories with styles, aura), never a per-slot mix. `Tend` dresses her in
-  `For(morning)` on every read, writing only slots that differ. A function of the day: each
-  Monday-to-Sunday week deals its Monday's season's pool as a deck seeded by the week, so each look
-  shows once a week; a deck opening on Sunday's look swaps its first two, and a seasonal look on a day
-  of the next season gives way to that season's. Every pool must hold at least 7 looks and each
-  season exactly one (checks section 73, which also walks ten years of days and draws every look).
-  The bot owns none of it (nothing checks ownership of a worn key); the cadre is left alone. A look
-  changed or added: re-run section 73; an accessory needs its style written resolved.
-- **Her badges pay nothing** (a reward would open a wallet for the bot and put cailloux from nowhere
-  into `/admin dashboard`); her visits find no items, for the same reason.
-- **SYNCS's care counts** (8.33.0, so she looks involved with her Plynling): every top-up `Tend` makes is
-  an owner's meal, pet or bath — `Meals` / `Pets`, `meal.food.mushroom` (`PlynlingLife.TendFood`, nothing
-  paid), `pet.owner`, `bath.free`, SYNCS as a carer, and `LastTendMealAt` / `LastTendPetAt` /
-  `LastTendBathAt`. `Tend` stays pure: the counts ride `PendingCounters` and `PendingCarers`, flushed by
-  `FlushMomentsAsync`. **Never `EconomyLog`** (`act.*` would show care from no member on `/admin dashboard`).
-  So she climbs « Gourmande » and « Pot de colle ». No journal line per top-up (the reason `Visited` went):
-  care reaches the journal only through badges. Her card's status text ends with
-  `PlynlingCardUi.MascotCareLine` (last meal and pet; no component).
-- **Unseen badges get one line in the bots channel**: `AwardAsync` marks her badges `PlynlingBadge.Unseen`
-  unless the caller's reply shows them (`shown: true`: meal, pet, both sides of a visit — a new path that
-  shows her badges passes it). The sweep's unit (`TakeUnseenMascotBadgesAsync`) clears the flags and saves
-  before the post (`PlynlingAnnouncer.AnnounceMascotBadgesAsync`, `MascotBadgeLines`; dropped under silence,
-  like a death). **A flag per badge, never a timestamp**: a stamp moved by a meal landing mid-pass repeated
-  one badge and hid another (found in review). Rows from before 8.33.0 read false.
-- **Her care before 8.33.0 was rebuilt once** (`RebuildMascotCareAsync`, from `PlynlingMascotService` on
-  Ready — not with the score rebuild, which runs before her id is bound): `MascotCareHistory.Estimate` —
-  her lived age over 28.8 h / 10.8 h / 36 h per meal / pet / bath, less members' meals and pets — then the
-  badges it unlocks, each re-dated on badge and journal to when the count crossed it (`NthAt`, spread over
-  her life), awarded as shown so none is posted. Guarded by `CareRebuilt` (column default false, so
-  every row predating it reads false; only her row is ever read).
-- **She goes visiting** (`MascotVisitService`): see `plynling/visits.md`, *Her outings*.
-- **She speaks for her own Plynling**: `MascotPetLines` / `MascotFeedLines` replace the usual pools
-  (no typed variant), `/plynling view` opens with `MascotViewLines`, « Laver » answers with
-  `PlynlingText.MascotBath`. These are plain `string[]`, **not** `GenderedLines` (an M half would be
-  dead text).
-- **Visiting her skips the knock**: `/plynling visit user:@SYNCS` posts the visitor's options with no
-  ping; once its owner picks, she reacts from her own traits (`VisitOdds.MascotReaction`: the reaction
-  whose leans best match her axes, ties in file order) and the visit plays at once, a
-  `MascotWelcomeLines` line above the ending. Both entry points open through `OpenVisitAsync` and play
-  through `PlynlingVisitRunner` (claim, play, release on failure), so they cannot drift. Otherwise a bot
-  host is refused.
-
-## Art
-
-- **Living = animated WebP; memorials and foods = PNG.** `PlynlingArt.Sprite` ends in `.webp`, the
-  others `.png`; they share `Version` (7) but not the extension — don't tidy them into one. A client
-  that can't animate shows frame 0, kept pixel-identical to the v2 still. Idle motion lives in
-  `tools/plynling-art/motion.py`, and **nothing moves side to side** (the owner rejected every
-  left-right motion) — keep motion vertical or in place.
-- **`PlynlingArt.SpriteOf` is the one way to picture a living Plynling** (card, play card, journal,
-  knock, announcements); it adds `_dirty` when hygiene < 33% and not frozen. `DirtyMoods` must match
-  `DIRTY_STATES` in `export.py`. Visit endings stay clean (`VisitSprite` never takes it) — a
-  decision. See `tools/plynling-art/README.md` for the mud and the fly.
-- `StagedSpecies` must match `STAGED` in `export.py` (artcheck compares them). The adult filename has
-  no stage segment. Every mushroom baby is hand-drawn (`<species>_baby` in `species.py`) — a derived
-  shrink kept the adult's full-size cap.
-- `PlynlingArt.Key` is exhaustive and **throws** on an unkeyed species (never default to one).
-- **One species redrawn = new bare names for it only**: `PlynlingArt.Redrawn` (must match `REDRAWN` in
-  `export.py`) gives its bare and visit files their own version (none since the v7 repass), instead of a `Version` bump
-  renaming every species' files. How to export one: `tools/plynling-art/README.md`.
-- **Dressed pictures are drawn at runtime** (8.9.0, several accessories make pre-rendering every
-  combination impossible): `PlynlingPainter` composes the bare picture with `PlynlingLook` (accessories with their
-  styles and sides, aura, marks) from layers in `ProjectSYNCS/Assets/Plynlings/` (`base`, `acc`, `aura`,
-  `marks`; ImageSharp 3.1.12) and keeps a **bounded cache**. A draw that fails falls back to the bare
-  link. **`Helpers/Core/CardSend.cs` is the single send path for a picture-carrying card**: any new send
-  site of a card built through `SpriteOf` must use it. **After any art change re-export the layers**:
-  `python tools/plynling-art/export.py layers`. Checks sections 62 and 64 check the layers, 70
-  (`PaintChecks`) the painter and 71 (`AccessoryFitChecks`) the wearing rules. `MarksFaces` in
-  `AccessoryArtChecks` is hardcoded to the faces that carry mood marks — update it with `export.py`.
-  A new accessory, style or aura costs only its layers. The pre-rendered `_with_`/`_aura_` files were
-  retired on 2026-11-25: posted messages from 8.5.0–8.8.x may show a broken image.
-- **What the dressed picture shows**: the Plynling's `Outfit` — or the try-on's, which `CardHead`
-  passes. Angry (a visit face) is never dressed. The aura shows only on the faces in
-  `PlynlingArt.AuraMoods` — happy, content, sad, hungry, starving, sleeping, clean or dirty; frozen (the
-  ice), sick (the sparkles go out when sick) and angry stay without it. An accessory key the catalogue
-  doesn't know is dropped, the later ones moving up (`Outfit.Of`), a style that isn't one of its to the default
-  (`AccessoryStyles.Resolve`), an unknown aura key to none. An adult in a hat is a taller picture (40 px
-  canvas, the Plynling at 80 %). A new accessory or style needs its drawing and `export.py layers`
-  before it ships (section 62 compares the bot's styles with the drawn ones). Since 8.16.1 visit
-  endings and event cards show the dressed picture too (`DressedSprite`, `VisitSpriteOf`, on the
-  visit canvas; clean, never `_dirty`). A `Version` bump means a full `python export.py`: it deletes the
-  folder and writes the 319 bare, visit, memorial and food files at the new version (a redrawn
-  species' own-version files go too); to redraw one species prefer `REDRAWN` (above), so the others
-  keep their cached URLs.
+words, allow-list for *la mort*). `PetCooldown` has no gender (refused before the Plynling loads). Only the
+row stores a gender: compatibility comes from the ids, the art isn't gendered, journal moments are worded at
+display.
 
 ## Families — dormant
 
@@ -449,81 +318,16 @@ is Tasks 3–5 of `docs/superpowers/plans/2026-09-24-plynling-gender-and-sunflow
 purpose. `PlynlingSpecies` is **append-only**; the family is `SpeciesInfo.Family`, not a column.
 **Every line is family-neutral** — never name a cap, petals or spores.
 
-## Score — `Helpers/Plynling/PlynlingScore`, `PlynlingService.Score.cs`
-
-**A hidden score, the owner's call (8.12.0)**: everything a Plynling does or has done for it adds
-points. It's never on the card, buys nothing, ranks Plynlings on `/leaderboard`'s **Plynlings** view (`xp.md`),
-and **picks the tombstone**. It is separate from the RPG's `RpgXp`, which buys levels.
-
-- **Every value is in `PlynlingScore`**: flat points per action, finer foods worth more (1/2/3/5), **no
-  daily cap** (owner's call: a Morille still eaten at full hunger buys 3 points for 40 cailloux, accepted).
-  Milestones too: a badge scores its own cailloux reward, growing up 10/20/40, a trait 5, a recovery 10, an
-  RPG level 5, a bond 10–40 (rivals 10, enemies 15: a feud is a story), a good morning 3. **A refused
-  confession, item finds, shop purchases, the gift, wearing a cosmetic and placing points score nothing.**
-- **The one writer is `PlynlingScore.AddAsync`, which never saves**: it adds to `Plynling.Score`, today's
-  `PlynlingScoreDay` bucket and the owner's `PlynlingOwnerScore`, riding the action's own save like
-  `EconomyLog` (a refusal scores nothing). Each hook sits beside the action's `EconomyLog` call. A new
-  Plynling action needs its hook there too.
-- **Points go to the Plynling cared for, whoever does the caring**, so a friend's meal raises yours and
-  counts toward **your** total, never the helper's. **The mascot never scores** (`AddAsync` skips her)
-  and is never ranked.
-- **The journal hook**: `AddMomentAsync` scores `PlynlingScore.ForMoment` (badge, growing up, trait,
-  recovery), dated by the moment. Bond kinds return 0 there. `scored: false` for the staff cure, `/debug
-  heal` and `/debug affinity add` (which also skips the bond's score, badge and `ScoredBonds` bit).
-- **Bonds score once per pair and bond**: `ApplyBondChangeAsync` (visits and events alike) checks
-  `PlynlingRelation.ScoredBonds`, one bit per `PlynlingBond` (append-only, so the bits are stable). Drifting
-  across a band edge, or a couple making up, adds nothing the second time. A breakup scores nothing.
-- **Events score at a run's end, owner-chosen only**: in `ApplyEventAsync`, a step that queued no follow-up
-  scores 3, or 10 for a long story's ending. Decided alone scores nothing, so the sweep never scores.
-- **Good mornings ride `Plynling.PendingScore`** (not mapped, beside `PendingMoments`): `PlayMorning`
-  judges the 05:00 needs before anything changes them (`PlynlingScore.IsGoodMorning`), and
-  `FlushMomentsAsync` writes them, so `Settle` stays pure. A list's in-memory settle saves nothing, and the
-  real row replays the same morning once.
-- **Person-level actions** (a collection completed or turned in, a cosmetic bought or crafted) go to the
-  person's living Plynling through `AddToLivingAsync`, inside `EconomySave.RetryAsync`, which retries the
-  row's `Version` conflict. With no living Plynling, they score nothing.
-- **`UnitAsync` retries a unique-index race too** (`EconomySave.IsRace`): two units can both insert the
-  day's first bucket.
-- **The tombstone** is `PlynlingCatalog.MemorialTier(p)` = `max(score tier, TombstoneFloor)`. The
-  thresholds (`MemorialScores`: 180 / 890 / 2 620 / 5 050, retuned for the tiered badges in 8.25.0) come
-  from **checks section 68's calibration**: a simulated well-cared life reaches them on days 7 / 28 / 90 / 180,
-  the old age rule's, and a neglected one on 25 / 165 / never. `-- score-sim` prints the days. **Retune by re-running it,
-  never by feel**, and re-run it whenever a point value changes.
-- **The rebuild** (`PlynlingScoreRebuild`, at startup before the bot connects, `architecture.md`) gave every
-  row that predated the score its history once (`ScoreRebuilt`). `PlynlingScoreHistory.Rebuild` is pure.
-  It is exact where the database kept facts: the counters, badges, `RpgXp`, age, journal traits, recoveries
-  and bonds, finished event runs, and the owner's `CollectionDailyStat` on the days it lived. Baths, forage
-  and good mornings were never recorded, so they are estimated at a well-cared day's rate times the care
-  ratio (meals ÷ one a day, capped at 1). The calibration holds the rebuilt tombstone within one tier of
-  the live one. **The dead got `TombstoneFloor`** = their old age tier: never a plainer grave (owner's
-  call). No buckets were rebuilt: the 7/30-day windows start on release day.
-- **Abandonment** deletes the score and buckets with the row; the owner's total keeps them.
-
 ## Graveyard
 
 `/plynling graveyard` is Components V2 with two button rows and two verbs (`grave:sort:` newest /
 longest life, `grave:page:`). Budget 24 of 40 (container, heading, five picture rows × 3, footer, two
 rows of two). Changing the sort resets to page 0. It settles every living Plynling in the guild in
 memory before listing (one that starved unseen is already in the ground), and writes nothing. Ties
-break on id. Each grave's picture is its tombstone by score (*Score*); « Plus longue vie » still sorts
+break on id. Each grave's picture is its tombstone by score (`plynling/score.md`); « Plus longue vie » still sorts
 by age.
 
 ## `/plynling help`
 
 Within 15 characters of the 6000 embed cap (5 985 since 8.12.0). Measure before adding; shorten or split rather than
 let it throw. The main `/help` points to it in one line only.
-
-## Data migrations and the production launch
-
-- `AddPlynlingPassions` backfilled an innate passion from the id (`(Id * 5 + 1) % 12`). Deriving it
-  at read time was rejected — a 13th passion would have changed every existing one.
-- `PrepareProdLaunch` (scoped to the production guild) zeroed wallets, deleted its
-  `EconomyDailyStats` (the beta's money) and copied Pwet from a test server as a newborn. Its
-  timestamps are computed in C# inside `Up` — never generate a SQL script from it.
-- `Helpers/PlynlingLaunch` once chose two people's *first* Plynling on production (a Coprin and a
-  Girolle) and gave the second an id whose compatibility hashed to the maximum (+20). It was removed
-  once both existed; the two rows are now ordinary ones.
-- `SwapLaunchPairGenders` flips those two living Plynlings' genders (Coprin male → female, Girolle
-  female → male), matching on current species and gender so it is a no-op on any row that is no
-  longer the launch one. Nothing else stores a gender — compatibility comes from the ids, the art is
-  not gendered, journal moments are worded at display.

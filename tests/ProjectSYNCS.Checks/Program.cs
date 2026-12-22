@@ -183,7 +183,38 @@ ChatActionChecks.Run();
 
 // 81. More asked in chat: undo, /daily, /pay, an /arcade game, a vote, a /when poll, the top three:
 // ChatActionAskChecks.cs.
-ChatActionAskChecks.Run();
+await ChatActionAskChecks.Run();
+
+// 82. The text pieces everything shares (clip, « a, b et c », accents off, typo distance): TextChecks.cs.
+TextChecks.Run();
+
+// 83. What cards and commands share (pages and their arrows, the ranking embed, suggestions): SharedUiChecks.cs.
+SharedUiChecks.Run();
+
+// 84. Around the cards of sessions, polls, giveaways and /tonight (who may change a session, the « Republier »
+// menu, the words, tonight's hour): SchedulingUiChecks.cs.
+SchedulingUiChecks.Run();
+
+// 85. Where those cards live (posted, redrawn, brought back down, taken away): PostedCardsChecks.cs.
+await PostedCardsChecks.Run();
+
+// 86. The /arcade table, its games between two and their stakes: ArcadeChecks.cs.
+await ArcadeChecks.Run();
+
+// 87. Work left running behind, and a line picked then filled in: CoreChecks.cs.
+await CoreChecks.Run();
+
+// 88. What a member earns on their own (a shift, the day's reward, a forage): EarningChecks.cs.
+await EarningChecks.Run();
+
+// 89. The small fun commands (/wouldyourather's card, « @random » in a ship): FunCommandChecks.cs.
+FunCommandChecks.Run();
+
+// 90. What staff set with /config, written and read back (GuildConfigService): SettingsChecks.cs.
+await SettingsChecks.Run();
+
+// 91. What the bot is made of: every command, button and service finds what it asks for: RegistrationChecks.cs.
+RegistrationChecks.Run();
 
 Console.WriteLine(Failures == 0 ? "ALL CHECKS PASSED" : $"{Failures} FAILURE(S)");
 return Failures == 0 ? 0 : 1;

@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using ProjectSYNCS.Data;
 using ProjectSYNCS.Models;
 
@@ -21,23 +20,13 @@ public static class Patronage
     {
         if (amount <= 0) return;
 
-        var total = db.MemberXps.Local.FirstOrDefault(r => r.GuildId == guildId && r.UserId == userId)
-                    ?? await db.MemberXps.FirstOrDefaultAsync(r => r.GuildId == guildId && r.UserId == userId);
-        if (total is null)
-        {
-            total = new MemberXp { GuildId = guildId, UserId = userId };
-            db.MemberXps.Add(total);
-        }
+        var total = await db.FindOrAddAsync(r => r.GuildId == guildId && r.UserId == userId,
+            () => new MemberXp { GuildId = guildId, UserId = userId });
         total.CaillouxSpent += amount;
 
         var day = AppTime.DayKey(now);
-        var bucket = db.MemberDailyStats.Local.FirstOrDefault(r => r.GuildId == guildId && r.UserId == userId && r.Day == day)
-                     ?? await db.MemberDailyStats.FirstOrDefaultAsync(r => r.GuildId == guildId && r.UserId == userId && r.Day == day);
-        if (bucket is null)
-        {
-            bucket = new MemberDailyStat { GuildId = guildId, UserId = userId, Day = day };
-            db.MemberDailyStats.Add(bucket);
-        }
+        var bucket = await db.FindOrAddAsync(r => r.GuildId == guildId && r.UserId == userId && r.Day == day,
+            () => new MemberDailyStat { GuildId = guildId, UserId = userId, Day = day });
         bucket.CaillouxSpent += amount;
     }
 }

@@ -12,7 +12,6 @@ public static class NumberGuess
     public const int Tries = 6;
     public const int MaxStake = 500;
     public const double Payout = 1.4;
-    public static readonly TimeSpan IdleLimit = TimeSpan.FromMinutes(5);
 
     // What she answers a guess: her number is higher, lower, or that.
     public enum Hint { Higher, Lower, Correct }

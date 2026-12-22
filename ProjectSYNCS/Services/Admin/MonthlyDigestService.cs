@@ -1,6 +1,5 @@
 using System.Text;
 using Discord;
-using Discord.Net;
 using Discord.WebSocket;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -46,7 +45,7 @@ public sealed class MonthlyDigestService : BackgroundService
         _state = new StateFile(config, "report-state.json", logger);
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
         // No file, or a recipient with no field yet: last month counts as sent, so nobody gets a
         // surprise digest the day this ships.
@@ -56,42 +55,20 @@ public sealed class MonthlyDigestService : BackgroundService
         if (state is null) SaveState(new DigestState(previous, previous));
         else if (state.TataLastMonth is null) SaveState(state with { TataLastMonth = previous });
 
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            await Task.Delay(CheckInterval, stoppingToken);
-            if (_client.ConnectionState != ConnectionState.Connected) continue;
-            try
-            {
-                await TickAsync();
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // An exception escaping the loop would stop the whole bot.
-                _logger.LogWarning(ex, "Monthly digest check failed.");
-            }
-        }
+        return Loop.EveryAsync(_client, _logger, CheckInterval,
+            () => Loop.EachAsync(_logger, Enum.GetValues<DigestRecipient>(), r => $"send the {r} digest", SendIfDueAsync), stoppingToken);
     }
 
-    private async Task TickAsync()
+    private async Task SendIfDueAsync(DigestRecipient recipient)
     {
-        foreach (var recipient in Enum.GetValues<DigestRecipient>())
-        {
-            try
-            {
-                var state = LoadState() ?? new DigestState(0, 0);
-                var last = recipient == DigestRecipient.Tata ? state.TataLastMonth ?? 0 : state.LastMonth;
-                if (MonthlyDigest.Due(DateTimeOffset.UtcNow, last) is not { } due) continue;
+        var state = LoadState() ?? new DigestState(0, 0);
+        var last = recipient == DigestRecipient.Tata ? state.TataLastMonth ?? 0 : state.LastMonth;
+        if (MonthlyDigest.Due(DateTimeOffset.UtcNow, last) is not { } due) return;
 
-                // Claimed before sending: a crash mid-send costs this digest, never a second one.
-                var key = MonthlyDigest.MonthKey(due.Year, due.Month);
-                SaveState(recipient == DigestRecipient.Tata ? state with { TataLastMonth = key } : state with { LastMonth = key });
-                await SendAsync(recipient, due.Year, due.Month, toOwner: recipient == DigestRecipient.Owner);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Monthly digest: the {Recipient} digest failed.", recipient);
-            }
-        }
+        // Claimed before sending: a crash mid-send costs this digest, never a second one.
+        var key = MonthlyDigest.MonthKey(due.Year, due.Month);
+        SaveState(recipient == DigestRecipient.Tata ? state with { TataLastMonth = key } : state with { LastMonth = key });
+        await SendAsync(recipient, due.Year, due.Month, toOwner: recipient == DigestRecipient.Owner);
     }
 
     /// <summary>
@@ -110,60 +87,26 @@ public sealed class MonthlyDigestService : BackgroundService
         if (recipient == DigestRecipient.Tata && toOwner) line = "-# Aperçu : la version de Tata.\n" + line;
         var quiet = DailyRotation.Pick(BotResponses.DigestQuietLines, monthIndex, salt: 0x9E1E7);
 
-        IDMChannel dm;
-        try
+        // Every part on its own: a failed one doesn't cost the others.
+        Embed? brief = null;
+        await Loop.TryAsync(_logger, $"build the {recipient} brief for {window.Label}", async () =>
         {
-            var user = await _client.GetUserAsync(targetId);
-            if (user is null)
-            {
-                _logger.LogWarning("Monthly digest: could not resolve {Recipient}.", recipient);
-                return false;
-            }
-            dm = await user.CreateDMChannelAsync();
+            await using var scope = _services.CreateAsyncScope();
+            brief = await scope.ServiceProvider.GetRequiredService<ReportService>().BuildBriefAsync(recipient, HomeGuild.Id, window, quiet);
+        });
+        if (await BotChat.DmAsync(_client, targetId, line, _logger, "monthly digest", embed: brief) is not { Channel: var dm }) return false;
 
-            Embed? brief = null;
-            try
-            {
-                await using var scope = _services.CreateAsyncScope();
-                brief = await scope.ServiceProvider.GetRequiredService<ReportService>()
-                    .BuildBriefAsync(recipient, HomeGuild.Id, window, quiet);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Monthly digest: the {Recipient} brief failed for {Month}.", recipient, window.Label);
-            }
-            await dm.SendMessageAsync(line, embed: brief, allowedMentions: AllowedMentions.None);
-        }
-        catch (HttpException ex) when (ex.DiscordCode == DiscordErrorCode.CannotSendMessageToUser)
+        // One report per message: several embeds in one could pass the 6000-character cap.
+        await Loop.EachAsync(_logger, ReportKinds.Digest(recipient), kind => $"send the {kind} report for {window.Label}", async kind =>
         {
-            _logger.LogWarning("Monthly digest: {Recipient}'s DMs are closed.", recipient);
-            return false;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Monthly digest: could not open {Recipient}'s DMs.", recipient);
-            return false;
-        }
+            await using var scope = _services.CreateAsyncScope();
+            var reports = scope.ServiceProvider.GetRequiredService<ReportService>();
+            if (await reports.IsEmptyAsync(kind, window)) return;
+            await dm.SendMessageAsync(embed: await reports.BuildAsync(kind, HomeGuild.Id, window, names: true), allowedMentions: AllowedMentions.None);
+        });
 
-        // One report per message, each in its own try: a failed one doesn't cost the others, and
-        // several embeds in one message could pass the 6000-character cap.
-        foreach (var kind in ReportKinds.Digest(recipient))
-        {
-            try
-            {
-                await using var scope = _services.CreateAsyncScope();
-                var reports = scope.ServiceProvider.GetRequiredService<ReportService>();
-                if (await reports.IsEmptyAsync(kind, window)) continue;
-                var embed = await reports.BuildAsync(kind, HomeGuild.Id, window, names: true);
-                await dm.SendMessageAsync(embed: embed, allowedMentions: AllowedMentions.None);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Monthly digest: the {Kind} report failed for {Month}.", kind, window.Label);
-            }
-        }
-
-        if (recipient == DigestRecipient.Owner) await SendAnswersAsync(dm, window);
+        if (recipient == DigestRecipient.Owner)
+            await Loop.TryAsync(_logger, $"send the chat answers for {window.Label}", () => SendAnswersAsync(dm));
         _logger.LogInformation("Monthly digest for {Month} sent ({Recipient}).", window.Label, recipient);
         return true;
     }
@@ -171,26 +114,19 @@ public sealed class MonthlyDigestService : BackgroundService
     // Papa's « messages sans réponse » in full: the chat-answer counts by path over 30 days (as
     // /debug answers shows them; they are kept by rolling period, not by calendar month), and the
     // messages she found nothing specific to say to over the same 30 rolling days, as a file.
-    private async Task SendAnswersAsync(IDMChannel dm, ReportWindow window)
+    private async Task SendAnswersAsync(IMessageChannel dm)
     {
-        try
-        {
-            await using var scope = _services.CreateAsyncScope();
-            var answers = scope.ServiceProvider.GetRequiredService<ChatAnswerService>();
-            var counts = await answers.GetAsync(HomeGuild.Id, StatsPeriod.Month);
-            await dm.SendMessageAsync(embed: AnswerStatsCards.BuildTypes(counts, StatsPeriod.Month), allowedMentions: AllowedMentions.None);
+        await using var scope = _services.CreateAsyncScope();
+        var answers = scope.ServiceProvider.GetRequiredService<ChatAnswerService>();
+        var counts = await answers.GetAsync(HomeGuild.Id, StatsPeriod.Month);
+        await dm.SendMessageAsync(embed: AnswerStatsCards.BuildTypes(counts, StatsPeriod.Month), allowedMentions: AllowedMentions.None);
 
-            var messages = await answers.GetUnansweredAsync(HomeGuild.Id, UnansweredLog.KeptDays);
-            if (messages.Count == 0) return;
-            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(AnswerStatsCards.BuildExamples(messages, UnansweredLog.KeptDays)));
-            await dm.SendFileAsync(stream, "sans-reponse.txt",
-                $"**{messages.Count}** message(s) sans réponse précise sur les {UnansweredLog.KeptDays} derniers jours.",
-                allowedMentions: AllowedMentions.None);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Monthly digest: the chat answers failed for {Month}.", window.Label);
-        }
+        var messages = await answers.GetUnansweredAsync(HomeGuild.Id, UnansweredLog.KeptDays);
+        if (messages.Count == 0) return;
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(AnswerStatsCards.BuildExamples(messages, UnansweredLog.KeptDays)));
+        await dm.SendFileAsync(stream, "sans-reponse.txt",
+            $"**{messages.Count}** {FrenchText.Plural(messages.Count, "message", "messages")} sans réponse précise sur les {UnansweredLog.KeptDays} derniers jours.",
+            allowedMentions: AllowedMentions.None);
     }
 
     // What a restart must not forget: the last month whose digest went out (yyyymm), to Papa

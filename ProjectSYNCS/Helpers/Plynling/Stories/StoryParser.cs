@@ -13,11 +13,15 @@ public static partial class StoryParser
 {
     internal sealed record Src(int No, string Text);
 
-    internal static readonly Regex KindLine = new(@"^#\s*([a-z_]+)\s*(?::\s*(\S*))?\s*$", RegexOptions.Compiled);
-    private static readonly Regex SectionLine = new(@"^##\s*([a-z_]+)\s*(?::\s*(\S*))?\s*$", RegexOptions.Compiled);
-    internal static readonly Regex FieldLine = new(@"^([a-z_]+)\s*:\s*(.*)$", RegexOptions.Compiled);
+    [GeneratedRegex(@"^#\s*([a-z_]+)\s*(?::\s*(\S*))?\s*$")]
+    internal static partial Regex KindLine();
+    [GeneratedRegex(@"^##\s*([a-z_]+)\s*(?::\s*(\S*))?\s*$")]
+    private static partial Regex SectionLine();
+    [GeneratedRegex(@"^([a-z_]+)\s*:\s*(.*)$")]
+    internal static partial Regex FieldLine();
 
-    private static readonly Regex TrailingNote = new(@"(^|\s)//", RegexOptions.Compiled);
+    [GeneratedRegex(@"(^|\s)//")]
+    private static partial Regex TrailingNote();
 
     // Lines that mean something: BOM stripped, CRLF or LF, trailing spaces trimmed, blank lines kept
     // (they close paragraphs), // author notes dropped. A note at the end of a line is an error (and
@@ -31,7 +35,7 @@ public static partial class StoryParser
         {
             var t = raw[i].Trim();
             if (t.StartsWith("//")) continue;
-            if (TrailingNote.Match(t) is { Success: true } note)
+            if (TrailingNote().Match(t) is { Success: true } note)
             {
                 errors.Add(new StoryError(new(file, i + 1), "author notes (//) go on their own line"));
                 t = t[..note.Index].TrimEnd();
@@ -50,7 +54,7 @@ public static partial class StoryParser
         var start = lines.FindIndex(l => l.Text.Length > 0);
         if (start < 0) { errors.Add(new(new(file, 1), "empty file; it must start with '# arc: <key>'")); return null; }
         var first = lines[start];
-        var kind = KindLine.Match(first.Text);
+        var kind = KindLine().Match(first.Text);
         if (!kind.Success || first.Text.StartsWith("##")) { Error(first, "the file must start with '# arc: <key>'"); return null; }
         if (kind.Groups[1].Value != "arc") { Error(first, $"'{kind.Groups[1].Value}' files are not supported yet"); return null; }
         var key = kind.Groups[2].Value;
@@ -63,7 +67,7 @@ public static partial class StoryParser
         {
             if (l.Text.StartsWith("##"))
             {
-                var m = SectionLine.Match(l.Text);
+                var m = SectionLine().Match(l.Text);
                 if (!m.Success) { Error(l, $"bad section line '{l.Text}'"); sections.Add((l, "", "", new())); continue; }
                 sections.Add((l, m.Groups[1].Value, m.Groups[2].Value, new()));
             }
@@ -163,7 +167,7 @@ public static partial class StoryParser
                 else locked = true;
                 continue;
             }
-            var m = FieldLine.Match(l.Text);
+            var m = FieldLine().Match(l.Text);
             if (!m.Success)
             {
                 error(l, l.Text.StartsWith('*') ? "an option before any '## scene:'" : $"expected 'field: value' in the header, got '{l.Text}'");

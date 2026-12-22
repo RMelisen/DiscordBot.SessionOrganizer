@@ -14,7 +14,7 @@ public static class VisitValidator
     public const int MaxLeans = 2;
     public const int LeanCap = 3;
 
-    // {ils} / {Ils} are visit tokens on top of the story format's (PlynlingVisitStory.Expand renders them).
+    // {ils} / {Ils} are visit tokens on top of the story format's (PlynlingTemplate.Expand renders them).
     private static string WithoutPronouns(string text) => text.Replace("{ils}", "elles").Replace("{Ils}", "Elles");
 
     public static string WorstCase(string text) => StoryValidator.WorstCase(WithoutPronouns(text));

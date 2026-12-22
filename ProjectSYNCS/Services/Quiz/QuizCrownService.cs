@@ -94,7 +94,7 @@ public sealed class QuizCrownService
         var since = $"<t:{AppTime.AtWallClock(AppTime.FromDayKey(week)).ToUnixTimeSeconds()}:D>";
         return champions.Count == 0
             ? $"Aucune bonne réponse la semaine du {since}. Personne n'a le rôle."
-            : $"Couronné pour la semaine du {since} : {QuizCrown.JoinMentions(champions.Select(c => c.UserId).ToList())} (sans la bourse).";
+            : $"Couronné pour la semaine du {since} : {FrenchText.JoinAnd(champions.Select(c => MentionUtils.MentionUser(c.UserId)))} (sans la bourse).";
     }
 
     private async Task<IReadOnlyList<CrownEntry>> LoadChampionsAsync(ulong guildId, int weekStart)
@@ -156,7 +156,7 @@ public sealed class QuizCrownService
         if (champions.Count > 1)
         {
             line = string.Format(DailyRotation.Pick(BotResponses.QuizCrownSharedLines, weekIndex, CrownSalt),
-                QuizCrown.JoinMentions(ids));
+                FrenchText.JoinAnd(ids.Select(MentionUtils.MentionUser)));
         }
         else
         {

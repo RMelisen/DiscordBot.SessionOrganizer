@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 
-// 57. The bond simulation (docs/agents/plynling.md, Relationships): today's rules reproduced, then the
+// 57. The bond simulation (docs/agents/plynling/relations.md): today's rules reproduced, then the
 // visit with choices played at random and played as well as possible. One visit per pair per day.
 // The tables print with `-- visit-sim`; the checks always run.
 public static class VisitSimulation
@@ -20,7 +20,7 @@ public static class VisitSimulation
     // highest shift, and « 💌 » whenever it shows.
     private enum Player { Baseline, Random, Best }
 
-    // Figures in plynling.md before the rework: the spread over 100 visits, couples within 60 for a
+    // The figures in relations.md, from before the rework: the spread over 100 visits, couples within 60 for a
     // boy and a girl, the median couple time at compatibility +10.
     private static readonly double[] BaselineSpread = { 0.12, 0.18, 0.21, 0.19, 0.13, 0.16 };   // enemies, rivals, acq, friends, best, lovers
     private const double BaselineCouples60 = 0.30;
@@ -56,9 +56,9 @@ public static class VisitSimulation
         var best = results[Player.Best];
 
         for (var i = 0; i < 6; i++)
-            Expect(Math.Abs(b.Spread[i] - BaselineSpread[i]) <= 0.03, $"baseline {Band(i)} {b.Spread[i]:P0}, plynling.md says {BaselineSpread[i]:P0}");
-        Expect(Math.Abs(b.Couples60 - BaselineCouples60) <= 0.04, $"baseline couples within 60 visits {b.Couples60:P0}, plynling.md says 30 %");
-        Expect(Math.Abs(b.Median10 - BaselineMedian10) <= 6, $"baseline median couple time at +10: {b.Median10}, plynling.md says 51");
+            Expect(Math.Abs(b.Spread[i] - BaselineSpread[i]) <= 0.03, $"baseline {Band(i)} {b.Spread[i]:P0}, relations.md says {BaselineSpread[i]:P0}");
+        Expect(Math.Abs(b.Couples60 - BaselineCouples60) <= 0.04, $"baseline couples within 60 visits {b.Couples60:P0}, relations.md says 30 %");
+        Expect(Math.Abs(b.Median10 - BaselineMedian10) <= 6, $"baseline median couple time at +10: {b.Median10}, relations.md says 51");
         for (var i = 0; i < 6; i++)
             Expect(Math.Abs(r.Spread[i] - b.Spread[i]) <= 0.03, $"random play {Band(i)} {r.Spread[i]:P0} vs baseline {b.Spread[i]:P0}");
         // « 💌 » on 35 % of the days (the owner's choice, 8.24.0) makes couples a little faster than the
@@ -183,8 +183,8 @@ public static class VisitSimulation
             bool good;
             if (player == Player.Baseline)
             {
-                (good, var delta) = PlynlingBonds.RollScene(compatibility, bond, affinity, rng);
-                affinity = Math.Clamp(affinity + delta, -100, 100);
+                good = rng.NextDouble() < PlynlingBonds.GoodSceneChance(compatibility, bond, affinity);
+                affinity = Math.Clamp(affinity + PlynlingBonds.SceneDelta(good, rng), -100, 100);
                 if (good && PlynlingBonds.CanConfess(PlynlingBonds.BondFor(affinity, bond), affinity, visitor, host, false))
                     confession = BaselineConfession(compatibility, rng);
             }
@@ -201,8 +201,7 @@ public static class VisitSimulation
                     : (scene.Options[rng.Next(scene.Options.Count)], scene.Reactions[rng.Next(scene.Reactions.Count)]);
                 var shift = Shift(option.Lean, hAxes, softness) + Shift(reaction.Lean, vAxes, softness);
                 good = offered || rng.NextDouble() < VisitOdds.GoodChance(compatibility, bond, affinity, shift);
-                var delta = good ? rng.Next(12, 18) : -rng.Next(12, 19);
-                affinity = Math.Clamp(affinity + delta, -100, 100);
+                affinity = Math.Clamp(affinity + PlynlingBonds.SceneDelta(good, rng), -100, 100);
                 if (offered) confession = rng.NextDouble() < VisitOdds.AcceptChance(compatibility, shift) ? Confession.Accepted : Confession.Refused;
             }
             if (confession != Confession.None) confessions++;

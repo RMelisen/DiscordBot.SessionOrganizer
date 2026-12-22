@@ -17,11 +17,6 @@ public static class Duel
     // Three ties in a row and it's a draw: nobody pays.
     public const int MaxRounds = 4;
 
-    public static readonly TimeSpan AcceptWindow = TimeSpan.FromMinutes(10);
-    // Once accepted, how long both have to pick before the duel is called off (nobody pays: a
-    // missing pick reveals nothing, so waiting is no exploit).
-    public static readonly TimeSpan PickWindow = TimeSpan.FromMinutes(5);
-
     // « La commission de l'arbitre »: the winner takes the loser's stake minus this share.
     public const double CommissionShare = 0.10;
 

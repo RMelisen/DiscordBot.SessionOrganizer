@@ -38,7 +38,7 @@ public class YesNoModule : SyncsModuleBase
 
         // Through the picker like every other pool, so the same verdict phrasing
         // doesn't come back twice running (its memory is global, not per channel).
-        var verdict = string.Format(_picker.Pick(pool), name);
+        var verdict = _picker.Format(pool, name);
 
         // Public on purpose: the whole point is that the room sees the ruling. The
         // question is echoed only when one was given, so a bare /yesno stays a clean

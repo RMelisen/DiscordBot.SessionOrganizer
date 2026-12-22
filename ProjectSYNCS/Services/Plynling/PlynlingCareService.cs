@@ -5,11 +5,11 @@ using ProjectSYNCS.Models;
 
 namespace ProjectSYNCS.Services;
 
-// Either a re-rendered card (the action happened), or a refusal to send privately.
+// Either the card to show (the action happened), or a refusal to send privately.
 public sealed record CareReply(MessageComponent? Card, string? Refusal);
 
-// Feeding and petting, shared by the slash commands and the card's buttons so the two
-// can never behave differently. Transient: it wraps PlynlingService.
+// What people do with a Plynling's card: look at it, pet, wash, heal and feed. Shared by the commands, the
+// typed shortcuts and the card's buttons, so none can behave differently. Transient: it wraps PlynlingService.
 public class PlynlingCareService
 {
     private readonly PlynlingService _plynlings;
@@ -21,6 +21,27 @@ public class PlynlingCareService
         _plynlings = plynlings;
         _cooldowns = cooldowns;
         _picker = picker;
+    }
+
+    /// <summary>
+    /// Someone's Plynling — the living one, else its latest grave — with the line a look opens on, for
+    /// /plynling view and <c>;pl</c>. Its owner's first look of the day at a happy one may turn up a gift.
+    /// </summary>
+    public async Task<CareReply> LookAsync(ulong guildId, ulong ownerId, ulong viewerId, DateTimeOffset now)
+    {
+        if (await _plynlings.GetShownAsync(guildId, ownerId, now) is not { } plynling)
+            return new CareReply(null, PlynlingText.NoneFor(ownerId, viewerId));
+
+        var gift = await _plynlings.TryGiftAsync(plynling, viewerId, now, Random.Shared);
+        // Otherwise, now and then, what its typed passion has it thinking about (a gift says enough).
+        // Her own is introduced by her, every time — nobody else's card speaks for its owner.
+        var line = gift.Any ? GiftLine(plynling, gift)
+            : PlynlingMascot.Is(plynling) && plynling.DiedAt is null
+                ? _picker.Format(BotResponses.MascotViewLines, PlynlingCardUi.SafeName(plynling.Name))
+            : PlynlingPassions.Thought(plynling, now, Random.Shared) is (var pool, var typed)
+                ? _picker.Format(pool, PlynlingCardUi.SafeName(plynling.Name), typed)
+                : null;
+        return new CareReply(await PlynlingCards.BuildCardAsync(_plynlings, plynling, now, line), null);
     }
 
     // Anyone may pet anyone's Plynling; the 4 h cooldown is per petter per Plynling. The
@@ -40,11 +61,11 @@ public class PlynlingCareService
         var (petPool, typed) = PlynlingMascot.Is(plynling)
             ? (BotResponses.MascotPetLines, "")                   // her own: she has something to say about it
             : PlynlingPassions.PickLines(BotResponses.PlynlingPetLines, BotResponses.PlynlingPetTypedLines, plynling, Random.Shared);
-        var line = string.Format(_picker.Pick(petPool), PlynlingCardUi.SafeName(plynling.Name), typed);
+        var line = _picker.Format(petPool, PlynlingCardUi.SafeName(plynling.Name), typed);
         var text = $"{line} — {PlynlingText.PettedBy(plynling.Gender, actorId)}";
         if (badges.Count > 0) text += "\n" + PlynlingBadges.NewBadgeLines(badges, plynling.Gender);
         text += await GiftLineAsync(plynling, actorId, now);
-        return new CareReply(await PlynlingModule.BuildCardAsync(_plynlings, plynling, now, text), null);
+        return new CareReply(await PlynlingCards.BuildCardAsync(_plynlings, plynling, now, text), null);
     }
 
     // Owner only, free every PlynlingLife.BathCooldown; the claim is released on a refusal, like
@@ -62,7 +83,7 @@ public class PlynlingCareService
             // A plain « Laver » drawn before the cooldown, by someone holding soap: redraw the card,
             // whose button now offers the soap, and say so on it.
             if (outcome == CareOutcome.TooSoon && soap > 0 && plynling is not null)
-                return new CareReply(await PlynlingModule.BuildCardAsync(_plynlings, plynling, now, PlynlingText.SoapOffer(readyAt, soap)), null);
+                return new CareReply(await PlynlingCards.BuildCardAsync(_plynlings, plynling, now, PlynlingText.SoapOffer(readyAt, soap)), null);
             return new CareReply(null,
                 outcome == CareOutcome.TooSoon ? PlynlingText.BathCooldown(readyAt) + "\n" + PlynlingText.SoapHint
                 : outcome == CareOutcome.Wasted ? PlynlingText.AlreadyClean(g)
@@ -70,11 +91,11 @@ public class PlynlingCareService
                 : Refusal(outcome, g));
         }
 
-        var line = string.Format(_picker.Pick(BotResponses.PlynlingBathLines.For(plynling.Gender)),
+        var line = _picker.Format(BotResponses.PlynlingBathLines.For(plynling.Gender),
             PlynlingCardUi.SafeName(plynling.Name));
         if (usedSoap) line += "\n" + PlynlingText.SoapUsed(soap, readyAt);
         else if (soapOffered) line += "\n" + PlynlingText.SoapKept;
-        return new CareReply(await PlynlingModule.BuildCardAsync(_plynlings, plynling, now, line), null);
+        return new CareReply(await PlynlingCards.BuildCardAsync(_plynlings, plynling, now, line), null);
     }
 
     // « Soigner »: owner only, once between two mornings, from the pantry or at MedicinePrice.
@@ -93,12 +114,12 @@ public class PlynlingCareService
             });
         }
 
-        var line = string.Format(_picker.Pick(BotResponses.PlynlingMedicineLines.For(plynling.Gender)),
+        var line = _picker.Format(BotResponses.PlynlingMedicineLines.For(plynling.Gender),
             PlynlingCardUi.SafeName(plynling.Name));
         line += fromPantry
             ? "\n-# 💊 un médicament de ton garde-manger"
             : $"\n-# −{PebbleEconomy.Cailloux(price)} · il te reste {PebbleEconomy.Cailloux(balance)}";
-        return new CareReply(await PlynlingModule.BuildCardAsync(_plynlings, plynling, now, line), null);
+        return new CareReply(await PlynlingCards.BuildCardAsync(_plynlings, plynling, now, line), null);
     }
 
     public async Task<CareReply> FeedAsync(int plynlingId, ulong actorId, PlynlingFood food, DateTimeOffset now)
@@ -119,7 +140,7 @@ public class PlynlingCareService
         var (feedPool, typed) = PlynlingMascot.Is(result.Plynling)
             ? (BotResponses.MascotFeedLines, "")
             : PlynlingPassions.PickLines(BotResponses.PlynlingFeedLines, BotResponses.PlynlingFeedTypedLines, result.Plynling, Random.Shared);
-        var line = string.Format(_picker.Pick(feedPool),
+        var line = _picker.Format(feedPool,
             PlynlingCardUi.SafeName(result.Plynling.Name), info.WithArticle, typed);
         // Someone else's: say who paid, and that it cost them double.
         var paid = result.Plynling.OwnerId == actorId
@@ -133,7 +154,7 @@ public class PlynlingCareService
             : $"\n-# {paid} · il te reste {PebbleEconomy.Cailloux(result.Balance)}";
         if (result.Badges is { Count: > 0 } badges) text += "\n" + PlynlingBadges.NewBadgeLines(badges, g);
         text += await GiftLineAsync(result.Plynling, actorId, now);
-        return new CareReply(await PlynlingModule.BuildCardAsync(_plynlings, result.Plynling, now, text, PlynlingArt.Food(food)), null);
+        return new CareReply(await PlynlingCards.BuildCardAsync(_plynlings, result.Plynling, now, text, PlynlingArt.Food(food)), null);
     }
 
     // The owner caring for their own may find today's happy gift, as one more line under hers.
@@ -144,7 +165,7 @@ public class PlynlingCareService
     }
 
     // The gift's line: cailloux, or the item and any collection it completed.
-    public static string GiftLine(Plynling plynling, GiftResult gift)
+    private static string GiftLine(Plynling plynling, GiftResult gift)
     {
         var name = PlynlingCardUi.SafeName(plynling.Name);
         return gift.Find is { } find

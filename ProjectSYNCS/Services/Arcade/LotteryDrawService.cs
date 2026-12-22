@@ -13,7 +13,7 @@ namespace ProjectSYNCS.Services;
 // Its own 1-minute tick, shared with no other loop: a draw announced long after the time /arcade
 // lottery shows reads as broken. Built like GiveawayDrawService: nothing in memory (the entries and
 // the draw rows are stored, so a restart resumes and a week due while the bot was down is drawn on
-// the next pass), a scope per pass, a try per draw.
+// the next pass).
 //
 // A draw is a notice the command set up, so it ignores silence mode, like giveaway draws.
 internal sealed class LotteryDrawService : BackgroundService
@@ -39,55 +39,18 @@ internal sealed class LotteryDrawService : BackgroundService
         _logger = logger;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) => Loop.EveryAsync(_client, _logger, CheckInterval,
+        () => Loop.SweepAsync(_services, _logger, s => s.GetRequiredService<LotteryService>().DueAsync(DateTimeOffset.UtcNow),
+            d => $"draw the lottery {d.DrawDay} in guild {d.GuildId}", DrawAsync), stoppingToken);
+
+    private async Task DrawAsync(IServiceProvider services, (ulong GuildId, int DrawDay) due)
     {
-        _logger.LogInformation("LotteryDrawService started. Checking every {Interval} minute(s).", CheckInterval.TotalMinutes);
-
-        while (!stoppingToken.IsCancellationRequested)
-        {
-            await Task.Delay(CheckInterval, stoppingToken);
-
-            // The announcement needs the gateway; the week keeps until the next pass.
-            if (_client.ConnectionState != ConnectionState.Connected) continue;
-
-            await SweepAsync();
-        }
-    }
-
-    private async Task SweepAsync()
-    {
-        await using var scope = _services.CreateAsyncScope();
-        var lottery = scope.ServiceProvider.GetRequiredService<LotteryService>();
-        var now = DateTimeOffset.UtcNow;
-
-        List<(ulong GuildId, int DrawDay)> due;
-        try
-        {
-            due = await lottery.DueAsync(now);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to query the lottery draws due.");
-            return;
-        }
-
-        foreach (var (guildId, drawDay) in due)
-        {
-            try
-            {
-                // Decides, pays and records in one save; null if it was already drawn.
-                var result = await lottery.DrawAsync(guildId, drawDay, Random.Shared, now);
-                if (result is null) continue;
-                _logger.LogInformation("Lottery {DrawDay} drawn in guild {GuildId}: winner {Winner}, pot {Pot}, paid {Paid}.",
-                    drawDay, guildId, result.Winner?.ToString() ?? "SYNCS", result.Pot, result.Paid);
-                await AnnounceAsync(guildId, result);
-            }
-            catch (Exception ex)
-            {
-                // One broken week must not stop the others.
-                _logger.LogError(ex, "Failed to draw the lottery {DrawDay} in guild {GuildId}.", drawDay, guildId);
-            }
-        }
+        var (guildId, drawDay) = due;
+        // Decides, pays and records in one save; null if it was already drawn.
+        if (await services.GetRequiredService<LotteryService>().DrawAsync(guildId, drawDay, Random.Shared, DateTimeOffset.UtcNow) is not { } result) return;
+        _logger.LogInformation("Lottery {DrawDay} drawn in guild {GuildId}: winner {Winner}, pot {Pot}, paid {Paid}.",
+            drawDay, guildId, result.Winner?.ToString() ?? "SYNCS", result.Pot, result.Paid);
+        await AnnounceAsync(guildId, result);
     }
 
     // One step of the rotation per draw: the weeks since day zero, so consecutive Sundays walk the

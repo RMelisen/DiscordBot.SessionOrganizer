@@ -171,7 +171,7 @@ public static class RuleChecks
             // Nothing said.
             QuizIs("", false, "Luigi");
             QuizIs("!!! ???", false, "Luigi");
-            var qzTokens = QuizAnswer.Tokenize("C'est l'Éverest, non ?!");
+            var qzTokens = TypedText.Words("C'est l'Éverest, non ?!");
             if (!qzTokens.SequenceEqual(new[] { "c", "est", "l", "everest", "non" })) Fail($"quiz tokenize: {string.Join(",", qzTokens)}");
             Console.WriteLine($"quiz answers: {qzCount + 1} cases");
         }
@@ -346,7 +346,7 @@ public static class RuleChecks
                 if (LevelCurve.XpForLevel(n + 1) <= LevelCurve.XpForLevel(n)) { Fail($"level curve: not increasing at {n}"); break; }
                 if (LevelCurve.LevelForXp(at) != n) { Fail($"level curve: LevelForXp({at}) = {LevelCurve.LevelForXp(at)}, expected {n}"); break; }
                 if (n > 0 && LevelCurve.LevelForXp(at - 1) != n - 1) { Fail($"level curve: one XP short of {n}"); break; }
-                if (LevelCurve.XpIntoLevel(at) != 0 || LevelCurve.XpForNextLevel(at) != LevelCurve.XpForLevel(n)) { Fail($"level curve: progress at {n}"); break; }
+                if (LevelCurve.XpIntoLevel(at) != 0) { Fail($"level curve: progress at {n}"); break; }
             }
             if (LevelCurve.LevelForXp(0) != 0 || LevelCurve.LevelForXp(-50) != 0 || LevelCurve.LevelForXp(99) != 0) Fail("level curve: below level 1");
             if (LevelCurve.LevelForXp(long.MaxValue) != 1_000_000) Fail($"level curve: the cap ({LevelCurve.LevelForXp(long.MaxValue)})");
@@ -356,7 +356,7 @@ public static class RuleChecks
                 var total = (long)(lcRng.NextDouble() * 50_000_000);
                 var level = LevelCurve.LevelForXp(total);
                 var into = LevelCurve.XpIntoLevel(total);
-                var left = LevelCurve.XpForNextLevel(total);
+                var left = LevelCurve.ThresholdForLevel(level + 1) - total;
                 if (into < 0 || left <= 0 || into + left != LevelCurve.XpForLevel(level)) { Fail($"level curve: progress at {total} XP"); break; }
             }
         }
@@ -424,7 +424,6 @@ public static class RuleChecks
             if (DailyStreak.NextClaimAt(dEvening) != new DateTimeOffset(2026, 11, 16, 23, 0, 0, TimeSpan.Zero)) Fail("daily: next claim in winter");
             var dSummer = new DateTimeOffset(2026, 3, 29, 12, 0, 0, TimeSpan.Zero);             // first CEST day
             if (DailyStreak.NextClaimAt(dSummer) != new DateTimeOffset(2026, 3, 29, 22, 0, 0, TimeSpan.Zero)) Fail("daily: next claim in summer");
-            if (DailyStreak.Days(1) != "1 jour" || DailyStreak.Days(12) != "12 jours") Fail("daily: plural");
 
             // Days she was offline 3 h or more are excused; overlapping records count once (Paris = UTC+1 in November).
             DateTimeOffset Paris(int day, int hour, int minute = 0) => new DateTimeOffset(2026, 11, day, hour, minute, 0, TimeSpan.FromHours(1));
@@ -472,12 +471,12 @@ public static class RuleChecks
             if (DailyStreak.StreakAtStake(20261115, 12, rNine) != 12) Fail("daily reminder: yesterday's streak not shown");
             if (DailyStreak.StreakAtStake(20261113, 12, rNine) != 0) Fail("daily reminder: a broken streak shown");
             if (DailyStreak.StreakAtStake(0, 0, rNine) != 0) Fail("daily reminder: a streak shown before any claim");
-            if (ProjectSYNCS.Commands.EconomyModule.DailyReadyText("x", 12) != "x\n-# Série en cours : 12 jours" || ProjectSYNCS.Commands.EconomyModule.DailyReadyText("x", 0) != "x")
+            if (ProjectSYNCS.Commands.EconomyCards.DailyReadyText("x", 12) != "x\n-# Série en cours : 12 jours" || ProjectSYNCS.Commands.EconomyCards.DailyReadyText("x", 0) != "x")
                 Fail("daily reminder: the DM's streak line");
             var rLines = (string[])Field("DailyReadyLines");
             if (rLines.Length < 20 || rLines.Any(l => l.Contains('{') || l.Contains('}') || l.Length > 300) || rLines.Distinct().Count() != rLines.Length)
                 Fail("daily reminder: DailyReadyLines too short, a placeholder or a repeat");
-            if (ProjectSYNCS.Commands.EconomyModule.DailyReadyComponents(1).Components.Count != 1) Fail("daily reminder: the DM's button row");
+            if (ProjectSYNCS.Commands.EconomyCards.DailyReadyComponents(1).Components.Count != 1) Fail("daily reminder: the DM's button row");
 
             // The reply, shared by /daily and ;daily: one of her lines on top, then the streak and the
             // cailloux, a find appended, completed sets after it. A refusal carries no line.
@@ -485,19 +484,19 @@ public static class RuleChecks
             var dPicker = new ResponsePicker();
             for (var i = 0; i < 60; i++)
             {
-                var (dText, dRefused) = ProjectSYNCS.Commands.EconomyModule.DailyReply(new DailyResult(true, 12, 62, null, dAt, DailyReminder: true), 1, false, dPicker);
+                var (dText, dRefused) = EarningService.DailyReply(new DailyResult(true, 12, 62, null, dAt, DailyReminder: true), 1, false, dPicker);
                 var dLines = dText.Split('\n');
                 if (dRefused || dLines.Length != 3 || dLines[0].Trim().Length == 0 || dLines[1] != "Série : 12 jours" || dLines[2] != "+62 cailloux")
                     Fail($"daily reply: {dText}");
             }
             // With the morning DM off, the reply ends on the hint, like /work's footer.
-            var (dHinted, _) = ProjectSYNCS.Commands.EconomyModule.DailyReply(new DailyResult(true, 12, 62, null, dAt), 1, false, dPicker);
+            var (dHinted, _) = EarningService.DailyReply(new DailyResult(true, 12, 62, null, dAt), 1, false, dPicker);
             if (!dHinted.EndsWith("\n+62 cailloux\n-# 🔔 rappel en MP chaque matin : `/balance`")) Fail($"daily reply: the reminder hint: {dHinted}");
             var dItem = ItemCatalog.All.First(i => i.Kind == ItemKind.Collectible);
             var dAllSets = new ItemFind(dItem, ItemCatalog.Sets.ToList());
-            var (dFound, _) = ProjectSYNCS.Commands.EconomyModule.DailyReply(new DailyResult(true, 365, 100, dAllSets, dAt), ulong.MaxValue, false, dPicker);
+            var (dFound, _) = EarningService.DailyReply(new DailyResult(true, 365, 100, dAllSets, dAt), ulong.MaxValue, false, dPicker);
             if (!dFound.Split('\n', 2)[1].StartsWith("Série : 365 jours\n+100 cailloux  ·  trouvé : ") || dFound.Length > 2000) Fail($"daily reply with a find ({dFound.Length})");
-            var (dNo, dNoRefused) = ProjectSYNCS.Commands.EconomyModule.DailyReply(new DailyResult(false, 3, 0, null, dAt), 1, false, dPicker);
+            var (dNo, dNoRefused) = EarningService.DailyReply(new DailyResult(false, 3, 0, null, dAt), 1, false, dPicker);
             // Papa, Tata and a chouchou open on their own lines; Papa and Tata win over a chouchou flag.
             foreach (var (dWho, dChouchou, dPool) in new (ulong, bool, string)[]
                      {
@@ -507,7 +506,7 @@ public static class RuleChecks
             {
                 var dLines = (string[])Field(dPool);
                 if (dLines.Length < 6) Fail($"daily: {dPool} has {dLines.Length} lines");
-                var (dOwn, _) = ProjectSYNCS.Commands.EconomyModule.DailyReply(new DailyResult(true, 2, 50, null, dAt), dWho, dChouchou, dPicker);
+                var (dOwn, _) = EarningService.DailyReply(new DailyResult(true, 2, 50, null, dAt), dWho, dChouchou, dPicker);
                 if (!dLines.Contains(dOwn.Split('\n')[0])) Fail($"daily: {dWho} (chouchou {dChouchou}) didn't get {dPool}: {dOwn}");
                 if (dPool != "DailyLines" && dLines.Any(l => l.Contains('{') || l.Contains("onjour") || l.Contains("onsoir")))
                     Fail($"daily: {dPool} has a placeholder or a greeting tied to the hour");

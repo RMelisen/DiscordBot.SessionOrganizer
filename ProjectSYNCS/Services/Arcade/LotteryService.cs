@@ -48,12 +48,8 @@ public class LotteryService
             return new LotteryBuy(LotteryBuyOutcome.TooPoor, tickets, cost, wallet.Balance, await StatusAsync(guildId, userId, now));
 
         var day = await OpenDayAsync(guildId, now);
-        var entry = await _db.LotteryEntries.FirstOrDefaultAsync(e => e.GuildId == guildId && e.DrawDay == day && e.UserId == userId);
-        if (entry is null)
-        {
-            entry = new LotteryEntry { GuildId = guildId, DrawDay = day, UserId = userId };
-            _db.LotteryEntries.Add(entry);
-        }
+        var entry = await _db.FindOrAddAsync(e => e.GuildId == guildId && e.DrawDay == day && e.UserId == userId,
+            () => new LotteryEntry { GuildId = guildId, DrawDay = day, UserId = userId });
         entry.Tickets += tickets;
         wallet.Balance -= cost;
         await EconomyLog.AddAsync(_db, guildId, EconomyLog.SpendLottery, cost, now);

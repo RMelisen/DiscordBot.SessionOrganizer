@@ -319,7 +319,7 @@ result; a memory only when a later event will plausibly read it. Built on a vill
 
 ## Visit files
 
-The played visits (`plynling.md`, *Visits*) reuse this format's reader, tags and vocabulary, not the
+The played visits (`plynling/visits.md`) reuse this format's reader, tags and vocabulary, not the
 engine: **one scene per file**, `ProjectSYNCS/Stories/Visits/<key>.visit`, shipped with the rest of
 `Stories/`. `StoryLibrary` skips `.visit` files; `VisitLibrary` loads the folder with `VisitParser` and
 `VisitValidator` (code in `Helpers/Plynling/Visits/`). Fixtures: `tests/ProjectSYNCS.Checks/Visits/` —

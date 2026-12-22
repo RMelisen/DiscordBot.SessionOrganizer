@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Text;
-
 namespace ProjectSYNCS.Helpers;
 
 // A place of Humeval a Plynling can be sent to forage (docs/village-lore.md § 5). Key is code-only
@@ -147,13 +144,7 @@ public static class ForagePlaces
 
     // Lower case, no accents, single spaces, typographic apostrophe folded, a hyphen read as a space
     // (« Pont-Vieux »), other punctuation dropped (« marais ! »).
-    private static string Normalize(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return "";
-        var decomposed = text.Trim().ToLowerInvariant().Replace('’', '\'').Replace('-', ' ').Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder(decomposed.Length);
-        foreach (var c in decomposed)
-            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark && (c is '\'' or ' ' || char.IsLetterOrDigit(c))) sb.Append(c);
-        return string.Join(' ', sb.ToString().Normalize(NormalizationForm.FormC).Split(' ', StringSplitOptions.RemoveEmptyEntries));
-    }
+    private static string Normalize(string? text) =>
+        FrenchText.OneLine(string.Concat(TypedText.Fold((text ?? "").Replace('’', '\'').Replace('-', ' '))
+            .Where(c => c is '\'' or ' ' || char.IsLetterOrDigit(c))));
 }

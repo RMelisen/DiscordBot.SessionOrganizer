@@ -1,5 +1,4 @@
 using Discord;
-using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Helpers;
 
@@ -24,9 +23,8 @@ public static class GardenText
     /// </summary>
     public static string Amount(Product p, long n)
     {
-        var number = LevelCardUi.Xp(n);
-        if (p.Unit.IsPiece) return n == 1 ? $"1 {p.Name}" : $"{number} {p.Noun}";
-        return $"{number} {(n == 1 ? p.Unit.One : p.Unit.Many)} {p.Noun}";
+        if (p.Unit.IsPiece) return FrenchText.Count(n, p.Name, p.Noun);
+        return $"{FrenchText.Count(n, p.Unit.One, p.Unit.Many)} {p.Noun}";
     }
 
     /// <summary>Time neighbours saved: « 45 min » under an hour, « 7 h » under a day, then « 3 j 4 h » (« 3 j »).</summary>
@@ -36,7 +34,7 @@ public static class GardenText
         if (minutes < 60) return $"{minutes} min";
         var hours = minutes / 60;
         if (hours < 24) return $"{hours} h";
-        var days = LevelCardUi.Xp(hours / 24);
+        var days = FrenchText.Number(hours / 24);
         return hours % 24 == 0 ? $"{days} j" : $"{days} j {hours % 24} h";
     }
 
@@ -59,7 +57,7 @@ public static class GardenText
     public static string LevelLine(long xp)
     {
         var level = GardenRules.LevelFor(xp);
-        return $"Niveau {level} · {LevelCardUi.Xp(xp)}/{LevelCardUi.Xp(GardenRules.XpFor(level + 1))} XP";
+        return $"Niveau {level} · {FrenchText.Number(xp)}/{FrenchText.Number(GardenRules.XpFor(level + 1))} XP";
     }
 
     // The explanation under a refusal; a private message (answers to a click are never public).
@@ -83,8 +81,8 @@ public static class GardenText
         _ => "Ça n'a pas marché.",
     };
 
-    /// <summary>`{0}` is the name of someone who has no garden.</summary>
-    public const string NoGarden = "{0} n'a pas encore de potager. Ça viendra peut-être.";
+    /// <summary>Someone who has no garden, by name.</summary>
+    public static string NoneFor(string name) => $"{Safe(name)} n'a pas encore de potager. Ça viendra peut-être.";
 
     public const string BotGarden = "Un bot n'a pas de potager. Moi non plus : j'ai déjà assez à faire avec les vôtres.";
 

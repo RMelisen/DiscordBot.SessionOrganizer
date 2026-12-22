@@ -67,8 +67,8 @@ public static class RoleMirrorRules
         if (toAdd == 0 && toRemove == 0) return "Tout le monde l'a déjà comme il faut.";
 
         var parts = new List<string>();
-        if (toAdd > 0) parts.Add(toAdd == 1 ? "1 personne l'obtiendra" : $"{toAdd} personnes l'obtiendront");
-        if (toRemove > 0) parts.Add(toRemove == 1 ? "1 personne le perdra" : $"{toRemove} personnes le perdront");
+        if (toAdd > 0) parts.Add(FrenchText.Count(toAdd, "personne l'obtiendra", "personnes l'obtiendront"));
+        if (toRemove > 0) parts.Add(FrenchText.Count(toRemove, "personne le perdra", "personnes le perdront"));
         var text = string.Join(", ", parts) + ".";
         if (toRemove > MaxRemovalsPerPass)
             text += $" Je retire au plus {MaxRemovalsPerPass} rôles par heure, donc ça prendra un moment.";

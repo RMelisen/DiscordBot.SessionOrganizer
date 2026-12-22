@@ -73,7 +73,7 @@ internal sealed class SessionAttendanceService
     }
 
     /// <summary>A session she should be in voice for (VoiceSeatService, "first one there").</summary>
-    public sealed record HostedSession(int Id, SessionCategory Category, IReadOnlyList<ulong> Joined);
+    public sealed record HostedSession(SessionCategory Category, IReadOnlyList<ulong> Joined);
 
     /// <summary>
     /// Sessions from <see cref="VoiceSeat.ArrivalLead"/> before their start to
@@ -90,7 +90,7 @@ internal sealed class SessionAttendanceService
                     && now >= s.ScheduledAt - VoiceSeat.ArrivalLead
                     && now <= s.ScheduledAt + VoiceSeat.HoldUntil)
                 .OrderBy(s => s.ScheduledAt)
-                .Select(s => new HostedSession(s.Id, s.Category,
+                .Select(s => new HostedSession(s.Category,
                     s.Participants.Where(p => p.Status == ParticipantStatus.Joined).Select(p => p.UserId).ToList()))
                 .Where(s => s.Joined.Count >= SessionAttendance.MinConfirmed)
                 .ToList();
@@ -106,28 +106,8 @@ internal sealed class SessionAttendanceService
         var now = DateTimeOffset.UtcNow;
         var sessions = await SessionsAsync(guild.Id, now);
 
-        foreach (var session in sessions)
-        {
-            // Per session, like every sweep here: one bad row must not cost the others their lines.
-            try
-            {
-                await ObserveSessionAsync(guild, session, inVoice, tick, now);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Attendance failed for session {EventId}.", session.Id);
-            }
-        }
-
-        // Its own try: a status is cosmetic, and must never cost the roll call anything.
-        try
-        {
-            await SyncVoiceStatusAsync(guild, sessions, now);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Voice channel status sync failed in guild {GuildId}.", guild.Id);
-        }
+        await Loop.EachAsync(_logger, sessions, s => $"call the roll of session {s.Id}", s => ObserveSessionAsync(guild, s, inVoice, tick, now));
+        await SyncVoiceStatusAsync(guild, sessions, now);
     }
 
     // While a session is under way, the voice channel holding most of its confirmed people shows
@@ -232,8 +212,7 @@ internal sealed class SessionAttendanceService
         {
             _cache[guildId] = (now, sessions);
             var live = sessions.Select(s => s.Id).ToHashSet();
-            foreach (var id in _scattered.Keys.Where(id => !live.Contains(id)).ToList())
-                _scattered.Remove(id);
+            _scattered.RemoveWhere((id, _) => !live.Contains(id));
         }
         return sessions;
     }
@@ -320,7 +299,7 @@ internal sealed class SessionAttendanceService
         // Already in a call herself (she arrives before the start): the line says so.
         var seated = guild.CurrentUser?.VoiceChannel is not null;
         var pool = seated ? BotResponses.SessionLateCallSeatedLines : BotResponses.SessionLateCallLines;
-        var line = string.Format(_picker.Pick(pool), mentions, Format.Sanitize(session.Title),
+        var line = _picker.Format(pool, mentions, Format.Sanitize(session.Title),
             AppTime.ToZoned(session.ScheduledAt).ToString("HH'h'mm"));
         // Meant to ping, so narrowed to exactly the people it names (root CLAUDE.md, mentions).
         var allowed = new AllowedMentions { UserIds = missing.Select(p => p.UserId).ToList() };
@@ -341,8 +320,8 @@ internal sealed class SessionAttendanceService
         var title = Format.Sanitize(session.Title);
 
         var intro = absent == 0
-            ? string.Format(_picker.Pick(BotResponses.SessionRecapFullLines), title)
-            : string.Format(_picker.Pick(BotResponses.SessionRecapLines), title, confirmed.Count - absent, confirmed.Count);
+            ? _picker.Format(BotResponses.SessionRecapFullLines, title)
+            : _picker.Format(BotResponses.SessionRecapLines, title, confirmed.Count - absent, confirmed.Count);
 
         var sb = new StringBuilder(intro);
         // Headers that gender nobody: « Présents » / « Absents » would.
@@ -363,11 +342,8 @@ internal sealed class SessionAttendanceService
     // stay well inside the 2000-character message cap.
     private const int MaxNames = 20;
 
-    private static string Names(List<Participant> people)
-    {
-        var names = string.Join(", ", people.Take(MaxNames).Select(p => $"<@{p.UserId}>"));
-        return people.Count > MaxNames ? $"{names} et {people.Count - MaxNames} autre(s)" : names;
-    }
+    private static string Names(List<Participant> people) =>
+        FrenchText.Mentions(people.Select(p => p.UserId), ", ", MaxNames);
 
     private async Task MarkAsync(SessionEvent session, bool late)
     {

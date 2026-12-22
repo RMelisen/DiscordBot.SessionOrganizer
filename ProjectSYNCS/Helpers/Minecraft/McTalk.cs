@@ -1,4 +1,3 @@
-using ProjectSYNCS.Commands;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Helpers;
@@ -56,7 +55,7 @@ public static class McTalkReader
                         || MessageCues.AddressesHer(text, 0)
                         || petName != PetName.None && MessageCues.AddressesHerByPetName(text, 0);
         var mood = MessageCues.Analyze(text);
-        var mean = IsMean(mood, text);
+        var mean = MessageCues.IsMean(mood, text);
 
         // Talked about, not to: her own initiative, rationed. Mean behind her back gets the not-to-my-face roast.
         if (!addressed)
@@ -114,20 +113,12 @@ public static class McTalkReader
     }
 
     /// <summary>Whether her in-game name is one the chat cues already know (« SYNCS », « sync »).</summary>
-    public static bool IsHerName(string name) => Rating.Normalize(name) is "syncs" or "sync";
+    public static bool IsHerName(string name) => TypedText.Normalize(name) is "syncs" or "sync";
 
     /// <summary>Her name and nothing else she could answer (« syncs », « hé syncs ? »): a call, for « oui ? ».</summary>
     public static bool IsBareCall(string text) =>
-        Rating.Normalize(text).Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        TypedText.Normalize(text).Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .All(w => w is "syncs" or "sync" || CallFillers.Contains(w));
-
-    // ChatterService.IsMean: « menteuse » aimed at her is teasing (Disbelief), and a bad day sworn at nobody isn't an insult.
-    private static bool IsMean(MessageMood mood, string text)
-    {
-        if (mood.Emotion != EmotionKind.Mean) return false;
-        var intent = MessageCues.ReadIntent(text);
-        return intent != ChatIntent.Disbelief && !(intent == ChatIntent.Down && !MessageCues.SpeaksToSomeone(text));
-    }
 
     private static McTalk Threat(McKin kin) => kin switch
     {
@@ -177,7 +168,7 @@ public static class McTalkReader
             // ChatterService.TryIntent: /rate's verdict on the asker.
             case ChatIntent.RateMe:
                 return new(BotResponses.RateMeLines, kind,
-                    McChat.Clean(RateModule.Verdict(Rating.Rate("moi", askerId, 0, AvailabilityService.OwnerId, BotResponses.TataId), picker)));
+                    McChat.Clean(Verdicts.Rate("moi", askerId, 0, picker)));
             case ChatIntent.ShouldI:
                 var yes = random.Next(2) == 0;
                 if (MessageCues.ReadChoice(text) is { } choice)
@@ -216,15 +207,11 @@ public static class McTalkReader
     private static McTalk? OpinionOf(string text, ulong askerId, ResponsePicker picker)
     {
         if (Opinion.Read(text) is not { } ask) return null;
-        RatingResult Rate(string subject) =>
-            Rating.Rate(subject, askerId, 0, AvailabilityService.OwnerId, BotResponses.TataId);
         if (ask.Other is { } other)
         {
-            var aWins = Opinion.Prefers(Rate(ask.Subject), Rate(other), Rating.Key(ask.Subject, askerId),
-                Rating.Key(other, askerId));
-            var (chosen, rejected) = aWins ? (ask.Subject, other) : (other, ask.Subject);
+            var (chosen, rejected) = Verdicts.Prefer(ask.Subject, other, askerId, 0);
             return new(BotResponses.PreferLines, "Opinion", chosen, rejected);
         }
-        return new(BotResponses.OpinionLines, "Opinion", ask.Subject, McChat.Clean(RateModule.Verdict(Rate(ask.Subject), picker)));
+        return new(BotResponses.OpinionLines, "Opinion", ask.Subject, McChat.Clean(Verdicts.Rate(ask.Subject, askerId, 0, picker)));
     }
 }

@@ -6,7 +6,7 @@ using ProjectSYNCS.Helpers;
 namespace ProjectSYNCS.Services;
 
 /// <summary>What a rival bot last did in a channel, and where.</summary>
-internal readonly record struct RivalAction(DateTimeOffset At, ulong MessageId, ulong AuthorId);
+internal readonly record struct RivalAction(DateTimeOffset At, ulong MessageId);
 
 // She does not like sharing a server. This is the only handler in the fan-out that
 // looks at *other* bots' traffic — everything else bails on IsBot — and it does two
@@ -59,6 +59,7 @@ internal sealed class RivalryService
     // Channels whose last rival action is older than this are forgotten.
     private static readonly TimeSpan Forget = TimeSpan.FromHours(1);
 
+    // Covers the rival-action map and nothing else: each cooldown gate below owns its own state and lock.
     private readonly object _gate = new();
     private readonly Dictionary<ulong, RivalAction> _lastActions = new();
     private readonly CooldownGate<ulong> _reactGate = new(ReactCooldown);
@@ -91,7 +92,7 @@ internal sealed class RivalryService
         if (message.Channel is not SocketGuildChannel) return;
         if (!IsRival(message)) return;
 
-        RecordAction(message.Channel.Id, message.Id, message.Author.Id);
+        RecordAction(message.Channel.Id, message.Id);
         // Silence mode: still on record (verdict attribution needs it), but no reaction, no line.
         if (_silence.IsSilentIn(message.Channel)) return;
 
@@ -101,7 +102,7 @@ internal sealed class RivalryService
         if (Random.Shared.NextDouble() < ReactChance
             && _reactGate.TryClaim(message.Channel.Id))
         {
-            await ReactAsync(message);
+            await MarkAsync(message);
         }
 
         if (Random.Shared.NextDouble() < MutterChance
@@ -136,7 +137,7 @@ internal sealed class RivalryService
         // creator doing it is a different injury from anyone else doing it — everyone
         // else gets wounded pride, he gets betrayal.
         var pool = byOwner ? BotResponses.JealousLinesOwner : BotResponses.JealousLines;
-        var line = string.Format(_picker.Pick(pool), name);
+        var line = _picker.Format(pool, name);
         await _glitch.ReplyWithTypingAsync(praise, line, _logger, "jealous reply");
 
         var target = rivalMessageId ?? LastAction(praise.Channel.Id)?.MessageId;
@@ -233,41 +234,16 @@ internal sealed class RivalryService
     private static bool IsRivalAuthor(bool isBot, bool isSelf, bool isWebhook, bool hasInteractionMetadata) =>
         isBot && !isSelf && (hasInteractionMetadata || !isWebhook);
 
-    private Task ReactAsync(SocketUserMessage message) => MarkAsync(message);
+    // Her sulk under a rival's message.
+    private Task MarkAsync(IUserMessage message) =>
+        BotChat.ReactAsync(message, _picker.Pick(BotResponses.MeanReactions), _logger, "sulk at a rival");
 
-    private async Task MarkAsync(IUserMessage message)
-    {
-        var emote = EmoteMarkup.Parse(_picker.Pick(BotResponses.MeanReactions));
-        if (emote is null) return;
-
-        try
-        {
-            await message.AddReactionAsync(emote);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to react to a rival in channel {ChannelId}.", message.Channel.Id);
-        }
-    }
-
-    private void RecordAction(ulong channelId, ulong messageId, ulong authorId)
+    private void RecordAction(ulong channelId, ulong messageId)
     {
         lock (_gate)
         {
-            _lastActions[channelId] = new RivalAction(DateTimeOffset.UtcNow, messageId, authorId);
-            ForgetStale();
+            _lastActions[channelId] = new RivalAction(DateTimeOffset.UtcNow, messageId);
+            if (_lastActions.Count >= 64) _lastActions.RemoveWhere((_, action) => action.At < DateTimeOffset.UtcNow - Forget);
         }
-    }
-
-    // Caller holds _gate. Note this sweeps _lastActions only — the two cooldown gates
-    // above own their own state and their own locks (see Helpers/Core/CooldownGate), so
-    // _gate now covers the rival-action map and nothing else.
-    private void ForgetStale()
-    {
-        if (_lastActions.Count < 64) return;
-
-        var cutoff = DateTimeOffset.UtcNow - Forget;
-        foreach (var id in _lastActions.Where(kv => kv.Value.At < cutoff).Select(kv => kv.Key).ToList())
-            _lastActions.Remove(id);
     }
 }

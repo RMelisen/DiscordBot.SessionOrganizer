@@ -149,7 +149,7 @@ public static class RpgChecks
         var baby = Make(42, age: TimeSpan.FromDays(2));
         foreach (var p in new[] { ado, baby }) { p.Hunger = p.Happiness = p.Hygiene = 0.9; p.NeedsAsOf = Now; }
         var pantry = new Dictionary<PlynlingFood, int>();
-        Discord.MessageComponent Build(Plynling p) => ProjectSYNCS.Commands.PlynlingModule.BuildCard(p, Now, "Une ligne.", null, "Partenaire",
+        Discord.MessageComponent Build(Plynling p) => ProjectSYNCS.Commands.PlynlingCards.BuildCard(p, Now, "Une ligne.", null, "Partenaire",
             pantry, traits, pendingEvents: 2, bathSoap: 1, title: "Un titre");
         var withLine = Build(ado);
         var without = Build(baby);
@@ -377,17 +377,11 @@ public static class RpgChecks
     // save per drill, and the point buttons (owner only, never past the level, a second click refused).
     private static async Task ServiceAsync()
     {
-        using var conn = new Microsoft.Data.Sqlite.SqliteConnection("DataSource=:memory:");
-        conn.Open();
-        var opts = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conn).Options;
-        using (var c = new AppDbContext(opts)) c.Database.EnsureCreated();
-        var services = new ServiceCollection().AddDbContext<AppDbContext>(o => o.UseSqlite(conn)).BuildServiceProvider();
-        PlynlingService Service(AppDbContext c) => new(c, NullLogger<PlynlingService>.Instance, new PlynlingCooldowns(),
-            new BadgeAwarder(services, new Discord.WebSocket.DiscordSocketClient(), NullLogger<BadgeAwarder>.Instance));
+        using var db = new TestDb();
 
         const ulong G = 1, Owner = 2, Other = 3;
         int id;
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
             var row = PlynlingLife.Create(G, Owner, "Test", PlynlingSpecies.Cepe, PlynlingGender.Female, Now.AddDays(-10));
             row.Hunger = row.Happiness = row.Hygiene = 1;
@@ -397,79 +391,79 @@ public static class RpgChecks
             c.SaveChanges();
             id = row.Id;
         }
-        Plynling Read() { using var c = new AppDbContext(opts); return c.Plynlings.AsNoTracking().Single(x => x.Id == id); }
+        Plynling Read() { using var c = db.New(); return c.Plynlings.AsNoTracking().Single(x => x.Id == id); }
 
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
-            var r = await Service(c).TrainAsync(G, Owner, PlynlingStat.Force, Now);
+            var r = await db.Plynlings(c).TrainAsync(G, Owner, PlynlingStat.Force, Now);
             Expect(r.Outcome == TrainOutcome.Done && r.Drill is { XpGained: 10 }, $"an ado trains: {r.Outcome}");
             Expect(r.MaxEnergy > 0 && Math.Abs(r.Drill!.EnergyLeft - (r.MaxEnergy - 15)) < 1e-9, "the drill spent 15");
         }
         var saved = Read();
         Expect(saved.RpgXp == 10 && saved.Drills == 1 && saved.EnergyAsOf == Now, "the drill was saved");
 
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
-            var r = await Service(c).TrainAsync(G, Owner, PlynlingStat.Courage, Now);
+            var r = await db.Plynlings(c).TrainAsync(G, Owner, PlynlingStat.Courage, Now);
             Expect(r.Outcome == TrainOutcome.NotABodyStat, $"a mind stat is refused: {r.Outcome}");
-            var other = await Service(c).TrainAsync(G, Other, PlynlingStat.Force, Now);
+            var other = await db.Plynlings(c).TrainAsync(G, Other, PlynlingStat.Force, Now);
             Expect(other.Outcome == TrainOutcome.NoPlynling, "no Plynling, no drill");
-            var asleep = await Service(c).TrainAsync(G, Owner, PlynlingStat.Force, AppTime.AtWallClock(AppTime.ToZoned(Now).Date.AddHours(2)));
+            var asleep = await db.Plynlings(c).TrainAsync(G, Owner, PlynlingStat.Force, AppTime.AtWallClock(AppTime.ToZoned(Now).Date.AddHours(2)));
             Expect(asleep.Outcome is TrainOutcome.Asleep, $"asleep at 02:00: {asleep.Outcome}");
         }
 
         // Drain it: every refusal after that leaves the energy as it was, and says when it will do.
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
             var row = c.Plynlings.Single(x => x.Id == id);
             row.Energy = 5;
             row.EnergyAsOf = Now;
             c.SaveChanges();
         }
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
-            var r = await Service(c).TrainAsync(G, Owner, PlynlingStat.Agility, Now);
+            var r = await db.Plynlings(c).TrainAsync(G, Owner, PlynlingStat.Agility, Now);
             Expect(r.Outcome == TrainOutcome.NoEnergy && r.EnoughAt > Now, $"too tired: {r.Outcome} {r.EnoughAt}");
         }
         Expect(Read().Energy == 5 && Read().RpgXp == 10, "a refusal spends nothing");
 
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
             var row = c.Plynlings.Single(x => x.Id == id);
             row.FrozenAt = Now;
             row.Energy = 100;
             c.SaveChanges();
         }
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
-            var r = await Service(c).TrainAsync(G, Owner, PlynlingStat.Agility, Now);
+            var r = await db.Plynlings(c).TrainAsync(G, Owner, PlynlingStat.Agility, Now);
             Expect(r.Outcome == TrainOutcome.Frozen, $"frozen: {r.Outcome}");
         }
         Expect(Read().RpgXp == 10, "a frozen one does not train");
 
         // Points: none at level 1; one at level 2, placed once; never by someone else.
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
         {
             var row = c.Plynlings.Single(x => x.Id == id);
             row.FrozenAt = null;
             c.SaveChanges();
         }
-        using (var c = new AppDbContext(opts))
-            Expect((await Service(c).SpendPointAsync(id, Owner, PlynlingStat.Speed, Now)).Outcome == PointOutcome.NoPoint, "no point at level 1");
-        using (var c = new AppDbContext(opts))
+        using (var c = db.New())
+            Expect((await db.Plynlings(c).SpendPointAsync(id, Owner, PlynlingStat.Speed, Now)).Outcome == PointOutcome.NoPoint, "no point at level 1");
+        using (var c = db.New())
         {
             var row = c.Plynlings.Single(x => x.Id == id);
             row.RpgXp = PlynlingRpg.XpForLevel(2);
             c.SaveChanges();
         }
-        using (var c = new AppDbContext(opts))
-            Expect((await Service(c).SpendPointAsync(id, Other, PlynlingStat.Speed, Now)).Outcome == PointOutcome.NotOwner, "someone else cannot place it");
-        using (var c = new AppDbContext(opts))
-            Expect((await Service(c).SpendPointAsync(id, Owner, PlynlingStat.Courage, Now)).Outcome == PointOutcome.NoPoint, "not into a mind stat");
-        using (var c = new AppDbContext(opts))
-            Expect((await Service(c).SpendPointAsync(id, Owner, PlynlingStat.Speed, Now)).Outcome == PointOutcome.Done, "the owner places it");
-        using (var c = new AppDbContext(opts))
-            Expect((await Service(c).SpendPointAsync(id, Owner, PlynlingStat.Speed, Now)).Outcome == PointOutcome.NoPoint, "a second click finds none left");
+        using (var c = db.New())
+            Expect((await db.Plynlings(c).SpendPointAsync(id, Other, PlynlingStat.Speed, Now)).Outcome == PointOutcome.NotOwner, "someone else cannot place it");
+        using (var c = db.New())
+            Expect((await db.Plynlings(c).SpendPointAsync(id, Owner, PlynlingStat.Courage, Now)).Outcome == PointOutcome.NoPoint, "not into a mind stat");
+        using (var c = db.New())
+            Expect((await db.Plynlings(c).SpendPointAsync(id, Owner, PlynlingStat.Speed, Now)).Outcome == PointOutcome.Done, "the owner places it");
+        using (var c = db.New())
+            Expect((await db.Plynlings(c).SpendPointAsync(id, Owner, PlynlingStat.Speed, Now)).Outcome == PointOutcome.NoPoint, "a second click finds none left");
         Expect(Read().PointsSpeed == 1, "one point placed, once");
     }
 

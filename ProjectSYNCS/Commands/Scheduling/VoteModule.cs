@@ -1,7 +1,5 @@
 using Discord;
 using Discord.Interactions;
-using Discord.WebSocket;
-using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Interactions.Autocomplete;
 using ProjectSYNCS.Interactions.Modals;
@@ -17,12 +15,9 @@ namespace ProjectSYNCS.Commands;
 // config.yaml ships register_globally: true (a global command is DM-enabled by
 // default). Without this it is reachable somewhere it can only throw.
 [CommandContextType(InteractionContextType.Guild)]
-public class VoteModule : SyncsModuleBase
+public class VoteModule : PollModuleBase
 {
-    private readonly PollService _pollService;
     private readonly ChatOffers _offers;
-    private readonly ResponsePicker _picker;
-    private readonly ILogger<VoteModule> _logger;
 
     // Options being assembled before publishing, keyed by user (same approach as
     // the date-based PollModule wizard). Thirty minutes untouched and it's gone.
@@ -35,12 +30,9 @@ public class VoteModule : SyncsModuleBase
         public PollSettings Settings { get; init; } = PollSettings.Default;
     }
 
-    public VoteModule(PollService pollService, ChatOffers offers, ResponsePicker picker, ILogger<VoteModule> logger)
+    public VoteModule(PollService polls, PostedCards cards, ChatOffers offers) : base(PollKind.Text, polls, cards)
     {
-        _pollService = pollService;
         _offers = offers;
-        _picker = picker;
-        _logger = logger;
     }
 
     // ---- Entry: the slash command owns the wizard message ----------------
@@ -75,27 +67,38 @@ public class VoteModule : SyncsModuleBase
 
             var typed = new VoteDraft { Title = title.Trim(), Settings = settings };
             typed.Options.AddRange(parsed);
-            if (typed.Title.Length == 0)
+            if (typed.Title.Length > 0)
             {
-                _drafts.Set(Context.User.Id, typed);
-                await RespondWithModalAsync<VoteTitleModal>("vote:titled");
+                await PublishTypedAsync(typed);
                 return;
             }
-
-            await DeferAsync(ephemeral: true);
-            var (poll, error) = await PublishAsync(typed);
-            await FollowupAsync(error ?? Published(poll!), ephemeral: true);
+            _drafts.Set(Context.User.Id, typed);
+            await RespondWithModalAsync<VoteTitleModal>("vote:titled");
             return;
         }
 
         _drafts.Set(Context.User.Id, new VoteDraft { Title = title.Trim(), Settings = settings });
-        await RespondAsync(
-            "**Nouveau vote**\nClique sur **Définir le vote** : un titre, puis les options, une par ligne.",
-            components: new ComponentBuilder()
-                .WithButton("Définir le vote", "vote:begin", ButtonStyle.Primary, new Emoji("📝"))
-                .Build(),
-            ephemeral: true);
+        await OpenWizardAsync();
     }
+
+    // Everything came typed with the command: it goes out at once, and a private line says so.
+    private async Task PublishTypedAsync(VoteDraft draft)
+    {
+        await DeferAsync(ephemeral: true);
+        if (await PublishAsync(draft) is { } vote) await FollowupAsync(Published(vote), ephemeral: true);
+    }
+
+    private Task<Poll?> PublishAsync(VoteDraft draft) => PublishAsync(_drafts, draft, () =>
+        Polls.CreateTextPollAsync(Context.Guild.Id, Context.Channel.Id, Context.User.Id, draft.Title, draft.Options, draft.Settings));
+
+    private Task OpenWizardAsync() => RespondAsync(
+        "**Nouveau vote**\nClique sur **Définir le vote** : un titre, puis les options, une par ligne.",
+        components: new ComponentBuilder()
+            .WithButton("Définir le vote", "vote:begin", ButtonStyle.Primary, new Emoji("📝"))
+            .Build(),
+        ephemeral: true);
+
+    private Task ShowDraftAsync(VoteDraft draft) => RewriteAsync(BuildDraftSummary(draft), buttons: BuildReviewStep(draft));
 
     [ComponentInteraction("vote:begin", ignoreGroupNames: true)]
     public async Task OnBeginAsync()
@@ -128,14 +131,9 @@ public class VoteModule : SyncsModuleBase
     [ComponentInteraction("chatreq:vote:*", ignoreGroupNames: true)]
     public async Task OnChatVoteAsync(string idText)
     {
-        if (!int.TryParse(idText, out var id) || !_offers.TryGet(id, out var offer))
+        if (_offers.Open(idText, Context.User.Id, "`/vote create`", out var offer) is { } refusal)
         {
-            await RespondAsync(ChatOfferText.Expired("`/vote create`"), ephemeral: true);
-            return;
-        }
-        if (offer.AskerId != Context.User.Id)
-        {
-            await RespondAsync(_picker.Pick(BotResponses.RequestNotYoursLines), ephemeral: true);
+            await RespondAsync(refusal, ephemeral: true);
             return;
         }
 
@@ -148,12 +146,7 @@ public class VoteModule : SyncsModuleBase
                 allowedMentions: AllowedMentions.None);
             return;
         }
-        await RespondAsync(
-            "**Nouveau vote**\nClique sur **Définir le vote** : un titre, puis les options, une par ligne.",
-            components: new ComponentBuilder()
-                .WithButton("Définir le vote", "vote:begin", ButtonStyle.Primary, new Emoji("📝"))
-                .Build(),
-            ephemeral: true);
+        await OpenWizardAsync();
     }
 
     // `/vote create options:…` without a title: the options wait in the draft for this one.
@@ -166,10 +159,7 @@ public class VoteModule : SyncsModuleBase
             return;
         }
         draft.Title = modal.PollTitle.Trim();
-
-        await DeferAsync(ephemeral: true);
-        var (poll, error) = await PublishAsync(draft);
-        await FollowupAsync(error ?? Published(poll!), ephemeral: true);
+        await PublishTypedAsync(draft);
     }
 
     [ModalInteraction("vote:start", ignoreGroupNames: true)]
@@ -182,12 +172,7 @@ public class VoteModule : SyncsModuleBase
         draft.Options.AddRange(PollRules.ParseOptions(modal.Options));
         _drafts.Set(Context.User.Id, draft);
 
-        var component = (SocketModal)Context.Interaction;
-        await component.UpdateAsync(msg =>
-        {
-            msg.Content = BuildDraftSummary(draft);
-            msg.Components = BuildReviewStep(draft);
-        });
+        await ShowDraftAsync(draft);
     }
 
     [ComponentInteraction("vote:add", ignoreGroupNames: true)]
@@ -215,137 +200,28 @@ public class VoteModule : SyncsModuleBase
             draft.Options.Add(label);
         }
 
-        var component = (SocketModal)Context.Interaction;
-        await component.UpdateAsync(msg =>
-        {
-            msg.Content = BuildDraftSummary(draft);
-            msg.Components = BuildReviewStep(draft);
-        });
+        await ShowDraftAsync(draft);
     }
 
     [ComponentInteraction("vote:canceldraft", ignoreGroupNames: true)]
     public async Task OnCancelDraftAsync()
     {
         _drafts.Remove(Context.User.Id);
-        var component = (SocketMessageComponent)Context.Interaction;
-        await component.UpdateAsync(msg =>
-        {
-            msg.Content = "Vote annulé.";
-            msg.Components = new ComponentBuilder().Build();
-        });
+        await RewriteAsync("Vote annulé.");
     }
 
     [ComponentInteraction("vote:finish", ignoreGroupNames: true)]
-    public async Task OnFinishAsync()
-    {
-        // Claimed first: of two clicks on « Terminer », one publishes.
-        if (!_drafts.TryTake(Context.User.Id, out var draft) || draft.Options.Count < 2)
-        {
-            if (draft is not null) _drafts.Set(Context.User.Id, draft);
-            await RespondAsync("Ajoute au moins deux options avant de terminer.", ephemeral: true);
-            return;
-        }
+    public Task OnFinishAsync() => FinishAsync(_drafts, d => d.Options.Count >= 2, "Ajoute au moins deux options avant de terminer.", PublishAsync);
 
-        // Two writes, a read and a send before the wizard can close: defer first.
-        await DeferAsync();
-
-        var (_, error) = await PublishAsync(draft);
-        if (error is not null)
-        {
-            _drafts.Set(Context.User.Id, draft);
-            await FollowupAsync(error, ephemeral: true);
-            return;
-        }
-
-        await DeleteOriginalResponseAsync();
-    }
-
-    // Creates the vote and posts its card here. A card that can't be posted takes its row with it
-    // (nothing in /vote list nobody can see), and the reason comes back instead.
-    private async Task<(Poll? Poll, string? Error)> PublishAsync(VoteDraft draft)
-    {
-        var poll = await _pollService.CreateTextPollAsync(
-            Context.Guild.Id, Context.Channel.Id, Context.User.Id, draft.Title, draft.Options, draft.Settings);
-        var full = (await _pollService.GetPollWithVotesAsync(poll.Id))!;
-        try
-        {
-            var message = await PollCards.SendAsync(Context.Channel, full);
-            await _pollService.SetMessageIdAsync(poll.Id, message.Id);
-            return (full, null);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Failed to post the card of vote {PollId}; removing it.", poll.Id);
-            await _pollService.DeletePollAsync(poll.Id);
-            return (null, CardPostFailure.Explain(Context.Guild, Context.Channel, "le vote"));
-        }
-    }
-
-    private static string Published(Poll poll) =>
-        $"Vote **#{poll.Id}** publié, {poll.Options.Count} options, fin <t:{poll.ClosesAt.ToUnixTimeSeconds()}:R>.";
-
-    // ---- Listing + republishing active text votes ------------------------
+    // ---- The open votes ----------------------------------------------------
 
     [SlashCommand("list", "Lister les votes actifs du serveur")]
-    public async Task VoteListAsync()
-    {
-        await DeferAsync(ephemeral: true);
-
-        var polls = await _pollService.GetActivePollsAsync(Context.Guild.Id, PollKind.Text);
-        if (polls.Count == 0)
-        {
-            await FollowupAsync("Aucun vote actif pour le moment.", ephemeral: true);
-            return;
-        }
-
-        var sb = new StringBuilder();
-        foreach (var p in polls.Take(25))
-            sb.AppendLine($"**#{p.Id}** 🗳️ {Format.Sanitize(p.Title)} — {p.Options.Count} options — {PollRules.VoterCount(p)} votant(s) — fin <t:{p.ClosesAt.ToUnixTimeSeconds()}:R>");
-
-        var embed = new EmbedBuilder()
-            .WithTitle($"Votes actifs ({polls.Count})")
-            .WithDescription(sb.ToString())
-            .WithColor(Color.Purple)
-            .Build();
-
-        // Reuses the shared "poll:republish" handler (works by poll id, any kind).
-        var menu = new SelectMenuBuilder()
-            .WithCustomId("poll:republish")
-            .WithPlaceholder("Republier un vote dans ce salon");
-        foreach (var p in polls.Take(25))
-        {
-            string label = $"#{p.Id} — {p.Title}";
-            if (label.Length > 100) label = label[..100];
-            menu.AddOption(label, p.Id.ToString());
-        }
-
-        var components = new ComponentBuilder().WithSelectMenu(menu).Build();
-        await FollowupAsync(embed: embed, components: components, ephemeral: true);
-    }
+    public Task VoteListAsync() => ListOpenAsync();
 
     [SlashCommand("delete", "Supprimer un vote que tu as créé")]
-    public async Task VoteDeleteAsync(
-        [Summary("vote-id", "Le vote à supprimer"), Autocomplete(typeof(VoteIdAutocompleteHandler))] int voteId)
-    {
-        await DeferAsync(ephemeral: true);
-
-        var poll = await _pollService.GetPollWithVotesAsync(voteId);
-        if (poll is null || poll.GuildId != Context.Guild.Id || poll.Kind != PollKind.Text)
-        {
-            await FollowupAsync("Vote introuvable.", ephemeral: true);
-            return;
-        }
-
-        if (!SessionPermissions.CanManage(Context.User, poll))
-        {
-            await FollowupAsync("Seul l'organisateur ou un administrateur peut supprimer ce vote.", ephemeral: true);
-            return;
-        }
-
-        await PollModule.DeleteCardAsync(Context.Guild, poll);
-        await _pollService.DeletePollAsync(voteId);
-        await FollowupAsync($"Vote **#{voteId}** supprimé.", ephemeral: true);
-    }
+    public Task VoteDeleteAsync(
+        [Summary("vote-id", "Le vote à supprimer"), Autocomplete(typeof(VoteIdAutocompleteHandler))] int voteId) =>
+        DeletePollAsync(voteId);
 
     // ---- Wizard helpers --------------------------------------------------
 
@@ -365,7 +241,7 @@ public class VoteModule : SyncsModuleBase
     {
         var sb = new StringBuilder();
         sb.AppendLine($"**Vote : {Format.Sanitize(draft.Title)}**");
-        sb.AppendLine($"-# {PollModule.SettingsLine(draft.Settings)}");
+        sb.AppendLine($"-# {SettingsLine(draft.Settings)}");
         sb.AppendLine($"Options proposées ({draft.Options.Count}/{PollRules.MaxOptions}) :");
         if (draft.Options.Count == 0)
             sb.AppendLine("_(aucune pour l'instant — ajoute-en au moins deux)_");

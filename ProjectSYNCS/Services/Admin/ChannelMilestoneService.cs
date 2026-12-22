@@ -33,8 +33,7 @@ public sealed record MilestoneView(long Count, bool CaughtUp, IReadOnlyList<Chan
 /// <para><b>Saving.</b> Counts and cursors every 30 minutes, the changed channels only, and on a
 /// clean stop: never a write per message. After a crash the catch-up reads on from the saved
 /// cursor, so nothing counted is lost; deletions in that window are.</para>
-/// <para>Singleton registered twice (AddSingleton + AddHostedService on the same instance) so
-/// BotService and /debug reach the same state. Its own 1-minute tick, shared with no other loop.</para>
+/// <para>Its own 1-minute tick, shared with no other loop.</para>
 /// </remarks>
 public sealed class ChannelMilestoneService : BackgroundService
 {
@@ -61,6 +60,7 @@ public sealed class ChannelMilestoneService : BackgroundService
     private readonly object _lock = new();
     private readonly Dictionary<ulong, ChannelState> _channels = new();
     private bool _loaded;
+    private DateTimeOffset _lastSave = DateTimeOffset.UtcNow;   // the loop's only
 
     private readonly DiscordSocketClient _client;
     private readonly IServiceProvider _services;
@@ -87,37 +87,24 @@ public sealed class ChannelMilestoneService : BackgroundService
 
     // ---- The loop ------------------------------------------------------------------------------
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Loop.EveryAsync(null, _logger, Tick, () => PassAsync(stoppingToken), stoppingToken);
+
+    private async Task PassAsync(CancellationToken stop)
     {
-        var lastSave = DateTimeOffset.UtcNow;
-        while (!stoppingToken.IsCancellationRequested)
+        try
         {
-            try
-            {
-                await Task.Delay(Tick, stoppingToken);
-            }
-            catch (OperationCanceledException)
-            {
-                break;
-            }
-
-            try
-            {
-                if (await LoadOnceAsync())
-                {
-                    await TrackChannelsAsync();
-                    await CatchUpAsync(stoppingToken);
-                }
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _logger.LogError(ex, "Channel milestones: the pass failed; next tick tries again.");
-            }
-
-            if (DateTimeOffset.UtcNow - lastSave >= SaveEvery)
+            await LoadOnceAsync();
+            await TrackChannelsAsync();
+            await CatchUpAsync(stop);
+        }
+        finally
+        {
+            // What was counted is kept, even by a pass that went wrong.
+            if (DateTimeOffset.UtcNow - _lastSave >= SaveEvery)
             {
                 await SaveAsync();
-                lastSave = DateTimeOffset.UtcNow;
+                _lastSave = DateTimeOffset.UtcNow;
             }
         }
     }
@@ -130,9 +117,9 @@ public sealed class ChannelMilestoneService : BackgroundService
 
     // The saved counts and milestones, once. Until then no channel is tracked: a channel with a saved
     // row must not start over from its creation.
-    private async Task<bool> LoadOnceAsync()
+    private async Task LoadOnceAsync()
     {
-        if (_loaded) return true;
+        if (_loaded) return;
         await using var scope = _services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var counts = await db.ChannelMessageCounts.AsNoTracking().ToListAsync();
@@ -151,7 +138,6 @@ public sealed class ChannelMilestoneService : BackgroundService
             _loaded = true;
         }
         _logger.LogInformation("Channel milestones: {Count} channels loaded.", counts.Count);
-        return true;
     }
 
     // Every guild's text channels she can read, minus the XP-excluded ones. A new one starts at its
@@ -332,8 +318,8 @@ public sealed class ChannelMilestoneService : BackgroundService
         var pool = isSelf ? BotResponses.MilestoneSelfLines
             : author.IsBot ? BotResponses.MilestoneBotLines
             : BotResponses.MilestoneLines;
-        var line = string.Format(_picker.Pick(pool), BotResponses.DisplayNameFor(author),
-            ChannelMilestones.Format(milestone), MentionUtils.MentionChannel(channel.Id));
+        var line = _picker.Format(pool, BotResponses.DisplayNameFor(author),
+            FrenchText.Number(milestone), MentionUtils.MentionChannel(channel.Id));
         var mentions = author.IsBot
             ? AllowedMentions.None
             : new AllowedMentions(AllowedMentionTypes.None) { UserIds = [author.Id], MentionRepliedUser = true };
@@ -380,9 +366,8 @@ public sealed class ChannelMilestoneService : BackgroundService
         {
             try
             {
-                var row = await db.ChannelMessageCounts.FirstOrDefaultAsync(r => r.GuildId == guildId && r.ChannelId == channelId);
-                if (row is null)
-                    db.ChannelMessageCounts.Add(row = new ChannelMessageCount { GuildId = guildId, ChannelId = channelId });
+                var row = await db.FindOrAddAsync(r => r.GuildId == guildId && r.ChannelId == channelId,
+                    () => new ChannelMessageCount { GuildId = guildId, ChannelId = channelId });
                 row.Count = count;
                 row.Cursor = cursor;
                 await db.SaveChangesAsync();

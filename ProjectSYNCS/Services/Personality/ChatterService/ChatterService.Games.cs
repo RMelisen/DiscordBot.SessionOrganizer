@@ -52,7 +52,7 @@ internal sealed partial class ChatterService
         {
             var summary = $"**{GameName(ask.Game)}** " + (target == 0 ? "contre moi" : $"contre <@{target}>")
                           + (stake > 0 ? $", {PebbleEconomy.Cailloux(stake)} en jeu" : string.Empty);
-            line = string.Format(_picker.Pick(target == 0 ? BotResponses.ChallengeHerOfferLines : BotResponses.ChallengeOfferLines),
+            line = _picker.Format(target == 0 ? BotResponses.ChallengeHerOfferLines : BotResponses.ChallengeOfferLines,
                 summary);
         }
         var components = new ComponentBuilder()
@@ -64,15 +64,6 @@ internal sealed partial class ChatterService
     // ---- « qui est premier ? »: the leaderboard's top three, answered from the records -------------
 
     private static readonly string[] Medals = { "🥇", "🥈", "🥉" };
-
-    private static string TopValue(MemberTally t, LeaderboardView view, StatsPeriod period) => view switch
-    {
-        LeaderboardView.Voice => $"{SessionTime.DurationLabel((int)Math.Min(t.VoiceMinutes, int.MaxValue))} en vocal",
-        LeaderboardView.Reactions => $"{LevelCardUi.Xp(t.ReactionsUsed)} réaction{(t.ReactionsUsed > 1 ? "s" : "")}",
-        // A level belongs to the lifetime total: a window shows its XP only.
-        _ when period == StatsPeriod.AllTime => $"niveau {t.Level} ({LevelCardUi.Xp(t.TotalXp)} XP)",
-        _ => $"{LevelCardUi.Xp(t.TotalXp)} XP",
-    };
 
     private static string PeriodLabel(StatsPeriod period) => period switch
     {
@@ -86,10 +77,10 @@ internal sealed partial class ChatterService
     private string TopLine(IReadOnlyList<MemberTally> ranking, TopAsk ask, ulong askerId, string name, string weekday)
     {
         var shown = ranking.Where(t => t.ValueFor(ask.View) > 0).ToList();
-        if (shown.Count == 0) return string.Format(_picker.Pick(BotResponses.TopEmptyLines), name, weekday);
-        var list = string.Join('\n', shown.Take(3).Select((t, i) => $"{Medals[i]} <@{t.UserId}> · {TopValue(t, ask.View, ask.Period)}"));
+        if (shown.Count == 0) return _picker.Format(BotResponses.TopEmptyLines, name, weekday);
+        var list = string.Join('\n', shown.Take(3).Select((t, i) => $"{Medals[i]} <@{t.UserId}> · {LevelCardUi.Value(ask.View, ask.Period, t)}{(ask.View == LeaderboardView.Voice ? " en vocal" : "")}"));
         var mine = shown.FindIndex(t => t.UserId == askerId);
         if (mine >= 3) list += $"\n-# Toi : {mine + 1}e.";
-        return string.Format(_picker.Pick(BotResponses.TopLines), name, weekday, list, PeriodLabel(ask.Period));
+        return _picker.Format(BotResponses.TopLines, name, weekday, list, PeriodLabel(ask.Period));
     }
 }

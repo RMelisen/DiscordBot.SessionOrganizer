@@ -12,8 +12,6 @@ namespace ProjectSYNCS.Interactions.Autocomplete;
 /// </summary>
 public sealed class StickerMoodAutocompleteHandler : AutocompleteHandler
 {
-    private const int MaxSuggestions = 25;
-
     public override Task<AutocompletionResult> GenerateSuggestionsAsync(
         IInteractionContext context,
         IAutocompleteInteraction interaction,
@@ -21,14 +19,11 @@ public sealed class StickerMoodAutocompleteHandler : AutocompleteHandler
         IServiceProvider services)
     {
         if (context.User.Id != AvailabilityService.OwnerId)
-            return Task.FromResult(AutocompletionResult.FromSuccess());
+            return Task.FromResult(Suggestions.None);
 
-        var typed = interaction.Data.Current.Value as string ?? string.Empty;
-        var matches = Sticker.AllStrips
-            .Where(m => typed.Length == 0 || m.Contains(typed, StringComparison.OrdinalIgnoreCase))
-            .Take(MaxSuggestions)
-            .Select(m => new AutocompleteResult(m, m));
-
-        return Task.FromResult(AutocompletionResult.FromSuccess(matches));
+        var typed = Suggestions.Typed(interaction);
+        return Task.FromResult(Suggestions.Of(Sticker.AllStrips
+            .Where(m => Suggestions.Fits(typed, m))
+            .Select(m => (m, (object)m))));
     }
 }

@@ -17,13 +17,13 @@ public static class AccessoryNotices
         if (change is null) return null;
         var lines = new List<string>();
         if (change.Replaced is { } replaced && incoming is not null && CosmeticCatalog.ByKey(replaced) is { } old)
-            lines.Add($"{Capitalize(Definite(incoming))} {Replace(incoming, preview)} {Definite(old)}.");
+            lines.Add($"{FrenchText.Capitalise(Definite(incoming))} {Replace(incoming, preview)} {Definite(old)}.");
         if (change.Moved is { } moved && CosmeticCatalog.ByKey(moved) is { } item)
         {
             var worn = change.Worn.FirstOrDefault(w => w.Key == moved);
             var side = worn is null ? null : AccessoryFit.Side(moved, worn.Style);
             if (side is not null)
-                lines.Add($"{Capitalize(Definite(item))} {Passed(item, preview)} à {side}.");
+                lines.Add($"{FrenchText.Capitalise(Definite(item))} {Passed(item, preview)} à {side}.");
         }
         return lines.Count == 0 ? null : string.Join(" ", lines);
     }
@@ -56,6 +56,4 @@ public static class AccessoryNotices
     // The only aspirated h in the catalogue is « haut-de-forme »: any other h would elide.
     internal static bool StartsWithVowelSound(string noun) =>
         noun.Length > 0 && ("aeiouyàâéèêëîïôöûœ".Contains(char.ToLowerInvariant(noun[0])) || (char.ToLowerInvariant(noun[0]) == 'h' && !noun.StartsWith("haut", StringComparison.Ordinal)));
-
-    private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 }

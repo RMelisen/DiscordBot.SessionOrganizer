@@ -7,10 +7,9 @@ namespace ProjectSYNCS.Services;
 // play twice, and exactly one move may be the one that finishes the game.
 public sealed class PlynlingGameSession
 {
-    public PlynlingGameSession(string id, ulong guildId, ulong ownerId, int plynlingId, PlynlingGameState state, DateTimeOffset startedAt)
+    public PlynlingGameSession(string id, ulong ownerId, int plynlingId, PlynlingGameState state, DateTimeOffset startedAt)
     {
         Id = id;
-        GuildId = guildId;
         OwnerId = ownerId;
         PlynlingId = plynlingId;
         State = state;
@@ -18,7 +17,6 @@ public sealed class PlynlingGameSession
     }
 
     public string Id { get; }
-    public ulong GuildId { get; }
     public ulong OwnerId { get; }
     public int PlynlingId { get; }
     public PlynlingGameState State { get; }
@@ -37,17 +35,16 @@ public sealed class PlynlingPlayService
 
     // Picks one of the games at random and starts it. Mémoire only when enough mushrooms have
     // their emoji loaded (PlynlingGameUi.LoadedMushrooms): otherwise every button would be 🍄.
-    public PlynlingGameSession Start(ulong guildId, ulong ownerId, int plynlingId, DateTimeOffset now, Random rng,
+    public PlynlingGameSession Start(ulong ownerId, int plynlingId, DateTimeOffset now, Random rng,
         IReadOnlyList<string> mushrooms)
     {
-        foreach (var (id, game) in _games)
-            if (now - game.StartedAt > Expiry) _games.TryRemove(id, out _);
+        _games.RemoveWhere((_, game) => now - game.StartedAt > Expiry);
 
         var kinds = Enum.GetValues<PlynlingGame>()
             .Where(g => g != PlynlingGame.Memory || mushrooms.Count >= PlynlingGameState.MemoryOptions)
             .ToList();
         var kind = kinds[rng.Next(kinds.Count)];
-        var session = new PlynlingGameSession(Guid.NewGuid().ToString("N")[..12], guildId, ownerId, plynlingId,
+        var session = new PlynlingGameSession(Guid.NewGuid().ToString("N")[..12], ownerId, plynlingId,
             new PlynlingGameState(kind, rng, mushrooms), now);
         _games[session.Id] = session;
         return session;

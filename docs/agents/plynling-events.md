@@ -136,7 +136,7 @@ never change that mapping, every stored morning depends on it.
   same event, the second save throws and rolls back; `PickEventAsync`'s unit runs again, finds it
   resolved and answers « déjà décidé ». (A conflict on the Plynling's own `Version` reruns it the same
   way, and the pick lands — see *Concurrency* in `plynling.md`.)
-  **The sweep opens a scope per Plynling** (ids first, then `GetForSweepAsync`): a context shared by
+  **The sweep opens a scope per Plynling** (`GetSweepIdsAsync`, then `SweepOneAsync` for each): a context shared by
   the pass served rows read early to every later Plynling, stale after any click made meanwhile,
   and kept a refused unit of work tracked for every later save to retry. Keep it per item.
 - **Stories are rebuilt from the row** on every page turn: the row stores the chance shown, the roll,

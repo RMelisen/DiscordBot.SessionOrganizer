@@ -61,13 +61,13 @@ line. A tag inside an `Opinion` or `Ship` subject doesn't count: « Syncs, tu pe
 asks her about Luca, and gets the verdict. A `Relay` opened or closed by her name is said to her
 whatever it tags (`ChatterService.TryHandleTalkedAboutAsync` reads it before `AddressesHer`). A mean message reads no intent on any path
 (a `Relay` excepted: the words are someone else's, and she refuses an insult herself; and
-`ChatterService.IsMean` lets `Disbelief`, a `Down` said to nobody, `DoYouLoveMe` and `RateMe` through,
+`MessageCues.IsMean` lets `Disbelief`, a `Down` said to nobody, `DoYouLoveMe` and `RateMe` through,
 `intents/conversation.md`). A reply that is only a Discord sticker has no
 text to read; it is answered as `LowEffort`, like an emote alone.
 
 ### Reading a message — every intent
 
-- **Phrases, not bare words**, like the mean side; every cue survives `TokenizeOrdered` (« t'es qui »
+- **Phrases, not bare words**, like the mean side; every cue survives `TypedText.Words` (« t'es qui »
   is `t es qui`). Chat spellings are listed explicitly (« jtaime », « tes qui », « sava », « jvais
   dormir », English loans): squashing only collapses repeated letters, it doesn't restore a dropped
   apostrophe. Mentions, custom emotes and links are dropped first, or `<@id>` would count as a word.
@@ -75,7 +75,7 @@ text to read; it is answered as `LowEffort`, like an emote alone.
   decomposition, so accent-stripping alone left them in.
 - **What isn't the message is dropped before reading.** Quoted speech (« … », "…", Discord's `>`
   lines) when something is said outside it: « il a écrit « je t'aime » à sa copine » declares nothing.
-  Her name as an address at either end (`_leadingAddress` / `_trailingAddress`: « syncs, organise une
+  Her name as an address at either end (`MessageCues.StripAddress`: « syncs, organise une
   session », « merci syncs »), so the rules on the first or last word see the message — not when the
   name is the subject (« syncs a raison »), except an order by name without a comma
   (`IsNameLedOrder`: « syncs organise un valo samedi 21h », « syncs lance un sondage… », a request
@@ -88,7 +88,7 @@ text to read; it is answered as `LowEffort`, like an emote alone.
   drops the « quel jeu, » and compares X and Y).
 - **Chat-reading patterns must stay fast on hostile text.** They run on whatever anyone sends, on
   the gateway task, so a slow match freezes the whole bot. `Opinion` and `ShipAsk` squeeze every
-  whitespace run to one space first (`Opinion.Squeeze`): patterns that put `\s+` next to `.+?` or
+  whitespace run to one space first: patterns that put `\s+` next to `.+?` or
   `[\s,]+` backtracked for minutes on a 900-character run of spaces. `ShipAsk` reads nothing longer
   than `MaxLength` (200), and every `[GeneratedRegex]` in both carries `MatchTimeoutMs`, a timeout
   reading as "no question". A new pattern there takes the timeout too; the Checks project times

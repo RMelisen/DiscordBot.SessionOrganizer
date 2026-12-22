@@ -10,12 +10,9 @@ namespace ProjectSYNCS.Commands;
 // own (root CLAUDE.md, custom-ids).
 public static class PollManage
 {
-    // A vote needs two options to mean anything; a date poll, one slot.
-    public static int MinOptions(Poll poll) => poll.Kind == PollKind.Text ? 2 : 1;
-
     public static string Panel(Poll poll, string? note = null)
     {
-        var kind = poll.Kind == PollKind.Text ? "Vote" : "Sondage";
+        var kind = FrenchText.Capitalise(PollRules.Noun(poll.Kind));
         var head = $"**⚙️ Gérer « {Format.Sanitize(poll.Title)} »** (#{poll.Id})\n"
                    + (poll.IsClosed ? $"-# {kind} clôturé." : $"-# {kind} · fin <t:{poll.ClosesAt.ToUnixTimeSeconds()}:R>");
         return note is null ? head : $"{note}\n\n{head}";
@@ -38,7 +35,7 @@ public static class PollManage
             builder.WithButton(poll.Kind == PollKind.Text ? "Ajouter une option" : "Ajouter un créneau",
                 $"poll:addopt:{id}", ButtonStyle.Secondary, new Emoji("➕"), row: 0);
 
-        if (poll.Options.Count > MinOptions(poll))
+        if (poll.Options.Count > PollRules.MinOptions(poll.Kind))
         {
             var menu = new SelectMenuBuilder()
                 .WithCustomId($"poll:rmopt:{id}")
@@ -47,7 +44,7 @@ public static class PollManage
             {
                 var label = PollCards.ButtonLabel(poll, o);
                 menu.AddOption(label, o.Id.ToString(),
-                    o.Votes.Count == 0 ? "aucun vote" : $"{o.Votes.Count} vote(s)", new Emoji("➖"));
+                    o.Votes.Count == 0 ? "aucun vote" : FrenchText.Count(o.Votes.Count, "vote", "votes"), new Emoji("➖"));
             }
             builder.WithSelectMenu(menu, row: 2);
         }

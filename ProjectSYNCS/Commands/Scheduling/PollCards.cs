@@ -7,11 +7,8 @@ using Poll = ProjectSYNCS.Models.Poll;
 namespace ProjectSYNCS.Commands;
 
 // The poll and vote card (both kinds, branching on Poll.Kind), the one render path for it: the
-// wizards, the buttons, the Gérer panel, auto-close, her weekend poll and CardRepost all draw
-// through here. Static and Context-free, so the checks can build the worst case.
-//
-// Components V2, like the session card: ApplyTo clears content and embeds (which converts a legacy
-// embed card on its next update), re-asserts the flag, and silences the voters' <@id>.
+// buttons, and PostedCards for everything else. Static and Context-free, so the checks can build the
+// worst case. A Components V2 card (root CLAUDE.md).
 public static class PollCards
 {
     public const int FillBarWidth = 10;
@@ -88,20 +85,6 @@ public static class PollCards
         return builder.Build();
     }
 
-    /// <summary>Sets a message to this card: components, the V2 flag, no content, no embeds, no pings.</summary>
-    public static void ApplyTo(MessageProperties props, Poll poll, string? sessionLink = null)
-    {
-        props.Components = Build(poll, sessionLink);
-        props.Flags = MessageFlags.ComponentsV2;
-        props.Content = string.Empty;
-        props.Embeds = Array.Empty<Embed>();
-        props.AllowedMentions = AllowedMentions.None;
-    }
-
-    public static Task<IUserMessage> SendAsync(IMessageChannel channel, Poll poll) =>
-        channel.SendMessageAsync(components: Build(poll), flags: MessageFlags.ComponentsV2,
-            allowedMentions: AllowedMentions.None);
-
     /// <summary>
     /// The button under her reply to a closed date poll: the card's « Créer une session », under its
     /// own verb (<c>poll:plan</c>) so the reply never reads as the card (<see cref="CardRefs"/>).
@@ -128,7 +111,7 @@ public static class PollCards
     {
         // Discord caps button labels at 80 characters.
         var label = poll.Kind == PollKind.Text ? option.Label : ShortLabel(option.ScheduledAt);
-        return label.Length > 80 ? label[..77] + "…" : label;
+        return FrenchText.Clip(label, 80);
     }
 
     private static string Heading(Poll poll)
@@ -152,15 +135,15 @@ public static class PollCards
             // Percent of the people who voted, so a multi-choice poll can show 100 % twice.
             sb.Append($"`{TextChart.Bar(n, voters, FillBarWidth)}` **{n}** · {TextChart.Percent(n, voters)}");
             if (!poll.Anonymous && n > 0)
-                sb.Append('\n').Append(SessionSeats.Mentions(o.Votes.OrderBy(v => v.VotedAt).Select(v => v.UserId).ToList(),
-                    SessionSeats.MaxPollVoterNames, " "));
+                sb.Append('\n').Append(FrenchText.Mentions(o.Votes.OrderBy(v => v.VotedAt).Select(v => v.UserId),
+                    " ", SessionSeats.MaxPollVoterNames));
         }
         return sb.ToString();
     }
 
     private static string Footer(Poll poll, List<PollOption> ordered, HashSet<int> leaders, int voters)
     {
-        var who = voters switch { 0 => "Personne n'a voté", 1 => "1 votant", _ => $"{voters} votants" };
+        var who = voters == 0 ? "Personne n'a voté" : FrenchText.Count(voters, "votant", "votants");
         if (!poll.IsClosed)
             return $"-# {who} · se termine <t:{poll.ClosesAt.ToUnixTimeSeconds()}:R> · ID {poll.Id}";
 
@@ -172,7 +155,7 @@ public static class PollCards
             0 => "Clôturé sans un vote.",
             1 => $"**Retenu** : {OptionText(poll, winners[0])}",
             <= MaxTieNamed => $"**Égalité** : {named}",
-            _ => $"**Égalité** : {named} · et {winners.Count - MaxTieNamed} autre(s)",
+            _ => $"**Égalité** : {named} · et {FrenchText.Count(winners.Count - MaxTieNamed, "autre", "autres")}",
         };
         return $"{result}\n-# Clôturé · {who} · ID {poll.Id}";
     }

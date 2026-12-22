@@ -1,7 +1,7 @@
 namespace ProjectSYNCS.Helpers;
 
 /// <summary>
-/// The hidden odds of a visit with choices (docs/agents/plynling.md, Relationships). The visitor's
+/// The hidden odds of a visit with choices (docs/agents/plynling/relations.md). The visitor's
 /// option is judged by the host's personality and the host's reaction by the visitor's: each shifts
 /// the base chance by at most <see cref="MaxShiftPerChoice"/>, so luck always stays. Nothing here is
 /// ever shown to players. Tuned by simulation (tests/ProjectSYNCS.Checks, <c>-- visit-sim</c>), never by feel.

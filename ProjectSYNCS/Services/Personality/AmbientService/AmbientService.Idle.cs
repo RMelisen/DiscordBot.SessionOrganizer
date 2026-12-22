@@ -62,24 +62,10 @@ internal sealed partial class AmbientService
     // A reaction on the last thing anyone said, hours later, as if she only just read it.
     private async Task ReactSeenAsync(IMessageChannel channel, ulong messageId, int day)
     {
+        if (await channel.GetMessageAsync(messageId) is not IUserMessage message) return;
         var markup = DailyRotation.Pick(BotResponses.SeenReactions, day, SeenSalt);
-        var emote = EmoteMarkup.Parse(markup);
-        if (emote is null)
-        {
-            _logger.LogWarning("Ambient: seen reaction failed to parse: {Markup}", markup);
-            return;
-        }
-
-        try
-        {
-            if (await channel.GetMessageAsync(messageId) is not IUserMessage message) return;
-            await message.AddReactionAsync(emote);
+        if (await BotChat.ReactAsync(message, markup, _logger, "late seen reaction") is not null)
             _logger.LogInformation("Ambient: late seen reaction added.");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Ambient: late seen reaction failed.");
-        }
     }
 
     // A line she edits later, in a server's main channel: after `wait`, or two seconds after

@@ -80,7 +80,7 @@ public sealed class PremiumPrankService
 
         try
         {
-            await Task.Delay(Random.Shared.Next(PremiumPrank.RevealDelayMs.Min, PremiumPrank.RevealDelayMs.Max));
+            await Task.Delay(Background.Within(PremiumPrank.RevealDelayMs));
             var reveal = _picker.Pick(BotResponses.PremiumRevealLines);
             await slash.ModifyOriginalResponseAsync(m =>
             {

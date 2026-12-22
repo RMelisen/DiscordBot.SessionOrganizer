@@ -36,6 +36,9 @@ public static class McTalkChecks
         SaysInGame("je t'aime syncs", McKin.Papa, "Love", IntentPool("OwnerIntentLines", "Love"), call: true);
         SaysInGame("syncs t'es nulle", McKin.Anyone, "comeback", TalkPool("Comebacks"), call: true);
         SaysInGame("syncs t'es nulle", McKin.Papa, "papa mean", TalkPool("OwnerMeanReplies"), call: true);
+        // A worry isn't an insult, there as on Discord.
+        SaysInGame("syncs tu me hais ?", McKin.Anyone, "DoYouLoveMe", call: true);
+        SaysInGame("syncs je suis moche ?", McKin.Anyone, "RateMe", call: true);
         SaysInGame("syncs raconte une blague", McKin.Anyone, "Joke", call: true);
         SaysInGame("syncs tu penses quoi de minecraft ?", McKin.Anyone, "Opinion", TalkPool("OpinionLines"), call: true);
         SaysInGame("syncs tu peux me construire une maison ?", McKin.Anyone, "Request", TalkPool("McCantDoLines"));

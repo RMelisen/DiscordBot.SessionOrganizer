@@ -9,7 +9,7 @@ namespace ProjectSYNCS.Helpers;
 /// reported, never just the first. The slow walks (reachability, deciding alone) live in the checks
 /// project.
 /// </summary>
-public static class StoryValidator
+public static partial class StoryValidator
 {
     /// <summary>The longest name a Plynling can carry (Discord's cap): the worst case for every length.</summary>
     public const int NameWorstCase = 32;
@@ -26,8 +26,13 @@ public static class StoryValidator
     /// <summary>A break may relieve more than any other event: down to this.</summary>
     public const int BreakStressFloor = -150;
 
-    private static readonly Regex Token = new(@"\{(?:A|B|T|[abp]:[^|{}]*\|[^{}]*)\}", RegexOptions.Compiled);
-    private static readonly Regex Choice = new(@"\{[abp]:([^|{}]*)\|([^{}]*)\}", RegexOptions.Compiled);
+    [GeneratedRegex(@"\{(?:A|B|T|[abp]:[^|{}]*\|[^{}]*)\}")]
+    private static partial Regex Token();
+    [GeneratedRegex(@"\{[abp]:([^|{}]*)\|([^{}]*)\}")]
+    private static partial Regex Choice();
+    // Whatever braces are left once the tokens are out.
+    [GeneratedRegex(@"\{[^{}]*\}?|\}")]
+    private static partial Regex Brace();
 
     public static IReadOnlyList<StoryError> Validate(IReadOnlyList<StoryArc> arcs, IReadOnlyList<CastMember> cast)
     {
@@ -317,7 +322,7 @@ public static class StoryValidator
         {
             foreach (var bad in BadTokens(text))
                 error(pos, $"{what}: '{bad}' is not a template token ({{A}}, {{B}}, {{T}}, {{a:…|…}}, {{b:…|…}}, {{p:…|…}})");
-            if (!hasOther && Token.Matches(text).Any(m => m.Value == "{B}" || m.Value.StartsWith("{b:") || m.Value.StartsWith("{p:")))
+            if (!hasOther && Token().Matches(text).Any(m => m.Value == "{B}" || m.Value.StartsWith("{b:") || m.Value.StartsWith("{p:")))
                 error(pos, $"{what}: {{B}}, {{b:…}} and {{p:…}} name the other Plynling, but the arc has no 'other'");
             var cap = what.EndsWith("title") ? TitleCap : int.MaxValue;
             if (WorstCase(text).Length > cap) error(pos, $"{what} over {cap} characters at worst");
@@ -374,11 +379,11 @@ public static class StoryValidator
     /// a stray brace, a misspelt or unclosed token. Shared by the visit validator.
     /// </summary>
     public static IEnumerable<string> BadTokens(string text) =>
-        Regex.Matches(Token.Replace(text, ""), @"\{[^{}]*\}?|\}").Select(m => m.Value);
+        Brace().Matches(Token().Replace(text, "")).Select(m => m.Value);
 
     /// <summary>The text at its longest: names at <see cref="NameWorstCase"/>, each agreement at its longer form.</summary>
     public static string WorstCase(string text) =>
-        Choice.Replace(text, m => m.Groups[1].Length >= m.Groups[2].Length ? m.Groups[1].Value : m.Groups[2].Value)
+        Choice().Replace(text, m => m.Groups[1].Length >= m.Groups[2].Length ? m.Groups[1].Value : m.Groups[2].Value)
             .Replace("{A}", new string('x', NameWorstCase)).Replace("{B}", new string('x', NameWorstCase)).Replace("{T}", new string('x', 40));
 
     private static string Join(IEnumerable<StoryParagraph> prose) => string.Join("\n\n", prose.Select(p => string.Join(' ', p.Lines.Select(l => l.Text))));

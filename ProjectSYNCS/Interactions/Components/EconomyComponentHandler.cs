@@ -2,72 +2,79 @@ using Discord;
 using Discord.Interactions;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Commands;
-using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Interactions.Components;
 
 // /balance's reminder buttons, the « Travailler » / « Travailler et fouiller » buttons on the /work
 // reminder DM, and « Réclamer » on the /daily one.
-public class EconomyComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class EconomyComponentHandler : SyncsModuleBase
 {
     private readonly PebbleService _pebbles;
-    private readonly PlynlingService _plynlings;
-    private readonly ResponsePicker _picker;
+    private readonly EarningService _earnings;
     private readonly PlynlingAnnouncer _announcer;
-    private readonly ChouchouBook _chouchous;
     private readonly MorningGreetingService _morning;
     private readonly ILogger<EconomyComponentHandler> _logger;
 
-    public EconomyComponentHandler(PebbleService pebbles, PlynlingService plynlings, ResponsePicker picker,
-        PlynlingAnnouncer announcer, ChouchouBook chouchous, MorningGreetingService morning, ILogger<EconomyComponentHandler> logger)
+    public EconomyComponentHandler(PebbleService pebbles, EarningService earnings, PlynlingAnnouncer announcer,
+        MorningGreetingService morning, ILogger<EconomyComponentHandler> logger)
     {
         _pebbles = pebbles;
-        _plynlings = plynlings;
-        _picker = picker;
+        _earnings = earnings;
         _announcer = announcer;
-        _chouchous = chouchous;
         _morning = morning;
         _logger = logger;
     }
 
     // The /balance card is ephemeral, so whoever clicks is its owner, and the flag is always set
     // for Context.User. It writes the database before it can answer, so it defers first.
-    [ComponentInteraction(EconomyModule.RemindOnId, ignoreGroupNames: true)]
+    [ComponentInteraction(EconomyCards.RemindOnId, ignoreGroupNames: true)]
     public Task OnRemindOnAsync() => SetAsync(() => _pebbles.SetWorkReminderAsync(Context.Guild.Id, Context.User.Id, true),
-        EconomyModule.RemindOnNotice);
+        EconomyCards.RemindOnNotice);
 
-    [ComponentInteraction(EconomyModule.RemindOffId, ignoreGroupNames: true)]
+    [ComponentInteraction(EconomyCards.RemindOffId, ignoreGroupNames: true)]
     public Task OnRemindOffAsync() => SetAsync(() => _pebbles.SetWorkReminderAsync(Context.Guild.Id, Context.User.Id, false),
-        EconomyModule.RemindOffNotice);
+        EconomyCards.RemindOffNotice);
 
-    [ComponentInteraction(EconomyModule.DailyRemindOnId, ignoreGroupNames: true)]
+    [ComponentInteraction(EconomyCards.DailyRemindOnId, ignoreGroupNames: true)]
     public Task OnDailyRemindOnAsync() => SetAsync(() => _pebbles.SetDailyReminderAsync(Context.Guild.Id, Context.User.Id, true,
-        _morning.GreetedToday(Context.Guild.Id)), EconomyModule.DailyRemindOnNotice);
+        _morning.GreetedToday(Context.Guild.Id)), EconomyCards.DailyRemindOnNotice);
 
-    [ComponentInteraction(EconomyModule.DailyRemindOffId, ignoreGroupNames: true)]
+    [ComponentInteraction(EconomyCards.DailyRemindOffId, ignoreGroupNames: true)]
     public Task OnDailyRemindOffAsync() => SetAsync(() => _pebbles.SetDailyReminderAsync(Context.Guild.Id, Context.User.Id, false, false),
-        EconomyModule.DailyRemindOffNotice);
+        EconomyCards.DailyRemindOffNotice);
 
     private async Task SetAsync(Func<Task> set, string notice)
     {
         await DeferAsync();
         await set();
         var balance = await _pebbles.GetBalanceAsync(Context.Guild.Id, Context.User.Id);
-        var (text, components) = EconomyModule.BalanceCard(balance, DateTimeOffset.UtcNow, notice);
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Content = text;
-            m.Components = components;
-        });
+        var (text, buttons) = EconomyCards.BalanceCard(balance, DateTimeOffset.UtcNow, notice);
+        await RewriteAsync(text, buttons: buttons);
     }
 
-    // The /daily reminder DM's « Réclamer »: the same claim as /daily, for the server in the id, then
-    // like « Travailler »: the claim is posted in the Plynling channel (a /daily is public, the streak
-    // is something to show) and the DM becomes the result with a link to it. A refusal (already
-    // claimed, or gone from the server) stays private; either way the button goes.
-    [ComponentInteraction(EconomyModule.DailyFromDmPrefix + "*", ignoreGroupNames: true)]
-    public async Task OnDailyFromDmAsync(string guildIdText)
+    // The reminder DMs' buttons do what their command does, for the server in the id: clicked in a DM, so there is
+    // no Context.Guild and only the recipient can click. What went through is posted in the Plynling channel, as
+    // visible as the command there, and the DM becomes the result with a link to that post (a button cannot move
+    // anyone to a channel by itself). A refusal stays private; either way the buttons go, they have done their job.
+
+    [ComponentInteraction(EconomyCards.DailyFromDmPrefix + "*", ignoreGroupNames: true)]
+    public Task OnDailyFromDmAsync(string guildIdText) =>
+        FromDmAsync(guildIdText, EconomyCards.DailyFromDmGone, "/daily claim", _earnings.DailyAsync);
+
+    [ComponentInteraction(EconomyCards.WorkFromDmPrefix + "*", ignoreGroupNames: true)]
+    public Task OnWorkFromDmAsync(string guildIdText) =>
+        FromDmAsync(guildIdText, EconomyCards.WorkFromDmGone, "/work shift", _earnings.WorkAsync);
+
+    // « Travailler et fouiller »: the forage has no place. Each half stands alone: a refused forage (no Plynling,
+    // too soon) never costs the shift, and the reverse.
+    [ComponentInteraction(EconomyCards.WorkForageFromDmPrefix + "*", ignoreGroupNames: true)]
+    public Task OnWorkForageFromDmAsync(string guildIdText) =>
+        FromDmAsync(guildIdText, EconomyCards.WorkFromDmGone, "/work shift and forage", _earnings.WorkAsync,
+            (guildId, userId) => _earnings.ForageAsync(guildId, userId));
+
+    private async Task FromDmAsync(string guildIdText, string gone, string what,
+        params Func<ulong, ulong, Task<(string Text, bool Refused)>>[] earn)
     {
         await DeferAsync();
         if (!ulong.TryParse(guildIdText, out var guildId)) return;
@@ -75,98 +82,26 @@ public class EconomyComponentHandler : InteractionModuleBase<SocketInteractionCo
         var dm = await GetOriginalResponseAsync();
         if (Context.Client.GetGuild(guildId)?.GetUser(Context.User.Id) is null)
         {
-            await ModifyOriginalResponseAsync(m => m.Components = new ComponentBuilder().Build());
-            await FollowupAsync(EconomyModule.DailyFromDmGone, ephemeral: true);
+            await RewriteAsync();
+            await FollowupAsync(gone, ephemeral: true);
             return;
         }
 
-        var now = DateTimeOffset.UtcNow;
-        var result = await _pebbles.ClaimDailyAsync(guildId, Context.User.Id, now, Random.Shared);
-        var chouchou = await _chouchous.IsFavouriteAsync(guildId, Context.User.Id, now);
-        var (text, refused) = EconomyModule.DailyReply(result, Context.User.Id, chouchou, _picker);
-        if (refused)
+        var replies = new List<(string Text, bool Refused)>();
+        foreach (var one in earn) replies.Add(await one(guildId, Context.User.Id));
+        string Said(bool refused) => string.Join("\n\n", replies.Where(r => r.Refused == refused).Select(r => r.Text));
+
+        if (Said(refused: false) is { Length: > 0 } done)
         {
-            await ModifyOriginalResponseAsync(m => m.Components = new ComponentBuilder().Build());
-            await FollowupAsync(text, ephemeral: true, allowedMentions: AllowedMentions.None);
-            return;
+            var link = await PostInChannelAsync(guildId, done, what) is { } posted
+                ? new ComponentBuilder().WithButton("Voir dans le salon", style: ButtonStyle.Link, url: posted.GetJumpUrl()).Build()
+                : null;
+            await RewriteAsync($"{dm.Content}\n\n{done}", buttons: link);
         }
+        else await RewriteAsync();
 
-        var posted = await PostInChannelAsync(guildId, text, "/daily claim");
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Content = $"{dm.Content}\n\n{text}";
-            m.AllowedMentions = AllowedMentions.None;
-            m.Components = posted is null
-                ? new ComponentBuilder().Build()
-                : new ComponentBuilder()
-                    .WithButton("Voir dans le salon", style: ButtonStyle.Link, url: posted.GetJumpUrl())
-                    .Build();
-        });
-    }
-
-    // The reminder DM's « Travailler »: the same shift as /work, for the server in the id. Clicked in
-    // a DM, so there is no Context.Guild and only the recipient can click. A paid shift is also posted
-    // in the Plynling channel, so it stays as visible as a /work there, and the DM becomes the result
-    // with a link to that post (a button cannot move anyone to a channel by itself). A refusal stays
-    // private; either way the buttons go, they have done their job.
-    [ComponentInteraction(EconomyModule.WorkFromDmPrefix + "*", ignoreGroupNames: true)]
-    public Task OnWorkFromDmAsync(string guildIdText) => FromDmAsync(guildIdText, forage: false);
-
-    // « Travailler et fouiller »: the same shift, then the same forage as /plynling forage with no
-    // place. Each half stands alone: a refused forage (no Plynling, too soon) never costs the shift,
-    // and the reverse. What went through is posted together; the refusals come back privately.
-    [ComponentInteraction(EconomyModule.WorkForageFromDmPrefix + "*", ignoreGroupNames: true)]
-    public Task OnWorkForageFromDmAsync(string guildIdText) => FromDmAsync(guildIdText, forage: true);
-
-    private async Task FromDmAsync(string guildIdText, bool forage)
-    {
-        await DeferAsync();
-        if (!ulong.TryParse(guildIdText, out var guildId)) return;
-
-        var dm = await GetOriginalResponseAsync();
-        if (Context.Client.GetGuild(guildId)?.GetUser(Context.User.Id) is null)
-        {
-            await ModifyOriginalResponseAsync(m => m.Components = new ComponentBuilder().Build());
-            await FollowupAsync(EconomyModule.WorkFromDmGone, ephemeral: true);
-            return;
-        }
-
-        var now = DateTimeOffset.UtcNow;
-        var done = new List<string>();
-        var refusals = new List<string>();
-
-        var work = await _pebbles.WorkAsync(guildId, Context.User.Id, PebbleEconomy.RollWorkPay(), now);
-        var (workText, workRefused) = EconomyModule.WorkReply(work, _picker);
-        (workRefused ? refusals : done).Add(workText);
-
-        if (forage)
-        {
-            var found = await _plynlings.ForageAsync(guildId, Context.User.Id, now, Random.Shared);
-            var (forageText, forageRefused) = PlynlingModule.ForageReply(found, Context.User.Id, _picker);
-            (forageRefused ? refusals : done).Add(forageText);
-        }
-
-        if (done.Count == 0)
-        {
-            await ModifyOriginalResponseAsync(m => m.Components = new ComponentBuilder().Build());
-            await FollowupAsync(string.Join("\n\n", refusals), ephemeral: true, allowedMentions: AllowedMentions.None);
-            return;
-        }
-
-        var text = string.Join("\n\n", done);
-        var posted = await PostInChannelAsync(guildId, text, forage ? "/work shift and forage" : "/work shift");
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Content = $"{dm.Content}\n\n{text}";
-            m.AllowedMentions = AllowedMentions.None;
-            m.Components = posted is null
-                ? new ComponentBuilder().Build()
-                : new ComponentBuilder()
-                    .WithButton("Voir dans le salon", style: ButtonStyle.Link, url: posted.GetJumpUrl())
-                    .Build();
-        });
-        if (refusals.Count > 0)
-            await FollowupAsync(string.Join("\n\n", refusals), ephemeral: true, allowedMentions: AllowedMentions.None);
+        if (Said(refused: true) is { Length: > 0 } refusals)
+            await FollowupAsync(refusals, ephemeral: true, allowedMentions: AllowedMentions.None);
     }
 
     // The public copy of what was done, as a /work (/plynling forage, /daily) in the channel would read:

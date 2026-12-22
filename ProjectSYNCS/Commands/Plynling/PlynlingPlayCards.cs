@@ -5,9 +5,9 @@ using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Commands;
 
-// The messages /plynling play and /plynling visit draw — static and Context-free like the
-// card, so their components are checkable without a gateway. Components V2: every send and
-// update re-asserts the flag, and passes AllowedMentions.None (a TextDisplay really pings).
+// The messages /plynling play draws — static and Context-free like the card, so their components are
+// checkable without a gateway. Components V2: every send and update re-asserts the flag, and passes
+// AllowedMentions.None (a TextDisplay really pings).
 public static class PlynlingPlayCards
 {
     /// <summary>
@@ -113,60 +113,4 @@ public static class PlynlingPlayCards
 
     // A custom emoji's markup (<:name:id>) or a Unicode emoji, as a button wants it.
     private static IEmote EmoteOf(string markup) => Emote.TryParse(markup, out var emote) ? emote : new Emoji(markup);
-
-    /// <summary>
-    /// What a visit changed, closing its story: the confession, the bond, badges, finds, and the
-    /// happiness line — everything the old one-line visit card said after its line.
-    /// </summary>
-    public static string VisitOutcomeLines(VisitOutcome pair)
-    {
-        var a = PlynlingCardUi.SafeName(pair.Visitor.Name);
-        var b = PlynlingCardUi.SafeName(pair.Host.Name);
-        var lines = new List<string>();
-        if (pair.Confession == Confession.Accepted) lines.Add(PlynlingText.ConfessionAccepted(a, b));
-        else if (pair.Confession == Confession.Refused) lines.Add(PlynlingText.ConfessionRefused(a, b));
-        if (pair.After != pair.Before && pair.Confession != Confession.Accepted
-            && !(pair.Before == PlynlingBond.BestFriends && pair.After == PlynlingBond.Friends))   // a quiet drift
-        {
-            lines.Add(pair.Before == PlynlingBond.Lovers
-                ? PlynlingText.BrokeUp(a, b)
-                : PlynlingBonds.ChangeLine(pair.After, a, pair.Visitor.Gender, b, pair.Host.Gender));
-        }
-        foreach (var (who, badges) in new[] { (pair.Visitor, pair.VisitorBadges), (pair.Host, pair.HostBadges) })
-            if (badges.Count > 0)
-                lines.Add("**" + PlynlingCardUi.SafeName(who.Name) + "** · " + PlynlingBadges.NewBadgeLines(badges, who.Gender));
-        foreach (var (who, find) in new[] { (pair.Visitor, pair.VisitorFind), (pair.Host, pair.HostFind) })
-            if (find is not null)
-                lines.Add(PlynlingText.FindLines(PlynlingText.VisitFind(PlynlingCardUi.SafeName(who.Name), who.OwnerId, find.Item), find, who.OwnerId));
-        var happiness = (int)Math.Round(Math.Abs(pair.Happiness) * 100);
-        var sign = pair.Happiness < 0 ? "−" : "+";
-        lines.Add($"-# {sign}{happiness} % de bonheur pour **{a}** et **{b}**");
-        return string.Join("\n", lines);
-    }
-
-    // The pager's vis:prev|next|first|last:{story}:{beat} — the verbs PlynlingComponentHandler binds.
-    private static ActionRowBuilder BuildVisitArrows(VisitStory story, int beat) =>
-        StoryPager.Row(beat, story.Beats.Count, verb => $"vis:{verb}:{story.Id}:{beat}");
-
-    /// <summary>
-    /// One step of a visit's story: the place, the two Plynlings side by side (a gallery of two, each
-    /// in this step's face; the alt text is its name), then the step's text, « 3/7 », and ◀ ▶ — from
-    /// the very first step, since the reader pages through at their own pace.
-    /// </summary>
-    public static MessageComponent BuildVisitStory(VisitStory story, int beat)
-    {
-        beat = Math.Clamp(beat, 0, story.Beats.Count - 1);
-        var step = story.Beats[beat];
-        return new ComponentBuilderV2()
-            .AddComponent(new ContainerBuilder()
-                .WithAccentColor(new Color(story.Accent))
-                .AddComponent(new TextDisplayBuilder($"## {story.Heading}"))
-                .AddComponent(new MediaGalleryBuilder()
-                    .AddItem(story.Visitor.Sprite(step.VisitorFace), story.Visitor.Name, false)
-                    .AddItem(story.Host.Sprite(step.HostFace), story.Host.Name, false))
-                .AddComponent(new SeparatorBuilder())
-                .AddComponent(new TextDisplayBuilder($"{step.Text}\n-# {beat + 1}/{story.Beats.Count}")))
-            .AddComponent(BuildVisitArrows(story, beat))
-            .Build();
-    }
 }

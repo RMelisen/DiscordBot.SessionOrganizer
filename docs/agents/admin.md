@@ -66,19 +66,19 @@ guide.**
 
 ## `/config`
 
-A flat `/config show` (a static Components V2 card, `ConfigCards.Build`) plus one subgroup per
-setting: `excluded-channels add|remove`, `idle-channels add|remove`, `shame-voters add|remove`,
-`moderator-role set|clear`, `plynling-role create|set|clear`, `quiz-role create|set|clear`,
-`level-roles create|set|list|clear` (see `xp.md`, *Level roles*),
-`game-channel set|clear`,
-`main-channel set|clear`, `quiz-channel set|clear`, `bots-channel set|clear`, `levelup-channel set|clear`,
-`confess-channel set|clear`, `freegames-channel set|clear`, `feature enable|disable`, and the flat
-`setup`. Three levels is
-Discord's maximum nesting. (`/shame` is flat only because it had to stay invokable bare; nothing here
-needs that.) Every handler goes through `ConfigModule.BeginAsync` (`IsStaff`, then an ephemeral
-defer); no `[DefaultMemberPermissions]`, same reason as `/admin`. `ConfigModule` is a partial over
-`Commands/Admin/ConfigModule/` (the class and shared helpers, `.Lists`, `.Roles`, `.Channels`,
-`.Setup`, `.Features`, `.LevelRoles`); `/config` has 17 of Discord's 25 top-level children.
+`/config show` (a static Components V2 card, `ConfigCards.Build`), `/config setup`, and one subgroup per
+setting, because the settings have different shapes: a list takes `add` / `remove`, a single value
+`set` / `clear`, a role `create` / `set` / `clear`. Three levels is Discord's maximum nesting, and 17 of the
+25 top-level children are taken. Every handler goes through `ConfigModule.BeginAsync` (`IsStaff`, then an
+ephemeral defer); no `[DefaultMemberPermissions]`, same reason as `/admin`.
+
+**The subgroups of one shape share the code that does the work** and only say what they are and what she
+answers: `ChannelModule` (a `ChannelSlot`), `ChangeListAsync` (a list), `MirroredRoleModule` (a role she
+gives and takes; `ConfigModule.PlynlingRole` / `QuizRole` say which, for the setup too).
+**A new channel is a `ChannelSlot`**: its column in `GuildConfigService.SetChannelAsync` (its default in
+`DefaultOf`), `ServerHealthProbe.ChannelsOf`, its permissions and names in `ServerHealth`, its
+`ChannelModule` subgroup, its page in `ConfigSetupCards`. The checks go through every slot.
+
 **`/config show`'s worst case is within ~30 characters of the 4000 cap** (checks section 72): a new
 section has to be a short line, with its detail in a command of its own (`level-roles list`).
 
@@ -102,7 +102,7 @@ section has to be a short line, with its detail in a command of its own (`level-
   files named: Discord denies those anyway), the fix said once (`HowToGrant`); no game nor bots
   channel; « Gérer les évènements »; the mirrored roles through `RoleMirror.Problem`. It opens
   `/config show` (`ConfigCards.HealthText`, with « Pas encore réglé ») and ends the setup.
-  `CardPostFailure` takes its permission names from it. **Text budget**: a V2 message carries 4000
+  `PostedCards` takes its permission names from it. **Text budget**: a V2 message carries 4000
   characters; the checks build the worst `/config show` and measure it.
 - **The hello card** (`GuildHelloService`, `JoinedGuild`; `GuildHelloCards`, `GuildHelloLines`):
   on being added to a server other than home, in its system channel if she may view, send and embed
@@ -117,12 +117,11 @@ section has to be a short line, with its detail in a command of its own (`level-
   or revoke a voting right: `remove` refuses a hardcoded entry outright (rather than appearing to
   work), and `add` refuses one too (rather than storing a redundant row that could drift). The
   moderator role and `shame-voters` only widen who may vote on `/shame`; voters refuse bots.
-- **The bots channel** (`GuildSettings.BotsChannelId`) is a default like the game channel:
-  `BotsChannel.DefaultId` (« spam-bots ») when it belongs to the guild, else the game channel.
-  Resolved only through `BotsChannel.ResolveAsync`.
-- **Single channels replace their default.** `GuildSettings.GameChannelId` / `MainChannelId`, zero
-  meaning unset: a destination grants and revokes nothing, so a configured one simply wins, and
-  `clear` (or setting the default itself, stored as zero) falls back. `set` refuses a channel the bot
+- **Single channels replace their default.** `GuildSettings.GameChannelId`, `MainChannelId`,
+  `BotsChannelId`…, zero meaning unset: a destination grants and revokes nothing, so a configured one
+  simply wins, and `clear` (or setting the default itself, stored as zero) falls back. The bots channel's
+  default is `BotsChannel.DefaultId` (« spam-bots ») when it belongs to the guild, else the game channel;
+  read it only through `BotsChannel.ResolveAsync`. `set` refuses a channel the bot
   can't view and send in — a silent destination would otherwise fail on every use with nobody told.
   **`QuizChannelId` is the exception: it has no default**, so zero means no quiz, `clear` turns it
   off, and it is per guild (see `quiz.md`). `ConfessChannelId` and `FreeGamesChannelId` work the same
@@ -130,9 +129,8 @@ section has to be a short line, with its detail in a command of its own (`level-
 - **The mirrored roles are owned, not configured.** `GuildSettings.PlynlingRoleId` and `QuizRoleId`,
   zero meaning none (for the quiz role, zero also turns the weekly crown off). SYNCS decides who holds
   them (a strict mirror — see `plynling.md` and `quiz.md`; both go through `RoleMirror`), and the two
-  subgroups share one create / set (`ConfigModule.CreateManagedRoleAsync` / `SetManagedRoleAsync`),
-  so they can't drift. `set` can take a role away from
-  people: it refuses `@everyone`, managed roles, roles at or above hers and any role carrying
+  subgroups and the setup share one create / set (`ConfigModule.CreateManagedRoleAsync` /
+  `SetManagedRoleAsync`). `set` can take a role away from people: it refuses `@everyone`, managed roles, roles at or above hers and any role carrying
   permissions, and its reply says how many will gain and lose it. `create` makes a mentionable,
   permission-less role and refuses while a configured role still exists (no orphan from a second
   click). `clear` only stops managing it: it touches no member and deletes nothing. After creation
@@ -195,8 +193,8 @@ because `/debug` is at Discord's 25 — a new tool goes in a group, existing or 
 count every top-level command's entries), each opening with
 `RefuseUnlessOwnerAsync()` (`SyncsModuleBase`: `Context.User.Id` against `AvailabilityService.OwnerId`,
 refused ephemerally) — except `answers`, which posts its
-result in the open. `DebugModule` carries no
-`[CommandContextType]` (it never reads `Context.Guild`); `/debug plynling` checks for a DM itself.
+result in the open. `DebugModule` carries no `[CommandContextType]`, since `tell`, `dm` and `absent` are for
+use from a DM: **a tool that reads `Context.Guild` opens with `RefuseUnlessOwnerAsync(onServer: true)`**.
 
 **`/debug tell`'s destination is an autocompleted string, not a channel option** — that's what makes
 it work from a DM (the native channel picker resolves against the invoking guild, which a DM lacks).

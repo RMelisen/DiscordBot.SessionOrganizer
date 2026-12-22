@@ -19,14 +19,12 @@ public partial class ScheduleModule : SyncsModuleBase
 {
     private readonly EventService _eventService;
     private readonly PollService _polls;
-    private readonly CardRepost _repost;
-    private readonly CardUpdater _cards;
+    private readonly PostedCards _cards;
     private readonly SessionWaitlist _waitlist;
     private readonly SchedulingLocks _locks;
     private readonly ManageSnapshots _snapshots;
     private readonly SessionHabits _habits;
     private readonly ChatOffers _offers;
-    private readonly ResponsePicker _picker;
     private readonly ILogger<ScheduleModule> _logger;
 
     // The session being set up, keyed by user: what /schedule create was given, the person's last
@@ -53,15 +51,13 @@ public partial class ScheduleModule : SyncsModuleBase
         public int? PollId { get; set; }
     }
 
-    public ScheduleModule(EventService eventService, PollService polls, CardRepost repost, CardUpdater cards,
+    public ScheduleModule(EventService eventService, PollService polls, PostedCards cards,
         SessionWaitlist waitlist, SchedulingLocks locks, ManageSnapshots snapshots, SessionHabits habits,
-        ChatOffers offers, ResponsePicker picker, ILogger<ScheduleModule> logger)
+        ChatOffers offers, ILogger<ScheduleModule> logger)
     {
         _offers = offers;
-        _picker = picker;
         _eventService = eventService;
         _polls = polls;
-        _repost = repost;
         _cards = cards;
         _waitlist = waitlist;
         _locks = locks;
@@ -270,14 +266,11 @@ public partial class ScheduleModule : SyncsModuleBase
     // « Taper une date » once the name is known: the date alone. Field id must match ScheduleWhenModal.
     private static Modal WhenModal(ScheduleDraft draft) =>
         new ModalBuilder()
-            .WithTitle(Truncate($"Quand ? — {draft.Title}", 45))
+            .WithTitle(FrenchText.Clip($"Quand ? — {draft.Title}", 45))   // Discord's cap on a modal's title
             .WithCustomId("schedule:typedwhen")
             .AddTextInput("Quand", "when", maxLength: InputCaps.When,
                 placeholder: "ex. samedi 21h, 25/12 20:30, demain", value: NullIfEmpty(draft.When), required: true)
             .Build();
-
-    // Discord caps a modal's title at 45 characters.
-    private static string Truncate(string text, int max) => text.Length <= max ? text : text[..(max - 1)] + "…";
 
     private static string? NullIfEmpty(string? text) => string.IsNullOrEmpty(text) ? null : text;
 
@@ -355,12 +348,8 @@ public partial class ScheduleModule : SyncsModuleBase
         var retry = Step($"⚠️ {WhenRefusal(when)}",
             new ActionRowBuilder().WithButton("Corriger", retryId, ButtonStyle.Primary));
         // Opened straight from /schedule create there is no wizard message to edit yet.
-        var submitted = (SocketModal)Context.Interaction;
-        if (submitted.Message is null)
-            await RespondAsync(components: retry, flags: MessageFlags.ComponentsV2, ephemeral: true,
-                allowedMentions: AllowedMentions.None);
-        else
-            await submitted.UpdateAsync(msg => ApplyStep(msg, retry));
+        if (((SocketModal)Context.Interaction).Message is null) await SendCardAsync(retry, ephemeral: true);
+        else await ShowCardAsync(retry);
     }
 
     [ComponentInteraction("schedule:retrytyped", ignoreGroupNames: true)]

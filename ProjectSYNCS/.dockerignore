@@ -1,13 +1,7 @@
 bin/
 obj/
 *.db
-ambient-state.json
-health-state.json
-morning-state.json
-avatar-state.json
-report-state.json
-minecraft-state.json
-silence-state.json
+*-state.json
 appsettings.Development.json
 appsettings.Local.json
 MinecraftBody/node_modules/

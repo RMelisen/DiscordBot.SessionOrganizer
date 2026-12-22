@@ -1,24 +1,83 @@
+using Discord;
+using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Models;
 
 namespace ProjectSYNCS.Services;
 
-// Plays a visit once both choices are made: the once-a-day claim (in memory, and the day stored on the
-// relation), the odds of the two choices judged by the other Plynling's personality, the scene itself
-// (decided and saved by PlynlingService.VisitAsync), and the claim released whenever nothing happened.
-// Shared by the host's reaction and her own Plynling's (whose reaction she picks herself), so they
-// cannot drift apart. Transient: it wraps PlynlingService. Everything the callers check *before* this
-// (dead, frozen, asleep, sick) stays with them, since each words its refusals for how it was reached.
+/// <summary>A visit that may open: the scene it drew, both Plynlings, and what their relation allows today.</summary>
+public sealed record VisitPrep(VisitScene Scene, Plynling Visitor, Plynling Host, VisitTerms Terms);
+
+/// <summary>
+/// The visit's message to post (the scene and the visitor's options), or why there is none. <see cref="Pings"/>:
+/// whether its first send may ping the invited owner (never at her home; <c>;pl visit</c> never pings anyway).
+/// </summary>
+public sealed record VisitOpening(MessageComponent? Card, string? Refusal, bool Pings = false);
+
+// A visit from end to end, for /plynling visit, its typed shortcut, her own outings and the buttons, so none of
+// them can drift: whether it may open and on which scene; then, both choices made, the once-a-day claim (in
+// memory, and the day stored on the relation), the odds of the two choices judged by the other Plynling's
+// personality, the scene itself (decided and saved by PlynlingService.VisitAsync), and the claim released whenever
+// nothing happened. Transient: it wraps PlynlingService.
 public class PlynlingVisitRunner
 {
     private readonly PlynlingService _plynlings;
     private readonly PlynlingCooldowns _cooldowns;
+    private readonly ResponsePicker _picker;
 
-    public PlynlingVisitRunner(PlynlingService plynlings, PlynlingCooldowns cooldowns)
+    public PlynlingVisitRunner(PlynlingService plynlings, PlynlingCooldowns cooldowns, ResponsePicker picker)
     {
         _plynlings = plynlings;
         _cooldowns = cooldowns;
+        _picker = picker;
     }
+
+    /// <summary>
+    /// What /plynling visit and <c>;pl visit</c> post: the scene and the visitor's options, « 💌 » among them when
+    /// the pair may confess today. Each only sends what it returns, with its own mention rules.
+    /// </summary>
+    public async Task<VisitOpening> OpenAsync(ulong guildId, ulong visitorId, ulong hostId, DateTimeOffset now)
+    {
+        var (visit, refusal) = await PrepareAsync(guildId, visitorId, hostId, now);
+        if (visit is null) return new VisitOpening(null, refusal);
+        var card = PlynlingVisitCards.BuildChoice(visit.Scene, visit.Visitor, visit.Host, hostId, now + PlynlingLife.VisitInviteLife,
+            visit.Terms.ConfessionOpen, now);
+        // At her home too the visitor picks (she reacts herself, on their click), but nobody is invited there.
+        return new VisitOpening(card, null, Pings: !PlynlingMascot.Is(visit.Host));
+    }
+
+    /// <summary>
+    /// Every check a visit runs before anything is sent, and the scene it draws; or the refusal. Her own outings
+    /// (MascotVisitService) start here: she skips the visitor's choice and picks hers at once.
+    /// </summary>
+    public async Task<(VisitPrep? Visit, string? Refusal)> PrepareAsync(ulong guildId, ulong visitorId, ulong hostId, DateTimeOffset now)
+    {
+        if (hostId == visitorId) return (null, PlynlingText.VisitSelf);
+
+        var visitor = await _plynlings.GetCurrentAsync(guildId, visitorId, now);
+        if (visitor is null) return (null, PlynlingText.NoPlynling);
+        if (visitor.DiedAt is not null) return (null, PlynlingText.Dead(visitor.Gender));
+        var host = await _plynlings.GetCurrentAsync(guildId, hostId, now);
+        if (host is null || host.DiedAt is not null) return (null, PlynlingText.NoneFor(hostId));
+        if (Unfit(visitor, host, reader: visitor, now) is { } unfit) return (null, unfit);
+
+        // The pair's relation, read once (this answers without a defer): met today, as stored, the bond before the
+        // visit, and « 💌 ». « Today » also counts the in-memory claim of a visit a moment ago.
+        var terms = await _plynlings.VisitTermsAsync(visitor, host, now);
+        if (terms.VisitedToday || _cooldowns.VisitedToday(visitorId, hostId, AppTime.DayKey(now)))
+            return (null, PlynlingText.VisitedToday(hostId));
+
+        var scene = DrawScene(terms.Bond, now, PlynlingLife.Stage(visitor, now), PlynlingLife.Stage(host, now), _picker);
+        return (new VisitPrep(scene, visitor, host, terms), null);
+    }
+
+    // Why these two can't meet right now. « Il dort » agrees with the reader's own.
+    private static string? Unfit(Plynling visitor, Plynling host, Plynling reader, DateTimeOffset now) =>
+        visitor.FrozenAt is not null || host.FrozenAt is not null ? PlynlingText.VisitFrozen
+        : PlynlingLife.IsAsleep(now) ? PlynlingText.Asleep(reader.Gender)
+        : PlynlingLife.IsSick(visitor) ? PlynlingText.VisitSick(PlynlingCardUi.SafeName(visitor.Name))
+        : PlynlingLife.IsSick(host) ? PlynlingText.VisitSick(PlynlingCardUi.SafeName(host.Name))
+        : null;
 
     /// <summary>
     /// The scene a visit opens on: one the pair may have — its bond before the visit, the Paris hour,
@@ -42,9 +101,10 @@ public class PlynlingVisitRunner
     public async Task<(VisitOutcome? Outcome, string? Refusal, IReadOnlyList<int> Untold)> RunAsync(
         Plynling visitor, Plynling host, VisitScene scene, VisitChoice option, VisitChoice reaction, DateTimeOffset now)
     {
-        // OpenVisitAsync refuses a visit to oneself; a custom-id is the client's to send, so the
-        // play refuses it too rather than trust the id it was handed.
+        // Checked when the visit opened, but a custom-id is the client's to send, and the knock may have waited two
+        // hours: the play asks again rather than trust what it was handed.
         if (visitor.OwnerId == host.OwnerId) return (null, PlynlingText.VisitSelf, Array.Empty<int>());
+        if (Unfit(visitor, host, reader: host, now) is { } unfit) return (null, unfit, Array.Empty<int>());
 
         // The stored day is what survives a restart; the memory claim, taken after it (so a failed
         // read holds nothing), turns a double click away before the database is asked.
@@ -83,7 +143,7 @@ public class PlynlingVisitRunner
     /// both errors are logged and nothing escapes (CLAUDE.md: a Discord side effect never breaks the
     /// flow). Returns whether the ending itself was shown.
     /// </summary>
-    public static async Task<bool> ShowEndingAsync(Func<Discord.MessageComponent, Task> edit, Discord.MessageComponent ending,
+    public static async Task<bool> ShowEndingAsync(Func<MessageComponent, Task> edit, MessageComponent ending,
         string outcome, Action<Exception> log)
     {
         try
@@ -97,7 +157,7 @@ public class PlynlingVisitRunner
         }
         try
         {
-            await edit(ProjectSYNCS.Commands.PlynlingVisitCards.BuildClosed(outcome));
+            await edit(PlynlingVisitCards.BuildClosed(outcome));
         }
         catch (Exception ex)
         {

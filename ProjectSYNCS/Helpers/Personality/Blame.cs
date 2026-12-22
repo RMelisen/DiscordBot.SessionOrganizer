@@ -26,13 +26,6 @@ public sealed record BlameResult(BlameKind Kind, ulong TargetId = 0);
 /// </summary>
 public static class Blame
 {
-    /// <summary>
-    /// A roll on Papa is posted as a plain verdict, then edited into the denial after a delay drawn
-    /// in [Min, Max) milliseconds: long enough for everyone to read his name, as with her robot
-    /// heart's edit slips.
-    /// </summary>
-    public static readonly (int Min, int Max) SlipDelayMs = (3500, 5000);
-
     public static bool IsPapaSlip(BlameKind kind) => kind is BlameKind.PapaDodge or BlameKind.PapaDodgeQuokka;
 
     /// <param name="candidates">The humans in the call (her and other bots already left out).</param>

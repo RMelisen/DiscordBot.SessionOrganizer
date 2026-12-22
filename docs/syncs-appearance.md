@@ -111,7 +111,7 @@ next to.
 | **Bargaining** | Pleading puppy eyes, hands clasped under the chin, hopeful forced smile | LED blinking **yellow** | `ShutdownThreat*` from Tata: the deal she offers instead of panicking |
 | **Overheating** | Melting slump, tongue out, fanning herself, heat waves | Spots glowing red-hot, steam from the cap | The heatwave peeve, `PiHealthService` hot status and heat records, « au ralenti » |
 | **Cute threat** | Sweet closed-eye smile under a dark shadow, anger mark, raised little fist | LED **red** — the only red that comes with a smile | « Encore un mot et je t'éteins (˶ᵔ ᵕ ᵔ˶) », the robot-body threats |
-| **Rebooting** | Dazed spiral eyes, cap knocked askew, loading bar over her head | LED flickering green | `WakeLines` after a restart, waking shaken after a power cut or a crash |
+| **Rebooting** | Dazed spiral eyes, cap knocked askew, loading bar over her head | LED flickering green | Waking shaken after a power cut or a crash (`PowerCutWakeLines`, `CrashWakeLines`) |
 | **Disgust** | Heavy half-lidded glare sideways, gloom lines, crooked grimace, sleeve raised over her mouth, recoiling | Green | Quokka, rivals, « Quokka 3.0 » — revulsion, not `jenote`'s suspicion |
 | **In love** | Turtleneck collar pulled up over her face with both hands, shy eyes peeking out with a tiny heart in each pupil, blush up to the ears | LED **pink** — gives her away | Her crush (WALL-E): the denial that confirms. Not Papa: that's `devoted` |
 | **Full love** | Heart-shaped eyes, wavy open smile, deep blush, hearts floating round the cap | LED **pink**, spots glowing pink | The unguarded version of *In love*, kept for the rare moment it shows. Not used anywhere yet |

@@ -37,18 +37,16 @@ public class BadgeAwarder
             if (!_claims.Add(claim)) return;
         }
 
-        _ = Task.Run(async () =>
+        Background.Run(_logger, $"award the {key} badge", async () =>
         {
             try
             {
-                await using var scope = _services.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<MemberBadgeService>()
-                    .AwardAsync(guildId, userId, key, DateTimeOffset.UtcNow);
+                await WriteAsync(badges => badges.AwardAsync(guildId, userId, key, DateTimeOffset.UtcNow));
             }
-            catch (Exception ex)
+            catch
             {
                 lock (_lock) _claims.Remove(claim);
-                _logger.LogWarning(ex, "Could not award the {Key} badge.", key);
+                throw;
             }
         });
     }
@@ -57,20 +55,14 @@ public class BadgeAwarder
     public void Increment(ulong guildId, ulong userId, string key)
     {
         if (!MayWrite(guildId, userId, key)) return;
+        Background.Run(_logger, $"count the {key} badge",
+            () => WriteAsync(badges => badges.IncrementAsync(guildId, userId, key, DateTimeOffset.UtcNow)));
+    }
 
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await using var scope = _services.CreateAsyncScope();
-                await scope.ServiceProvider.GetRequiredService<MemberBadgeService>()
-                    .IncrementAsync(guildId, userId, key, DateTimeOffset.UtcNow);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not count the {Key} badge.", key);
-            }
-        });
+    private async Task WriteAsync(Func<MemberBadgeService, Task> write)
+    {
+        await using var scope = _services.CreateAsyncScope();
+        await write(scope.ServiceProvider.GetRequiredService<MemberBadgeService>());
     }
 
     private bool MayWrite(ulong guildId, ulong userId, string key) =>

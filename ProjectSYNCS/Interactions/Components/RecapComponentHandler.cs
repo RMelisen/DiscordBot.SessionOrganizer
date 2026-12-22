@@ -1,14 +1,13 @@
-using Discord;
 using Discord.Interactions;
-using Discord.WebSocket;
 using ProjectSYNCS.Commands;
+using ProjectSYNCS.Helpers;
 using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Interactions.Components;
 
 // /recap's window buttons. The custom-id carries whose recap it is and the window
 // (StatsPeriodUi appends « :{period}:0 »), so anyone can flip it and a restart breaks nothing.
-public class RecapComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class RecapComponentHandler : SyncsModuleBase
 {
     private readonly RecapService _recap;
     private readonly ResponsePicker _picker;
@@ -23,7 +22,7 @@ public class RecapComponentHandler : InteractionModuleBase<SocketInteractionCont
     public async Task OnWindowAsync(string userStr, string periodStr, string _)
     {
         if (!ulong.TryParse(userStr, out var userId)) return;
-        if (!Enum.TryParse<StatsPeriod>(periodStr, out var period)) period = RecapModule.DefaultPeriod;
+        var period = StatsPeriodUi.Parse(periodStr, RecapModule.DefaultPeriod);
 
         // The reads can outrun the 3 s: acknowledge first, then edit the card in place.
         await DeferAsync();
@@ -31,12 +30,6 @@ public class RecapComponentHandler : InteractionModuleBase<SocketInteractionCont
         var components = RecapModule.BuildCard(userId, Context.Guild.GetUser(userId), stats,
             RecapModule.Verdict(_picker, userId, stats));
 
-        await ((SocketMessageComponent)Context.Interaction).ModifyOriginalResponseAsync(m =>
-        {
-            m.Components = components;
-            // Re-asserted on every edit, as on every Components V2 card.
-            m.Flags = MessageFlags.ComponentsV2;
-            m.AllowedMentions = AllowedMentions.None;
-        });
+        await ShowCardAsync(components);
     }
 }

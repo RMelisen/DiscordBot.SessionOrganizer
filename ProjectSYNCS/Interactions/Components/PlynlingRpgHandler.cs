@@ -9,7 +9,7 @@ namespace ProjectSYNCS.Interactions.Components;
 // The RPG's point buttons (docs/agents/plynling-rpg.md), under a drill's private answer:
 // rpg:point:{plynlingId}:{stat}. Its own module, never on PlynlingModule (registered twice, /plynling and /pl).
 // The id carries no count: SpendPointAsync re-checks what is left, so a stale or double click finds none.
-public class PlynlingRpgHandler : InteractionModuleBase<SocketInteractionContext>
+public class PlynlingRpgHandler : SyncsModuleBase
 {
     private readonly PlynlingService _plynlings;
     private readonly ResponsePicker _picker;

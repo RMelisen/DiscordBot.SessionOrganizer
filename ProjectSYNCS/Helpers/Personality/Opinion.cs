@@ -21,18 +21,10 @@ public static partial class Opinion
 
     // Every pattern here and in ShipAsk runs on chat text anyone can send, on the gateway task. A
     // real question matches in microseconds; a match still running at this point is crafted input
-    // backtracking, and reads as no question at all (Read catches the timeout).
+    // backtracking, and reads as no question at all (Read catches the timeout). The text is put on one
+    // line first (FrenchText.OneLine): the patterns allow « \s+ » next to « .+? » and « [\s,]+ », and a long
+    // run of spaces gives each of them a share to try, enough for one message to keep a match busy for minutes.
     internal const int MatchTimeoutMs = 250;
-
-    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant, MatchTimeoutMs)]
-    private static partial Regex WhitespaceRegex();
-
-    /// <summary>
-    /// The text on one line, every run of whitespace (Unicode spaces included) down to one space. The
-    /// patterns allow « \s+ » next to « .+? » and « [\s,]+ »; a long run gives each of them a share to
-    /// try, which is how a single message could keep a match busy for minutes.
-    /// </summary>
-    internal static string Squeeze(string text) => WhitespaceRegex().Replace(text, " ").Trim();
 
     // « tu préfères X ou Y », « plutôt X ou Y ».
     [GeneratedRegex(@"(?<!\w)(?:tu pr[ée]f[èée]res|t['’ ]?pr[ée]f[èée]res|tu choisirais|tu choisis|plut[ôo]t)\s+(?<a>.+?)\s+ou\s+(?<b>.+?)[\s?!.]*$",
@@ -104,7 +96,7 @@ public static partial class Opinion
         if (string.IsNullOrWhiteSpace(content)) return null;
         try
         {
-            return ReadSqueezed(TrimTail(Squeeze(content)));
+            return ReadSqueezed(TrimTail(FrenchText.OneLine(content)));
         }
         catch (RegexMatchTimeoutException)
         {

@@ -36,10 +36,10 @@ public static partial class McCommand
     }
 
     /// <summary>A place's key: its name as the parser reads it (lower case, no accents, game-chat spellings mapped).</summary>
-    public static string PlaceKey(string name) => string.Join(' ', Clean(Rating.Normalize(Ligatures(name))));
+    public static string PlaceKey(string name) => string.Join(' ', Clean(TypedText.Words(name)));
 
-    // « œuf », « cœur »: Normalize drops the joined letters, so they're spelled out first.
-    private static string Ligatures(string text) => text.Replace("œ", "oe").Replace("Œ", "Oe").Replace("æ", "ae").Replace("Æ", "Ae");
+    [GeneratedRegex(@"[\p{L}\p{N}]+")]
+    private static partial Regex RawWord();
 
     /// <summary>
     /// A place's name as the player wrote it, accents kept, for her lines: the words of <paramref name="text"/> that
@@ -49,8 +49,8 @@ public static partial class McCommand
     public static string PlaceName(string text, string key)
     {
         var parts = key.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var raw = Regex.Matches(text, @"[\p{L}\p{N}]+").Select(m => m.Value).ToArray();
-        var folded = raw.Select(Rating.Normalize).ToArray();
+        var raw = RawWord().Matches(text).Select(m => m.Value).ToArray();
+        var folded = raw.Select(w => string.Concat(TypedText.Words(w))).ToArray();
         for (var i = 0; parts.Length > 0 && i + parts.Length <= raw.Length; i++)
             if (parts.Select((p, k) => folded[i + k] == p).All(x => x))
             {
@@ -261,12 +261,12 @@ public static partial class McCommand
     /// <summary>How long a timer runs, in seconds, from the raw text; null when no length of time is given.</summary>
     public static int? DurationIn(string text)
     {
-        if (ClockTime.IsMatch(text)) return null;
-        if (HoursMinutes.Match(text) is { Success: true } hm)
+        if (ClockTime().IsMatch(text)) return null;
+        if (HoursMinutes().Match(text) is { Success: true } hm)
             return int.Parse(hm.Groups["h"].Value) * 3600 + int.Parse(hm.Groups["m"].Value) * 60;
-        var m = Duration.Match(text);
+        var m = Duration().Match(text);
         if (!m.Success)
-            return BareMinutes.Match(text) is { Success: true } bare ? int.Parse(bare.Groups["n"].Value) * 60 : null;
+            return BareMinutes().Match(text) is { Success: true } bare ? int.Parse(bare.Groups["n"].Value) * 60 : null;
         if (m.Groups["quart"].Success) return 15 * 60;
         if (m.Groups["demi"].Success) return 30 * 60;
         var number = m.Groups["n"].Value.ToLowerInvariant();
@@ -275,18 +275,21 @@ public static partial class McCommand
         return n * (unit.StartsWith('h') ? 3600 : unit.StartsWith('m') ? 60 : 1);
     }
 
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Blanks();
+
     // What to remind them of: the raw text after the first « de », « pour », « que » once the duration and her name are
     // out (« rappelle-moi dans 5 min de sortir le fer » → « sortir le fer »). Null when there's none.
     private static string? TimerNote(string text, IReadOnlyCollection<string> names)
     {
-        var rest = Duration.Replace(HoursMinutes.Replace(text, " "), " ");
+        var rest = Duration().Replace(HoursMinutes().Replace(text, " "), " ");
         foreach (var name in names.Where(n => n.Length > 0))
             rest = Regex.Replace(rest, $@"(?<![\p{{L}}\p{{N}}]){Regex.Escape(name)}(?![\p{{L}}\p{{N}}])", " ", RegexOptions.IgnoreCase);
-        var start = NoteStart.Match(rest);
+        var start = NoteStart().Match(rest);
         if (!start.Success) return null;
-        var note = Regex.Replace(rest[(start.Index + start.Length)..].Replace("§", ""), @"\s+", " ").Trim().TrimEnd('?', '!', '.', ',', ';', ' ');
+        var note = Blanks().Replace(rest[(start.Index + start.Length)..].Replace("§", ""), " ").Trim().TrimEnd('?', '!', '.', ',', ';', ' ');
         if (note.Length < 2) return null;
-        return note.Length <= NoteMax ? note : note[..NoteMax].TrimEnd() + "…";
+        return FrenchText.Clip(note, NoteMax);
     }
 
     // Where a phrase first matches, as whole consecutive words, so « suis » never matches inside
@@ -392,14 +395,17 @@ public static partial class McCommand
         return d[a.Length, b.Length] <= 1;
     }
 
+    [GeneratedRegex(@"(\p{L})\1{2,}")]
+    private static partial Regex HeldLetter();
+
     // Game-chat words to the lists' words: slang mapped (Slang), politeness dropped, and letters held down
     // for emphasis squeezed back (« viiiiens », « stoooop »: three or more of a letter become one).
-    private static string[] Clean(string normalized)
+    private static string[] Clean(IEnumerable<string> typed)
     {
         var words = new List<string>();
-        foreach (var raw in normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var raw in typed)
         {
-            var word = Regex.Replace(raw, @"(\p{L})\1{2,}", "$1");
+            var word = HeldLetter().Replace(raw, "$1");
             var mapped = Slang.TryGetValue(word, out var to) ? to : word;
             words.AddRange(mapped.Split(' ', StringSplitOptions.RemoveEmptyEntries));
         }
@@ -450,7 +456,9 @@ public static partial class McCommand
                 or "vos" or "une" or "cette" or "de");
 
     // « x10 », « 10x »: a count, not a word.
-    private static bool IsCountToken(string word) => Regex.IsMatch(word, @"^x?\d+x?$");
+    private static bool IsCountToken(string word) => CountToken().IsMatch(word);
+    [GeneratedRegex(@"^x?\d+x?$")]
+    private static partial Regex CountToken();
 
     // A quantity written in words right before the resource, a « de » / « d' » / « du » / « des » allowed in
     // between: « dix bûches », « une stack de pierre », « une dizaine de bûches ». Zero when there's none.

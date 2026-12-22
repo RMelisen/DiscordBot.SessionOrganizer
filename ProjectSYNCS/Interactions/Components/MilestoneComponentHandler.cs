@@ -7,7 +7,7 @@ namespace ProjectSYNCS.Interactions.Components;
 // The pages of /debug milestones (MilestoneCards): « Plus anciens » / « Plus récents ». Two verbs
 // over one handler, since Discord refuses a message carrying the same custom-id twice. The
 // milestones are read from the database, so the click is acknowledged first.
-public class MilestoneComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class MilestoneComponentHandler : SyncsModuleBase
 {
     private readonly ChannelMilestoneService _milestones;
 
@@ -32,14 +32,11 @@ public class MilestoneComponentHandler : InteractionModuleBase<SocketInteraction
         var view = await _milestones.ViewAsync(channelId);
         if (view is null)
         {
-            await ModifyOriginalResponseAsync(m => m.Content = "Je ne compte plus ce salon.");
+            await RewriteAsync("Je ne compte plus ce salon.");
             return;
         }
         var name = Context.Guild.GetChannel(channelId)?.Name ?? "salon";
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Embed = MilestoneCards.Build(Context.Guild.Id, name, view, page);
-            m.Components = MilestoneCards.BuildButtons(channelId, view.Reached.Count, page);
-        });
+        await RewriteAsync(embed: MilestoneCards.Build(Context.Guild.Id, name, view, page),
+            buttons: MilestoneCards.BuildButtons(channelId, view.Reached.Count, page));
     }
 }

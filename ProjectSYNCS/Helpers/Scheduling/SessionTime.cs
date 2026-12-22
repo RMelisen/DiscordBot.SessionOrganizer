@@ -55,7 +55,7 @@ public static partial class SessionTime
     public static string Preview(DateTimeOffset at)
     {
         var zoned = AppTime.ToZoned(at);
-        return $"{zoned.ToString("ddd d MMM", AppCulture.Fr)} à {zoned:HH:mm}";
+        return $"{zoned.ToString("ddd d MMM", AppCulture.Fr)} à {zoned:HH':'mm}";
     }
 
     /// <summary>The most one-click times the session picker offers: a row of five, « Autre… » last.</summary>

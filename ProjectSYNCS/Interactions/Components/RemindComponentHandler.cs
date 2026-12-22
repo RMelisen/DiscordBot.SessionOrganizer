@@ -1,5 +1,4 @@
 using Discord.Interactions;
-using Discord.WebSocket;
 using ProjectSYNCS.Commands;
 using ProjectSYNCS.Services;
 
@@ -7,7 +6,7 @@ namespace ProjectSYNCS.Interactions.Components;
 
 // /reminders' cancel menu: deletes the pick (the person reminded, or whoever asked for it) and
 // redraws the list in place.
-public class RemindComponentHandler : InteractionModuleBase<SocketInteractionContext>
+public class RemindComponentHandler : SyncsModuleBase
 {
     private readonly PersonalReminderStore _store;
 
@@ -22,11 +21,6 @@ public class RemindComponentHandler : InteractionModuleBase<SocketInteractionCon
         await DeferAsync();
         if (values.Length > 0 && int.TryParse(values[0], out var id))
             await _store.CancelAsync(id, Context.User.Id);
-        var (embed, components) = await RemindModule.BuildListAsync(_store, Context.User.Id);
-        await ((SocketMessageComponent)Context.Interaction).ModifyOriginalResponseAsync(p =>
-        {
-            p.Embed = embed;
-            p.Components = components;
-        });
+        await ShowCardAsync(await RemindCards.BuildListAsync(_store, Context.User.Id));
     }
 }

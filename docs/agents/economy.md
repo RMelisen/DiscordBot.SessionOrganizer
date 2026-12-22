@@ -1,9 +1,12 @@
 # Economy — cailloux, inventory, items, cosmetics, dashboard
 
-`/work`, `/balance` (`EconomyModule`), `/inventory` (`InventoryModule`, its own group — belongings
-outlive the creature). `/plynling forage` stays under `/plynling` (it's something the Plynling
-*does*); only its find lands in the inventory. `;work` and `;forage` are typed shortcuts for the two
-(see `plynling.md`, *Typed shortcuts*).
+`/work`, `/daily`, `/balance`, `/pay` (`EconomyModule`), `/inventory` (`InventoryModule`, its own group —
+belongings outlive the creature). `/plynling forage` stays under `/plynling` (it's something the Plynling
+*does*); only its find lands in the inventory.
+
+**What a member earns alone (a shift, the daily, a forage) is `EarningService`**: done and put into words
+there, for the slash command, the typed shortcut (`;work`, `;daily`, `;forage`: `plynling.md`, *Typed
+shortcuts*), a reminder DM's button and an ask in chat, so a change shows in all of them.
 
 This file holds what applies to the whole subsystem. The rest is split by topic under
 `docs/agents/economy/`: read this file, then **only the topic file you are changing** (and

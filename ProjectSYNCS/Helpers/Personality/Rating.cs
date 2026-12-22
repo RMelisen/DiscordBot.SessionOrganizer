@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace ProjectSYNCS.Helpers;
@@ -82,7 +80,7 @@ public static partial class Rating
         // « moi » / « moi-même » is the asker, exactly as if they had mentioned themselves: Papa
         // rating « moi » is Papa, Tata is Tata, and anyone else hashes as their own mention would
         // (the word becomes their id), so « moi » and « @me » always agree.
-        var (text, aboutSelf) = ReplaceSelf(Normalize(subject), askerId);
+        var (text, aboutSelf) = ReplaceSelf(TypedText.Normalize(subject), askerId);
         var padded = $" {text} ";
         if (aboutSelf) mentioned.Add(askerId);
 
@@ -115,7 +113,7 @@ public static partial class Rating
     /// What a subject hashes as: normalised, with « moi » / « moi-même » turned into the asker's
     /// id, so « moi » and the asker's own mention are the same key. /ship compares two of these.
     /// </summary>
-    public static string Key(string subject, ulong askerId) => ReplaceSelf(Normalize(subject), askerId).Text;
+    public static string Key(string subject, ulong askerId) => ReplaceSelf(TypedText.Normalize(subject), askerId).Text;
 
     private static (string Text, bool AboutSelf) ReplaceSelf(string text, ulong askerId)
     {
@@ -127,30 +125,6 @@ public static partial class Rating
 
     // −1 to −10, stable for the same text like every other score.
     private static int NemesisScore(int hash) => -1 - (int)(StableRoll.Unit(hash, NemesisSalt, 0) * 10);
-
-    /// <summary>
-    /// Lower case, accents stripped, every run of anything but a letter or digit collapsed to one
-    /// space. « Pizza ANANAS !! » and « pizza ananas » are the same thing; so are « jésus » and
-    /// « jesus ». A mention keeps only its digits, so it hashes as the person.
-    /// </summary>
-    public static string Normalize(string text)
-    {
-        var decomposed = text.ToLowerInvariant().Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder(decomposed.Length);
-        var space = false;
-        foreach (var c in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
-            if (char.IsLetterOrDigit(c))
-            {
-                if (space && sb.Length > 0) sb.Append(' ');
-                sb.Append(c);
-                space = false;
-            }
-            else space = true;
-        }
-        return sb.ToString();
-    }
 
     // FNV-1a 32-bit over the UTF-16 code units: stable across runs and machines. Shared with
     // /ship (Shipping) and /wouldyourather's pick, so there is one stable text hash.

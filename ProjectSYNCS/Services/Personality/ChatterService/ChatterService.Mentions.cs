@@ -38,8 +38,8 @@ internal sealed partial class ChatterService
         {
             var targetName = ResolveName(target.Author);
             _logger.LogInformation("Owner summoned a rescue roast against {Name}.", targetName);
-            var roast = string.Format(
-                _picker.Pick(BotResponses.RescueRoasts), targetName, weekday);
+            var roast = _picker.Format(
+                BotResponses.RescueRoasts, targetName, weekday);
             // Reply to the target's own message so the roast is clearly aimed at
             // them (and pings them).
             Count(message, ChatPath.Mention, AnswerKinds.Rescue);
@@ -66,7 +66,7 @@ internal sealed partial class ChatterService
         if (message.Author.Id == OwnerId)
         {
             var ownerMood = MessageCues.Analyze(content);
-            bool unkind = IsMean(ownerMood, content);
+            bool unkind = MessageCues.IsMean(ownerMood, content);
 
             // Not mean: one of his intent twins when he asks her something she has a twin for
             // (« ça va ? », « bonne nuit »…), then his pet name for her, else the summons greeting
@@ -113,7 +113,7 @@ internal sealed partial class ChatterService
         // with a confused one-liner — no low-effort reading here: a bare tag *is* her « tagged for
         // nothing » pool.
         var mood = MessageCues.Analyze(content);
-        var mean = IsMean(mood, content);
+        var mean = MessageCues.IsMean(mood, content);
         var kind = !mean && (mood.Emotion == EmotionKind.Nice || MessageCues.IsBarePraise(content));
         var chouchou = !mean && await IsChouchouAsync(message);
         var intent = mean ? ChatIntent.None : MessageCues.ReadIntent(content);
@@ -230,7 +230,7 @@ internal sealed partial class ChatterService
 
         var weekday = CurrentWeekday();
         var isOwner = message.Author.Id == OwnerId;
-        var mean = IsMean(mood, content);
+        var mean = MessageCues.IsMean(mood, content);
         var chouchou = !mean && await IsChouchouAsync(message);
         var context = ReadReplyContext(message);
 

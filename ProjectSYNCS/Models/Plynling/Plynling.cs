@@ -33,7 +33,7 @@ public enum PlynlingPassion { Cooking, Music, Gaming, Astronomy, Gardening, Rock
 // ticks anything down and a restart loses nothing. Every transition (feeding, freezing,
 // thawing, dying) *rebases*: it computes the current values, stores them with a new
 // NeedsAsOf, and carries on from there.
-public class Plynling
+public class Plynling : IVersioned
 {
     public int Id { get; set; }
 
@@ -204,7 +204,7 @@ public class Plynling
     public int TombstoneFloor { get; set; }
 
     // Whether its score already counts its history. Rows that predate the score read false (the column's
-    // default) and are rebuilt once at startup (PlynlingScoreRebuildService); a new one starts at zero, true.
+    // default) and are rebuilt once at startup (PlynlingScoreRebuild); a new one starts at zero, true.
     public bool ScoreRebuilt { get; set; } = true;
 
     // Her own care (the mascot only; PlynlingLife.Tend): when SYNCS last topped each need up, shown on the

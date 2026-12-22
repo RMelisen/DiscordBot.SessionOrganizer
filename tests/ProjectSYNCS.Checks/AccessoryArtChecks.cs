@@ -223,12 +223,12 @@ public static class AccessoryArtChecks
         dressed.AuraKey = "cos.aura.bulles";
         var held = new Dictionary<string, int> { ["cos.accessory.noeud"] = 1, ["cos.accessory.ballon"] = 1, ["cos.aura.bulles"] = 1 };
 
-        AttachesCheck("the card", PlynlingModule.BuildCard(dressed, now, null), expectFile: true);
+        AttachesCheck("the card", PlynlingCards.BuildCard(dressed, now, null), expectFile: true);
         AttachesCheck("the Garde-robe", CosmeticCards.Build(new CosmeticView(CosmeticTab.Wardrobe, CosmeticSlot.Accessory),
             new CosmeticScreenData(dressed, held, 0), now, null), expectFile: true);
         AttachesCheck("a try-on in the shop", CosmeticCards.Build(new CosmeticView(CosmeticTab.Shop, Picked: "cos.accessory.couronne"),
             new CosmeticScreenData(dressed, held, 0), now, null), expectFile: true);
-        AttachesCheck("a bare card", PlynlingModule.BuildCard(Living(null), now, null), expectFile: false);
+        AttachesCheck("a bare card", PlynlingCards.BuildCard(Living(null), now, null), expectFile: false);
         AttachesCheck("a bare Garde-robe", CosmeticCards.Build(new CosmeticView(CosmeticTab.Wardrobe),
             new CosmeticScreenData(Living(null), new Dictionary<string, int>(), 0), now, null), expectFile: false);
     }
@@ -267,7 +267,7 @@ public static class AccessoryArtChecks
 
         foreach (var (p, expectFile, tag) in new[] { (dressed, true, "dressed"), (bare, false, "bare") })
         {
-            var session = new ProjectSYNCS.Services.PlynlingGameSession("abc", 1, 1, 1,
+            var session = new ProjectSYNCS.Services.PlynlingGameSession("abc", 1, 1,
                 new PlynlingGameState(PlynlingGame.HideAndSeek, new Random(1)), now);
             AttachesCheck($"a game ({tag})", PlynlingPlayCards.BuildGame(session, p, now, null), expectFile);
             AttachesCheck($"a game's end ({tag})", PlynlingPlayCards.BuildGame(session, p, now, "fin"), expectFile);
@@ -305,7 +305,7 @@ public static class AccessoryArtChecks
         // /leaderboard's Plynlings view: one picture per row, a dressed one attached, a bare one linked.
         var board = new List<ProjectSYNCS.Services.PlynlingStanding> { new(dressed, 20), new(bare, 10) };
         AttachesCheck("the Plynlings leaderboard", ProjectSYNCS.Commands.LevelModule.BuildPlynlingPage(
-            board, ProjectSYNCS.Services.StatsPeriod.AllTime, 0, 1, now), expectFile: true);
+            board, ProjectSYNCS.Helpers.StatsPeriod.AllTime, 0, 1, now), expectFile: true);
     }
 
     // Every picture a card shows: thumbnails, gallery items and files, anywhere in the tree.

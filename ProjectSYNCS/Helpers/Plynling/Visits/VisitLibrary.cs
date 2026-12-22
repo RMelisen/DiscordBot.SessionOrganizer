@@ -4,7 +4,7 @@ public sealed record VisitLoad(IReadOnlyList<VisitScene> Scenes, IReadOnlyList<S
 
 /// <summary>
 /// Loads every <c>*.visit</c> under a folder, parsed and validated together (keys are unique across
-/// files, and the set holds one confession). <paramref name="requireCoverage"/> adds
+/// files, and the set holds one confession). <c>requireCoverage</c> adds
 /// <see cref="VisitValidator.Coverage"/>: the shipped folder must cover the draw, the fixtures need not.
 /// Errors name each file as "&lt;folder&gt;/&lt;path inside it&gt;".
 /// </summary>

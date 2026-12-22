@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Helpers;
 
@@ -62,6 +61,12 @@ public static partial class ChatActions
     [GeneratedRegex(@"\b(?:(?:pour|a|mise|mise de|avec une mise de|en jeu|de)\s+(?<n>\d{1,4})(?!\s*h)\b(?:\s*(?:cailloux|caillou|c)\b)?|(?<n>\d{1,4})\s*(?:cailloux|caillou)\b)",
         RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex StakeRegex();
+    // The game whose name has a number in it, which is no stake.
+    [GeneratedRegex(@"\bpuissance 4\b|\bp4\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex FourInARowRegex();
+    // What follows a name: the stake's word, or politeness.
+    [GeneratedRegex(@"\s+(?:pour|a|au|en|de|avec|contre|stp|svp)$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex AfterNameRegex();
 
     // A word after « contre / défie » that is no one.
     private static readonly HashSet<string> NotOpponent = new()
@@ -109,7 +114,7 @@ public static partial class ChatActions
             // « on se fait un morpion ? » is said to the room unless she's named; « tu veux jouer… ? » is hers.
             else if (PlayWithHerRegex().Match(text) is { Success: true } play
                      && (play.Value.Contains("avec moi", StringComparison.Ordinal) || content.Contains('?') || content.Contains('!'))
-                     && (!play.Value.StartsWith("on ", StringComparison.Ordinal) || NamedRegex().IsMatch(Rating.Normalize(content))))
+                     && (!play.Value.StartsWith("on ", StringComparison.Ordinal) || NamedRegex().IsMatch(TypedText.Normalize(content))))
             {
                 game = play.Groups["g"].Value;
                 who = "toi";
@@ -123,7 +128,7 @@ public static partial class ChatActions
 
             var kind = GameOf(game);
             // The stake, read where the game words aren't (« puissance 4 »).
-            var rest = Regex.Replace(text, @"\bpuissance 4\b|\bp4\b", " ", RegexOptions.None, TimeSpan.FromMilliseconds(200));
+            var rest = FourInARowRegex().Replace(text, " ");
             var stake = StakeRegex().Match(rest) is { Success: true } s && int.TryParse(s.Groups["n"].Value, out var n) ? n : 0;
             if (kind == ChallengeGame.Quote) return new ChallengeAsk(kind, null, string.Empty, false, 0);
 
@@ -132,7 +137,7 @@ public static partial class ChatActions
             if (TagId(who) is { } tag) return new ChallengeAsk(kind, tag, string.Empty, false, stake);
             if (NotOpponent.Contains(who.Split(' ')[0])) return null;
             // « je défie Luca pour 50 »: the name stops at the stake's word.
-            var name = Regex.Replace(who, @"\s+(?:pour|a|au|en|de|avec|contre|stp|svp)$", "", RegexOptions.None, TimeSpan.FromMilliseconds(200));
+            var name = AfterNameRegex().Replace(who, "");
             return new ChallengeAsk(kind, null, name, false, stake);
         }
         catch (RegexMatchTimeoutException)
@@ -159,6 +164,18 @@ public static partial class ChatActions
         RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
     private static partial Regex TopAfterRegex();
 
+    // Which ranking and which window, said along with it.
+    [GeneratedRegex(@"^(?:qui|c est qui|montre|donne)\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex TopAskedRegex();
+    [GeneratedRegex(@"\b(?:vocal|voc)\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex TopVoiceRegex();
+    [GeneratedRegex(@"\breactions?\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex TopReactionsRegex();
+    [GeneratedRegex(@"\b(?:cette semaine|de la semaine|sur la semaine|7 jours|sept jours)\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex TopWeekRegex();
+    [GeneratedRegex(@"\b(?:ce mois|du mois|sur le mois|30 jours|trente jours|mensuel)\b", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 200)]
+    private static partial Regex TopMonthRegex();
+
     /// <summary>« qui est premier ? »: the ranking and period asked (XP all-time unless said), or null.
     /// Asked only: a « ? », or opening on « qui », « c'est qui », « montre », « donne ».</summary>
     public static TopAsk? ReadTop(string content)
@@ -168,7 +185,7 @@ public static partial class ChatActions
         {
             var text = Fold(content);
             if (TopRegex().Match(text) is not { Success: true } m || NotTopRegex().IsMatch(text)) return null;
-            var asked = content.Contains('?') || Regex.IsMatch(text, @"^(?:qui|c est qui|montre|donne)\b", RegexOptions.None, TimeSpan.FromMilliseconds(200));
+            var asked = content.Contains('?') || TopAskedRegex().IsMatch(text);
             if (!asked) return null;
             // « qui est premier ? » is the server's; « le premier arrivé », « le meilleur bot » are not:
             // after it, only the ranking, the server or a window.
@@ -178,11 +195,11 @@ public static partial class ChatActions
                 if (after.Length > 0 && !TopAfterRegex().IsMatch(after)) return null;
             }
 
-            var view = Regex.IsMatch(text, @"\b(?:vocal|voc)\b", RegexOptions.None, TimeSpan.FromMilliseconds(200)) ? LeaderboardView.Voice
-                : Regex.IsMatch(text, @"\breactions?\b", RegexOptions.None, TimeSpan.FromMilliseconds(200)) ? LeaderboardView.Reactions
+            var view = TopVoiceRegex().IsMatch(text) ? LeaderboardView.Voice
+                : TopReactionsRegex().IsMatch(text) ? LeaderboardView.Reactions
                 : LeaderboardView.Xp;
-            var period = Regex.IsMatch(text, @"\b(?:cette semaine|de la semaine|sur la semaine|7 jours|sept jours)\b", RegexOptions.None, TimeSpan.FromMilliseconds(200)) ? StatsPeriod.Week
-                : Regex.IsMatch(text, @"\b(?:ce mois|du mois|sur le mois|30 jours|trente jours|mensuel)\b", RegexOptions.None, TimeSpan.FromMilliseconds(200)) ? StatsPeriod.Month
+            var period = TopWeekRegex().IsMatch(text) ? StatsPeriod.Week
+                : TopMonthRegex().IsMatch(text) ? StatsPeriod.Month
                 : StatsPeriod.AllTime;
             return new TopAsk(view, period);
         }

@@ -7,6 +7,14 @@ public static class FieldChunks
 {
     public const int FieldMax = 1024;
 
+    /// <summary>One value of at most <paramref name="max"/>, cut on a line break when there is one so no row shows half, « … » below.</summary>
+    public static string Cut(string text, int max)
+    {
+        if (text.Length <= max) return text;
+        var cut = text.LastIndexOf('\n', max - 2);
+        return (cut > 0 ? text[..cut] : text[..(max - 2)]) + "\n…";
+    }
+
     public static IReadOnlyList<string> Split(IEnumerable<string> lines, int max = FieldMax)
     {
         var chunks = new List<string>();

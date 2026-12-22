@@ -1,4 +1,3 @@
-using Discord;
 using Discord.WebSocket;
 using Microsoft.Extensions.Logging;
 using ProjectSYNCS.Helpers;
@@ -66,66 +65,27 @@ internal sealed class SynthiaService
         return true;
     }
 
-    // A reaction, taken back two to four seconds later.
     private async Task FlinchReactionAsync(SocketUserMessage message)
     {
         var markup = DailyRotation.Pick(BotResponses.SynthiaReactions, Today, ReactionSalt);
-        if (EmoteMarkup.Parse(markup) is not { } emote)
-        {
-            _logger.LogWarning("Synthia: reaction failed to parse: {Markup}", markup);
-            return;
-        }
-
-        try
-        {
-            await message.AddReactionAsync(emote);
-            _logger.LogInformation("Synthia: flinched with a reaction.");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "Synthia: could not react.");
-            return;
-        }
-
-        Later(TimeSpan.FromMilliseconds(Random.Shared.Next(2000, 4000)),
-            () => message.RemoveReactionAsync(emote, _client.CurrentUser), "take the reaction back");
+        if (await BotChat.ReactAsync(message, markup, _logger, "Synthia reaction") is not { } emote) return;
+        _logger.LogInformation("Synthia: flinched with a reaction.");
+        SecondThoughts.TakeBack(message, emote, _client.CurrentUser, _logger);
     }
 
-    // A line, deleted four to six seconds later.
     private async Task VanishLineAsync(SocketUserMessage message)
     {
-        var sent = await BotChat.ReplyWithTypingAsync(message, DailyRotation.Pick(BotResponses.SynthiaVanishLines, Today, VanishSalt),
-            _logger, "Synthia line", AllowedMentions.None);
-        if (sent is null) return;
-        _logger.LogInformation("Synthia: said something, deleting it.");
-        Later(TimeSpan.FromMilliseconds(Random.Shared.Next(4000, 6000)), () => sent.DeleteAsync(), "delete the line");
+        var line = DailyRotation.Pick(BotResponses.SynthiaVanishLines, Today, VanishSalt);
+        if (await SecondThoughts.SayThenDeleteAsync(message, line, _logger, "Synthia line"))
+            _logger.LogInformation("Synthia: said something, deleting it.");
     }
 
-    // A slip, edited into a denial about four seconds later.
     private async Task SlipLineAsync(SocketUserMessage message)
     {
         var (slip, denial) = DailyRotation.Pick(BotResponses.SynthiaEditLines, Today, SlipSalt);
-        var sent = await BotChat.ReplyWithTypingAsync(message, slip, _logger, "Synthia slip", AllowedMentions.None);
-        if (sent is null) return;
-        _logger.LogInformation("Synthia: slipped, editing it.");
-        Later(TimeSpan.FromMilliseconds(Random.Shared.Next(3500, 5000)),
-            () => sent.ModifyAsync(p => p.Content = denial), "edit the slip");
+        if (await SecondThoughts.SayThenDenyAsync(message, slip, denial, _logger, "Synthia slip"))
+            _logger.LogInformation("Synthia: slipped, editing it.");
     }
 
     private static int Today => AppTime.DayNumber(DateTimeOffset.UtcNow);
-
-    // Off the gateway handler: the wait would hold up every handler after this one in the fan-out.
-    private void Later(TimeSpan wait, Func<Task> action, string what) =>
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(wait);
-                await action();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Synthia: could not {What}.", what);
-            }
-        });
 }

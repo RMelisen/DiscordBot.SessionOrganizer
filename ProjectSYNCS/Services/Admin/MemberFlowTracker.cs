@@ -41,12 +41,7 @@ public sealed class MemberFlowTracker
             await using var scope = _services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var day = AppTime.TodayKey;
-            var row = await db.MemberFlowDailyStats.FirstOrDefaultAsync(x => x.GuildId == guildId && x.Day == day);
-            if (row is null)
-            {
-                row = new MemberFlowDailyStat { GuildId = guildId, Day = day };
-                db.MemberFlowDailyStats.Add(row);
-            }
+            var row = await db.FindOrAddAsync(x => x.GuildId == guildId && x.Day == day, () => new MemberFlowDailyStat { GuildId = guildId, Day = day });
             if (joined) row.Joins++;
             else row.Leaves++;
             await db.SaveChangesAsync();

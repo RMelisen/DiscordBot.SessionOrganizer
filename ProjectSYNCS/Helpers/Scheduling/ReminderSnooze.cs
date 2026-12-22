@@ -5,7 +5,7 @@ namespace ProjectSYNCS.Helpers;
 /// <summary>
 /// « dans 10 min », « demain », « plus tard » replied to one of her reminders (PersonalReminderService):
 /// the same reminder again, pure. Stateless, so a restart loses nothing: her reminder is known by its
-/// « -# Demandé <t:…:R> » footer, what it reminded is its quote, and who it was for is its leading tag
+/// « -# Demandé &lt;t:…:R&gt; » footer, what it reminded is its quote, and who it was for is its leading tag
 /// (in a channel; a DM is the replier's own). <see cref="Read"/> gives the text and the new time.
 /// </summary>
 public static partial class ReminderSnooze
@@ -48,10 +48,10 @@ public static partial class ReminderSnooze
         if (string.IsNullOrWhiteSpace(reply) || reply.Length > MaxReplyLength) return null;
         try
         {
-            var folded = Rating.Normalize(reply);
+            var folded = TypedText.Normalize(reply);
             reply = Spelled(reply);
             if (ChatRequest.ReadReminder(reply, nowUtc) is { Due: { } due } read
-                && Rating.Normalize(read.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries).All(SnoozeWords.Contains))
+                && TypedText.Normalize(read.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries).All(SnoozeWords.Contains))
                 return due;
             return BareSnoozeRegex().IsMatch(folded) ? nowUtc + Default : null;
         }

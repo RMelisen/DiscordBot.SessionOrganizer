@@ -9,10 +9,12 @@ namespace ProjectSYNCS.Helpers;
 /// word count, numbers, enum words); whether a key exists is <see cref="StoryValidator"/>'s job. Every
 /// refusal adds one error naming the tag and returns null.
 /// </summary>
-public static class StoryVocabulary
+public static partial class StoryVocabulary
 {
-    private static readonly Regex KeyShape = new(@"^[a-z0-9_]+(\.[a-z0-9_]+)?$", RegexOptions.Compiled);
-    private static readonly Regex DurationShape = new(@"^(\d+)([dh])$", RegexOptions.Compiled);
+    [GeneratedRegex(@"^[a-z0-9_]+(\.[a-z0-9_]+)?$")]
+    private static partial Regex KeyShape();
+    [GeneratedRegex(@"^(\d+)([dh])$")]
+    private static partial Regex DurationShape();
 
     // Enum words are the C# names lowercased: "teen", "bestfriends", "learning". Never a number.
     public static bool TryEnum<T>(string word, out T value) where T : struct, Enum
@@ -28,13 +30,13 @@ public static class StoryVocabulary
 
     public static TimeSpan? Duration(string word)
     {
-        var m = DurationShape.Match(word);
+        var m = DurationShape().Match(word);
         if (!m.Success) return null;
         var n = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
         return m.Groups[2].Value == "d" ? TimeSpan.FromDays(n) : TimeSpan.FromHours(n);
     }
 
-    public static bool IsKey(string word) => KeyShape.IsMatch(word);
+    public static bool IsKey(string word) => KeyShape().IsMatch(word);
 
     /// <summary>
     /// A <c>[lean &lt;axis&gt; ±n]</c> tag's words (["lean", axis, ±n]), shared by story options and

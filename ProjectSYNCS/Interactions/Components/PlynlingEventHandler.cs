@@ -14,7 +14,7 @@ namespace ProjectSYNCS.Interactions.Components;
 // The public card the choice was opened from rides along in the choice's custom-ids (a private message
 // cannot reach it otherwise), so a pick rewrites it: the « Événement (n) » count, stress, modifiers,
 // needs and traits all change with the outcome.
-public class PlynlingEventHandler : InteractionModuleBase<SocketInteractionContext>
+public class PlynlingEventHandler : SyncsModuleBase
 {
     private readonly PlynlingService _plynlings;
     private readonly PlynlingAnnouncer _announcer;
@@ -44,11 +44,7 @@ public class PlynlingEventHandler : InteractionModuleBase<SocketInteractionConte
 
     private async Task OpenAsync(string idStr, ulong cardId)
     {
-        if (!int.TryParse(idStr, out var id))
-        {
-            await RespondAsync(PlynlingText.Unknown, ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync(PlynlingText.Unknown, idStr) is not [var id]) return;
         await DeferAsync(ephemeral: true);
         var now = DateTimeOffset.UtcNow;
         var p = await _plynlings.GetByIdAsync(id, now);
@@ -77,7 +73,7 @@ public class PlynlingEventHandler : InteractionModuleBase<SocketInteractionConte
         var target = inst.TargetPlynlingId is { } tid ? await _plynlings.GetByIdAsync(tid, now) : null;
         var card = PlynlingEventCards.BuildChoice(inst, def, await _plynlings.GetEventContextAsync(p, now, target, inst),
             EventCast.Of(p, now), target is null ? null : EventCast.Of(target, now), cardId);
-        await Context.Interaction.FollowupCardAsync(card, ephemeral: true);     // with its drawn picture, when dressed
+        await SendCardAsync(card, ephemeral: true);     // with its drawn picture, when dressed
     }
 
     [ComponentInteraction("plev:choose:*:*:*", ignoreGroupNames: true)]
@@ -90,11 +86,7 @@ public class PlynlingEventHandler : InteractionModuleBase<SocketInteractionConte
 
     private async Task PickAsync(string idStr, string optionKey, ulong cardId)
     {
-        if (!int.TryParse(idStr, out var id))
-        {
-            await RespondAsync(PlynlingText.Unknown, ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync(PlynlingText.Unknown, idStr) is not [var id]) return;
         await DeferAsync();      // updates the ephemeral choice in place
         var now = DateTimeOffset.UtcNow;
         var pick = await _plynlings.PickEventAsync(id, optionKey, Context.User.Id, now);
@@ -111,12 +103,7 @@ public class PlynlingEventHandler : InteractionModuleBase<SocketInteractionConte
         }
         var story = await _plynlings.GetEventStoryAsync(id, now);
         if (story is null) return;
-        await ModifyOriginalResponseAsync(m =>
-        {
-            m.Components = PlynlingEventCards.BuildResult(story.Pages[^1], pick.PendingLeft, story.PlynlingId, cardId);
-            m.Flags = MessageFlags.ComponentsV2;
-            m.AllowedMentions = AllowedMentions.None;
-        });
+        await ShowCardAsync(PlynlingEventCards.BuildResult(story.Pages[^1], pick.PendingLeft, story.PlynlingId, cardId));
         await RefreshCardAsync(cardId, story.PlynlingId, now);
         // Every story the pick caused: the picked one, then any answer the mascot gave at once.
         await _announcer.TellAsync(_plynlings, pick.Told ?? new[] { id }, Context.Guild?.Id ?? 0, now, Context.Channel);
@@ -132,7 +119,7 @@ public class PlynlingEventHandler : InteractionModuleBase<SocketInteractionConte
         {
             var p = await _plynlings.GetByIdAsync(plynlingId, now);
             if (p is null) return;
-            var card = await PlynlingModule.BuildCardAsync(_plynlings, p, now, null);
+            var card = await PlynlingCards.BuildCardAsync(_plynlings, p, now, null);
             await Context.Channel.ModifyCardAsync(cardId, card);
         }
         catch (Exception ex)
@@ -155,11 +142,7 @@ public class PlynlingEventHandler : InteractionModuleBase<SocketInteractionConte
 
     private async Task PageAsync(string idStr, string pageStr, Func<(EventStory story, int page), int> to)
     {
-        if (!int.TryParse(idStr, out var id) || !int.TryParse(pageStr, out var page))
-        {
-            await RespondAsync(PlynlingText.Unknown, ephemeral: true);
-            return;
-        }
+        if (await IdsOrRefuseAsync(PlynlingText.Unknown, idStr, pageStr) is not [var id, var page]) return;
         await DeferAsync();
         var story = await _plynlings.GetEventStoryAsync(id, DateTimeOffset.UtcNow);
         if (story is null)
@@ -168,6 +151,6 @@ public class PlynlingEventHandler : InteractionModuleBase<SocketInteractionConte
             return;
         }
         var card = PlynlingEventCards.BuildStory(story, to((story, page)));
-        await Context.Interaction.ModifyCardAsync(card);
+        await ShowCardAsync(card);
     }
 }

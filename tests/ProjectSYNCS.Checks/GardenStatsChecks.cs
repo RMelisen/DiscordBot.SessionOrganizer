@@ -163,7 +163,7 @@ public static class GardenStatsChecks
 
         Expect(GardenText.SavedTime(45 * 60) == "45 min" && GardenText.SavedTime(7 * 3600) == "7 h"
                && GardenText.SavedTime(76 * 3600) == "3 j 4 h" && GardenText.SavedTime(72 * 3600) == "3 j" && GardenText.SavedTime(0) == "0 min", "time saved");
-        Expect(GardenText.SavedTime(1234L * 86400) == LevelCardUi.Xp(1234) + " j", "the days grouped like every number");
+        Expect(GardenText.SavedTime(1234L * 86400) == FrenchText.Number(1234) + " j", "the days grouped like every number");
         Expect(GardenText.Signed(1234) == "+" + PebbleEconomy.Cailloux(1234) && GardenText.Signed(-560) == "−" + PebbleEconomy.Cailloux(560)
                && GardenText.Signed(0) == PebbleEconomy.Cailloux(0), "signed cailloux");
     }

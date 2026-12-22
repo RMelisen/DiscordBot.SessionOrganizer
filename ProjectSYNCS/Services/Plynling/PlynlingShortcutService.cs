@@ -2,15 +2,13 @@ using Discord;
 using Discord.WebSocket;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using ProjectSYNCS.Commands;
 using ProjectSYNCS.Helpers;
 
 namespace ProjectSYNCS.Services;
 
 // The typed shortcuts (Helpers/Plynling/PlynlingShortcut): ;pl, ;pl @x, ;pl visit @x (or ;visit @x), ;forage,
-// ;work and ;daily. Each runs the code its slash command runs (PlynlingModule.ViewLineAsync, BuildCardAsync,
-// ForageReply and OpenVisitAsync, EconomyModule.WorkReply and DailyReply) and posts the same answer as a reply,
-// so the two entry points cannot drift.
+// ;work and ;daily. Each runs the code its slash command runs (EarningService, PlynlingCareService.LookAsync,
+// PlynlingVisitRunner.OpenAsync) and posts the same answer as a reply, so the two entry points cannot drift.
 //
 // A message cannot be answered privately, so a refusal is a reply that deletes itself after
 // RefusalLife — long enough to read a « prochain service dans 2 heures », short enough not to litter.
@@ -24,8 +22,6 @@ public sealed class PlynlingShortcutService
     private static readonly TimeSpan RefusalLife = TimeSpan.FromSeconds(15);
 
     private readonly IServiceProvider _services;
-    private readonly ResponsePicker _picker;
-    private readonly PlynlingCooldowns _cooldowns;
     private readonly ILogger<PlynlingShortcutService> _logger;
     private readonly ActivityCounter _activity;
 
@@ -34,13 +30,10 @@ public sealed class PlynlingShortcutService
     private readonly CooldownGate<(ulong User, ShortcutKind Kind)> _repeat =
         new(TimeSpan.FromSeconds(3), forget: TimeSpan.FromMinutes(10));
 
-    public PlynlingShortcutService(IServiceProvider services, ResponsePicker picker, PlynlingCooldowns cooldowns,
-        ILogger<PlynlingShortcutService> logger, ActivityCounter activity)
+    public PlynlingShortcutService(IServiceProvider services, ILogger<PlynlingShortcutService> logger, ActivityCounter activity)
     {
         _activity = activity;
         _services = services;
-        _picker = picker;
-        _cooldowns = cooldowns;
         _logger = logger;
     }
 
@@ -59,7 +52,7 @@ public sealed class PlynlingShortcutService
         var success = true;
         try
         {
-            await RunAsync(message, channel.Guild, shortcut);
+            await RunAsync(message, channel.Guild.Id, shortcut);
         }
         catch (Exception ex)
         {
@@ -71,97 +64,47 @@ public sealed class PlynlingShortcutService
         return true;
     }
 
-    private async Task RunAsync(SocketUserMessage message, SocketGuild guild, Shortcut shortcut)
+    private async Task RunAsync(SocketUserMessage message, ulong guildId, Shortcut shortcut)
     {
         var now = DateTimeOffset.UtcNow;
         var authorId = message.Author.Id;
         await using var scope = _services.CreateAsyncScope();
-        var plynlings = scope.ServiceProvider.GetRequiredService<PlynlingService>();
+        var earnings = scope.ServiceProvider.GetRequiredService<EarningService>();
 
         switch (shortcut.Kind)
         {
             case ShortcutKind.Work:
-            {
-                var pebbles = scope.ServiceProvider.GetRequiredService<PebbleService>();
-                var result = await pebbles.WorkAsync(guild.Id, authorId, PebbleEconomy.RollWorkPay(), now);
-                await AnswerAsync(message, EconomyModule.WorkReply(result, _picker));
+                await AnswerAsync(message, await earnings.WorkAsync(guildId, authorId));
                 return;
-            }
             case ShortcutKind.Daily:
-            {
-                var pebbles = scope.ServiceProvider.GetRequiredService<PebbleService>();
-                var result = await pebbles.ClaimDailyAsync(guild.Id, authorId, now, Random.Shared);
-                var chouchou = await scope.ServiceProvider.GetRequiredService<ChouchouBook>().IsFavouriteAsync(guild.Id, authorId, now);
-                await AnswerAsync(message, EconomyModule.DailyReply(result, authorId, chouchou, _picker));
+                await AnswerAsync(message, await earnings.DailyAsync(guildId, authorId));
                 return;
-            }
+            // An unknown place forages nothing and starts no wait: it only lists the places.
+            case ShortcutKind.Forage when shortcut.BadPlace:
+                await RefuseAsync(message, PlynlingShortcut.Where);
+                return;
             case ShortcutKind.Forage:
-            {
-                // An unknown place forages nothing and starts no wait: it only lists the places.
-                if (shortcut.BadPlace)
-                {
-                    await RefuseAsync(message, PlynlingShortcut.Where);
-                    return;
-                }
-                var result = await plynlings.ForageAsync(guild.Id, authorId, now, Random.Shared, ForagePlaces.ByKey(shortcut.Place));
-                await AnswerAsync(message, PlynlingModule.ForageReply(result, authorId, _picker));
+                await AnswerAsync(message, await earnings.ForageAsync(guildId, authorId, ForagePlaces.ByKey(shortcut.Place)));
                 return;
-            }
             case ShortcutKind.View:
-                await ViewAsync(message, plynlings, guild.Id, shortcut.UserId ?? authorId, now);
+                var care = scope.ServiceProvider.GetRequiredService<PlynlingCareService>();
+                var look = await care.LookAsync(guildId, shortcut.UserId ?? authorId, authorId, now);
+                await ShowAsync(message, look.Card, look.Refusal);
                 return;
-            case ShortcutKind.Visit:
-                await VisitAsync(message, plynlings, guild, shortcut.UserId, now);
+            case ShortcutKind.Visit when shortcut.UserId is { } hostId:
+                // Mentions off, unlike /plynling visit: the person's own « ;pl visit @x » already pinged the
+                // host, and a second ping for one visit is one too many.
+                var opening = await scope.ServiceProvider.GetRequiredService<PlynlingVisitRunner>().OpenAsync(guildId, authorId, hostId, now);
+                await ShowAsync(message, opening.Card, opening.Refusal);
                 return;
             default:
-                await RefuseAsync(message, PlynlingShortcut.Usage);
+                await RefuseAsync(message, shortcut.Kind == ShortcutKind.Visit ? PlynlingShortcut.VisitWho : PlynlingShortcut.Usage);
                 return;
         }
     }
 
-    private async Task ViewAsync(SocketUserMessage message, PlynlingService plynlings, ulong guildId, ulong targetId,
-        DateTimeOffset now)
-    {
-        var plynling = await plynlings.GetShownAsync(guildId, targetId, now);
-        if (plynling is null)
-        {
-            await RefuseAsync(message, targetId == message.Author.Id ? PlynlingText.NoPlynling : PlynlingText.NoneFor(targetId));
-            return;
-        }
-        var line = await PlynlingModule.ViewLineAsync(plynlings, _picker, plynling, message.Author.Id, now);
-        var card = await PlynlingModule.BuildCardAsync(plynlings, plynling, now, line);
-        await message.Channel.SendCardAsync(card, ReplyTo(message));
-    }
-
-    private async Task VisitAsync(SocketUserMessage message, PlynlingService plynlings,
-        SocketGuild guild, ulong? hostId, DateTimeOffset now)
-    {
-        if (hostId is not { } id)
-        {
-            await RefuseAsync(message, PlynlingShortcut.VisitWho);
-            return;
-        }
-        // OpenVisitAsync needs to know whether the host is a bot; a mention always carries the user, and her
-        // name (Shortcut.Her) is her own.
-        IUser? host = message.MentionedUsers.FirstOrDefault(u => u.Id == id)
-                      ?? (id == guild.CurrentUser.Id ? guild.CurrentUser : guild.GetUser(id));
-        if (host is null)
-        {
-            await RefuseAsync(message, PlynlingText.NoneFor(id));
-            return;
-        }
-
-        var opening = await PlynlingModule.OpenVisitAsync(plynlings, _cooldowns, _picker, guild.Id, message.Author.Id, host, now);
-        if (opening.Refusal is not null || opening.Card is null)
-        {
-            await RefuseAsync(message, opening.Refusal ?? PlynlingText.Unknown);
-            return;
-        }
-
-        // Mentions off, unlike /plynling visit: the person's own « ;pl visit @x » already pinged the
-        // host, and a second ping for one visit is one too many.
-        await message.Channel.SendCardAsync(opening.Card, ReplyTo(message));
-    }
+    private Task ShowAsync(SocketUserMessage message, MessageComponent? card, string? refusal) =>
+        card is null ? RefuseAsync(message, refusal ?? PlynlingText.Unknown) : message.Channel.SendCardAsync(card, ReplyTo(message));
 
     private Task AnswerAsync(SocketUserMessage message, (string Text, bool Refused) reply) =>
         reply.Refused
@@ -173,21 +116,7 @@ public sealed class PlynlingShortcutService
     {
         var sent = await message.Channel.SendMessageAsync(text, allowedMentions: AllowedMentions.None,
             messageReference: ReplyTo(message));
-        _ = DeleteLaterAsync(sent);
-    }
-
-    // Fire-and-forget; a restart in between leaves the refusal up, which is harmless.
-    private async Task DeleteLaterAsync(IMessage sent)
-    {
-        try
-        {
-            await Task.Delay(RefusalLife);
-            await sent.DeleteAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Could not delete shortcut refusal {MessageId}.", sent.Id);
-        }
+        Background.Run(_logger, "delete a shortcut's refusal", () => sent.DeleteAsync(), RefusalLife);
     }
 
     // Still posted if the person deleted their message in the meantime.

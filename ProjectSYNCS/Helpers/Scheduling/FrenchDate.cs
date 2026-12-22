@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace ProjectSYNCS.Helpers;
@@ -111,15 +109,9 @@ public static partial class FrenchDate
     /// </summary>
     public static string Clean(string input)
     {
-        var decomposed = DateSeparatorRegex().Replace(input.ToLowerInvariant(), "/").Normalize(NormalizationForm.FormD);
-        var sb = new StringBuilder(decomposed.Length);
-        foreach (var c in decomposed)
-        {
-            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
-            sb.Append(char.IsLetterOrDigit(c) || c is ':' or '/' ? c : ' ');
-        }
-        var spaced = WordThenNumberRegex().Replace(sb.ToString(), " ");
-        return string.Join(' ', spaced.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var spaced = string.Concat(TypedText.Fold(DateSeparatorRegex().Replace(input, "/"))
+            .Select(c => char.IsLetterOrDigit(c) || c is ':' or '/' ? c : ' '));
+        return FrenchText.OneLine(WordThenNumberRegex().Replace(spaced, " "));
     }
 
     /// <summary>

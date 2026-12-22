@@ -61,12 +61,13 @@ public fake paywall (`PremiumPaywallLines`) as its answer, edited 5–7 s later 
 suis gratuite » (`PremiumRevealLines`), and only then is the command run.
 
 1. **The joke spends the interaction's one first answer**, so the command's own answers are
-   rerouted by `Commands/Core/SyncsModuleBase`, the base of every slash-command module:
+   rerouted by `Commands/Core/SyncsModuleBase`, the base of every interaction class:
    `RespondAsync` becomes a follow-up, `DeferAsync` does nothing, and « the original response »
    (edit, fetch, delete) is that follow-up, never the joke. Only the module's own methods are
    rerouted.
 2. **`[NoPremiumPrank]` exempts a command or a module**, and is required on every command that can
-   open a modal (a modal must be the first answer), that answers through `Context.Interaction`
+   open a modal (a modal must be the first answer), that shows a picture drawn for it (a dressed Plynling:
+   the rerouted answer can't carry the file), that answers through `Context.Interaction`
    (`/config`, `/blame`), or whose use must not show publicly (`/confess`). A forgotten modal gets a
    private apology instead of an exception.
 3. The roll comes before the command lookup. Slash commands only (no buttons, modals, context menus
