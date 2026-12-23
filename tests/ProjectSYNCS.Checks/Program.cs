@@ -219,4 +219,7 @@ Section(SettingsChecks.Run);
 // 91. What the bot is made of: every command, button and service finds what it asks for: RegistrationChecks.cs.
 Section(RegistrationChecks.Run);
 
+// 92. The place a Plynling stands in on its card: under its picture, a grave's and nobody's, one per thème: BackdropChecks.cs.
+Section(() => BackdropChecks.Run(Fail));
+
 return await RunAsync(args);

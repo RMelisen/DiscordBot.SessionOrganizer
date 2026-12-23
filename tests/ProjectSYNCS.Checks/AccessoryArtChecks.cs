@@ -212,8 +212,8 @@ public static class AccessoryArtChecks
         finally { PlynlingPainter.Log = log; }
     }
 
-    // The card and the Garde-robe built for a dressed Plynling show its picture by attachment, and
-    // FilesFor hands back exactly that file; a bare one shows the link and attaches nothing. A card
+    // The card and the Garde-robe show the Plynling in its place by attachment, dressed or bare, and
+    // FilesFor hands back exactly that file. A card
     // naming a picture FilesFor leaves out would be rejected by Discord, so this is where it's caught.
     private static void CardsAttachTheirPicture()
     {
@@ -228,9 +228,9 @@ public static class AccessoryArtChecks
             new CosmeticScreenData(dressed, held, 0), now, null), expectFile: true);
         AttachesCheck("a try-on in the shop", CosmeticCards.Build(new CosmeticView(CosmeticTab.Shop, Picked: "cos.accessory.couronne"),
             new CosmeticScreenData(dressed, held, 0), now, null), expectFile: true);
-        AttachesCheck("a bare card", PlynlingCards.BuildCard(Living(null), now, null), expectFile: false);
+        AttachesCheck("a bare card", PlynlingCards.BuildCard(Living(null), now, null), expectFile: true);
         AttachesCheck("a bare Garde-robe", CosmeticCards.Build(new CosmeticView(CosmeticTab.Wardrobe),
-            new CosmeticScreenData(Living(null), new Dictionary<string, int>(), 0), now, null), expectFile: false);
+            new CosmeticScreenData(Living(null), new Dictionary<string, int>(), 0), now, null), expectFile: true);
     }
 
     // The card's attachment:// pictures are exactly the files FilesFor attaches (none when `expectFile` is false).
@@ -309,7 +309,7 @@ public static class AccessoryArtChecks
     }
 
     // Every picture a card shows: thumbnails, gallery items and files, anywhere in the tree.
-    private static IEnumerable<string> Media(IEnumerable<Discord.IMessageComponent> components)
+    internal static IEnumerable<string> Media(IEnumerable<Discord.IMessageComponent> components)
     {
         foreach (var c in components)
             switch (c)

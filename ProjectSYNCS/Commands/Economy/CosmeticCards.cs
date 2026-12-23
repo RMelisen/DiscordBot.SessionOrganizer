@@ -138,7 +138,8 @@ public static class CosmeticCards
         if (data.Plynling is not { } p)
         {
             var bare = new ContainerBuilder().WithAccentColor(new Color(picked?.Accent ?? 0x9B59B6));
-            if (picked?.Banner is { } banner) bare.AddComponent(new TextDisplayBuilder(banner));
+            if (picked?.Slot == CosmeticSlot.Theme && PlynlingArt.EmptyPlace(picked) is { } place)
+                bare.AddComponent(new MediaGalleryBuilder().AddItem(place, picked.Name));
             return bare.AddComponent(new TextDisplayBuilder("## 👗 Cosmétiques\nAdopte un Plynling pour essayer tes cosmétiques sur lui."));
         }
 

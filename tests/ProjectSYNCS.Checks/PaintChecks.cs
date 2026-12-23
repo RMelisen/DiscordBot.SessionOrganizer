@@ -24,7 +24,7 @@ public static class PaintChecks
     private const int Tick = 125;
     private const string AccessoryPrefix = "cos.accessory.", AuraPrefix = "cos.aura.";
 
-    private static readonly string[] Faces = Enum.GetValues<PlynlingMood>().Where(m => m != PlynlingMood.Angry)
+    internal static readonly string[] Faces = Enum.GetValues<PlynlingMood>().Where(m => m != PlynlingMood.Angry)
         .Select(m => m.ToString().ToLowerInvariant()).ToArray();
 
     public static void Run(Action<string> fail)
@@ -199,16 +199,16 @@ public static class PaintChecks
         Expect(PlynlingPainter.Draw(right) is not null, "amanite sleeping with a right-hand canne_peche is not drawn");
     }
 
-    private static (int W, int H, List<Rgba32[]> Ticks) Decode(byte[] bytes)
+    internal static (int W, int H, List<Rgba32[]> Ticks) Decode(byte[] bytes)
     {
         using var img = Image.Load<Rgba32>(bytes);
         return Ticks(img);
     }
 
-    private static (int W, int H, List<Rgba32[]> Ticks) Decode(string path) => Decode(File.ReadAllBytes(path));
+    internal static (int W, int H, List<Rgba32[]> Ticks) Decode(string path) => Decode(File.ReadAllBytes(path));
 
     // A layer's tick (a still: its one frame).
-    private static Rgba32[] At(List<Rgba32[]> ticks, int t) => ticks[ticks.Count == 1 ? 0 : t];
+    internal static Rgba32[] At(List<Rgba32[]> ticks, int t) => ticks[ticks.Count == 1 ? 0 : t];
 
     private static readonly string[] Sample = { "amanite", "coprin_baby" };
 
@@ -283,7 +283,7 @@ public static class PaintChecks
         PlynlingPainter.Log = logged.Add;
         try { PlynlingPainter.WarmUp(); }
         finally { PlynlingPainter.Log = log; }
-        Expect(logged.Count(l => Regex.IsMatch(l, @"^\[PlynlingPainter\] warm: 320x320 in \d+ ms$")) == 1,
+        Expect(logged.Count(l => Regex.IsMatch(l, @"^\[PlynlingPainter\] warm: 768x352 in \d+ ms$")) == 1,
             "the warm-up doesn't say how long a picture takes: " + string.Join(" | ", logged));
     }
 

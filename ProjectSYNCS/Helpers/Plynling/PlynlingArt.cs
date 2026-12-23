@@ -76,9 +76,14 @@ public static class PlynlingArt
     /// </summary>
     public static PlynlingLook? LookOf(Plynling p, DateTimeOffset now, PlynlingMood? mood = null, Outfit? outfit = null)
     {
-        var face = mood ?? PlynlingLife.Mood(p, now);
+        var look = LivingLook(p, now, mood ?? PlynlingLife.Mood(p, now), outfit ?? Outfit.Of(p));
+        return look is null || (look.First is null && look.Aura is null) ? null : look;
+    }
+
+    // The same, bare or not; null only when angry.
+    private static PlynlingLook? LivingLook(Plynling p, DateTimeOffset now, PlynlingMood face, Outfit worn)
+    {
         if (face == PlynlingMood.Angry) return null;
-        var worn = outfit ?? Outfit.Of(p);
         // Under to over (AccessoryFit.InDrawOrder): the file name names them in the order they are drawn.
         var items = AccessoryFit.InDrawOrder(worn.Items
             .Where(w => w.Item is { Slot: CosmeticSlot.Accessory } c && c.Key.StartsWith(AccessoryPrefix, StringComparison.Ordinal))
@@ -86,7 +91,6 @@ public static class PlynlingArt
         var aura = AuraMoods.Contains(face) && worn.Aura is { Slot: CosmeticSlot.Aura } a && a.Key.StartsWith(AuraPrefix, StringComparison.Ordinal)
             ? a.Key[AuraPrefix.Length..]
             : null;
-        if (items.Count == 0 && aura is null) return null;
         var dirty = p.FrozenAt is null && PlynlingLife.IsDirty(p, now) && DirtyMoods.Contains(face);
         return new PlynlingLook(Key(p.Species) + StageSegment(p.Species, PlynlingLife.Stage(p, now)), face.ToString().ToLowerInvariant(),
             dirty, items.ElementAtOrDefault(0), items.ElementAtOrDefault(1), aura, items.ElementAtOrDefault(2));
@@ -104,10 +108,38 @@ public static class PlynlingArt
     public static string SpriteOf(Plynling p, DateTimeOffset now, PlynlingMood? mood = null, Outfit? outfit = null)
     {
         var face = mood ?? PlynlingLife.Mood(p, now);
-        return LookOf(p, now, face, outfit) is { } look && PlynlingPainter.Draw(look) is not null
-            ? "attachment://" + look.FileName
-            : Sprite(p.Species, PlynlingLife.Stage(p, now), face, p.FrozenAt is null && PlynlingLife.IsDirty(p, now));
+        return Attached(LookOf(p, now, face, outfit))
+            ?? Sprite(p.Species, PlynlingLife.Stage(p, now), face, p.FrozenAt is null && PlynlingLife.IsDirty(p, now));
     }
+
+    // Drawn before its name is handed out: a card naming a picture it can't attach is rejected.
+    private static string? Attached(PlynlingLook? look) =>
+        look is not null && PlynlingPainter.Draw(look) is not null ? "attachment://" + look.FileName : null;
+
+    private const string ThemePrefix = "cos.theme.";
+
+    /// <summary>The place a thème gives, by its short key; the clearing without one.</summary>
+    public static string BackdropOf(CosmeticInfo? theme) =>
+        theme is { Slot: CosmeticSlot.Theme } && theme.Key.StartsWith(ThemePrefix, StringComparison.Ordinal)
+            ? theme.Key[ThemePrefix.Length..]
+            : PlynlingPainter.DefaultBackdrop;
+
+    /// <summary>
+    /// The wide picture that opens a card: <paramref name="p"/> as it is now, or its grave, standing in the
+    /// place of the thème it wears or tries on (<paramref name="outfit"/>), as <c>attachment://pl__….webp</c>. Null when
+    /// it can't be drawn (a species without art): the card then shows <see cref="SpriteOf"/> or <see cref="Memorial"/>.
+    /// </summary>
+    public static string? PlaceOf(Plynling p, DateTimeOffset now, Outfit? outfit = null)
+    {
+        var worn = outfit ?? Outfit.Of(p);
+        var place = BackdropOf(worn.Theme);
+        return Attached(p.DiedAt is null
+            ? LivingLook(p, now, PlynlingLife.Mood(p, now), worn) is { } look ? look with { Backdrop = place } : null
+            : PlynlingLook.Grave(Key(p.Species), PlynlingCatalog.MemorialTier(p), place));
+    }
+
+    /// <summary>The place of <paramref name="theme"/> with nobody in it, as <see cref="PlaceOf"/> hands it out.</summary>
+    public static string? EmptyPlace(CosmeticInfo? theme) => Attached(PlynlingLook.Empty(BackdropOf(theme)));
 
     /// <summary>
     /// The picture a visit story shows (happy, content, sad or angry): the same animation on a larger

@@ -75,31 +75,35 @@ public static class PlynlingCards
     }
 
     /// <summary>
-    /// The top of a Plynling's card: its colour, the thème's banner, and the heading beside its picture.
+    /// The top of a Plynling's card: its colour, a wide picture of it in its thème's place (or its grave
+    /// there), and the heading under it. One that can't be drawn keeps the small linked picture beside the heading.
     /// Shared by the card and the cosmetics screen's try-on, which passes a changed
     /// <paramref name="outfit"/> — so the preview is the card itself, never a look-alike.
-    /// A worn thème recolours the card and opens it with its banner — the one cosmetic that costs a
-    /// component; the title and the accessory ride in the heading's text.
+    /// No cosmetic costs a component: the thème is the colour and the place, the accessories and the aura are
+    /// drawn, the title rides in the heading's text.
     /// </summary>
     public static ContainerBuilder CardHead(Plynling plynling, DateTimeOffset now, string? partnerName = null, string? title = null,
         Outfit? outfit = null)
     {
         var info = PlynlingCatalog.Info(plynling.Species);
         var worn = outfit ?? Outfit.Of(plynling);
-        var picture = plynling.DiedAt is null
-            ? PlynlingArt.SpriteOf(plynling, now, outfit: worn)       // the accessory drawn on it, tried on or worn
-            : PlynlingArt.Memorial(plynling.Species, PlynlingCatalog.MemorialTier(plynling));
-
+        var heading = new TextDisplayBuilder(PlynlingCardUi.Heading(plynling, now, partnerName, title, worn));
         var container = new ContainerBuilder()
             .WithAccentColor(new Color(worn.Theme?.Accent ?? info.Accent));
-        if (worn.Theme?.Banner is { } banner)
-            container.AddComponent(new TextDisplayBuilder(banner));
+        if (PlynlingArt.PlaceOf(plynling, now, worn) is { } place)
+            return container
+                .AddComponent(new MediaGalleryBuilder().AddItem(place, $"{info.Name} · {worn.Theme?.Name ?? "Clairière"}"))
+                .AddComponent(heading);
+
+        var picture = plynling.DiedAt is null
+            ? PlynlingArt.SpriteOf(plynling, now, outfit: worn)
+            : PlynlingArt.Memorial(plynling.Species, PlynlingCatalog.MemorialTier(plynling));
         return container
             .AddComponent(new SectionBuilder()
                 .WithAccessory(new ThumbnailBuilder()
                     .WithMedia(new UnfurledMediaItemProperties(picture))
                     .WithDescription(info.Name))
-                .AddComponent(new TextDisplayBuilder(PlynlingCardUi.Heading(plynling, now, partnerName, title, worn))));
+                .AddComponent(heading));
     }
 
     /// <summary>

@@ -23,10 +23,9 @@ public sealed record CosmeticInfo(
     string DefaultEmoji, string Name, string? NameF, uint? Accent,
     long Price, IReadOnlyList<(string ItemKey, int Count)> Recipe, bool Trophy = false)
 {
-    // Its icon once uploaded (ItemEmojis), else its Unicode. The thème's banner and the cadre's two
-    // sides are made of it, so they are read at display time and picture the icon too.
+    // Its icon once uploaded (ItemEmojis), else its Unicode. The cadre's two sides are
+    // made of it, so they are read at display time and picture the icon too.
     public string Emoji => ItemEmojis.For(Key) ?? DefaultEmoji;
-    public string? Banner => Slot == CosmeticSlot.Theme ? string.Join(" · ", Enumerable.Repeat(Emoji, 5)) : null;
     public string? GraveLeft => Slot == CosmeticSlot.Grave ? $"{Emoji} {Emoji}" : null;
     public string? GraveRight => GraveLeft;
 }
@@ -150,7 +149,7 @@ public static class CosmeticCatalog
     // What a slot is, in a few words: the Garde-robe's caption after the slot's name.
     public static string SlotBlurb(CosmeticSlot slot) => slot switch
     {
-        CosmeticSlot.Theme => "la couleur et la bannière de sa carte",
+        CosmeticSlot.Theme => "la couleur et le décor de sa carte",
         CosmeticSlot.Title => "un surnom affiché au-dessus de son nom",
         CosmeticSlot.Accessory => "jusqu'à trois à la fois, dessinés sur son portrait",
         CosmeticSlot.Aura => "un effet animé autour de son portrait",

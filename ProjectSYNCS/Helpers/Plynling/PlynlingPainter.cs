@@ -21,7 +21,9 @@ namespace ProjectSYNCS.Helpers;
 /// The largest canvas in play wins (an adult in a hat: the 320 px hat canvas) and every layer sits at
 /// its foot. Back to front: the base, the accessories (their pixels replace what's under them), the
 /// mood marks repainted over an accessory (only with a right-hand item, which may cover them), then
-/// the aura, whose particles land only where the picture is nearly empty (auras.py SHADOW_ALPHA).
+/// the aura, whose particles land only where the picture is nearly empty (auras.py SHADOW_ALPHA). The
+/// place, when the look has one, goes under that finished picture: laid first, it would leave the aura no
+/// empty pixel to land on.
 /// </remarks>
 public static class PlynlingPainter
 {
@@ -31,7 +33,10 @@ public static class PlynlingPainter
     private const int SlowDrawMs = 500;
     private const string AccessoryPrefix = "cos.accessory.";
 
-    /// <summary>The layers' root: base/, acc/, aura/, marks/. The checks point it at the repo copy.</summary>
+    /// <summary>The place of a Plynling without a thème, and of a thème whose place has no file.</summary>
+    public const string DefaultBackdrop = "clairiere";
+
+    /// <summary>The layers' root: base/, acc/, aura/, marks/, backdrop/, memorial/. The checks point it at the repo copy.</summary>
     public static string AssetsRoot { get; set; } = Path.Combine(AppContext.BaseDirectory, "Assets", "Plynlings");
 
     /// <summary>Where a failed draw is reported, once per look (the checks capture it).</summary>
@@ -40,6 +45,9 @@ public static class PlynlingPainter
     private static readonly BoundedMap<PlynlingLook, byte[]> Cache = new(CacheSize);
     // Failures aren't cached (the art may appear after a redeploy); this only keeps the log quiet.
     private static readonly BoundedSet<PlynlingLook> Reported = new(CacheSize);
+    // One picture at a time: two clicks on one card draw it once, and a picture in a place holds about
+    // 17 MB of frames while it is drawn, which the Pi shouldn't pay several times over.
+    private static readonly Lock Drawing = new();
 
     /// <summary>
     /// The look as an animated WebP, from the cache or drawn now; null when a layer is missing or
@@ -48,6 +56,11 @@ public static class PlynlingPainter
     public static byte[]? Draw(PlynlingLook look)
     {
         if (Cache.TryGet(look, out var hit)) return hit;
+        lock (Drawing) return Cache.TryGet(look, out hit) ? hit : DrawNow(look);
+    }
+
+    private static byte[]? DrawNow(PlynlingLook look)
+    {
         byte[] bytes;
         var timer = Stopwatch.StartNew();
         try
@@ -76,13 +89,17 @@ public static class PlynlingPainter
     {
         try
         {
-            var look = new PlynlingLook("amanite", "content", false, new WornAccessory(AccessoryPrefix + "couronne", null), null, null);
+            var look = new PlynlingLook("amanite", "content", false, new WornAccessory(AccessoryPrefix + "couronne", null), null, null,
+                Backdrop: DefaultBackdrop);
             if (Draw(look) is null) return;
-            var timer = Stopwatch.StartNew();
-            var bytes = Paint(look);                    // not Draw: the cache would answer
-            timer.Stop();
-            var size = Image.Identify(bytes);
-            Log($"[PlynlingPainter] warm: {size.Width}x{size.Height} in {timer.ElapsedMilliseconds} ms");
+            lock (Drawing)
+            {
+                var timer = Stopwatch.StartNew();
+                var bytes = Paint(look);                    // not Draw: the cache would answer
+                timer.Stop();
+                var size = Image.Identify(bytes);
+                Log($"[PlynlingPainter] warm: {size.Width}x{size.Height} in {timer.ElapsedMilliseconds} ms");
+            }
         }
         catch (Exception ex)
         {
@@ -157,20 +174,27 @@ public static class PlynlingPainter
     {
         // Under to over: neck, hands, eyes, hat, head, held (unknown keys last, ties by key).
         var items = AccessoryFit.InDrawOrder(look.Items);
-        var names = new[] { look.Shape, look.Face, look.Aura }.Concat(items.Select(Name)).Concat(items.Select(i => i.Style));
+        var names = new[] { look.Shape, look.Face, look.Aura, look.Backdrop }.Concat(items.Select(Name)).Concat(items.Select(i => i.Style));
         if (!PlynlingLook.IsToken(look.Shape) || !PlynlingLook.IsToken(look.Face)
             || names.Any(n => n is not null && !PlynlingLook.IsToken(n)))
             throw new ArgumentException("a part of the look isn't a plain name");
+        if (look.Backdrop is not null ? look.Visit : look.IsEmpty)
+            throw new ArgumentException("a visit picture has no place, and a picture of nobody needs one");
 
         string Layer(string folder, string name) => Path.Combine(AssetsRoot, folder, name + ".webp");
+        var place = look.Backdrop is null ? null : Layer("backdrop", look.Backdrop);
+        if (place is not null && !File.Exists(place)) place = Layer("backdrop", DefaultBackdrop);
+        if (look.IsEmpty) return File.ReadAllBytes(place!);
         var shapeFace = $"{look.Shape}_{look.Face}";
         var accessories = items.Select(i => Layer("acc", $"{shapeFace}_{Name(i)}{(i.Style is null ? "" : "_" + i.Style)}")).ToList();
         // No marks file is normal for a face without mood extras (content, sad).
         var marks = items.Any(RightHand) ? Layer("marks", shapeFace) : null;
         if (marks is not null && !File.Exists(marks)) marks = null;
         string? Aura(bool tall) => look.Aura is null ? null : Layer("aura", $"{shapeFace}_{look.Aura}{(tall ? "_tall" : "")}");
-        var picture = Compose(Layer("base", shapeFace + (look.Dirty ? "_dirty" : "")), accessories, marks, Aura);
+        var bare = look.Memorial is { } memorial ? Layer("memorial", memorial) : Layer("base", shapeFace + (look.Dirty ? "_dirty" : ""));
+        var picture = Compose(bare, accessories, marks, Aura);
         if (look.Visit) picture = OnVisitCanvas(picture);
+        if (place is not null) picture = OnBackdrop(picture, Load(place));
         return Encode(picture.W, picture.H, picture.Frames, picture.Delays);
     }
 
@@ -203,6 +227,50 @@ public static class PlynlingPainter
         return p with { W = size, H = size, Frames = frames };
     }
 
+    // The strip of ground under a sprite's foot in a place: 3 cells (FOOT in tools/plynling-art/backdrops.py).
+    private const int GroundUnderFoot = 24;
+
+    /// <summary>The finished picture standing in a place: centred across, its foot on the ground.</summary>
+    private static Picture OnBackdrop(Picture p, Frames place)
+    {
+        int ox = (place.W - p.W) / 2, oy = place.H - GroundUnderFoot - p.H;
+        if (ox < 0 || oy < 0) throw new InvalidOperationException($"a {p.W}x{p.H} px picture doesn't fit a {place.W}x{place.H} px place");
+        var ticks = p.Frames.SelectMany((f, i) => Enumerable.Repeat(f, p.Delays[i] / Tick)).ToList();
+        var length = Math.Max(ticks.Count, place.Ticks.Count);
+        if (new[] { ticks.Count, place.Ticks.Count }.Any(n => n != length && n != 1))
+            throw new InvalidOperationException($"loop lengths differ: {ticks.Count} and {place.Ticks.Count} ticks");
+
+        var frames = new List<Rgba32[]>();
+        var delays = new List<int>();
+        for (var t = 0; t < length; t++)
+        {
+            var o = (Rgba32[])place.Ticks[place.Ticks.Count == 1 ? 0 : t].Clone();
+            var over = ticks[ticks.Count == 1 ? 0 : t];
+            for (var y = 0; y < p.H; y++)
+            for (var x = 0; x < p.W; x++)
+                if (over[y * p.W + x] is { A: not 0 } s)
+                {
+                    ref var under = ref o[(y + oy) * place.W + x + ox];
+                    under = Over(s, under);
+                }
+            AddTick(frames, delays, o);
+        }
+        return p with { W = place.W, H = place.H, Frames = frames, Delays = delays };
+    }
+
+    // Identical consecutive ticks become one frame (as Pillow does): false when `o` only lengthened the last one.
+    private static bool AddTick(List<Rgba32[]> frames, List<int> delays, Rgba32[] o)
+    {
+        if (frames.Count > 0 && o.AsSpan().SequenceEqual(frames[^1]))
+        {
+            delays[^1] += Tick;
+            return false;
+        }
+        frames.Add(o);
+        delays.Add(Tick);
+        return true;
+    }
+
     /// <summary>
     /// The base with each accessory layer over it in order, the marks repainted where an accessory
     /// covered them, then the aura. Throws on a missing file. The checks use it to draw the marks alone.
@@ -233,8 +301,7 @@ public static class PlynlingPainter
         if (all.Any(l => l.W > w || l.H > h))
             throw new InvalidOperationException("a layer is larger than the canvas");
 
-        // Identical consecutive ticks become one frame (as Pillow does): a tick that repeats the last
-        // frame only lengthens it, and its canvas is reused for the next tick, as is `covered`.
+        // A tick that repeats the last frame leaves its canvas for the next one, as is `covered`.
         var frames = new List<Rgba32[]>();
         var delays = new List<int>();
         var covered = marks is null ? null : new bool[w * h];
@@ -250,14 +317,7 @@ public static class PlynlingPainter
             if (particles is not null) Place(particles, t, w, o, covered, Pass.Aura);
             for (var i = 0; i < o.Length; i++)
                 if (o[i].A == 0) o[i] = default;
-            if (frames.Count > 0 && o.AsSpan().SequenceEqual(frames[^1]))
-            {
-                delays[^1] += Tick;
-                continue;
-            }
-            frames.Add(o);
-            delays.Add(Tick);
-            o = null;
+            if (AddTick(frames, delays, o)) o = null;
         }
         return new Picture(w, h, bare.W, bare.H, frames, delays);
     }
