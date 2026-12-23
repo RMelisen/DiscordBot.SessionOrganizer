@@ -69,13 +69,20 @@ public static class PlynlingPainter
 
     /// <summary>
     /// One throwaway draw so the codec is compiled before the first real card (the Pi has no
-    /// ReadyToRun). Never throws: <see cref="Draw"/> reports its own failures, and anything else is logged.
+    /// ReadyToRun), then the same picture again, timed: that line says how fast this machine draws, which
+    /// sizes the pictures. Never throws: <see cref="Draw"/> reports its own failures, and anything else is logged.
     /// </summary>
     public static void WarmUp()
     {
         try
         {
-            Draw(new PlynlingLook("amanite", "content", false, new WornAccessory(AccessoryPrefix + "couronne", null), null, null));
+            var look = new PlynlingLook("amanite", "content", false, new WornAccessory(AccessoryPrefix + "couronne", null), null, null);
+            if (Draw(look) is null) return;
+            var timer = Stopwatch.StartNew();
+            var bytes = Paint(look);                    // not Draw: the cache would answer
+            timer.Stop();
+            var size = Image.Identify(bytes);
+            Log($"[PlynlingPainter] warm: {size.Width}x{size.Height} in {timer.ElapsedMilliseconds} ms");
         }
         catch (Exception ex)
         {

@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.10.3 — 2026-12-23
+
+- The bot logs how long it takes to draw a Plynling.
+
 ## 9.10.2 — 2026-12-23
 
 - All the Plynling traits but Sceptique have new pictures (a volcano for Colérique, a sloth for Paresseux, a cat in a box for Timide, a peacock for Vaniteux).

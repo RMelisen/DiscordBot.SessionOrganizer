@@ -10,7 +10,8 @@ using Image = SixLabors.ImageSharp.Image;
 
 // 70. Dressed pictures drawn from layers (PlynlingLook, PlynlingPainter): look names round-trip, the
 // marks repaint changes nothing on its own, missing art is null, the cache hits, the visit canvas lines
-// up with today's bare _visit files in assets/plynlings/, and FilesFor finds a card's pictures.
+// up with today's bare _visit files in assets/plynlings/, FilesFor finds a card's pictures, and the
+// warm-up says how long a picture takes.
 public static class PaintChecks
 {
     private static Action<string> _fail = _ => { };
@@ -40,6 +41,7 @@ public static class PaintChecks
         CacheHits();
         VisitPictures(old);
         FilesForFindsPictures();
+        WarmUpSaysHowLong();
     }
 
     // The visit canvas (PlynlingLook.Visit): names round-trip, a bare visit look is pixel-exact against the
@@ -271,6 +273,18 @@ public static class PaintChecks
             Expect(PlynlingPainter.Draw(frozenDirty) is null, "a base that doesn't exist (frozen, dirty) draws something");
         }
         finally { PlynlingPainter.Log = log; }
+    }
+
+    // The warm-up times one picture with the codec already compiled: the line that tells how fast the Pi draws.
+    private static void WarmUpSaysHowLong()
+    {
+        var logged = new List<string>();
+        var log = PlynlingPainter.Log;
+        PlynlingPainter.Log = logged.Add;
+        try { PlynlingPainter.WarmUp(); }
+        finally { PlynlingPainter.Log = log; }
+        Expect(logged.Count(l => Regex.IsMatch(l, @"^\[PlynlingPainter\] warm: 320x320 in \d+ ms$")) == 1,
+            "the warm-up doesn't say how long a picture takes: " + string.Join(" | ", logged));
     }
 
     private static void CacheHits()
