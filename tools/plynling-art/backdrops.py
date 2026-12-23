@@ -73,7 +73,8 @@ def problems(key):
             found.append(f"frame {f} isn't opaque everywhere")
     if not found:
         for sp, stage in SHAPES:
-            n = blended(every[0], build("content", sp, 0, stage=stage))
+            sprite = build("content", sp, 0, stage=stage)
+            n = max(blended(im, sprite) for im in every)                # the place moves behind it
             if n > MOST_BLENDED:
                 found.append(f"{sp} {stage}: {n} % of its outline blends in")
     return found

@@ -1,7 +1,7 @@
 """By the water: the open sea."""
 import math
 
-from places.kit import H, W, Canvas, still
+from places.kit import H, W, Canvas, along, lit, still, swing
 
 # ---- Océan: on a raft, a great wave curling over from the left --------------------------------
 
@@ -27,8 +27,11 @@ def between(points, x):
     return H
 
 
+STREAKS = [(1.2, 1.29, 3, 2), (1.42, 1.52, 4, 3), (1.72, 1.9, 4, 4), (2.08, 2.2, 5, 3)]   # inner and outer edge, dashes along the curl, ink
+
+
 @still
-def _ocean():
+def _sea_sky():
     c = Canvas()
     for y in range(HORIZON):
         c.box(0, y, W - 1, y, SKY[0] if y < 9 else SKY[1] if y < 19 else SKY[2])
@@ -41,13 +44,20 @@ def _ocean():
     c.box(43, 5, 55, 6, CLOUD_SHADE)                                   # and a wisp by itself, higher up
     c.box(46, 4, 52, 4, CLOUD)
     c.box(45, 5, 53, 5, CLOUD)
-    c.box(0, HORIZON, W - 1, 32, SEA_FAR)
-    c.box(0, 33, W - 1, H - 1, SEA)
-    c.box(0, 41, W - 1, H - 1, SEA_DEEP)
-    for x, y, n in ((52, 29, 6), (66, 30, 4), (86, 29, 7), (62, 32, 5), (90, 34, 5), (84, 37, 6)):     # swell
-        c.box(x, y, x + n - 1, y, SEA if y < 33 else SEA_DEEP)
-    for x, y, n in ((88, 41, 6), (0, 42, 5), (10, 43, 9)):
-        c.box(x, y, x + n - 1, y, SEA)
+    c.box(0, HORIZON, W - 1, H - 1, SEA_FAR)
+    return c
+
+
+def ocean(f):
+    """The water rushes up the curl and spray flies off it; the swell heaves in place, the sail fills and slackens. The
+    raft stays still: the Plynling stands on it."""
+    c = _sea_sky()
+    c.under(lambda x: 33 + .9 * math.sin(x / 4.2 + 1) * swing(f, 4), SEA)
+    c.under(lambda x: 41 + .9 * math.sin(x / 5.1) * swing(f, 9), SEA_DEEP)
+    for i, (x, y, n) in enumerate(((52, 29, 6), (66, 30, 4), (86, 29, 7), (58, 32, 5), (90, 34, 5), (84, 37, 6), (72, 32, 4), (89, 39, 5))):   # swell
+        c.box(x, y + round(swing(f, 5 * i)), x + n - 1, y + round(swing(f, 5 * i)), SEA if y < 33 else SEA_DEEP)
+        if lit(f, 5 * i, 6):
+            c.box(x + 1, y - 1 + round(swing(f, 5 * i)), x + n - 2, y - 1 + round(swing(f, 5 * i)), GLINT)
 
     hx, hy, rx, ry = HOLLOW                                          # the wave: all that isn't the hollow of its curl
     for x in range(0, 46):
@@ -58,22 +68,29 @@ def _ocean():
             if q < 1 or y < back or (y < foot and (x > hx or y > hy) and x > hx - 2 and y > hy):
                 continue
             c.put(x, y, WAVE[0] if q < 1.12 else WAVE[1] if q < 1.42 else WAVE[2] if q < 1.72 else WAVE[3] if q < 1.9 else WAVE[2])
+            turn = math.atan2(-(x - hx) / rx, (y - hy) / ry) / math.pi  # 0 under the curl, 1 over it
+            for near, far, dashes, ink in STREAKS:                     # water rushing up and over
+                if near <= q < far and (turn * dashes - f / 16 + near * 7) % 1 < .42:
+                    c.put(x, y, (WAVE + [FOAM_SHADE])[ink])
     for x in range(0, 32):                                            # foam along its back, thick and scalloped
         top = round(between(CREST, x))
-        for y in range(top, top + 3 + (x % 5 in (1, 2, 3)) - (x < 3)):
+        for y in range(top, top + 3 + (x % 5 in (1, 2, 3)) + round(.8 * swing(f, 5 * (x // 2))) - (x < 3)):
             c.put(x, y, FOAM if y < top + 2 else FOAM_SHADE)
     for x, y0, y1 in ((26, 8, 12), (27, 8, 11), (28, 9, 14), (29, 10, 13), (30, 11, 16), (31, 12, 15), (32, 14, 15)):  # its claws
+        y1 += round(swing(f, 6 * x))
         c.box(x, y0, x, y1, FOAM)
         c.put(x, y1, FOAM_SHADE)
-    for x, y in ((33, 11), (34, 17), (5, 5), (9, 1), (15, 0), (31, 19), (24, 0), (29, 5)):            # spray
-        c.put(x, y, FOAM)
-    for x, y, n in ((8, 33, 6), (18, 36, 7), (2, 38, 6), (12, 40, 5)):                               # foam on its foot
-        c.box(x, y, x + n - 1, y, FOAM_SHADE if n < 6 else FOAM)
+    for i, (x, y, up) in enumerate(((33, 13, 5), (34, 20, 4), (5, 7, 4), (9, 3, 3), (15, 2, 3), (31, 21, 4), (24, 3, 4), (29, 7, 5), (2, 13, 4), (20, 2, 3))):
+        u = along(f, 7 * i)                                             # spray, thrown up and falling back
+        c.put(x, y - round(up * 4 * u * (1 - u)), FOAM)
+    for i, (x, y, n) in enumerate(((8, 33, 6), (18, 36, 7), (2, 38, 6), (12, 40, 5))):                # foam on its foot
+        less = round(1 + swing(f, 4 * i))
+        c.box(x + less, y, x + n - 1 - less, y, FOAM_SHADE if n < 6 else FOAM)
 
     c.box(77, 5, 78, 35, MAST_SHADE)                                   # mast and sail
     c.box(77, 5, 77, 35, MAST)
     for y in range(8, 26):
-        belly = round(2.2 * math.sin((y - 8) / 17 * math.pi))
+        belly = round((2 + 1.1 * swing(f)) * math.sin((y - 8) / 17 * math.pi))
         for x in range(69 - belly, 86 - belly):
             red = 14 <= y <= 18
             shade = x > 82 - belly or y > 23
@@ -90,23 +107,15 @@ def _ocean():
         for x in (34, 66):                                              # lashings
             c.box(x, y, x + 1, y + 1, ROPE)
             c.box(x, y + 2, x + 1, y + 2, ROPE_SHADE)
-    for x, n in ((24, 5), (33, 8), (46, 4), (56, 9), (70, 5), (79, 6)):  # the water breaking on the front log
-        c.box(x, 43, x + n - 1, 43, FOAM_SHADE)
-    c.box(25, 42, 26, 42, FOAM)
-    c.box(83, 42, 85, 42, FOAM)
-    c.stamp(["a...a", ".a.a.", "..a.."], 62, 3, {"a": FOAM})
-    c.stamp(["a.a", ".a."], 91, 5, {"a": FOAM})
-    return c
-
-
-def ocean(f):
-    c = _ocean()
-    for i, (x, y, n) in enumerate(((56, 30, 4), (88, 31, 5), (86, 39, 4), (44, 31, 3))):             # glints on the swell
-        if (f + 4 * i) % 16 < 6:
-            c.box(x, y, x + n - 1, y, GLINT)
-    if f % 16 in range(6, 12):                                        # the foam on the front log comes and goes
-        c.box(41, 43, 44, 43, FOAM_SHADE)
-        c.box(65, 43, 68, 43, FOAM_SHADE)
+    for i, (x, n) in enumerate(((23, 7), (33, 9), (45, 8), (56, 10), (69, 7), (78, 9))):            # the water breaking on the front log
+        less = round(1.5 + 1.5 * swing(f, 6 * i))
+        c.box(x + less, 43, x + n - 1 - less, 43, FOAM_SHADE)
+    lap = round(.5 + .5 * swing(f, 3))
+    c.box(25 - lap, 42 - lap, 26, 42, FOAM)
+    c.box(83, 42 - lap, 84 + lap, 42, FOAM)
+    down = lit(f, 0, 8)                                                # gulls, two beats a loop apart
+    c.stamp(["a...a", ".a.a.", "..a.."] if down else [".....", "aa.aa", "..a.."], 62, 3, {"a": FOAM})
+    c.stamp(["a.a", ".a."] if not down else ["...", "aaa"], 91, 5, {"a": FOAM})
     return c
 
 

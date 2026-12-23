@@ -104,7 +104,7 @@ daylight and firs; Sous-bois is a close-up. It is the riskier of the two: a blin
   adult's hat (40 cells tall) still fits. The ground must run under columns 28–68, from row 36 down.
 - **What names the place stands to the left, to the right or overhead**: the Plynling hides the middle.
 - Behind the Plynling: mid tones, few details, no dark outline, so that all 14 shapes stand out.
-- Motion is optional and small (a glint, a flame, a twinkle), on the shared loop of 16 frames of 125 ms. Up and
+- Every place moves (the owner's wish on seeing the first four), on the shared loop of 16 frames of 125 ms. Up and
   down or in place, never sideways, and frame 0 must make sense on its own.
 - Lessons already in `tools/item-art/VERDICTS.md` apply. The mock-up added two: a disc of light behind the
   Plynling is a spotlight, and paired dark dots in the grass are eyes.

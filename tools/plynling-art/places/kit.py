@@ -58,6 +58,23 @@ class Canvas:
                     self.put(x + i, y + j, inks[ch])
 
 
+# ---- the motion: everything repeats every 16 frames (2 s), so a phase is a frame count ----------
+
+def swing(f, phase=0):
+    """-1 to 1 and back over the loop: a breath, a bob."""
+    return math.sin(2 * math.pi * (f + phase) / FRAMES)
+
+
+def lit(f, phase, n):
+    """True for `n` frames of the loop, starting at frame -`phase`: a blink, a glint."""
+    return (f + phase) % FRAMES < n
+
+
+def along(f, phase=0):
+    """0 to 1 over the loop, then again from 0: something rising or falling."""
+    return ((f + phase) % FRAMES) / FRAMES
+
+
 def still(draw):
     """The unmoving part of a place, drawn once: call it for a fresh copy to put the motion on."""
     base = lru_cache(maxsize=None)(draw)

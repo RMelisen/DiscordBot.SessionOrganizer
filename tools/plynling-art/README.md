@@ -117,13 +117,13 @@ still, so a client that cannot animate WebP shows a picture that makes sense. A 
 drawing function must take `frame` and route through `finish` with its pose, or it will not move.
 
 **Redrawing one species** without renaming everything: add it to `REDRAWN` in `export.py` **and**
-`PlynlingArt.Redrawn` in the bot with the next version (8; none is redrawn since v7),
+`PlynlingArt.Redrawn` in the bot with the next version (9; all seven are at 8, for the content face's cat smile),
 then `python export.py redraw <species>` and `python export.py layers`. Its bare and visit pictures get
 new names (the bot links those); its old bare files stay for posted messages. A full `python export.py` deletes the superseded bare files.
 
 ## Layers for runtime drawing
 
-`python export.py layers` writes `ProjectSYNCS/Assets/Plynlings/` (deleted first; 12 012 files, about 10.8 MB), the pictures the bot lays over each other instead of reading a pre-dressed file: `base/<shape>_<face>[_dirty]`, `acc/<shape>_<face>_<acc>[_<full style>]` (clean faces only: dirty shares the clean layer), `aura/<shape>_<face>_<aura>[_tall]` (raw, unmasked particles; `_tall` is the 320 px hat canvas, adults only) and `marks/<shape>_<face>` (heart, sweat, « z », frost; no file for content and sad). Every file is an 8x lossless loop on the shared 125 ms timing, its layers sitting at the foot of the largest canvas in play. `sprites.marks()` draws the mood extras alone.
+`python export.py layers` writes `ProjectSYNCS/Assets/Plynlings/` (deleted first; about 17 400 files, 14 MB, a minute and a half on half the cores), the pictures the bot lays over each other instead of reading a pre-dressed file: `base/<shape>_<face>[_dirty]`, `acc/<shape>_<face>_<acc>[_<full style>]` (clean faces only: dirty shares the clean layer), `aura/<shape>_<face>_<aura>[_tall]` (raw, unmasked particles; `_tall` is the 320 px hat canvas, adults only) and `marks/<shape>_<face>` (heart, sweat, « z », frost; no file for content and sad). Every file is an 8x lossless loop on the shared 125 ms timing, its layers sitting at the foot of the largest canvas in play. `sprites.marks()` draws the mood extras alone.
 
 Two more folders, written by `export_backdrops` and also alone by `python export.py backdrops`: `backdrop/<place>` (768×352,
 opaque) and `memorial/<species>_<tier>` (the graves of `memorials.py`, still).
@@ -138,9 +138,12 @@ lays the finished picture (hat, aura and all) over the place, so a place is draw
 - **The middle is quiet**: mid tones, large flat shapes, no small detail behind the cap or the face. What tells the place apart goes in the
   sides, and is recognised in one look. Light comes from the upper left, like on the sprites.
 - **It separates from every shape**: caps go from near white (Rosé) to dark brown (Cèpe), stems are cream. `--check` fails a place when more
-  than 15 % of a shape's outline falls within ΔE 20 of what is behind it.
-- **Motion is small and in place**: a blink, a glow, something falling. Nothing slides sideways. Fewer changed frames also
-  draw faster on the Pi; the unmoving part goes in a `@still` function.
+  than 15 % of a shape's outline falls within ΔE 20 of what is behind it, on any frame. The two outlines to avoid are the stems' brown
+  (128, 102, 84) and the Rosé's grey (112, 104, 110).
+- **Every place moves** (the owner's wish), so it is alive at a glance: water rushing up a curl, a glow that breathes, smoke, blinking
+  stars, motes. Up, down or in place; nothing crosses the picture sideways. Each thing moves in its own turn (a phase per star, per tuft),
+  and the ground under the foot stays still. `kit.swing`, `lit` and `along` all repeat over the 16 frames, so a loop never jumps. A glow
+  steps between two or three strengths rather than changing on every frame. The unmoving part goes in a `@still` function.
 - `python backdrops.py <outdir> [key…]` writes the previews: the card at Discord's size, the 14 shapes, the loop.
   `--blind <keys…>` writes the empty places numbered without their names, for a reader who hasn't seen them; `--key` gives the answers.
 

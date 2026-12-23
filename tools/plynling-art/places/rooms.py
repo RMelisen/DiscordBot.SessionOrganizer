@@ -1,7 +1,7 @@
 """Indoors: the throne room."""
 import math
 
-from places.kit import H, W, Canvas, still
+from places.kit import H, W, Canvas, lit, still, swing
 
 # ---- Royal: a throne to the right, purple hangings, a red carpet --------------------------------
 
@@ -13,6 +13,8 @@ RED_LIT, RED, RED_SHADE, RED_DARK = (226, 86, 78), (188, 48, 62), (142, 32, 60),
 FLOOR_LIT, FLOOR, FLOOR_SHADE = (86, 70, 118), (66, 52, 96), (48, 38, 76)
 GEM_LIT, GEM, GEM_SHADE = (196, 244, 250), (84, 178, 226), (48, 108, 180)
 FLAME, FLAME_CORE, WAX = (255, 170, 72), (255, 240, 170), (240, 230, 214)
+CANDLELIGHT, SPARKLE = (255, 178, 96), (255, 250, 222)
+SPARKLES = [(70, 9, 0), (86, 20, 9), (66, 20, 5), (78, 3, 12), (22, 22, 3), (73, 30, 14)]    # x, y, phase: where the gold catches the flames
 FLOOR_Y = 33
 
 
@@ -26,7 +28,7 @@ def folds(c, x0, x1, y0, y1, edge=lambda y: 0):
 
 
 @still
-def _royal():
+def _walls():
     c = Canvas(WALL)
     for row, y in enumerate(range(0, FLOOR_Y, 6)):                      # large stones, barely drawn
         c.box(0, y, W - 1, y, WALL_LINE)
@@ -44,8 +46,20 @@ def _royal():
     for x in range(3, 68, 8):
         c.put(x, 42, GOLD_LIT)
         c.put(x + 4, 36, GOLD_LIT)
+    return c
+
+
+def royal(f):
+    """The three flames dance and their light breathes on the wall, the gold catches it here and there, the tied curtain stirs."""
+    c = _walls()
+    reach = 12 + round(1.4 * swing(f) + .6 * swing(3 * f, 5))
+    for y in range(4, FLOOR_Y):
+        for x in range(6, 42):
+            d = math.hypot(x - 22.5, (y - 14) * 1.1)
+            if d < reach + 5:
+                c.mix(x, y, CANDLELIGHT, .3 if d < reach - 4 else .18 if d < reach else .08)
     folds(c, 64, 95, 0, FLOOR_Y - 1)                                     # hangings: behind the throne, and tied back on the left
-    folds(c, 0, 5, 0, 35, lambda y: round(9 * (1 - (y / 23) ** 3)) if y < 23 else round(6 * math.sqrt((y - 23) / 12)))
+    folds(c, 0, 5, 0, 35, lambda y: round(9 * (1 - (y / 23) ** 3)) if y < 23 else round((6 + swing(f, 4)) * math.sqrt((y - 23) / 12)))
     c.box(0, 22, 5, 22, GOLD)                                           # its cord, no wider than the gathered cloth, and the tassel
     c.box(0, 23, 5, 23, GOLD_SHADE)
     c.box(3, 24, 4, 24, GOLD_LIT)
@@ -56,7 +70,7 @@ def _royal():
         low = round(1 + 4 * (1 - k * k))
         for y in range(low):
             c.put(x, y, DRAPE_LIT if y == low - 4 else DRAPE if y > low - 6 else DRAPE_SHADE)
-        c.put(x, low, GOLD)
+        c.put(x, low, GOLD_LIT if x % 5 == 0 and lit(f, x, 5) else GOLD)
         c.put(x, low + 1, GOLD_SHADE if x % 2 else GOLD)
 
     c.box(64, 39, 95, 43, STONE_SHADE)                                  # the dais, two steps, the carpet running up it
@@ -108,18 +122,22 @@ def _royal():
         c.box(x - 1, 21 - (x == 22), x + 2, 21 - (x == 22), GOLD_LIT)
     c.box(20, 34, 25, 34, GOLD)
     c.box(19, 35, 26, 35, GOLD_SHADE)
-    return c
-
-
-def royal(f):
-    c = _royal()
-    for i, (x, y) in enumerate(((17, 16), (22, 14), (27, 16))):          # three flames, dancing in turn
-        tall = (f + 5 * i) % 16 not in (3, 4, 9, 10)
+    for i, (x, y) in enumerate(((17, 16), (22, 14), (27, 16))):          # the flames: tall, leaning, short, leaning back
+        shape = (f + 3 * i) // 2 % 4
         c.box(x, y - 1, x + 1, y, FLAME)
-        c.put(x + (0 if tall else 1), y - 2, FLAME)
-        if tall:
-            c.put(x, y - 3, FLAME)
+        c.put(x + (shape in (1, 2)), y - 2, FLAME)
+        if shape != 2:
+            c.put(x + (shape == 1), y - 3, FLAME)
+        if shape == 0:
+            c.put(x, y - 4, FLAME)
         c.put(x, y, FLAME_CORE)
+        c.put(x + 1, y - (shape == 0), FLAME_CORE)
+    for x, y, phase in SPARKLES:
+        if lit(f, phase, 4):
+            c.put(x, y, SPARKLE)
+            if lit(f, phase - 1, 2):
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    c.put(x + dx, y + dy, SPARKLE)
     return c
 
 

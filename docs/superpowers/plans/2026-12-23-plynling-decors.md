@@ -21,6 +21,7 @@ default, its thème's own place otherwise.
 - **The owner commits by hand.** No task commits. Each ends with files ready and a suggested message.
 - Task 1 is done on `main`. Everything after it happens on the branch `plynling-decors`, in the normal
   checkout (the mock-up lives in its git-ignored `tools/plynling-art/out/mock/`). `config.yaml` is not bumped before Task 11.
+- Every place moves visibly, up, down or in place (the owner's wish, 2026-12-23).
 - Code says `Backdrop`, French says « décor ». « Scene » already means the visit stories.
 - The Plynlings stay 32×32. Nothing slides sideways, in a place either.
 - A place is 96×44 cells, exported ×8 (768×352), fully opaque, on the 16 × 125 ms loop. The Plynling's 32×32
@@ -95,23 +96,23 @@ def stand(im, key, f=0) -> Image            # a 32- or 40-cell picture in the pl
 def problems(key) -> list[str]              # empty when it may ship
 ```
 
-- [ ] **Step 1:** Create the branch: `git switch -c plynling-decors`.
-- [ ] **Step 2:** Write `problems(key)`, one line per fault: a frame that isn't 96×44; not 16 frames; a pixel that isn't
+- [x] **Step 1:** Create the branch: `git switch -c plynling-decors`.
+- [x] **Step 2:** Write `problems(key)`, one line per fault: a frame that isn't 96×44; not 16 frames; a pixel that isn't
   opaque; and for each of the 14 shapes (content face), "`<shape>`: `<n>` % of its outline blends in" when over **15 %** of the
   edges between an opaque and a non-opaque cell are within ΔE 20 (`palette.lab`, `palette.distance`) of the place
   behind. `out/mock/contrast.py` already computes that share: the mock-up scores 0 % on all 14.
-- [ ] **Step 3:** Add `clairiere` from `scene()` in `out/mock/scene.py`, with the magic colours named. Motion: two or three
+- [x] **Step 3:** Add `clairiere` from `scene()` in `out/mock/scene.py`, with the magic colours named. Motion: two or three
   leaf glints blinking in place.
-- [ ] **Step 4:** Command line: `python backdrops.py <outdir> [key…]` writes, per place, `<key>_card.png` (an adult Cèpe and a
+- [x] **Step 4:** Command line: `python backdrops.py <outdir> [key…]` writes, per place, `<key>_card.png` (an adult Cèpe and a
   baby Amanite, 448 px wide, Discord's size), `<key>_shapes.png` (all 14 shapes) and `<key>_loop.webp`;
   `python backdrops.py --check [key…]` prints the problems and exits 1 on any; `python backdrops.py --blind <keys>` writes
   the empty places shuffled and numbered, answers in a separate file, as `item-art/blind.py` does.
-- [ ] **Step 5:** `python backdrops.py --check`. Expected: exit 0. Look at the three pictures.
-- [ ] **Step 6:** `export.py backdrops` writes `backdrop/<key>.webp` (`save_layer`) and
+- [x] **Step 5:** `python backdrops.py --check`. Expected: exit 0. Look at the three pictures.
+- [x] **Step 6:** `export.py backdrops` writes `backdrop/<key>.webp` (`save_layer`) and
   `memorial/<species>_<tier>.webp` for tiers 1–5, after emptying those two folders only. `export_layers()` calls
   it too, since it deletes the whole layers folder.
-- [ ] **Step 7:** `python export.py backdrops`. Expected: 1 + 35 files; `backdrop/clairiere.webp` is 768×352, 16 frames or fewer.
-- [ ] **Step 8:** README: the new file, mode and drawing rules. Suggested message: `Art: a place for the Plynlings to stand in`.
+- [x] **Step 7:** `python export.py backdrops`. Expected: 1 + 35 files; `backdrop/clairiere.webp` is 768×352, 16 frames or fewer.
+- [x] **Step 8:** README: the new file, mode and drawing rules. Suggested message: `Art: a place for the Plynlings to stand in`.
 
 ---
 
@@ -129,7 +130,7 @@ static PlynlingLook Empty(string backdrop)                            // shape �
 public const string PlynlingPainter.DefaultBackdrop = "clairiere"
 ```
 
-- [ ] **Step 1: Failing checks.**
+- [x] **Step 1: Failing checks.**
 
 ```csharp
 // NamesRoundTrip
@@ -157,17 +158,17 @@ Expect(PlynlingPainter.Draw(look with { Visit = true }) is null, "a visit pictur
     `private static readonly string[] NotDrawnYet` (all 23 to start with), never both, so the list can't go stale. Each
     existing file is 768×352, opaque, and 1 or 16 ticks.
 
-- [ ] **Step 2:** `dotnet run --project tests/ProjectSYNCS.Checks -p:NuGetAudit=false -- only BackdropChecks`. Expected: it doesn't compile.
-- [ ] **Step 3: `PlynlingLook`:** the field, the segment, the two factories, `IsGrave` and `IsEmpty`. `Parse` refuses a `bg-` segment anywhere else.
-- [ ] **Step 4: `PlynlingPainter.Paint`:** a grave's base is `memorial/<species>_<tier>`; an empty place returns its layer's bytes as they are;
+- [x] **Step 2:** `dotnet run --project tests/ProjectSYNCS.Checks -p:NuGetAudit=false -- only BackdropChecks`. Expected: it doesn't compile.
+- [x] **Step 3: `PlynlingLook`:** the field, the segment, the two factories, `IsGrave` and `IsEmpty`. `Parse` refuses a `bg-` segment anywhere else.
+- [x] **Step 4: `PlynlingPainter.Paint`:** a grave's base is `memorial/<species>_<tier>`; an empty place returns its layer's bytes as they are;
   `Visit` with `Backdrop` throws, like the other malformed looks. A backdrop with no file is replaced by `DefaultBackdrop`.
-- [ ] **Step 5:** `private static Picture OnBackdrop(Picture p, Frames place)`, called after `Compose`. Expand `p`'s delays to ticks, run to the longer
+- [x] **Step 5:** `private static Picture OnBackdrop(Picture p, Frames place)`, called after `Compose`. Expand `p`'s delays to ticks, run to the longer
   of the two loops (each is 1 tick or the full length, else throw), lay each pixel with `Over(picture, place)`, and merge identical
   consecutive ticks as `Compose` does. It comes last because an aura only lands where the picture is still empty.
-- [ ] **Step 6:** `Draw` paints under one lock and looks in the cache again once inside. A wide picture is about 17 MB of frames
+- [x] **Step 6:** `Draw` paints under one lock and looks in the cache again once inside. A wide picture is about 17 MB of frames
   while it is drawn, so one at a time also bounds the Pi's memory.
-- [ ] **Step 7:** `WarmUp` draws its crowned Amanite in the clearing, and the timed line becomes `warm: 768x352 in N ms`. Update Task 1's check.
-- [ ] **Step 8:** `… -- only BackdropChecks,PaintChecks,AccessoryArtChecks,AuraChecks`. Expected: no failure.
+- [x] **Step 7:** `WarmUp` draws its crowned Amanite in the clearing, and the timed line becomes `warm: 768x352 in N ms`. Update Task 1's check.
+- [x] **Step 8:** `… -- only BackdropChecks,PaintChecks,AccessoryArtChecks,AuraChecks`. Expected: no failure.
   Suggested message: `Plynling: the painter can stand a Plynling in a place`.
 
 ---
@@ -185,7 +186,7 @@ public static string? PlaceOf(Plynling p, DateTimeOffset now, Outfit? outfit = n
 public static string? EmptyPlace(CosmeticInfo? theme)     // the same for no Plynling
 ```
 
-- [ ] **Step 1: Failing checks**, in `BackdropChecks`, on `AccessoryArtChecks.Shaped(…)` (`Log` captured: the sunflowers' failed draws are expected):
+- [x] **Step 1: Failing checks**, in `BackdropChecks`, on `AccessoryArtChecks.Shaped(…)` (`Log` captured: the sunflowers' failed draws are expected):
 
 ```csharp
 string Pics(Plynling p) => string.Join(" ", AccessoryArtChecks.Media(PlynlingCards.BuildCard(p, Now, null).Components));
@@ -204,14 +205,14 @@ int Size(Plynling p) => PlynlingCards.BuildCard(p, Now, null).Components.Sum(Sta
   - The shop with `Picked: "cos.theme.prairie"` and no Plynling shows `attachment://pl__vide__vide__bg-prairie.webp`, and `FilesFor` attaches it.
   - In `AccessoryArtChecks.CardsAttachTheirPicture`, « a bare card » and « a bare Garde-robe » become `expectFile: true`.
 
-- [ ] **Step 2:** `… -- only BackdropChecks,AccessoryArtChecks`. Expected: these fail.
-- [ ] **Step 3:** `PlynlingArt`: split the look-building out of `LookOf`, which keeps returning null for a Plynling with nothing on, so
+- [x] **Step 2:** `… -- only BackdropChecks,AccessoryArtChecks`. Expected: these fail.
+- [x] **Step 3:** `PlynlingArt`: split the look-building out of `LookOf`, which keeps returning null for a Plynling with nothing on, so
   every small picture stays as it is. `PlaceOf` uses it with the backdrop. Like `SpriteOf`, it draws before handing out the name.
-- [ ] **Step 4:** `CardHead`: with a place, a gallery of one item, then the heading as a text of its own. Alt text:
+- [x] **Step 4:** `CardHead`: with a place, a gallery of one item, then the heading as a text of its own. Alt text:
   `"{info.Name} · {theme.Name}"`, « Clairière » without a thème. Without a place: today's section and thumbnail. No banner in either.
-- [ ] **Step 5:** `CosmeticCards.Head` without a Plynling: a gallery of `EmptyPlace(picked)` when a thème is picked, nothing otherwise.
+- [x] **Step 5:** `CosmeticCards.Head` without a Plynling: a gallery of `EmptyPlace(picked)` when a thème is picked, nothing otherwise.
   Remove `CosmeticInfo.Banner`. The slot's description becomes « la couleur et le décor de sa carte ».
-- [ ] **Step 6:** Run all the checks, timing them before and after: more cards now draw a picture. Expected: no failure, and « cosmetics screen at
+- [x] **Step 6:** Run all the checks, timing them before and after: more cards now draw a picture. Expected: no failure, and « cosmetics screen at
   worst » prints 37 (39 before). If the run grew by more than 20 s, tell the owner; don't thin the checks.
   Suggested message: `Plynling: the card shows it standing in its place`.
 
@@ -234,13 +235,13 @@ int Size(Plynling p) => PlynlingCards.BuildCard(p, Now, null).Components.Sum(Sta
 6. Write the verdict and its lesson in `VERDICTS.md`, newest first.
 7. `python export.py backdrops`; take the keys out of `NotDrawnYet`; `… -- only BackdropChecks`. Expected: no failure.
 
-- [ ] **Step 1:** Procedure, steps 1–4, for `ocean`, `nuit_etoilee`, `royal`.
-- [ ] **Step 2:** Draw three content mouths, each on an adult Cèpe and a baby Amanite in the clearing at card size, beside today's and
+- [x] **Step 1:** Procedure, steps 1–4, for `ocean`, `nuit_etoilee`, `royal`.
+- [x] **Step 2:** Draw three content mouths, each on an adult Cèpe and a baby Amanite in the clearing at card size, beside today's and
   beside sick and starving: `(14,23) (15,24) (16,24) (17,23)`; the same one cell wider on each side; and a flat « ω » with one bump.
-- [ ] **Step 3: Owner's decision**, all at once:
+- [ ] **Step 3: Owner's decision**, all at once (places kept and mouth C chosen on 2026-12-23; the card on a desktop and a phone still to see):
   - the four places, the clearing included, and the mouth;
   - the card itself on the dev guild, **on a desktop and on a phone**: is the taller card right? This is the last cheap moment to change the format.
-- [ ] **Step 4:** Procedure, steps 6–7. Suggested message: `Art: the sea, the starry night and the throne room`.
+- [x] **Step 4:** Procedure, steps 6–7. Suggested message: `Art: the sea, the starry night and the throne room`.
 
 ---
 
@@ -248,12 +249,12 @@ int Size(Plynling p) => PlynlingCards.BuildCard(p, Now, null).Components.Sum(Sta
 
 **Files:** Modify `tools/plynling-art/sprites.py:119-125`, `export.py` (`REDRAWN`), `PlynlingArt.cs` (`Redrawn`), README.
 
-- [ ] **Step 1:** Put the chosen mouth in the `content` branch of `face`.
-- [ ] **Step 2:** `REDRAWN` and `Redrawn`: **all seven species at 8**, `ART_VERSION` staying at 7. A bump would delete the v7 files, which the
+- [x] **Step 1:** Put the chosen mouth in the `content` branch of `face`.
+- [x] **Step 2:** `REDRAWN` and `Redrawn`: **all seven species at 8**, `ART_VERSION` staying at 7. A bump would delete the v7 files, which the
   Pi's running version and posted messages still link.
-- [ ] **Step 3:** `python export.py redraw <species>` for each of the seven, then `python export.py layers` in the background.
+- [x] **Step 3:** `python export.py redraw <species>` for each of the seven, then `python export.py layers` in the background.
   Expected: 280 new `_v8` files, no v7 file removed.
-- [ ] **Step 4:** `python lint.py cepe content`, then `… -- only PaintChecks,AccessoryArtChecks,AuraChecks,BackdropChecks`. Expected: no failure;
+- [x] **Step 4:** `python lint.py cepe content`, then `… -- only PaintChecks,AccessoryArtChecks,AuraChecks,BackdropChecks`. Expected: no failure;
   `git status` shows no deletion under `assets/`. Suggested message: `Art: a real smile for the everyday face`.
 
 ---
