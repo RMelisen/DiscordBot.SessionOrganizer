@@ -4,9 +4,22 @@ What was judged on the places a Plynling stands in (`places/`), and why: the own
 (`backdrops.py --blind`). Read it before drawing one, with `../item-art/VERDICTS.md`. Newest first; the **lesson** is the part
 that applies to the next place. One that holds for every place moves into the README, *The places*.
 
+## 2026-12-23: the first four, with depth
+
+Clairière, océan, nuit étoilée, royal, drawn again like the green ones at the owner's word. Two blind reads, a fresh reader each time: all four
+named at first glance, depth in all four. Waiting for the owner.
+
+- **Fixed after the reads**: the moon on the water (a yellow scribble, then a ladder: a column of uneven glints, longer near us), a fern whose
+  fronds had no common root, a round carpet the steps cut in two (a tongue; then, with a lit rim, a tray), a sail low on its mast (a scroll on a
+  stand), a stay ending in the water (a hook), a gull with its wings up (a rope), three roofs in one lump, toadstools three cells wide.
+- **Doubted, left as it is**: the clearing's stump, a little like a small table; the Milky Way, « smoke, or a beam » to one reader of two.
+- **Killed by me, before any reader**: candlelight mixed over blue stone (grey: light multiplies what is there, more red than blue), a floor whose
+  tiles each had their own tone (rubble: two clear tones, nothing else), a glow of one step (a square).
+- **Lesson**: what is cut by something else keeps only its silhouette, so it must still be itself with a third missing.
+
 ## 2026-12-23: the green places, with depth
 
-The owner on the five below: "They feel flat". All five drawn again, and kept. The first four are to follow.
+The owner on the five below: "They feel flat". All five drawn again, and kept.
 
 - **Why they were flat**: 23 to 39 % of each picture was a single tone (7 % of the Cèpe itself), the ground was a strip eight rows high, trunks
   and caps were filled shapes, and nothing got smaller or paler with distance.

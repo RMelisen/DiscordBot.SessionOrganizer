@@ -1,117 +1,165 @@
 """Under a great sky: the starry night."""
 import math
 
+from places.depth import ball, blend, ground, haze, noise, shade, table, tone
+from places.groves import fir, tufts
 from places.kit import H, W, Canvas, along, lit, still, swing
 
-# ---- Nuit étoilée: a bare hill, a crescent moon, twinkling stars -------------------------------
+# ---- Nuit étoilée: a hill over a lake and its hamlet, mountains, the moon ----------------------
 
-NIGHT = [(26, 34, 78), (34, 50, 102), (46, 72, 128), (66, 98, 152)]                      # top to horizon
-MOON, MOON_SHADE, GLOW = (255, 236, 156), (236, 196, 102), (140, 168, 214)
-STAR, STAR_WARM, STAR_DIM = (250, 246, 226), (255, 222, 130), (136, 164, 208)
-RIDGE_FAR, RIDGE, PINE = (58, 86, 134), (38, 62, 104), (22, 40, 76)
-HILL_LIT, HILL_LIT_FAR, HILL, HILL_SHADE, HILL_DARK = (132, 176, 150), (92, 140, 130), (62, 112, 112), (44, 86, 98), (30, 62, 80)
-ROOF, HOUSE, WINDOW = (92, 58, 84), (120, 122, 152), (255, 206, 112)
-SMOKE = (196, 204, 226)
-DUST = [(86, 1), (89, 4), (81, 6), (84, 9), (78, 9), (75, 12), (80, 13), (72, 16), (76, 19), (69, 19), (67, 23), (88, 0), (73, 21)]   # stars of the Milky Way
-WAVER = [0, 0, 1, 1, 1, 0, 0, -1, -1, 0, 0, 1, 0, 0, -1, 0]
-
-
-def pine(c, x, base, h, ink):
-    """A fir seen from afar: tiers widening down, its trunk hidden."""
-    for j in range(h):
-        half = (j % 4 + j // 3) // 2
-        c.box(x - half, base - h + j, x + half, base - h + j, ink)
-
-
-TUFTS = ((22, 38), (28, 41), (70, 38), (66, 42), (36, 38), (12, 41), (80, 41))
+NIGHT = [(112, 146, 196), (80, 114, 174), (56, 84, 148), (40, 60, 118), (30, 42, 92), (22, 28, 70)]          # horizon to top
+AIR = (92, 124, 180)
+MOON = [(255, 252, 214), (255, 238, 164), (242, 208, 118), (204, 162, 96)]
+MOON_DARK, GLOW = (56, 78, 134), (150, 178, 222)
+STAR, STAR_WARM, STAR_DIM = (252, 248, 230), (255, 224, 138), (134, 162, 210)
+CLOUD = [(206, 216, 238), (150, 168, 212), (104, 124, 180), (72, 92, 150)]
+ROCK = [(214, 224, 244), (142, 164, 208), (90, 112, 166), (58, 78, 134), (40, 56, 106)]
+LAKE = [(150, 182, 222), (92, 126, 184), (60, 90, 152), (42, 64, 122)]
+SLOPE = [(126, 172, 158), (84, 132, 138), (56, 100, 120), (38, 74, 102), (26, 52, 82)]
+HILL = [(176, 212, 160), (116, 164, 138), (74, 124, 120), (46, 90, 104), (28, 60, 84)]
+NEEDLES = [(158, 204, 182), (74, 122, 130), (38, 76, 102), (24, 50, 80), (16, 34, 62)]
+BARK = [(74, 72, 104), (56, 54, 86), (38, 38, 68), (24, 26, 52)]
+WAY = [(214, 208, 200), (170, 164, 178), (116, 118, 150), (72, 80, 120)]
+ROOF, ROOF_SHADE, HOUSE, HOUSE_SHADE = (176, 104, 116), (106, 60, 92), (184, 184, 206), (104, 108, 152)
+WINDOW, WINDOW_LIT = (255, 200, 104), (255, 238, 172)
+SMOKE, SHADE = (196, 206, 230), (16, 30, 62)
+DUST = [(86, 1), (89, 4), (81, 6), (84, 9), (78, 9), (75, 12), (80, 13), (72, 14), (69, 16), (88, 0)]            # stars of the Milky Way
+FAINT = [(3, 4), (30, 10), (41, 3), (52, 6), (58, 13), (68, 2), (66, 12), (82, 3), (93, 12), (79, 9), (32, 13), (44, 12), (4, 13), (62, 8), (56, 1),
+         (37, 7), (95, 3)]
+BRIGHT = [(32, 4, 2, STAR), (64, 6, 1, STAR), (75, 5, 1, STAR_WARM), (88, 8, 2, STAR), (47, 2, 1, STAR_WARM), (35, 15, 1, STAR_WARM),
+          (70, 10, 1, STAR), (93, 5, 1, STAR)]                             # x, y, length of its arms, ink
+DOOR, SLATE, SLATE_SHADE = (96, 58, 72), (124, 130, 178), (72, 74, 126)
+BRICKS = {"g": WINDOW, "d": DOOR, "B": SLATE, "b": SLATE_SHADE, "R": ROOF, "r": ROOF_SHADE, "w": HOUSE, "s": HOUSE_SHADE, "l": WINDOW}
+HOUSES = ((61, 28), (70, 30), (81, 28))                                # where each one's front corner stands
 
 
 def hill_top(x):
-    return 33 + ((x - 46) / 24) ** 2 * 1.35
+    return 32 + ((x - 46) / 25) ** 2 * 1.3 + .13 * max(0, 34 - x)
+
+
+def _range(c, peaks, ramp, steep, bottom, snow, seed):
+    """Mountains, lit on the moon's side, their ridges broken, snow on what is high enough."""
+    for x in range(W):
+        top, px, py = min((y + abs(x - at) * steep * (.8 + .5 * noise(x / 3, at, seed)), at, y) for at, y in peaks)
+        for y in range(round(top), bottom + 1):
+            edge = px + (noise(y / 1.8, px, seed + 3) - .4) * (y - py) * .8
+            light = (.62 if x < edge else .2) + (noise((x + y * (1 if x < edge else -1)) / 2.2, y / 5, seed + 8) - .5) * .5
+            white = y < py + snow + 2.5 * noise(x / 1.6, 1, seed + 2)
+            c.put(x, y, tone(ramp, light + (.4 if white else 0)))
 
 
 @still
-def _nuit():
+def _sky():
     c = Canvas()
     for y in range(H):
         for x in range(W):
-            d = y + WAVER[(x // 3) % 16] * .9
-            c.put(x, y, NIGHT[0] if d < 7 else NIGHT[1] if d < 14 else NIGHT[2] if d < 21 else NIGHT[3])
-    for y in range(0, 26):                                            # the Milky Way, leaning across the right
-        mid = 88 - y * 1.15 + WAVER[y % 16]
+            c.put(x, y, tone(NIGHT, (y + 1.1 * math.sin(x / 8 + y / 5) + .8 * math.sin(x / 3.1)) / 26))
+    for y in range(0, 24):                                            # the Milky Way, leaning across the right
+        mid = 88 - y * 1.15 + 1.5 * math.sin(y / 2.6)
         for x in range(W):
-            d = abs(x - mid)
-            if d < 5 + WAVER[(y * 3) % 16] or (d < 8 and (x + y) % 2 == 0 and (x * 7 + y * 3) % 5 < 2):
-                c.mix(x, y, (150, 160, 214), .3 if d < 3 else .18)
+            d = abs(x - mid) + 3 * (noise(x / 2.4, y / 2.4, 4) - .5)
+            if d < 7:
+                c.mix(x, y, (170, 176, 226), .36 if d < 2.2 else .22 if d < 4.6 else .1)
     return c
 
 
-def _ground(c):
-    """The hills, the hamlet, the firs and the hill it stands on."""
-    c.under(lambda x: 29 - 4 * math.sin(x / 11 + .6) - 1.5 * math.sin(x / 4), RIDGE_FAR)
-    c.under(lambda x: 32 - 2.5 * math.sin(x / 8 + 2.6), RIDGE)
-    for x, y in ((72, 32), (78, 33), (84, 32)):                        # a hamlet in the valley, its windows lit
-        c.stamp(["..rr..", ".rrrr.", "rrrrrr", ".www..", ".wlw.."], x - 2, y - 3, {"r": ROOF, "w": HOUSE, "l": WINDOW})
-        c.box(x + 1, y, x + 1, y + 1, HOUSE)
-        c.put(x + 2, y - 4, ROOF)                                     # its chimney
-    for x, base, h in ((2, 42, 15), (7, 42, 11), (12, 42, 8), (94, 42, 14), (89, 42, 10)):
-        pine(c, x, base, h, PINE)
-    c.under(hill_top, HILL_SHADE)
-    for x in range(W):                                                # the hill, lit on the moon's side
-        top = round(hill_top(x))
-        c.put(x, top, HILL_LIT if x < 60 else HILL)
-        for y in range(top + 1, H):
-            c.put(x, y, HILL if y < top + 5 - (x > 60) * 2 + WAVER[(x // 2) % 16] else HILL_SHADE if y < top + 9 else HILL_DARK)
-    for x, y in TUFTS:
-        for dx, dy in ((-1, -1), (0, 0), (1, -2), (1, -1), (2, 0)):
-            if dy > -2:                                               # the tall blade moves: nuit_etoilee
-                c.put(x + dx, y + dy, HILL_LIT if x < 60 else HILL_LIT_FAR)
-
-
-def twinkle(c, x, y, size, ink):
-    """A star: a point, a cross, or a cross with long arms."""
-    c.put(x, y, STAR)
-    for r in range(1, size + 1):
-        for dx, dy in ((r, 0), (-r, 0), (0, r), (0, -r)):
-            c.put(x + dx, y + dy, ink if r == size else STAR)
+@still
+def _land():
+    """Everything under the sky, on a canvas of its own: what it leaves black is sky."""
+    c = Canvas()
+    _range(c, ((4, 17), (22, 21), (40, 19), (58, 20), (76, 15), (92, 18)), haze(ROCK, AIR, .5), .62, 26, 2.6, 5)
+    _range(c, ((-4, 21), (12, 23.5), (31, 23), (50, 24), (67, 22), (87, 20)), haze(ROCK, AIR, .22), .5, 27, .4, 9)
+    for y in range(26, 34):                                           # the lake, paler where it is far
+        for x in range(W):
+            ripple = noise(x / 7, y * 1.7, 6)
+            c.put(x, y, tone(haze(LAKE, AIR, max(0, .4 - (y - 26) * .1)), .78 - .07 * (y - 26) + (ripple - .5) * .5))
+    for x in range(W):                                                # woods on its far shore, and their reflection
+        h = 4.2 * noise(x / 5, 1, 12) + 1.6 * noise(x / 1.4, 2, 12) - 1
+        for y in range(round(26 - h), 27):
+            c.put(x, y, blend(NEEDLES[1 if y < 27 - h and noise(x / 1.4, 2, 13) > .4 else 2], AIR, .34))
+        c.mix(x, 27, NEEDLES[2], .5)
+    for x in range(50, W):                                            # the near shore, climbing to the right: the hamlet's
+        top = round(29.6 - 3.4 * min(1, max(0, x - 54) / 16) + .5 * math.sin(x / 4))
+        for y in range(top, 36):
+            c.put(x, y, tone(haze(SLOPE, AIR, .12), .85 - .1 * (y - top) + (noise(x / 5, y / 2, 14) - .5) * .7 - (x - 60) / 140))
+    for x, y in ((66, 28), (78, 29), (88, 29), (57, 30)):                   # small firs between the houses
+        fir(c, x, y + 1, 5, 4, haze(NEEDLES, AIR, .1))
+    c.stamp(["..g..", "..B..", ".BBb.", ".BBb.", ".wws.", ".wls.", ".wws.", ".wws.", ".wws."], 73, 18, BRICKS)        # its little church
+    for x, y in HOUSES:
+        shade(c, x + 4, y + 1, 5, .7, SHADE, .5, 1)
+        c.stamp(["...RRRR.", "..RRRRrr", ".RRRRrrr", ".wwwwss.", ".wlwdsl.", ".wwwdss."], x - 3, y - 5, BRICKS)
+        c.put(x, y - 6, ROOF_SHADE)
+    ground(c, hill_top, HILL, AIR, 22, patch=10, seed=23, rough=1.25, light=lambda x, y: .36 - (x - 10) / 125 - .026 * (y - 32) + (.18 if y < hill_top(x) + 1 else 0))
+    for y in range(31, H):                                            # a path coming up from a door of the hamlet
+        mid, half = table(((31, 71), (32, 69), (34, 65), (37, 66), (40, 71), (43, 79)), y), table(((31, .5), (33, 1), (35, 1.7), (43, 5.5)), y)
+        for x in range(round(mid - half), round(mid + half) + 1):
+            if y >= hill_top(x) or y < 33:
+                k = (x - mid) / max(.5, half)
+                c.put(x, y, tone(WAY, .82 - .3 * k - (.2 if k > .7 else 0) + (noise(x / 3, y / 1.5, 3) - .5) * .4))
+    return c
 
 
 def nuit_etoilee(f):
-    """The moon's glow breathes, every star blinks in its own turn, smoke rises from the hamlet, a breeze lifts the grass."""
-    c = _nuit()
+    """The moon's glow breathes and its light glitters on the lake, every star blinks in its own turn, smoke rises from the
+    hamlet, the firs stir, a breeze lifts the grass."""
+    c = _sky()
     breath = round(swing(f))                                          # -1, 0 or 1: steps, or every cell changes on every frame
-    reach = 11 + breath
     for y in range(0, 28):                                            # the glow, lighter than any band behind it
-        for x in range(0, 34):
-            d = math.hypot(x - 16, y - 12)
-            if d < reach + 2.6:
-                c.mix(x, y, GLOW, .25 + .04 * breath if d < reach else .1)
-    for y in range(3, 23):
-        for x in range(6, 28):
-            if math.hypot(x - 16, y - 12) <= 8.3 and math.hypot(x - 20.5, y - 9.5) > 7.4:
-                c.put(x, y, MOON_SHADE if math.hypot(x - 17.2, y - 10.6) > 8.3 and y > 13 else MOON)
-    for i, (x, y) in enumerate(((3, 4), (30, 10), (27, 20), (41, 3), (52, 6), (58, 13), (68, 2), (66, 17), (73, 25), (82, 3), (93, 14), (85, 21), (5, 24), (79, 9), (91, 22), (35, 15))):
+        for x in range(0, 38):
+            d = math.hypot(x - 20, y - 10)
+            if d < 15.5 + breath:
+                c.mix(x, y, GLOW, .32 + .04 * breath if d < 9.6 + breath * .5 else .19 if d < 12.4 + breath * .7 else .08)
+    for y in range(2, 20):                                            # the moon: a globe, a crescent of it lit
+        for x in range(11, 30):
+            if math.hypot(x - 20, y - 10) <= 7.7:
+                edge = math.hypot(x - 23.6, y - 7.7) - 6.9
+                spot = noise(x / 2.2, y / 2.2, 31) > .64
+                c.put(x, y, blend(MOON_DARK, GLOW, .12 if spot else 0) if edge < 0 else tone(MOON, .28 + edge / 4.4 - (.22 if spot else 0)))
+    for i, (x, y) in enumerate(FAINT):
         if not lit(f, 7 * i, 4):
             c.put(x, y, STAR if lit(f, 7 * i + 8, 3) else STAR_DIM)
     for i, (x, y) in enumerate(DUST):
         c.mix(x, y, STAR, .15 + .55 * max(0, swing(f, 5 * i)))
-    for i, (x, y, size, ink) in enumerate(((31, 5, 2, STAR), (64, 9, 2, STAR), (78, 16, 2, STAR_WARM), (89, 8, 2, STAR), (47, 2, 1, STAR_WARM), (72, 4, 1, STAR), (70, 21, 1, STAR), (28, 25, 1, STAR_WARM), (92, 18, 1, STAR))):
+    for i, (x, y, size, ink) in enumerate(BRIGHT):
         beat = (f + 5 * i) % 16                                       # each shrinks to a point in its own turn
-        twinkle(c, x, y, max(0, size - (1 if beat in (5, 6, 11, 12) else 2 if 7 <= beat <= 10 else 0)), ink)
-    for x, y in ((74, 28), (86, 28)):                                 # smoke, a little to the side as it thins
+        size -= 1 if beat in (5, 6, 11, 12) else 2 if 7 <= beat <= 10 else 0
+        c.put(x, y, STAR)
+        for r in range(1, size + 1):
+            for dx, dy in ((r, 0), (-r, 0), (0, r), (0, -r)):
+                c.put(x + dx, y + dy, ink if r == size else STAR)
+    for x, y, rx, r in ((9, 14.6, 6, 1.2), (4, 15.6, 6, 1.5), (27, 18.6, 7, 1.2), (33, 19.2, 5, .9)):        # thin clouds, the moon on them
+        ball(c, x, y, rx, r + (breath > 0 and x < 20) * .3, haze(CLOUD, AIR, .1 if x < 40 else .4), 0, gain=1.3)
+    land, black = _land(), (0, 0, 0, 255)
+    for y in range(12, H):
+        for x in range(W):
+            if land.px[x, y] != black:
+                c.px[x, y] = land.px[x, y]
+    for y in range(27, 36):                                           # the moon on the water: glints in a column, longer near us
+        half = (y - 24.5) * .5 + .6
+        for x in range(8, 36):
+            off = abs(x - 20.8 - .8 * swing(f, 5 * y))
+            if off <= half and y < round(hill_top(x)) and (y % 2 or off < half * .5) and noise(x / 1.7, y * 3.1 + f // 4 * 5.3, 41) > (.3 if y % 2 else .52):
+                c.mix(x, y, MOON[1], .95 if off < half * .6 else .5)
+    for x, y in ((61, 21), (81, 21)):                                 # smoke, a little to the side as it thins
         for i in range(4):
             u = along(f, 4 * i + x)
-            at, up = x + round(1.4 * u * math.sin(6 * u + x)), y - round(11 * u)
-            c.mix(at, up, SMOKE, .8 * (1 - u))
+            at, up = x + round(1.4 * u * math.sin(6 * u + x)), y - round(9 * u)
+            c.mix(at, up, SMOKE, .75 * (1 - u))
             if u > .3:
-                c.mix(at + 1, up, SMOKE, .6 * (1 - u))
-    _ground(c)
-    for i, (x, y) in enumerate(((72, 32), (78, 33), (84, 32))):          # a candle behind each window
-        if lit(f, 6 * i, 3):
-            c.put(x, y + 1, (255, 236, 170))
-    for i, (x, y) in enumerate(TUFTS):
-        tall = lit(f, 5 * i, 10)
-        c.put(x + (1 if tall else 2), y - (2 if tall else 1), HILL_LIT if x < 60 else HILL_LIT_FAR)
+                c.mix(at + 1, up, SMOKE, .55 * (1 - u))
+    for i, (x, y) in enumerate(HOUSES):                                 # a candle behind each window
+        if lit(f, 6 * i, 4):
+            c.put(x, y - 1, WINDOW_LIT)
+        c.mix(x + 1, y + 1, WINDOW, .3)
+    for x, base, h, w in ((13, 40, 12, 8), (3, 42, 25, 15)):                # firs: on the brow, and one cut by the frame
+        shade(c, x + 6, base + .6, w * .7, 1, SHADE, .45, 1)
+        fir(c, x, base, h, w, NEEDLES, f, BARK)
+    shade(c, 96, 42.4, 12, 1.4, SHADE, .5, 1)
+    shade(c, 4, 43, 13, 1.6, SHADE, .6)
+    fir(c, 93, 42, 41, 25, NEEDLES[1:], f, BARK)
+    tufts(c, f, ((25, 40), (58, 37), (35, 37), (61, 42), (84, 41)), HILL[0], HILL[1])
+    for i, (x, y) in enumerate(((27, 36), (33, 39), (57, 41), (38, 42), (74, 36))):                          # flowers, closed for the night, pale
+        c.put(x, y, (214, 220, 246) if i % 2 else (178, 178, 232))
     return c
 
 
