@@ -1,8 +1,9 @@
-"""Open country: the flowered meadow."""
+"""Open country: the flowered meadow, the lavender, the desert."""
 import math
 
-from places.depth import ball, blend, ground, haze, noise, shade, spot, table, tone
-from places.kit import H, W, Canvas, lit, still, swing
+from places.depth import ball, blend, far, ground, haze, noise, shade, spot, table, tone
+from places.heights import sky, sun
+from places.kit import H, W, Canvas, along, lit, still, swing
 
 # ---- Prairie: a path off to the hills, a fence, daisies from big to a dot -----------------------
 
@@ -152,4 +153,280 @@ def prairie(f):
     return c
 
 
-PLACES = {"prairie": prairie}
+# ---- Lavande: rows running to a low sun, a farmhouse and its cypresses, stalks against us ---------
+
+EVENING = [(255, 238, 190), (255, 220, 168), (250, 198, 178), (222, 178, 204), (178, 162, 216), (136, 142, 208)]       # horizon to top
+EVENING_AIR = (242, 200, 196)
+LOW_SUN, LOW_GLOW = [(255, 254, 232), (255, 246, 196), (255, 222, 140)], (255, 240, 192)
+SPIKE = [(240, 208, 255), (202, 156, 246), (156, 108, 220), (112, 72, 182), (74, 46, 136), (46, 32, 96)]
+STALK = [(176, 206, 140), (116, 164, 116), (72, 122, 104), (44, 82, 88)]
+SOIL = [(246, 206, 164), (218, 164, 136), (170, 118, 120), (118, 80, 104)]
+WALL = [(255, 238, 206), (240, 208, 172), (196, 156, 150), (146, 112, 132)]
+TILES = [(248, 164, 122), (214, 116, 96), (158, 78, 88)]
+CYPRESS = [(150, 178, 120), (84, 130, 104), (50, 92, 92), (32, 62, 76), (24, 42, 62)]
+DUSK = (58, 36, 92)
+ROWS, VANISH = 21, 43                                                 # the horizon's row, the column every furrow runs to
+SPACE = 16                                                            # between two rows of lavender, in cells of the bottom row
+
+
+def hedge(x, y):
+    """Where (x, y) is in its row of lavender: -1 to 1 across it, beyond that on the path; which row; how far away."""
+    u, v = spot(x, y, ROWS, VANISH)
+    at = (u - 6) / SPACE                                              # a path runs under the Plynling
+    return (at - math.floor(at) - .5) * 3.1, math.floor(at), u, v
+
+
+@still
+def _lavender():
+    c = Canvas()
+    sky(c, EVENING, 22)
+    for x, y, n in ((44, 5, 16), (60, 9, 11), (30, 11, 9), (4, 2, 12), (82, 4, 12)):          # long thin clouds
+        c.box(x, y, x + n, y, blend(EVENING[2], EVENING[1], .5))
+        c.box(x + 2, y + 1, x + n - 3, y + 1, EVENING[3])
+    return c
+
+
+def _hills(c):
+    hills = [(156, 134, 196), (128, 108, 180), (102, 84, 158), (80, 66, 136)]
+    for x, y, r, wide, air in ((56, 34, 17, 2.4, .62), (14, 32, 14, 2.2, .46), (90, 34, 17.4, 1.7, .36)):
+        ball(c, x, y, r * wide, r, haze(hills, EVENING_AIR, air), 0, gain=1.5, y1=ROWS + 3)
+
+
+def _farm(c):
+    """The farmhouse and its cypresses, on their strip of garden."""
+    for x in range(56, W):                                            # the garden they stand on, running out into the field
+        depth = 2.6 * min(1, (x - 56) / 14) * (.6 + .8 * noise(x / 3, 1, 4))
+        for y in range(22, 23 + round(depth)):
+            c.put(x, y, tone(haze(CYPRESS, EVENING_AIR, .42), .78 - .16 * (y - 22) + (noise(x / 2.4, y, 4) - .5) * .5))
+    for x, h, w in ((67.6, 8, 1.3), (71.4, 12, 1.7)):
+        cypress(c, x, 23, h, w, .3)
+    shade(c, 87, 23.4, 9, .8, DUSK, .5)
+    c.box(75, 17, 82, 23, WALL[1])                                     # the house, one wall in the light,
+    c.box(83, 17, 87, 23, WALL[2])
+    c.box(75, 17, 75, 23, WALL[0])
+    for y, a, b in ((13, 77, 84), (14, 76, 86), (15, 75, 87), (16, 74, 88)):          # its tiles,
+        for x in range(a, b + 1):
+            c.put(x, y, TILES[0 if y == 13 else 2 if x > 82 + (y - 13) * .3 else 1])
+    c.box(81, 11, 82, 13, WALL[1])
+    c.box(82, 11, 82, 13, WALL[2])
+    for x, y in ((77, 19), (80, 19)):                                  # blue shutters, a door
+        c.box(x, y, x, y + 1, DUSK)
+        c.put(x + 1, y, (120, 150, 206))
+        c.put(x + 1, y + 1, (96, 122, 184))
+    c.box(85, 20, 85, 23, DUSK)
+    c.put(79, 23, TILES[2])
+    c.box(78, 21, 78, 23, (120, 92, 126))
+    cypress(c, 91.4, 24, 18, 2.4, .14)
+
+
+def cypress(c, x, base, h, w, air):
+    ramp = haze(CYPRESS, EVENING_AIR, air)
+    shade(c, x + w * 2, base, w * 2.4, .5, DUSK, .4)
+    for y in range(base - h, base + 1):
+        t = (y - base + h) / h
+        half = w * min(1, t * 1.7 + .05) ** .8 * (1 - max(0, t - .8) * 1.6)
+        for u in range(round(x - half), round(x + half) + 1):
+            c.put(u, y, tone(ramp, .6 - .5 * (u - x) / max(.8, half) + (noise(u / 1.2, y / 2, 5) - .5) * .5))
+
+
+def stalk(c, x, base, h, lean, sway, size=2):
+    """A stalk of lavender close up: a thin stem, whorls of flowers, narrower to the tip."""
+    at = lambda j: x + (lean + sway) * (j / h) ** 1.8
+    flower = round(h * .52)
+    for j in range(h):
+        px, y = round(at(j)), base - j
+        if j < h - flower:
+            c.put(px, y, STALK[1 if j > 3 else 2])
+            if j == round(h * .22):
+                for k in range(1, 5):
+                    c.put(px - k, y - k, STALK[0 if k > 2 else 1])
+                    c.put(px + k, y - k + 1, STALK[2])
+            continue
+        k = j - (h - flower)
+        half = size * (1 - .5 * k / flower) - (k % 3 == 2) * .9
+        for u in range(-round(half), round(half) + 1):
+            c.put(px + u, y, tone(SPIKE, .72 - .3 * u / max(1, half) - (.26 if k % 3 == 0 else 0) + (.18 if k % 3 == 1 and u < 0 else 0)))
+
+
+def lavande(f):
+    """The wind comes towards us through the rows, the stalks against us sway, two bees hover, the sun's glow breathes."""
+    c = _lavender()
+    sun(c, 24, 14.6, 5.2, LOW_SUN, LOW_GLOW, ((15, .14), (8, .3), (3, .5)), round(swing(f)))
+    _hills(c)
+    soil, stalks = (haze(r, EVENING_AIR, 0) for r in (SOIL, STALK))
+    for y in range(ROWS + 1, H):
+        z = far(y, ROWS)
+        air = min(.62, .1 * (z - 1))
+        for x in range(W):
+            t, row, u, v = hedge(x, y)
+            slant = math.hypot(1, (x - VANISH) / (y - ROWS))
+            clear = max(0, min(1, (SPACE / z / slant - 1.7) / 2.4))       # rows closer than about three cells melt into one field
+            late = -.16 * max(0, x - 50) / 46 - .3 * max(0, abs(x - 48) - 26) / 22 * min(1, max(0, y - 25) / 9)      # darker behind the near stalks
+            wind = .15 if math.sin(v / 9 + row * 1.3 + 2 * math.pi * f / 16) > .72 and abs(x - 48) > 9 else 0
+            if clear > .35 and abs(t) > 1.02 + .3 * (1 - clear):          # the path between two rows
+                n = noise(u / 3, v / 4, 3)
+                ramp, value = (stalks, .5) if abs(t) < 1.14 else (soil, .72 + (n - .5) * .5 - (.34 if t > -1.3 and t < 0 else 0))
+            else:                                                     # a row: round, lit on the side of the sun, in tufts
+                tuft = math.sqrt(max(0, 1 - (t / 1.6) ** 2))
+                clump = noise(u / 2.1 + row * 9, v / 5, 7) if z < 2.4 else noise(x / 2.4, y / 1.1, 7)
+                ramp, value = SPIKE, .42 + clear * (.3 * tuft - .24 - .36 * t) + (clump - .5) * (.3 + .5 * clear) + wind * (.4 + .6 * clear)
+            c.put(x, y, tone(haze(ramp, EVENING_AIR, air), value + late))
+    _farm(c)
+    for x, y in ((52, 41), (43, 43), (55, 37)):                             # pebbles
+        c.put(x, y, SOIL[0])
+        c.put(x + 1, y, SOIL[2])
+    for i, (x, h, lean, size) in enumerate(((13, 13, 2, 2), (83, 14, -2, 2), (5, 22, 3, 2.6), (90, 20, -3, 2.6), (0, 29, 2, 3), (95, 27, -2, 3), (19, 9, 2, 1.4), (77, 8, -2, 1.4))):
+        stalk(c, x, H - 1, h, lean, .9 * swing(f, 3 * i), size)
+    for x, y, phase in ((17, 24, 0), (66, 26, 7)):                          # bees
+        y += round(1.4 * swing(f, phase))
+        x += round(swing(f, phase + 3))
+        c.stamp([".w.w", "yky.", ".yky"] if (f + phase) % 2 else ["w..w", "yky.", ".yky"], x, y, {"w": (255, 252, 240), "y": (255, 206, 84), "k": (74, 48, 62)})
+    return c
+
+
+# ---- Désert: dunes with a sharp crest, a tall cactus, red buttes in the heat ---------------------
+
+HEAT = [(232, 240, 214), (200, 230, 214), (160, 214, 212), (118, 194, 208), (80, 168, 200), (50, 138, 186)]          # horizon to top
+HEAT_AIR, FAR_ROCK = (250, 214, 176), (226, 190, 200)
+HIGH_SUN, HIGH_GLOW = [(255, 255, 244), (255, 250, 214), (255, 238, 170)], (255, 250, 210)
+SAND = [(255, 232, 164), (252, 204, 124), (236, 166, 96), (204, 122, 82), (156, 86, 80), (106, 58, 76)]
+ROCK = [(255, 190, 138), (228, 134, 100), (180, 92, 84), (128, 64, 80), (84, 46, 70)]
+CACTUS = [(196, 226, 128), (128, 186, 100), (74, 142, 92), (40, 100, 84), (26, 66, 72)]
+SPINE, COOL = (246, 246, 206), (112, 62, 92)
+FLOWER = {"a": (255, 170, 190), "b": (236, 88, 136), "h": (255, 232, 130)}
+LIZARD = [(144, 224, 196), (64, 172, 160), (34, 110, 120)]
+CRESTS = ((54, 23.4, .12, .16, 16, .5, 2), (84, 22.6, .2, .3, 16, .34, 8), (21, 18.6, .34, .4, 16, .2, 5), (68, 28, .13, .3, 18, .14, 11), (-4, 26, .1, .3, 22, .06, 13))      # peak, slopes to its left and right, how its crest runs, haze, seed
+
+
+def dune(c, px, py, left, right, run, air, seed):
+    """A dune: its crest comes down towards us in a curve, the side of the sun bright and rippled, the other in shade."""
+    ramp = haze(SAND, HEAT_AIR, air)
+    for x in range(W):
+        d = x - px
+        top = py + (abs(d) * (left if d < 0 else right)) ** 1.12 * (1 if abs(d) < 60 else 2)
+        for y in range(round(top), H):
+            down = y - py
+            edge = px + run * math.sin(min(1.4, down / 15)) * .5 + 1.6 * math.sin(down / 3.4 + seed)
+            if x < edge:
+                ripple = math.sin(down * 1.5 + (x - px) / 6 + 1.4 * noise(x / 6, y / 4, seed)) > .55
+                value = .95 - .012 * (edge - x) - (.13 if ripple and air < .4 else 0) - .006 * down
+            else:
+                value = .3 + .006 * (x - edge) + .006 * down
+            c.put(x, y, tone(ramp, value))
+
+
+def butte(c, x0, x1, top, base, air, seed):
+    """A red butte: a flat top, a cliff in bands and gullies, scree spreading at its foot."""
+    ramp = haze(ROCK, FAR_ROCK, air)
+    for y in range(top, base + 1):
+        k = (y - top) / (base - top)
+        spread = max(0, k - .45) * 9 + (noise(y / 2, 1, seed) > .6)
+        for x in range(round(x0 - spread), round(x1 + spread) + 1):
+            u = (x - x0 + spread) / (x1 - x0 + 2 * spread)
+            gully = noise((x - spread * (u - .5) * 2) / 1.7, y / 9, seed)
+            c.put(x, y, tone(ramp, (.8 if u < .5 else .42) - .1 * u + (gully - .5) * .6 - (.22 if (y - top) % 4 == 2 and k < .55 else 0) + (.2 if y == top else 0)))
+
+
+def saguaro(c, x, base, h, w, arms, air=0.0):
+    """A cactus: a ribbed column with a round top, its arms (side, how high it leaves, how long, how tall) bent upwards."""
+    ramp = haze(CACTUS, HEAT_AIR, air)
+
+    def column(cx, y0, y1, half, foot=False):
+        for y in range(round(y0), round(y1) + 1):
+            wide = half
+            if y < y0 + half:
+                wide = min(half, half * math.sqrt(max(0, 1 - ((y0 + half - y) / half) ** 2)) + .3)
+            elif foot and y > y1 - half:
+                wide = min(half, half * math.sqrt(max(0, 1 - ((y - y1 + half) / half) ** 2)) + .3)
+            for u in range(round(cx - wide), round(cx + wide) + 1):
+                k = (u - cx) / max(.6, half)
+                groove = half > 1.6 and (u - round(cx)) % 2 == 1
+                c.put(u, y, tone(ramp, .84 - .5 * abs(k + .3) - (.24 if groove else 0)))
+                if half > 1.6 and not groove and (y + u // 2 * 2) % 4 == 0 and abs(k) < .8:
+                    c.mix(u, y, blend(SPINE, HEAT_AIR, air), .75 if k < .3 else .45)
+
+    for side, up, out, tall in arms:
+        y, half = base - up, w * .36
+        for u in range(0, round(out + w / 2) + 1):
+            for v in range(-round(half), round(half) + 1):
+                c.put(round(x + side * u), round(y) + v, tone(ramp, .62 - .3 * v / max(1, half) - (.2 if side > 0 else 0)))
+        column(x + side * (out + w / 2), y - tall, y + half, half, True)
+    column(x, base - h, base, w / 2)
+
+
+@still
+def _sands():
+    c = Canvas()
+    sky(c, HEAT, 23)
+    sun(c, 15, 8, 5.2, HIGH_SUN, HIGH_GLOW, ((3, .5),), 0)
+    butte(c, 66, 77, 13, 24, .42, 3)
+    butte(c, 90, 99, 20, 24, .4, 6)
+    butte(c, 41, 48, 17, 24, .6, 9)
+    butte(c, 30, 33, 16, 24, .54, 12)
+    for crest in CRESTS:
+        dune(c, *crest)
+    ground(c, lambda x: 32.4 + 1.5 * math.sin(x / 13 + 2.2), SAND, HEAT_AIR, 22, patch=15, rough=.7, seed=6,
+           light=lambda x, y: .2 - .1 * max(0, x - 60) / 36 + (.16 if y < 33.4 + 1.5 * math.sin(x / 13 + 2.2) else 0))
+    for y in range(33, H):                                            # ripples, farther apart near us
+        for x in range(W):
+            u, v = spot(x, y, 22)
+            wave = math.sin(v / 1.9 + 1.5 * math.sin(u / 11) + 2 * noise(u / 9, v / 9, 4))
+            if wave > .8 and noise(u / 6, v / 5, 15) > (.62 if abs(x - 48) < 14 else .36):
+                c.put(x, y, SAND[3 if x > 62 else 2])
+    return c
+
+
+def desert(f):
+    """The air trembles over the far sand, sand smokes off the crests, the sun's glow breathes, a buzzard hangs in the sky, a
+    lizard flicks its tail."""
+    c = _sands()
+    glow = round(swing(f))
+    for y in range(0, 24):
+        for x in range(0, 38):
+            d = math.hypot(x - 15, y - 8)
+            if 5.4 < d < 16 + glow:
+                c.mix(x, y, HIGH_GLOW, .3 if d < 9 + glow * .6 else .13)
+    for y in range(21, 26):                                           # heat: the far rows waver, one cell at most
+        shift = round(.8 * swing(f, 5 * y))
+        if shift:
+            row = [c.px[x, y] for x in range(W)]
+            for x in range(1, W - 1):
+                c.px[x, y] = row[x + shift]
+    for i, (x, y) in enumerate(((21, 18), (24, 19), (18, 19), (27, 20), (84, 22), (87, 23), (68, 27), (71, 28), (65, 28), (30, 22))):          # sand off the crests
+        u = along(f, 5 * i)
+        for k in range(3):
+            c.mix(x + round(2.6 * u) + k, y - round(2.4 * u) - (k == 1), SAND[0], .75 * (1 - u) * (1 - k * .25))
+    saguaro(c, 35, 27, 4, 1, (), .4)                                   # cacti: far, halfway, close
+    shade(c, 28.5, 32, 4, .4, COOL, .35)
+    saguaro(c, 26, 32, 7, 2, ((1, 3, 1, 2),), .3)
+    for i in range(26):                                               # the long shadow of the close one
+        for k in range(3):
+            c.mix(80 + i, 42 - k - round(i * .14), COOL, .55)
+    saguaro(c, 82, 42, 37, 7, ((-1, 13, 5.6, 9), (1, 18, 5.4, 9)))
+    for x in range(72, 95):                                           # sand heaped round its foot
+        for y in range(round(41.6 - 2.6 * math.sqrt(max(0, 1 - ((x - 83) / 11) ** 2)) + (noise(x / 2, 1, 3) - .5) * 1.4), H):
+            c.put(x, y, tone(SAND, .98 - .034 * (x - 72) - .05 * (y - 39)))
+    c.stamp([".a.a.", "abhba", ".bab."], 80, 3, FLOWER)
+    c.stamp(["a.a", "bhb"], 71, 18, FLOWER)
+    shade(c, 14, 41.6, 13, 1.6, COOL, .5, 1)                               # a rock, its lizard, a small round cactus
+    for x, y, rx, ry in ((3, 39, 9, 7), (12, 41, 6, 4)):
+        for v in range(math.floor(y - ry), H):
+            for u in range(math.floor(x - rx), math.ceil(x + rx) + 1):
+                a, b = (u - x) / rx, (v - y) / ry
+                if a * a + b * b * (b < 0) + (noise(u / 2, v / 2, 7) - .5) * .3 <= 1:
+                    facet = noise((u + v) / 3.4, (u - v) / 5, 21)
+                    c.put(u, v, tone(ROCK, .56 - .3 * a - .34 * b + (facet - .5) * .7))
+    ball(c, 21, 40.4, 3.4, 3, CACTUS, 0, y1=42, gain=1.2)
+    for x in (19, 21, 23):
+        for y in range(38, 43):
+            c.mix(x, y, CACTUS[4], .35)
+    c.stamp(["a.a", "bhb"], 20, 36, FLOWER)
+    flick = lit(f, 0, 3) or lit(f, 6, 3)                               # the lizard, basking
+    c.stamp([".........bb..", "t......bbbkb.", "t...aaabbbbbb", ".tbbbabbbCC..", "..bbCCbb.c...", "...c...c....."] if flick else
+            [".........bb..", ".......bbbkb.", "....aaabbbbbb", ".tbbbabbbCC..", "t.bbCCbb.c...", ".t.c...c....."], 1, 28,
+            {"a": LIZARD[0], "b": LIZARD[1], "t": LIZARD[1], "C": SPINE, "c": LIZARD[2], "k": (30, 36, 52)})
+    c.stamp(["a.......a", "aaa...aaa", "..aabaa..", "...bbb...", "....b...."] if lit(f, 3, 9) else ["..aabaa..", ".aabbbaa.", "aa..b..aa"], 33, 3 + round(.8 * swing(f)), {"a": (112, 74, 88), "b": (76, 48, 70)})
+    return c
+
+
+PLACES = {"prairie": prairie, "lavande": lavande, "desert": desert}

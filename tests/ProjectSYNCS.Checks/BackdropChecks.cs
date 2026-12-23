@@ -23,8 +23,7 @@ public static class BackdropChecks
     // The thèmes whose place isn't drawn yet: they show the clearing. Each batch of drawings empties it.
     private static readonly string[] NotDrawnYet =
     [
-        "ciel", "aurore", "braises", "lavande", "desert",
-        "arc_en_ciel", "aurore_boreale", "velours", "cerisiers", "plage", "feuilles_mortes",
+        "braises", "aurore_boreale", "velours", "cerisiers", "plage", "feuilles_mortes",
         "flocons", "caverne_tresors", "riviere", "torii",
     ];
 

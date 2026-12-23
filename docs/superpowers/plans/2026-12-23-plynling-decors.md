@@ -266,7 +266,7 @@ One task per batch, each following Task 5's procedure in full, **the owner's ver
 
 - [x] **Task 7:** `foret`, `sous_bois`, `champignonniere`, `prairie`, `jardin_bambou`. The blind sheet also holds `clairiere`: a reader who
   gives the same name to it and to `foret` or `sous_bois` means a redraw. Message: `Art: the green places`.
-- [ ] **Task 8:** `ciel`, `aurore`, `arc_en_ciel`, `lavande`, `desert`. Message: `Art: the open skies`.
+- [x] **Task 8:** `ciel`, `aurore`, `arc_en_ciel`, `lavande`, `desert`. Message: `Art: the open skies`.
 - [ ] **Task 9:** `aurore_boreale`, `flocons`, `braises`, `velours`, `caverne_tresors`. Message: `Art: the cold, the dark and the stage`.
 - [ ] **Task 10:** `cerisiers`, `plage`, `feuilles_mortes`, `riviere`, `torii`. `NotDrawnYet` ends empty: remove it and its half of the
   check. Message: `Art: the last places`.

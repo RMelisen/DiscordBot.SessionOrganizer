@@ -4,10 +4,24 @@ What was judged on the places a Plynling stands in (`places/`), and why: the own
 (`backdrops.py --blind`). Read it before drawing one, with `../item-art/VERDICTS.md`. Newest first; the **lesson** is the part
 that applies to the next place. One that holds for every place moves into the README, *The places*.
 
+## 2026-12-23: the open skies
+
+Ciel, aurore, arc-en-ciel, lavande, désert, with depth and motion from the start. Two blind reads: all five named by the first; the second had seen
+the files' names, so only its doubts count. Kept by the owner.
+
+- **Fixed after the reads**: a river drawn down a mountain's face (a lightning bolt: it needs a valley floor first), rain as loose dashes (stray
+  pixels: a slanting veil, streaks in it), broad leaves cut by the frame (a slope: tulips now), a farmhouse on a hard line (a shelf: its garden runs
+  out into the field), a cactus cut straight at its foot (sand heaped round it), blue between two rows of cloud (water), a buzzard five cells wide.
+- **Not read again**: the last fixes to all five. Aurore was taken for a sunset by one reader: a still picture can't say which.
+- **Killed by me, before any reader**: lavender rows to the picture's edge (noise: rows closer than three cells melt into one field), sand and sky of
+  the same cream (no dunes), ridges hazed towards salmon (brown), a bow with its light patch at the very top (a glitch).
+- **Lessons**: a bow, a furrow or a river that is wide near us and narrow far off gives more depth than any haze. Stripes thinner than two cells
+  are noise: let them melt.
+
 ## 2026-12-23: the first four, with depth
 
 Clairière, océan, nuit étoilée, royal, drawn again like the green ones at the owner's word. Two blind reads, a fresh reader each time: all four
-named at first glance, depth in all four. Waiting for the owner.
+named at first glance, depth in all four. Kept by the owner.
 
 - **Fixed after the reads**: the moon on the water (a yellow scribble, then a ladder: a column of uneven glints, longer near us), a fern whose
   fronds had no common root, a round carpet the steps cut in two (a tongue; then, with a lit rim, a tray), a sail low on its mast (a scroll on a
