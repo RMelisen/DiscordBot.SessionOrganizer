@@ -4,6 +4,35 @@ What was judged on the places a Plynling stands in (`places/`), and why: the own
 (`backdrops.py --blind`). Read it before drawing one, with `../item-art/VERDICTS.md`. Newest first; the **lesson** is the part
 that applies to the next place. One that holds for every place moves into the README, *The places*.
 
+## 2026-12-23: the green places, with depth
+
+The owner on the five below: "They feel flat". All five drawn again, and kept. The first four are to follow.
+
+- **Why they were flat**: 23 to 39 % of each picture was a single tone (7 % of the Cèpe itself), the ground was a strip eight rows high, trunks
+  and caps were filled shapes, and nothing got smaller or paler with distance.
+- **What changed**: a horizon at rows 20 to 24, ground in perspective, one light on everything, shadows, haze, a near thing cut by the frame.
+- **Killed by me**: a cap lit almost all over (peach: the highlight is a tenth of a dome), a ring wider than its stem (a tower), checkered
+  borders between tones on bark (knitting; they suit clouds and stone), a sky with them (noise behind the cap).
+- **One blind read** (it had seen the files' names, so only its doubts count): depth in all five, the ground the weak point, « a texture, not a
+  surface going away ». Fixed, not read again: patches broad near us and fainter with distance, darker hills and an oak halfway, light spots
+  that fade at their edge, straight gills, sand that ends in a curve, the wood's mist brightest where it opens.
+- **Lesson**: draw the space first, then what stands in it. A quiet middle is a matter of close tones, not of empty flats.
+
+## 2026-12-23: the green places, first version
+
+Forêt, sous-bois, champignonnière, prairie, jardin de bambou, each moving from the start. Refused by the owner: flat. One blind read, the
+clearing among them: all six named, five for sure, the undergrowth « fairly sure », and no two taken for the same place.
+
+- **Fixed after the read, not read again**: a log whose cut end stood proud of its bark (a shield leaning on soil), a straight band of sand
+  (a rug, a low wall), firs on a dashed line (they hovered), parallel sun rays (reflections on glass: rays fan out from their sun), a green
+  spout on green bamboo, butterflies three cells wide (bees), far mushrooms with flat caps (parasols, tables), dots on a bulb (knitting).
+- **Doubted, left as it is**: the clearing's stump, « a chest or a stool at first glance », on a place the owner has kept.
+- **Killed by me, before any reader**: fern leaflets all pointing up (hair growing on the chanterelles: they grow out of the rib, swept to its
+  tip), a flaring stem with a straight ring (a marble column).
+- **Slow**: a sky in straight bands took 415 ms to draw against 180. The check refuses it now; soft bands and wisps also look better.
+- **Lessons**: an object needs its own colour against what is right behind it, however true the colour. A cut end is flush with what it cuts.
+  Whatever stands on the ground gets a shadow there. A silhouette far off is drawn as carefully as one up close: it has nothing else.
+
 ## 2026-12-23: the raft, again
 
 The owner: "improve the raft, it looks flat and off". It was three planks seen side-on, stacked, the mast on its very end. Now six logs run

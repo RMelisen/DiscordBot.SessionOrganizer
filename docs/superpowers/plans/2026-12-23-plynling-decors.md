@@ -22,6 +22,7 @@ default, its thème's own place otherwise.
 - Task 1 is done on `main`. Everything after it happens on the branch `plynling-decors`, in the normal
   checkout (the mock-up lives in its git-ignored `tools/plynling-art/out/mock/`). `config.yaml` is not bumped before Task 11.
 - Every place moves visibly, up, down or in place (the owner's wish, 2026-12-23).
+- Every place has depth: `tools/plynling-art/README.md`, *The places* (the owner on the first green ones: "They feel flat").
 - Code says `Backdrop`, French says « décor ». « Scene » already means the visit stories.
 - The Plynlings stay 32×32. Nothing slides sideways, in a place either.
 - A place is 96×44 cells, exported ×8 (768×352), fully opaque, on the 16 × 125 ms loop. The Plynling's 32×32
@@ -263,7 +264,7 @@ int Size(Plynling p) => PlynlingCards.BuildCard(p, Now, null).Components.Sum(Sta
 
 One task per batch, each following Task 5's procedure in full, **the owner's verdict included**.
 
-- [ ] **Task 7:** `foret`, `sous_bois`, `champignonniere`, `prairie`, `jardin_bambou`. The blind sheet also holds `clairiere`: a reader who
+- [x] **Task 7:** `foret`, `sous_bois`, `champignonniere`, `prairie`, `jardin_bambou`. The blind sheet also holds `clairiere`: a reader who
   gives the same name to it and to `foret` or `sous_bois` means a redraw. Message: `Art: the green places`.
 - [ ] **Task 8:** `ciel`, `aurore`, `arc_en_ciel`, `lavande`, `desert`. Message: `Art: the open skies`.
 - [ ] **Task 9:** `aurore_boreale`, `flocons`, `braises`, `velours`, `caverne_tresors`. Message: `Art: the cold, the dark and the stage`.

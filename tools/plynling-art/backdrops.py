@@ -71,6 +71,10 @@ def problems(key):
             found.append(f"frame {f} is {im.width}x{im.height}")
         elif im.getchannel("A").getextrema() != (255, 255):
             found.append(f"frame {f} isn't opaque everywhere")
+        else:                                                         # a run that long costs the bot's WebP encoder 2 to 4 times a frame
+            flat = [y for y in range(im.height) if len(set(im.crop((0, y, im.width, y + 1)).getcolors())) == 1]
+            if flat:
+                found.append(f"frame {f}: row {flat[0]} is one colour from edge to edge, slow to draw")
     if not found:
         for sp, stage in SHAPES:
             sprite = build("content", sp, 0, stage=stage)

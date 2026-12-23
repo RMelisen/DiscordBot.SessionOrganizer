@@ -137,9 +137,15 @@ lays the finished picture (hat, aura and all) over the place, so a place is draw
   a hat's 40-cell canvas is centred on the same foot. The ground covers columns 28 to 68 from row 36 down.
 - **The middle is quiet**: mid tones, large flat shapes, no small detail behind the cap or the face. What tells the place apart goes in the
   sides, and is recognised in one look. Light comes from the upper left, like on the sprites.
+- **It has depth**, or the Plynling looks pasted on a card (`places/depth.py`). The horizon is well above the foot (rows 20 to 24), and the
+  ground runs to it: `ground` shrinks and pales its patches with distance. Every solid thing is lit from the upper left (`ball`, `pillar`,
+  `tone` over a ramp of five colours or so) and drops a shadow (`shade`). The same thing comes back at three sizes or more, the farthest
+  seen through `haze`, and something close to us is cut by the frame. One line leads the eye away: a path, a fence, a log, furrows.
 - **It separates from every shape**: caps go from near white (Rosé) to dark brown (Cèpe), stems are cream. `--check` fails a place when more
   than 15 % of a shape's outline falls within ΔE 20 of what is behind it, on any frame. The two outlines to avoid are the stems' brown
   (128, 102, 84) and the Rosé's grey (112, 104, 110).
+- **No row is one colour from edge to edge**, on any frame: a run that long costs the bot's WebP encoder 2 to 4 times a normal frame
+  (`--check` again). A wisp or a wavy edge breaks it.
 - **Every place moves** (the owner's wish), so it is alive at a glance: water rushing up a curl, a glow that breathes, smoke, blinking
   stars, motes. Up, down or in place; nothing crosses the picture sideways. Each thing moves in its own turn (a phase per star, per tuft),
   and the ground under the foot stays still. `kit.swing`, `lit` and `along` all repeat over the 16 frames, so a loop never jumps. A glow

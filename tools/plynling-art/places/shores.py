@@ -100,6 +100,8 @@ def _sea_sky():
         c.box(0, y, W - 1, y, SKY[0] if y < 9 else SKY[1] if y < 19 else SKY[2])
     for x, y, n in ((40, 9, 14), (70, 9, 9), (36, 19, 10), (60, 19, 12), (88, 19, 8)):                # the bands' edges, broken
         c.box(x, y, x + n - 1, y, SKY[0] if y == 9 else SKY[1])
+    for x, y, n in ((58, 0, 12), (30, 1, 9), (79, 2, 7)):                 # high wisps: no row is one colour from edge to edge
+        c.box(x, y, x + n - 1, y, SKY[1])
     for cx, cy, r in ((90, 21, 5), (83, 24, 4), (95, 17, 5), (77, 25, 3)):                          # a bank of cloud
         c.disc(cx, cy, r, CLOUD, 1.2)
     for cx, cy, r in ((91, 25, 6), (84, 26, 4), (77, 27, 2)):

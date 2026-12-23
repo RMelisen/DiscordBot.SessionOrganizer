@@ -23,9 +23,9 @@ public static class BackdropChecks
     // The thèmes whose place isn't drawn yet: they show the clearing. Each batch of drawings empties it.
     private static readonly string[] NotDrawnYet =
     [
-        "prairie", "ciel", "aurore", "braises", "foret", "lavande", "desert",
+        "ciel", "aurore", "braises", "lavande", "desert",
         "arc_en_ciel", "aurore_boreale", "velours", "cerisiers", "plage", "feuilles_mortes",
-        "flocons", "champignonniere", "caverne_tresors", "riviere", "sous_bois", "jardin_bambou", "torii",
+        "flocons", "caverne_tresors", "riviere", "torii",
     ];
 
     public static void Run(Action<string> fail)
