@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.10.2 — 2026-12-23
+
+- All the Plynling traits but Sceptique have new pictures (a volcano for Colérique, a sloth for Paresseux, a cat in a box for Timide, a peacock for Vaniteux).
+
 ## 9.10.1 — 2026-12-23
 
 - All 40 collection items, all 39 accessories and all 13 auras have new, sharper pictures.

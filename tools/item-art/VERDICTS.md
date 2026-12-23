@@ -460,3 +460,100 @@ A fresh reader, given only the 22 px sheet and "produce from a vegetable garden 
   (the drumstick). Two icons of a set may not share a silhouette and differ only in colour (blé,
   orge). A grain or a flour (sarrasin, riz) needs its container or its plant to read; the food
   itself is a texture. Grey on the dark theme reads as a stone.
+
+## 2026-12-23 — traits, first nine (childhood, bravery, temper)
+
+The tile frame stays; only the symbol is redrawn.
+
+- **The owner turned down the first sheet**: "i don't like the small 'emoji' style, i prefer the objects etc (lion
+  and bunny are ok)". Out: a small one shouting and pointing (autoritaire), a kitten with pleading eyes (adorable),
+  a creature on a cloud (rêveur), a tornado with eyes and a grin ("too smileyish"), a scowling bull (colérique).
+  **A trait is an object, or an animal drawn as the animal; never a face put on a thing.**
+- **Kept from it**: the lion, the rabbit with a sweat drop behind the grass, the ladybird under a magnifying glass,
+  the lotus. All four were named right by both readers.
+- **Autoritaire**: the megaphone beat a throne ("a red armchair" when small, or "king, vain"). It says "bavard" first,
+  "autoritaire" second. A whistle was never shown to a reader: it looks like a 6.
+- **Adorable**: a white paw with a heart for its pad ("affectueux, adorable"); a pink bow says "coquet", or a butterfly.
+  Two dark gaps between the toes looked like eyes above the heart: fill them.
+- **Rêveur**: a crescent whose lower tip sinks into the cloud is "a nightcap, a banana on whipped cream". Both tips
+  show now, with the cloud small beside it (drawn after the last read).
+- **Turbulent**: a tornado in separate turns with things flying round it: sure. **Colérique**: an erupting volcano: sure.
+
+## 2026-12-23 — traits, next eight (romance, ambition, work, constancy) and a new Adorable
+
+The owner approved eight of the first nine; the paw with a heart for its pad (adorable) "feels a bit weird".
+Two reads: thirteen ideas, then the nine kept.
+
+- **Sure at once**: the donkey (têtu), the sloth (paresseux, the animal's own name), the flag on a snowy peak
+  (ambitieux), hammer and anvil (travailleur). A wheelbarrow of stones leans towards gardening.
+- **Adorable**: a chick in its shell. The shell alone could pass for a white belly, so it has a bit of shell on its
+  head and a cracked edge now.
+- **Pudique**: a folding screen with a cloth over it ("hiding to change"); a fan says "coquet" first. Full of flowers
+  and straight on, it was "shutters, a kimono, a gift": now the panels zigzag and only two are painted.
+- **Fleur bleue**: the flower itself, with a heart for its centre. A love letter says "romantique" faster but looks like a
+  new-message icon; a heart on a trunk looks stuck on, and the bark looks like skin.
+- **Content**: a steaming mug. It says "chaleureux" first. Two puffs of steam and a dark row with light marks made
+  a face of it: one curl, and cream on top.
+- **Lunatique**: a sun held by a crescent. In blue the crescent was "a wave".
+- **Paresseux**: a sloth face on is a skull or a smiley; from the side it is an animal.
+- The last screen, mug, chick and sloth were drawn after the second read.
+
+## 2026-12-23 — traits, third group (grudge, greed, sociability, honesty)
+
+Three reads: thirteen ideas, then nine, then the two that were new.
+
+- **Sure at once**: Pinocchio in profile (menteur), the present (généreux), a purse shut by a padlock (radin), two mugs
+  clinking (sociable). A piggy bank says "économe"; speech bubbles say "bavard" and look like a phone app.
+- **Indulgent**: a heart with a plaster ("hurt, then mended"). A dove with an olive branch says "paisible".
+- **Franc**: nothing honest-looking reads (a tick in a bubble, an arrow in a target, a hand on a book that looked like cake).
+  The one-franc coin is sure as soon as the pun is seen, and the name is always beside it.
+- **Timide**: a cat with only its ears and eyes out of a box. A turtle is "patient, lent", head out or tucked in; from the front in
+  its shell it looked like a soldier; a mouse in its hole looked like it had hair.
+- **Rancunier**: the hardest. A slim blade across a sheet is a pen signing a contract; upright and wide it is a dagger, but
+  "déterminé, traître" without the name. A rag doll with pins says "rancunier" by itself (read in
+  brown, redrawn in white since), and is a bit creepy.
+
+## 2026-12-23 — traits, fourth group (pride, justice, patience, appetite), and three again
+
+- **The owner asked to change three of the third group**: a note pad for Rancunier instead of the dagger, the mask again
+  for Menteur instead of Pinocchio, and another idea than the coin for Franc.
+- **Sure at once**: the peacock (vaniteux), the scales (juste), the strawberry cake (gourmand; a honey pot can say "doux").
+  The tortoise is "patient" or "lent" every time.
+- **Rancunier**: a spiral pad with a column of red crosses. Without the name it is a to-do list ("organisé").
+- **Menteur**: a mask with three feathers was a crown or an apple, and its gold lower edge looked like teeth. Flat and wide with
+  raised corners and one big feather, it is a mask.
+- **Franc**: a raised right hand with a cuff ("je le jure") was the pick of a reader over a signpost ("voyage") and two cards
+  ("joueur", though "cartes sur table" is the exact idiom). Lines on the palm looked like cuts. A jam jar with a red cross is poison.
+- **Frugal**: one strawberry in the middle of a ringed plate is a target or an eye; a cherry on a bowl is a dessert. Kept: a plain
+  plate with a fork (drawn after the last read, like the peacock with a bigger body).
+- **Modeste**: a drooping violet ("l'humble violette"), also read as "timide". **Capricieux** (a die) says "joueur" first,
+  **Impatient** (an alarm clock) "ponctuel": both only settle with the name beside them.
+
+## 2026-12-23 — traits, fifth group (trust, belief, compassion, eccentricity)
+
+- **Sure at once**: a heart in an ice cube (froid) and a jester's hat (moqueur, read "farceur"; long drooping horns, or it is a
+  crown). A hedgehog is "méfiant" both times.
+- **Confiant**: a handshake. The hands need a dark line between them and separate fingers, or they are one orange blob. A key with
+  a heart is "loyal" or "amoureux".
+- **Superstitieux**: a black cat before a full moon comes first; a horseshoe with a clover says "chanceux". A clover inside the
+  horseshoe is a frog, or a skull once its leaves are split.
+- **Sceptique**: the owner kept the old picture (the yellow doubting face), over a broken crystal ball. A white crack alone is lightning, dark lines alone are a brain, a big missing piece is a blob:
+  the crack needs a white edge beside the dark (that version was drawn after the last read). A question mark is "help"; a crossed-out
+  horseshoe or clover can't be recognised under the bar at 14 pixels.
+- **Bienveillant**: a blue umbrella over a flower ("protecteur", "compatissant"); in red and white it is a toadstool. Two cupped palms
+  under a heart looked like something else entirely: don't. A hen on her chicks sits on golden eggs.
+- **Excentrique**: a propeller cap or odd socks, both read; the cap can say "enfantin", the socks "étourdi" or Christmas.
+- **Méfiant**: a security camera is a pale lump at this size.
+
+## 2026-12-23 — traits, last group (the ten coping traits, silver frame)
+
+- **Read as meant both times**: a jar of biscuits (mange ses émotions), a crossed-out fork (sans appétit), a lit bomb and a
+  storm cloud (irritable), a diary with a heart clasp (écrit son journal), a sneaker (sportif), two tins on a string (confident).
+- **Imprévoyant**: a purse with coins falling from a hole is "panier percé", so near "dépensier". The hole stays in the middle: at the
+  edge it is missed, wider and dark it is a mouth.
+- **Dépensier**: groceries sticking out of bags are "faire les courses", or crisps and a can. Two shop bags with handles.
+- **Reclus**: a door with a note, in red (in brown it is a clipboard, under a stone arch a petrol pump). A hermit crab reads too, once the
+  spiral is dark and the claws are thick.
+- **Repentant**: a dove with a sprig (also "pacifique") or a bouquet (also "romantique"); neither says sorry alone. Hands joined in prayer
+  are a cone. The dove needs its wing raised clear of the back.
+- The last dove and the two shop bags were drawn after the last read.

@@ -18,7 +18,8 @@ the pack's colours) to match it.
   Plynling traits (`trait.<key>`) are CK3-style tiles: `tile(kind, …)` draws the frame, its rim and
   background giving the kind (enfance gold on wine, personnalité bronze on teal, coping silver on
   slate), and only the symbol is drawn — up to 16×16, in `TRAIT_SYMBOLS`; `TRAITS` lists them by
-  batch. Badges (`badge.<key>`): `shield(tier, …)` draws a heater shield whose rim and field give the tier (bronze to diamond,
+  batch. The symbol is an object, or an animal drawn as the animal: a face put on a thing is an emoji,
+  and the owner doesn't want those (2026-12-23). Badges (`badge.<key>`): `shield(tier, …)` draws a heater shield whose rim and field give the tier (bronze to diamond,
   plus moment and secret), and only the subject is drawn — up to 16×16. A set badge's subject is a
   smaller drawing of the set's icon, in `SET_BADGE_SUBJECTS`. A member badge's subject is in `MEMBER_BADGE_SUBJECTS` under its `MemberBadges` key;
   paliers get all five tiers, moments and secrets one shield each.
