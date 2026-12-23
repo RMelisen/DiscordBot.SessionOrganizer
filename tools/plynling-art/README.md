@@ -93,6 +93,8 @@ Placeholder pixel art for the Plynlings, drawn by code so a tweak is an edit, no
   Approved by the owner on the preview sheets (`python auras.py <outdir>`: faces, accessories, and an
   animated WebP per aura) — redraw through them.
 - `memorials.py` — the five memorial tiers (cairn → statue), each carrying the species' accent colour.
+- `places/` — the places a Plynling stands in on its card (« décors »), one file per theme, one function of the
+  frame per place; `backdrops.py` checks and previews them. See *The places* below.
 - `source/` — the eight food sprites (16×16, hand-drawn; the garden's carotte, pomme, miel and œufs came later, at v7, new filenames, no bump), exported as-is. `python export.py foods` writes them alone, deleting nothing.
 - `export.py` — renders all 319 files into `assets/plynlings/` (256×256, and 320×320 for the 56 `_visit` ones): the 224 living sprites as
   looping, lossless animated WebP (so the soft shadow and the Mycena's halo keep their partial
@@ -102,7 +104,8 @@ Placeholder pixel art for the Plynlings, drawn by code so a tweak is an edit, no
   `_with_`/`_aura_` files were retired on 2026-11-25.
 
 Requires Python 3 and Pillow. Run from this folder: `python export.py` (everything, after deleting the
-old files) or `python export.py layers` (the layers only).
+old files), `python export.py layers` (the layers only) or `python export.py backdrops` (among the layers, only the places and
+the graves).
 
 **Changing the art:** bump `ART_VERSION` in `export.py` **and** `PlynlingArt.Version` in the
 bot, re-export, commit, push. The bot links to GitHub raw URLs on `main`, and Discord caches
@@ -121,6 +124,27 @@ new names (the bot links those); its old bare files stay for posted messages. A 
 ## Layers for runtime drawing
 
 `python export.py layers` writes `ProjectSYNCS/Assets/Plynlings/` (deleted first; 12 012 files, about 10.8 MB), the pictures the bot lays over each other instead of reading a pre-dressed file: `base/<shape>_<face>[_dirty]`, `acc/<shape>_<face>_<acc>[_<full style>]` (clean faces only: dirty shares the clean layer), `aura/<shape>_<face>_<aura>[_tall]` (raw, unmasked particles; `_tall` is the 320 px hat canvas, adults only) and `marks/<shape>_<face>` (heart, sweat, « z », frost; no file for content and sad). Every file is an 8x lossless loop on the shared 125 ms timing, its layers sitting at the foot of the largest canvas in play. `sprites.marks()` draws the mood extras alone.
+
+Two more folders, written by `export_backdrops` and also alone by `python export.py backdrops`: `backdrop/<place>` (768×352,
+opaque) and `memorial/<species>_<tier>` (the graves of `memorials.py`, still).
+
+## The places
+
+A card shows its Plynling standing in a place: `clairiere` by default, else its thème's own, under the thème's key. The bot
+lays the finished picture (hat, aura and all) over the place, so a place is drawn alone, with nothing of the Plynling in it.
+
+- **The canvas** is 96×44 cells, every one opaque, 16 frames. The Plynling's 32×32 picture sits at column 32, row 9, its foot on row 40;
+  a hat's 40-cell canvas is centred on the same foot. The ground covers columns 28 to 68 from row 36 down.
+- **The middle is quiet**: mid tones, large flat shapes, no small detail behind the cap or the face. What tells the place apart goes in the
+  sides, and is recognised in one look. Light comes from the upper left, like on the sprites.
+- **It separates from every shape**: caps go from near white (Rosé) to dark brown (Cèpe), stems are cream. `--check` fails a place when more
+  than 15 % of a shape's outline falls within ΔE 20 of what is behind it.
+- **Motion is small and in place**: a blink, a glow, something falling. Nothing slides sideways. Fewer changed frames also
+  draw faster on the Pi; the unmoving part goes in a `@still` function.
+- `python backdrops.py <outdir> [key…]` writes the previews: the card at Discord's size, the 14 shapes, the loop.
+  `--blind <keys…>` writes the empty places numbered without their names, for a reader who hasn't seen them; `--key` gives the answers.
+
+A new place: a function in `places/`, its key in that file's `PLACES`, `--check`, the previews, then `python export.py backdrops`.
 
 ## Looking closely: zoom.py and lint.py
 

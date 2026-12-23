@@ -15,11 +15,13 @@ Dressed pictures are not exported: the bot draws them from the layers. The pre-r
     python export.py          # everything, after deleting the old files
     python export.py redraw coprin   # a species in REDRAWN: its new bare files; then re-export the layers
     python export.py layers   # the layers the bot draws dressed pictures from, into ProjectSYNCS/Assets/Plynlings
+    python export.py backdrops   # only the places and the graves among those layers (a few seconds)
 
 The layers (export_layers) are the same pictures taken apart: the plain sprite, each accessory
 alone, each aura's raw particles and the mood extras alone, every one an 8x lossless loop on the
 shared timing, drawn on a transparent canvas at the picture's foot (a hat on an adult: the 320 px
-hat canvas, every other layer 256 px). The bot lays them over each other at runtime.
+hat canvas, every other layer 256 px). The bot lays them over each other at runtime. Under them all
+goes a place (backdrop/, 768x352, opaque), and a grave (memorial/, still) where a Plynling would stand.
 """
 import os
 import shutil
@@ -33,6 +35,8 @@ from motion import FRAMES, FRAME_MS
 from accessories import looks, loop, wear
 from auras import AURA_STATES, AURAS, _Spray, _bounds
 from accessories import HAT_AT, HAT_CANVAS
+from places import PLACES
+from places.kit import H as PLACE_H, W as PLACE_W
 from sprites import build, marks
 
 ART_VERSION = 7
@@ -159,8 +163,23 @@ def raw_aura(body, state, aura, frame, tall_canvas):
     return out
 
 
+def export_backdrops():
+    """backdrop/ (every place) and memorial/ (every grave) alone; the other layers stay as they are."""
+    for folder in ("backdrop", "memorial"):
+        shutil.rmtree(os.path.join(LAYERS, folder), ignore_errors=True)
+        os.makedirs(os.path.join(LAYERS, folder))
+    for key, draw in PLACES.items():
+        frames = [draw(f).im.resize((PLACE_W * 8, PLACE_H * 8), Image.NEAREST) for f in range(FRAMES)]
+        frames[0].save(os.path.join(LAYERS, "backdrop", f"{key}.webp"), save_all=True, append_images=frames[1:],
+                       duration=FRAME_MS, loop=0, lossless=True, method=6)
+    for sp in SPECIES:
+        for tier in range(1, 6):
+            save_layer([memorial(tier, sp)], "memorial", f"{sp}_{tier}")
+    print(f"{len(PLACES)} places and {len(SPECIES) * 5} graves written to {LAYERS}")
+
+
 def export_layers():
-    """base/, acc/, aura/ and marks/ under ProjectSYNCS/Assets/Plynlings (see the module doc).
+    """Every folder under ProjectSYNCS/Assets/Plynlings (see the module doc), the places included.
     Dirty faces get a base of their own only: an accessory, an aura or a mark is the same drawing
     on the clean and the dirty sprite (checked when the layers were made)."""
     if os.path.isdir(LAYERS):
@@ -202,6 +221,7 @@ def export_layers():
                     counts["marks"] += 1
                 else:
                     skipped_marks.add(state)
+    export_backdrops()
     total = sum(counts.values())
     size = sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(LAYERS) for f in fs)
     print(counts, f"no marks for: {sorted(skipped_marks)}")
@@ -212,6 +232,8 @@ def export_layers():
 if __name__ == "__main__":
     if sys.argv[1:] == ["layers"]:
         export_layers()
+    elif sys.argv[1:] == ["backdrops"]:
+        export_backdrops()
     elif sys.argv[1:2] == ["redraw"] and len(sys.argv) == 3 and sys.argv[2] in REDRAWN:
         # A species redrawn: its bare pictures under their new version. Nothing deleted.
         sp = sys.argv[2]
@@ -228,4 +250,4 @@ if __name__ == "__main__":
         main()
     else:
         # Never fall through to main(): it deletes the whole folder first.
-        sys.exit(f"unknown mode {sys.argv[1:]}: use no argument, `layers`, `foods` or `redraw <{'|'.join(REDRAWN)}>`")
+        sys.exit(f"unknown mode {sys.argv[1:]}: use no argument, `layers`, `backdrops`, `foods` or `redraw <{'|'.join(REDRAWN)}>`")
