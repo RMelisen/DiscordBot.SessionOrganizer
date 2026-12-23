@@ -120,14 +120,14 @@ they work in any server), and **the bot uploads them itself**.
   (`col.<file name>`) — the harness checks both ways. `CREDITS.txt` is the pack's list with Latin
   names.
 - Every other collectible, the six sets and every cosmetic have icons drawn in the same style:
-  16×16 text grids in `tools/item-art/icons.py`, in the pack's palette (Pear36 + eight pack
-  colours), exported ×8 to `ProjectSYNCS/Assets/Icons/<key>.png` (`<key>` = item key or
+  text grids in `tools/item-art/icons.py`, in the pack's palette (Pear36 + eight pack colours, and
+  three violets of our own), 22×22 exported ×4 (88 px) to `ProjectSYNCS/Assets/Icons/<key>.png` (`<key>` = item key or
   `set.<set key>`).
-- **Plynling traits and badges are the exception: 22×22, exported ×4 (88 px)** — traits as CK3
+- **Plynling traits and badges are drawn the same way** — traits as CK3
   tiles (`trait.<trait key>`), badges as a tier shield around a subject (`shield()`; a set's badge
-  is its set icon on the shield), and Plynling badges as a prize rosette in the same tier colours
+  is a smaller drawing of its set icon, `SET_BADGE_SUBJECTS`), and Plynling badges as a prize rosette in the same tier colours
   (`rosette()`, `plbadge.<palier>_<tier>` / `plbadge.<moment>`, see `plynling/badges.md`). 22 is Discord's inline emoji size, so they show one art pixel per
-  screen pixel. Keep items at 16: the mushroom pack is fixed at that size.
+  screen pixel. Only the mushroom pack and the `ui.*` marks are 16×16. Draw new ones at 22.
 - **`ApplicationEmojiService`**, on the first Ready, lists the application's emojis, uploads any
   missing sprite (from both folders via `ItemEmojis.Sources`), and records the markup in the static
   `ItemEmojis` map. Names: mushrooms `shroom_<slug>`, the rest `ItemEmojis.EmojiName`'s short

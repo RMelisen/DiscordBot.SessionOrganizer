@@ -1,7 +1,7 @@
 """Variants waiting for the owner's pick: two or three drafts of an icon, judged side by side with the
 current one (`python sheet.py --drafts [key…]`), never exported.
 
-    draft("col.cerise", "A shapes", *centred(*f.rows()))   a full 16×16 grid (or 22×22 for badges, traits)
+    draft("col.cerise", "A shapes", *rows)   a full 22×22 grid, outline drawn
 
     python drafts.py                       every draft, by key
     python drafts.py col.cerise "A shapes" the chosen draft as literal rows, to paste into icons.py
@@ -11,7 +11,6 @@ Why the others lost goes in VERDICTS.md — that is what stops the same mistake 
 """
 import sys
 
-from icons import centred  # noqa: F401  (drafts use it)
 from shapes import Fill  # noqa: F401
 
 DRAFTS: dict = {}
@@ -20,10 +19,6 @@ DRAFTS: dict = {}
 def draft(key, label, *rows):
     assert all(label != l for l, _ in DRAFTS.get(key, [])), f"{key}: two drafts called {label!r}"
     DRAFTS.setdefault(key, []).append((label, tuple(rows)))
-
-
-# No drafts waiting. The last round (the produce, 2026-12-07, whose icons were then dropped) and
-# why each variant won or lost are in VERDICTS.md.
 
 
 def main(argv):

@@ -98,7 +98,7 @@ def committed(key):
         return None
     import io
     big = Image.open(io.BytesIO(blob)).convert("RGBA")
-    n = export.size_of(key)
+    n = next(n for n, scale in export.SCALES.items() if n * scale == big.width)     # its size then, not now
     return big.resize((n, n), Image.NEAREST)
 
 

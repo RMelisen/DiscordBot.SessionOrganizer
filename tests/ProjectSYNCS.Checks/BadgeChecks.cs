@@ -110,11 +110,6 @@ public static class BadgeChecks
             foreach (var key in ItemEmojis.RevisedKeys)
                 if (!shipped.TryGetValue(key, out var name) || name is null || !name.Contains("_v") || name.Length > 32
                     || !name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')) Fail($"{key}: revised icon not shipped, or its emoji name '{name}' is invalid");
-            // A set's icon is drawn on its badges, so a redrawn set needs every badge revised with it.
-            var revised = ItemEmojis.RevisedKeys.ToHashSet();
-            foreach (var s in ItemCatalog.Sets.Where(s => revised.Contains(ItemEmojis.SetKey(s.Key))))
-            foreach (var t in Enum.GetValues<CollectionTier>().Skip(1))
-                if (!revised.Contains(ItemEmojis.BadgeKey(s.Key, t))) Fail($"{s.Key}: set redrawn but {ItemEmojis.BadgeKey(s.Key, t)} not revised");
 
             // Stale emojis, deleted on start: the bot's own names that no shipped sprite claims, never
             // a current one, never one outside its prefixes, and nothing at all without sprites.

@@ -34,6 +34,7 @@ from pixelchecks import lab  # noqa: E402
 
 PACK = os.path.join(export.ASSETS, "Mushrooms")
 SIDE4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
+FRAMED = ("badge.", "plbadge.", "trait.")
 
 
 def pack():
@@ -117,7 +118,7 @@ def main(argv):
         groups = {}
         keys = sheet.resolve(targets) if targets else list(ICONS)
         for key in keys:
-            if export.size_of(key) != 16:
+            if key.startswith(FRAMED):
                 continue                        # badges and traits sit on frames: another kind of drawing
             group = next(g for g, ks in __import__("icons").GROUPS.items() if key in ks)
             groups.setdefault(group, []).append((key, export.render(key)))

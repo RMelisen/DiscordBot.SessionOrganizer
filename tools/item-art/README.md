@@ -1,24 +1,26 @@
 # Item icons
 
-The 16×16 icons of the collectibles, sets and cosmetics, and the 22×22 traits and badges, drawn as
-text grids so a tweak is an edit.
+The icons of the collectibles, sets and cosmetics, and the traits and badges, drawn as text grids so a
+tweak is an edit. **Every icon is 22×22** (the items since 2026-12, the owner's choice); only the
+interface marks (`ui.<key>`) are 16×16.
 They are exported to `ProjectSYNCS/Assets/Icons/<key>.png` and uploaded by the bot as its own
 application emojis at startup (`ApplicationEmojiService`). The Champignons are a separate,
 third-party pack in `Assets/Mushrooms/` — these icons are drawn in its palette (Pear36 plus eight of
 the pack's colours) to match it.
 
-- `palette.py` — the 44 colours, one character each (`.` transparent, `#` the outline).
+- `palette.py` — the 47 colours, one character each (`.` transparent, `#` the outline): the pack's 44
+  and three violets of our own (`H N Q`).
 - `icons.py` — every icon, by key, in `GROUPS` (the batches).
-  Traits and badges are **22×22**, the exception to 16×16: at Discord's 22 px inline size that is
-  one art pixel per screen pixel, where a 16×16 icon gets stretched unevenly. Items stay 16×16, the
-  mushroom pack's size. `outlined()` wraps a fill in the outline; `+` in a fill is a thin line (a
+  **22×22** is the size to draw at: at Discord's 22 px inline size that is one art pixel per screen
+  pixel, where a 16×16 icon gets stretched unevenly. Only the mushroom pack is fixed at 16×16.
+  `outlined()` wraps a fill in the outline; `+` in a fill is a thin line (a
   handle, a leg, a cord) drawn in the outline colour without an outline of its own.
   Plynling traits (`trait.<key>`) are CK3-style tiles: `tile(kind, …)` draws the frame, its rim and
   background giving the kind (enfance gold on wine, personnalité bronze on teal, coping silver on
   slate), and only the symbol is drawn — up to 16×16, in `TRAIT_SYMBOLS`; `TRAITS` lists them by
   batch. Badges (`badge.<key>`): `shield(tier, …)` draws a heater shield whose rim and field give the tier (bronze to diamond,
-  plus moment and secret), and only the subject is drawn — up to 16×16, so a set's own icon fits
-  as is. A member badge's subject is in `MEMBER_BADGE_SUBJECTS` under its `MemberBadges` key;
+  plus moment and secret), and only the subject is drawn — up to 16×16. A set badge's subject is a
+  smaller drawing of the set's icon, in `SET_BADGE_SUBJECTS`. A member badge's subject is in `MEMBER_BADGE_SUBJECTS` under its `MemberBadges` key;
   paliers get all five tiers, moments and secrets one shield each.
   Plynling badges (`plbadge.<palier>_<tier>`, `plbadge.<moment>`) are the creature's, not the
   member's, so they get a frame of their own: `rosette(tier, …)`, a prize rosette with two ribbon
@@ -27,11 +29,11 @@ the pack's colours) to match it.
   `plynling_badges_paliers` and `plynling_badges_moments`.
 - `export.py [group…]` — writes the PNGs and `out/sheet_<group>.html`, which shows each icon at
   8 px per art pixel, at 22 px (Discord's inline emoji size) beside the Unicode it replaces and a
-  mushroom. 16×16 icons are exported ×8 (128 px), traits and badges ×4 (88 px, an exact multiple of
-  the 44 px the CDN serves inline emojis at).
-- Interface marks (`ui.<key>`, `UiIcons`): 16×16 like items, e.g. the small check drawn small on purpose.
+  mushroom. Icons are exported ×4 (88 px, an exact multiple of the 44 px the CDN serves inline
+  emojis at), interface marks ×8 (128 px).
+- Interface marks (`ui.<key>`, `UiIcons`): 16×16, e.g. the small check drawn small on purpose.
 - `check.py` — grid shape, palette, a 1-pixel `#272736` outline wherever the drawing meets air,
-  nothing on the frame's edge, and an exact ×8 (or ×4) export.
+  nothing on the frame's edge, and an exact ×4 (or ×8) export.
 - `lint.py` — advisory, like the Plynlings' linter: how an icon *reads*, in palette letters and
   grid cells. `python lint.py` is a table of every icon and frame with a finding; name groups,
   keys or patterns (`badges_paliers`, `col.galet`, `'badge.voice_*'`) for each finding's cells,
@@ -59,7 +61,10 @@ the pack's colours) to match it.
   the dark theme, no names (`out/blind/<name>.png`); `--key <name>` prints the answers.
   `--drafts <group>` tests every draft among the group's icons that have none. `lint.py --drafts
   [keys]` lints the drafts.
-- `shapes.py` — drafting from shapes: `Fill(w, h)` takes ellipses, boxes, polygons and hand-drawn
+- `solids.py` — drafting an **object** from a 3D model: balls, limbs and crystals placed and turned,
+  rendered to a 22×22 grid with its light, overlaps and outline, then finished by hand. What it does
+  well and badly is at the top of the file.
+- `shapes.py` — for flat things seen face on, drafting from shapes: `Fill(w, h)` takes ellipses, boxes, polygons and hand-drawn
   silhouettes (`blob`), each with a colour ramp (`RAMPS`, light to dark along a hue), shaded by its
   form (sphere, dome, cylinder, flat) from the top-left light, each colour taking its share of the
   shape (`SHARES`). A later part gets a `#` rim where it meets an earlier one; `line`, `put` and
@@ -77,8 +82,9 @@ the pack's colours) to match it.
 How an icon gets drawn or redrawn. No icon is judged from its text grid alone:
 
 1. Read `VERDICTS.md` and the style rules below.
-2. Draft two or three variants in `drafts.py`, from `shapes.py` for the big forms (the silhouette
-   and its light), finished by hand.
+2. Draft in `drafts.py`: an object from a `solids.py` model at its best angle (render a few poses and
+   compare), a flat thing from `shapes.py`; then finish by hand. If the current icon misreads, change
+   its idea, not its shading.
 3. `python sheet.py --drafts` and **look at the PNG**, the 1x dark column first. Fix, look again.
 4. Blind read: `python blind.py <group>`, then give the picture to a fresh subagent with only what
    a member would know ("insects found on a walk") and the rule not to open any other
@@ -92,8 +98,11 @@ How an icon gets drawn or redrawn. No icon is judged from its text grid alone:
 
 ## Style
 
-Light from the top left, 4–7 colours, the object filling about 14×14, rarity in glints
-(`y`, `w`) rather than borders.
+Light from the top left, 4–7 colours (an insect with wings takes 9), the object filling the frame but
+for its edge cells, rarity in glints (`y`, `w`) rather than borders.
+
+**Draw an object, not a sign**: turned, one part in front of another, with a big lit side. The first
+icons faced the viewer, flat and symmetrical, and that is what made them weak beside the mushrooms.
 
 **The pack's numbers** (`measure.py`, 2026-12: medians of its 30 icons, against the garden
 produce's 24, since dropped). It fills **14×14** and covers **52 %** of the frame (produce: 13×13 and 43 %, so

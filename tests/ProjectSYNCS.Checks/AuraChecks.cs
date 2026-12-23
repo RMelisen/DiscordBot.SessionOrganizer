@@ -106,7 +106,7 @@ public static class AuraChecks
     }
 
     // Each aura ships an icon (tools/item-art), and the bot gives it an emoji name, or it is skipped
-    // and never uploaded.
+    // and never uploaded. A redrawn one's name ends in its revision (« _v2 »), and only a redrawn one's.
     private static void IconsUpload()
     {
         var root = StoryChecks.RepoRoot();
@@ -115,7 +115,11 @@ public static class AuraChecks
         foreach (var aura in CosmeticCatalog.InSlot(CosmeticSlot.Aura))
         {
             Expect(sources.TryGetValue(aura.Key, out var source), aura.Key + " has no icon file");
-            Expect(source?.EmojiName == "au_" + aura.Key["cos.aura.".Length..], $"{aura.Key}: emoji name {source?.EmojiName ?? "null (never uploaded)"}");
+            var name = "au_" + aura.Key["cos.aura.".Length..];
+            var right = ItemEmojis.RevisedKeys.Contains(aura.Key)
+                ? source?.EmojiName is { } revised && revised.StartsWith(name + "_v", StringComparison.Ordinal) && int.TryParse(revised[(name.Length + 2)..], out _)
+                : source?.EmojiName == name;
+            Expect(right, $"{aura.Key}: emoji name {source?.EmojiName ?? "null (never uploaded)"}");
         }
     }
 

@@ -3,6 +3,15 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.10.1 — 2026-12-23
+
+- All 40 collection items, all 39 accessories and all 13 auras have new, sharper pictures.
+- So do all 27 grave frames, each now shown around a small gravestone.
+- And all 23 themes, each now a small framed view of its place.
+- All 13 title pictures are redrawn too, several around a new idea (a bed for Le Dormeur, the sword in the stone for Le Légendaire).
+- And the six collection set icons; the set badges keep their drawings.
+- The 23 titles that only showed 🏷️ now have a picture of their own (a scowling cloud for Le Grognon, two odd socks for Le Distrait, a soaked cat for Le Mouillé), so every title has one.
+
 ## 9.10.0 — 2026-12-22
 
 - Undoing something from chat that fails keeps it undoable, instead of losing it.

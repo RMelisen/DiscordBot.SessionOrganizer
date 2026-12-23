@@ -4,7 +4,7 @@ top left, towards the viewer) — so no pillow shading, no bands that just follo
 finish by hand: glints, seams, a leaf.
 
 A Fill is the same thing icons.py's helpers take: rows of palette characters, "." for nothing, no
-outline yet (centred() or outlined() adds it). Use it in drafts.py, judge it with
+outline yet (outlined() adds it). Use it in drafts.py, judge it with
 `python sheet.py --drafts`, then paste the chosen grid into icons.py as literal rows
 (`python drafts.py <key> <label>` prints them): an icon stays a text grid, so a later change in
 this file never moves a committed icon.
@@ -18,7 +18,7 @@ this file never moves a committed icon.
     python shapes.py          a demo: a few shapes printed as grids with their coordinates
 
 Shapes paint in order; a later one covers an earlier one, and with apart=True (the default) the
-earlier one gets a 1-cell "#" rim where they meet, like layered(), so the parts stay readable.
+earlier one gets a 1-cell "#" rim where they meet, so the parts stay readable.
 """
 import math
 import os
@@ -42,6 +42,7 @@ RAMPS = {
     "green":  "lLtT",      # green -> teal
     "leaf":   "YlLt",
     "blue":   "BbP",       # blue -> violet
+    "violet": "HNQ",
     "sky":    "hDd",
     "cyan":   "xBb",
     "white":  "wsGg",

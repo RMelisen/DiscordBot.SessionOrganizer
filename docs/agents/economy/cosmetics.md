@@ -72,7 +72,7 @@ thème or cadre), so a newcomer has a choice; checks section 61 pins the two.
   (« Entouré d'éclairs », `AccessoryNotices.StartsWithVowelSound`). Not drawn on
   the sick and frozen faces: the try-on then says « Son aura ne se voit pas tant qu'il est malade ou gelé. »
   Art and file cost: `plynling/art.md`. **A new aura costs ~126 layer files**: draw it in
-  `auras.py`, add its key to `AURAS`, `python export.py layers`, a 16×16 icon in `tools/item-art/icons.py`, a catalogue
+  `auras.py`, add its key to `AURAS`, `python export.py layers`, a 22×22 icon in `tools/item-art/icons.py`, a catalogue
   line, and its `Entry` in section 64. A new accessory or style likewise costs only its layers: draw it
   in `accessories.py`, `python export.py layers`.
 - **Retired cosmetics**: the sac à dos and the casque audio left the catalogue in 8.5.0; the data

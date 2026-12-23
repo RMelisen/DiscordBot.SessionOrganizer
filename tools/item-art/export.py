@@ -1,9 +1,9 @@
 """Exports the item icons: icons.py → ProjectSYNCS/Assets/Icons/<key>.png (nearest neighbour), and
 one HTML sheet per group in out/ to judge them at the size Discord shows them.
 
-Items, sets and cosmetics are 16×16, exported ×8 (128 px). Badges and traits (badge.*, trait.*)
-are 22×22 — one art pixel per screen pixel at Discord's 22 px inline size — exported ×4 (88 px),
-an exact multiple of the 44 px the CDN serves inline emojis at.
+Icons are 22×22 — one art pixel per screen pixel at Discord's 22 px inline size — exported ×4 (88 px),
+an exact multiple of the 44 px the CDN serves inline emojis at. Only the interface marks (ui.*) are
+16×16, exported ×8 (128 px).
 
     python export.py              every group
     python export.py cailloux     only these groups (other groups' files are left alone)
@@ -27,10 +27,12 @@ OUT = os.path.join(HERE, "out")
 OVERRIDES = os.path.join(HERE, "overrides")
 REFERENCE = os.path.join(ASSETS, "Mushrooms", "girolle.png")
 SCALES = {16: 8, 22: 4}
+SMALL = "ui."                                 # interface marks, the only 16×16 icons
 
 
 def size_of(key):
-    return 22 if key.startswith(("badge.", "plbadge.", "trait.")) else 16
+    """The key's frame: 22, and 16 for an interface mark."""
+    return 16 if key.startswith(SMALL) else 22
 
 
 def rgb(hex_colour):
@@ -75,9 +77,9 @@ def render(key):
 def grid_image(key, grid):
     """A grid of palette characters as the key's icon, checked (drafts.py's variants come through
     here too)."""
-    size = size_of(key)
-    if len(grid) != size or any(len(row) != size for row in grid):
-        raise SystemExit(f"{key}: the grid must be {size} rows of {size} characters")
+    size = len(grid)
+    if any(len(row) != size for row in grid):
+        raise SystemExit(f"{key}: the grid must be square, {size} rows of {size} characters")
     im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     for y, row in enumerate(grid):
         for x, ch in enumerate(row):

@@ -1,6 +1,7 @@
 """The icons' palette: Pear36 (the palette the Champignons pack is drawn in) plus the pack's eight
-extra browns and blues. One character per colour; "." is transparent. A grid using any other
-character is refused by export.py."""
+extra browns and blues, and three violets of our own (H, N, Q: the pack has none, and an amethyst in
+magenta reads as a pink stone). One character per colour; "." is transparent. A grid using any
+other character is refused by export.py."""
 
 TRANSPARENT = "."
 OUTLINE = "#"
@@ -22,6 +23,8 @@ PALETTE = {
     "b": "#4b5bab", "B": "#4da6ff", "x": "#66ffe3", "d": "#193a66", "D": "#316196", "h": "#79a5d3",
     # the pack's browns
     "u": "#4b3837", "U": "#7d5d5c", "j": "#a27c6e", "J": "#cfa385", "Z": "#732c47",
+    # ours: violets, light to dark
+    "H": "#cfa6f5", "N": "#9a5fd0", "Q": "#653a99",
 }
 
-assert len(PALETTE) == 44 and len(set(PALETTE.values())) == 44
+assert len(PALETTE) == 47 and len(set(PALETTE.values())) == 47

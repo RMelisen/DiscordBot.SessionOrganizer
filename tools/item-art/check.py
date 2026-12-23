@@ -1,5 +1,5 @@
 """Checks every icon without writing into the bot: grid shape, palette, outline, margins, and that
-an exported PNG is an exact ×8 (16×16) or ×4 (22×22 badges and traits) of its grid. Run: python check.py (exit
+an exported PNG is an exact ×4 (×8 for the 16×16 interface marks) of its grid. Run: python check.py (exit
 code 1 on any failure)."""
 import sys
 import tempfile
