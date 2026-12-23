@@ -10,7 +10,8 @@ CLOUD, CLOUD_SHADE = (196, 218, 222), (158, 194, 212)
 SEA_FAR, SEA, SEA_DEEP, GLINT = (62, 118, 164), (44, 94, 146), (32, 70, 120), (118, 186, 208)
 FOAM, FOAM_SHADE = (246, 246, 232), (178, 216, 226)
 WAVE = [(24, 58, 112), (34, 84, 146), (52, 122, 184), (92, 176, 208)]  # the hollow's edge -> the wave's back
-LOG_LIT, LOG, LOG_SHADE, LOG_END = (222, 182, 126), (190, 144, 94), (86, 50, 44), (242, 214, 162)
+LOG_LIT, LOG, LOG_SHADE, LOG_GAP = (228, 188, 130), (206, 160, 106), (182, 132, 86), (106, 62, 46)
+LOG_END, LOG_RING, BARK = (248, 226, 180), (214, 168, 114), (86, 50, 44)
 MAST, MAST_SHADE = (150, 100, 62), (98, 62, 46)
 ROPE, ROPE_SHADE = (178, 74, 62), (120, 44, 50)
 SAIL, SAIL_SHADE, SAIL_RED, SAIL_RED_SHADE = (240, 226, 196), (204, 182, 156), (206, 74, 64), (156, 48, 56)
@@ -28,6 +29,68 @@ def between(points, x):
 
 
 STREAKS = [(1.2, 1.29, 3, 2), (1.42, 1.52, 4, 3), (1.72, 1.9, 4, 4), (2.08, 2.2, 5, 3)]   # inner and outer edge, dashes along the curl, ink
+
+
+DECK_BACK, DECK_FRONT = (33, 34, 76), (41, 25, 84)                    # y, left and right edge of the deck at each end
+LOGS = 6
+
+
+def deck_x(i, y):
+    """Where the edge between logs `i - 1` and `i` runs on row `y`: they spread as they come closer."""
+    (y0, a0, b0), (y1, a1, b1) = DECK_BACK, DECK_FRONT
+    t = (y - y0) / (y1 - y0)
+    left, right = a0 + (a1 - a0) * t, b0 + (b1 - b0) * t
+    return left + (right - left) * i / LOGS
+
+
+def raft(c, f):
+    """Logs running away from us, their cut ends in the water, a beam and a rope across them, the mast stepped in a block."""
+    for y in range(34, H):                                            # its shadow on the water, to the right
+        c.box(round(deck_x(LOGS, y)) + 1, y, round(deck_x(LOGS, y)) + 4, y, SEA_DEEP)
+    for y in range(DECK_BACK[0], DECK_FRONT[0]):
+        for i in range(LOGS):
+            a, b = round(deck_x(i, y)), round(deck_x(i + 1, y)) - 1
+            for x in range(a, b + 1):                                  # each one round: lit on its left, dark where it meets the next
+                u = (x - a) / max(1, b - a)
+                c.put(x, y, LOG_GAP if x == b else LOG_LIT if u < .4 else LOG if u < .75 else LOG_SHADE)
+    for i in range(LOGS):                                             # the cut ends, half under water
+        cx = (deck_x(i, 41) + deck_x(i + 1, 41) - 1) / 2
+        for y in range(39, H):
+            for x in range(round(cx - 5), round(cx + 5) + 1):
+                d = math.hypot((x - cx) / 1.02, y - 44.6)
+                if d <= 4.9:
+                    c.put(x, y, BARK if d > 3.9 else LOG_RING if d < 1.7 else LOG_END)
+    c.box(33, 33, 77, 33, LOG_LIT)                                     # the beam across the back
+    c.box(33, 34, 77, 34, LOG)
+    c.box(33, 35, 77, 35, LOG_GAP)
+    c.box(32, 33, 33, 34, LOG_END)
+    for i in range(LOGS):                                             # one rope, hugging every log
+        a, b = round(deck_x(i, 37)), round(deck_x(i + 1, 37)) - 1
+        for x in range(a, b + 1):
+            c.put(x, 37 + (x in (a, b)), ROPE_SHADE if x >= b - 1 else ROPE)
+
+    belly = [round((2 + 1.1 * swing(f)) * math.sin((y - 8) / 17 * math.pi)) for y in range(8, 26)]
+    c.box(73, 5, 74, 35, MAST_SHADE)                                   # the mast and its stay,
+    c.box(73, 5, 73, 35, MAST)
+    for k in range(29):
+        c.put(75 + round(k * 6 / 28), 7 + k, MAST_SHADE)
+    for y, out in zip(range(8, 26), belly):                            # the sail, filled from the left
+        for x in range(65 + out, 81 + out):
+            red, shade = 14 <= y <= 18, x > 77 + out or y > 23
+            c.put(x, y, (SAIL_RED_SHADE if shade else SAIL_RED) if red else SAIL_SHADE if shade else SAIL)
+    c.box(64, 7, 81, 7, MAST)
+    c.box(64, 26, 81, 26, MAST)
+    c.box(71, 35, 76, 35, LOG_LIT)                                    # and the block it stands in
+    c.box(71, 36, 76, 36, LOG_GAP)
+
+    for i in range(LOGS + 1):                                         # the water lapping between the ends and along both sides
+        x = round(deck_x(i, 41))
+        up = round(.5 + .5 * swing(f, 5 * i))
+        c.box(x - 1, 43 - up, x, 43, FOAM if i in (0, LOGS) else FOAM_SHADE)
+    for k, y in enumerate((35, 37, 39, 41)):
+        reach = round(.6 + .6 * swing(f, 4 * k))
+        c.box(round(deck_x(0, y)) - 1 - reach, y, round(deck_x(0, y)) - 1, y, FOAM)
+        c.box(round(deck_x(LOGS, y)), y, round(deck_x(LOGS, y)) + reach, y, FOAM_SHADE)
 
 
 @still
@@ -62,7 +125,7 @@ def ocean(f):
     hx, hy, rx, ry = HOLLOW                                          # the wave: all that isn't the hollow of its curl
     for x in range(0, 46):
         back = between(CREST, x) if x <= 31 else H
-        foot = 29 + 12 * max(0, (x - 16) / 30) ** 1.3                    # its base, sliding under to the right
+        foot = hy + ry + 12 * max(0, (x - hx + 2) / 20) ** 1.2            # its base, sliding under to the right
         for y in range(H):
             q = math.hypot((x - hx) / rx, (y - hy) / ry)
             if q < 1 or y < back or (y < foot and (x > hx or y > hy) and x > hx - 2 and y > hy):
@@ -87,32 +150,7 @@ def ocean(f):
         less = round(1 + swing(f, 4 * i))
         c.box(x + less, y, x + n - 1 - less, y, FOAM_SHADE if n < 6 else FOAM)
 
-    c.box(77, 5, 78, 35, MAST_SHADE)                                   # mast and sail
-    c.box(77, 5, 77, 35, MAST)
-    for y in range(8, 26):
-        belly = round((2 + 1.1 * swing(f)) * math.sin((y - 8) / 17 * math.pi))
-        for x in range(69 - belly, 86 - belly):
-            red = 14 <= y <= 18
-            shade = x > 82 - belly or y > 23
-            c.put(x, y, (SAIL_RED_SHADE if shade else SAIL_RED) if red else SAIL_SHADE if shade else SAIL)
-    c.box(68, 7, 86, 7, MAST)
-    c.box(68, 26, 85, 26, MAST)
-    for i, y in enumerate((34, 37, 40)):                               # three logs, the nearest the longest
-        a, b = 29 - i, 80 + i
-        c.box(a, y, b, y, LOG_LIT)
-        c.box(a, y + 1, b, y + 1, LOG)
-        c.box(a, y + 2, b, y + 2, LOG_SHADE)
-        c.box(a - 1, y, a, y + 1, LOG_END)
-        c.put(b + 1, y + 1, LOG_SHADE)
-        for x in (34, 66):                                              # lashings
-            c.box(x, y, x + 1, y + 1, ROPE)
-            c.box(x, y + 2, x + 1, y + 2, ROPE_SHADE)
-    for i, (x, n) in enumerate(((23, 7), (33, 9), (45, 8), (56, 10), (69, 7), (78, 9))):            # the water breaking on the front log
-        less = round(1.5 + 1.5 * swing(f, 6 * i))
-        c.box(x + less, 43, x + n - 1 - less, 43, FOAM_SHADE)
-    lap = round(.5 + .5 * swing(f, 3))
-    c.box(25 - lap, 42 - lap, 26, 42, FOAM)
-    c.box(83, 42 - lap, 84 + lap, 42, FOAM)
+    raft(c, f)
     down = lit(f, 0, 8)                                                # gulls, two beats a loop apart
     c.stamp(["a...a", ".a.a.", "..a.."] if down else [".....", "aa.aa", "..a.."], 62, 3, {"a": FOAM})
     c.stamp(["a.a", ".a."] if not down else ["...", "aaa"], 91, 5, {"a": FOAM})
