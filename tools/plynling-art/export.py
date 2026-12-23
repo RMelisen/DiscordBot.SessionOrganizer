@@ -45,7 +45,7 @@ ART_VERSION = 7
 # A species redrawn since ART_VERSION: its bare and visit pictures (the ones the bot links) take this
 # version instead, so Discord's URL cache can't keep the old drawing, without renaming every other
 # species' files. Its old bare files stay (posted messages link them). Must match PlynlingArt.Redrawn
-# in the bot. 8: the content face's rounder smile, on every species. The next one takes 9.
+# in the bot. 8: the content face's small flat "ω", on every species. The next one takes 9.
 REDRAWN = {sp: 8 for sp in ("amanite", "cepe", "rose", "russule", "mystique", "dore", "coprin")}
 SIZE = 256
 HERE = os.path.dirname(os.path.abspath(__file__))

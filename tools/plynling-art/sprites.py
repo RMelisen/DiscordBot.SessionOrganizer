@@ -119,7 +119,7 @@ def face(g, state, f, ox=0, oy=0, skin=None, skin_out=None, blink=False, tear=0,
     elif state == "content":
         glossy_eye(12)
         glossy_eye(18)
-        for x, y in ((12, 23), (13, 24), (14, 24), (15, 23), (16, 23), (17, 24), (18, 24), (19, 23)):   # a cat's "ω"
+        for x, y in ((13, 24), (14, 24), (15, 23), (16, 23), (17, 24), (18, 24)):   # a small flat "ω"
             P(x, y, INK)
         blush(PINK_SOFT)
     elif state == "sad":

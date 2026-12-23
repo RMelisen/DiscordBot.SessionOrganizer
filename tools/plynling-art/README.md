@@ -117,7 +117,7 @@ still, so a client that cannot animate WebP shows a picture that makes sense. A 
 drawing function must take `frame` and route through `finish` with its pose, or it will not move.
 
 **Redrawing one species** without renaming everything: add it to `REDRAWN` in `export.py` **and**
-`PlynlingArt.Redrawn` in the bot with the next version (9; all seven are at 8, for the content face's cat smile),
+`PlynlingArt.Redrawn` in the bot with the next version (9; all seven are at 8, for the content face's small flat « ω »),
 then `python export.py redraw <species>` and `python export.py layers`. Its bare and visit pictures get
 new names (the bot links those); its old bare files stay for posted messages. A full `python export.py` deletes the superseded bare files.
 

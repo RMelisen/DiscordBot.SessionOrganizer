@@ -18,7 +18,7 @@ public static class PlynlingArt
 
     // A species redrawn since Version: its bare and visit pictures take this version instead, so a new
     // drawing gets new URLs without renaming every other file. Must match REDRAWN in
-    // tools/plynling-art/export.py. 8 is the content face's rounder smile, on every species; the next redraw takes 9.
+    // tools/plynling-art/export.py. 8 is the content face's small flat « ω », on every species; the next redraw takes 9.
     private static readonly IReadOnlyDictionary<string, int> Redrawn = new Dictionary<string, int>
     {
         ["amanite"] = 8, ["cepe"] = 8, ["rose"] = 8, ["russule"] = 8, ["mystique"] = 8, ["dore"] = 8, ["coprin"] = 8,
