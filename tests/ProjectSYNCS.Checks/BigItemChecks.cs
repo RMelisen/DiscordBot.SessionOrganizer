@@ -306,7 +306,7 @@ public static class BigItemChecks
         }
     }
 
-    // Only an adult in a hat has the tall aura: what an aura adds to a card all comes from the layer that shape and outfit call for.
+    // Only an adult in a hat has the tall aura: what an aura adds round a body (where no place shows it) all comes from the layer that shape and outfit call for.
     private static void TheAuraFitsTheHat()
     {
         foreach (var (look, layer) in new[]
@@ -315,20 +315,21 @@ public static class BigItemChecks
                      (Card("amanite", "content", Cup), "amanite_content_bulles"),
                  })
         {
-            if (PlynlingPainter.Draw(look with { Aura = "bulles" }) is not { } withIt || PlynlingPainter.Draw(look) is not { } without)
+            if (PlynlingPainter.Draw(look with { Aura = "bulles", Backdrop = null }) is not { } withIt || PlynlingPainter.Draw(look with { Backdrop = null }) is not { } without)
             {
                 Expect(false, $"{look.FileName} doesn't draw with an aura");
                 continue;
             }
-            var (on, off) = (Decode(withIt).Ticks, Decode(without).Ticks);
+            var ((wide, high, on), off) = (Decode(withIt), Decode(without).Ticks);
             var (w, h, aura) = Decode(Path.Combine(PlynlingPainter.AssetsRoot, "aura", layer + ".webp"));
-            int ox = (WideW - w) / 2, oy = SpriteY + 256 - h, added = 0, elsewhere = 0;
+            Expect(wide * high == off[0].Length, $"{look.FileName}: an aura changes its size without a place");
+            int ox = (wide - w) / 2, oy = high - h, added = 0, elsewhere = 0;
             for (var t = 0; t < 16; t++)
-            for (var i = 0; i < WideW * WideH; i++)
+            for (var i = 0; i < Math.Min(on[0].Length, off[0].Length); i++)
             {
                 if (At(on, t)[i] == At(off, t)[i]) continue;
                 added++;
-                int x = i % WideW - ox, y = i / WideW - oy;
+                int x = i % wide - ox, y = i / wide - oy;
                 if (x < 0 || x >= w || y < 0 || y >= h || At(aura, t)[y * w + x].A == 0) elsewhere++;
             }
             Expect(added > 1000 && elsewhere == 0, $"{look.FileName}: {elsewhere} of its aura's {added} px aren't {layer}'s");

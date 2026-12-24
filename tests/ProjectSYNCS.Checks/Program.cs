@@ -225,4 +225,7 @@ Section(() => BackdropChecks.Run(Fail));
 // 93. The bigger hats and held items of a card: each one drawn, moved with the body, only on the card: BigItemChecks.cs.
 Section(() => BigItemChecks.Run(Fail));
 
+// 94. The auras that fill the place on a card, and the light each puts on it: AirChecks.cs.
+Section(() => AirChecks.Run(Fail));
+
 return await RunAsync(args);

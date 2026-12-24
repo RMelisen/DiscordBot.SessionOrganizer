@@ -217,4 +217,6 @@ def royal(f):
     return c
 
 
+# The colours that stay lit when an aura changes the light (air.py).
+LIT = {"royal": (FLAME, FLAME_CORE, SPARKLE)}
 PLACES = {"royal": royal}

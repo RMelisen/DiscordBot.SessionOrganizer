@@ -429,4 +429,6 @@ def desert(f):
     return c
 
 
+# The colours that stay lit when an aura changes the light (air.py).
+LIT = {"prairie": (), "lavande": tuple(LOW_SUN), "desert": tuple(HIGH_SUN)}
 PLACES = {"prairie": prairie, "lavande": lavande, "desert": desert}

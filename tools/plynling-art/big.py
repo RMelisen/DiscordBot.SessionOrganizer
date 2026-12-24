@@ -693,14 +693,14 @@ def onto(im, item, dy=0):
     return out
 
 
-def card(place, sp, stage="adult", items=(), state="content", f=0):
-    """The 96x44 picture of a card, its items big."""
+def card(place, sp, stage="adult", items=(), state="content", f=0, behind=None):
+    """The 96x44 picture of a card, its items big; `behind` instead of the bare place when an aura fills it (air.py)."""
     im = Image.new("RGBA", CANVAS, (0, 0, 0, 0))
     im.alpha_composite(measured(state, sp, f, stage)[0], AT)
     held, hat = offsets(sp, stage, state)
     for acc, style in items:
         im = onto(im, still(sp, stage, acc, style), (hat if acc in HATS else held)[f])
-    out = PLACES[place](f).im.convert("RGBA")
+    out = (behind or PLACES[place](f).im).convert("RGBA")
     out.alpha_composite(im, ((out.width - CANVAS[0]) // 2, 0))
     return out
 

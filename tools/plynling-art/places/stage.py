@@ -127,4 +127,7 @@ def velours(f):
     return c
 
 
+# The colours that stay lit when an aura changes the light (air.py): the windows, the lamps and the stars, then the paper
+# moon, whose colours change where the spotlight crosses it.
+LIT = {"velours": (PANE, (255, 255, 236), (255, 252, 226), (255, 252, 220), (255, 232, 160), (255, 251, 219), (255, 251, 218), (255, 233, 164), (255, 234, 167), (242, 200, 126))}
 PLACES = {"velours": velours}

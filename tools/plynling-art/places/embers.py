@@ -284,4 +284,6 @@ def caverne_tresors(f):
     return c
 
 
+# The colours that stay lit when an aura changes the light (air.py).
+LIT = {"braises": (*FIRE, EMBER, HOT, STAR), "caverne_tresors": ()}
 PLACES = {"braises": braises, "caverne_tresors": caverne_tresors}

@@ -17,6 +17,7 @@ Dressed pictures are not exported: the bot draws them from the layers. The pre-r
     python export.py layers   # the layers the bot draws dressed pictures from, into ProjectSYNCS/Assets/Plynlings
     python export.py backdrops   # only the places and the graves among those layers (a few seconds)
     python export.py big      # only the hats and held items of a card among those layers (a few seconds)
+    python export.py air      # only the auras that fill a card's place, and their lights (a second or two)
 
 The layers (export_layers) are the same pictures taken apart: the plain sprite, each accessory
 alone, each aura's raw particles and the mood extras alone, every one an 8x lossless loop on the
@@ -24,7 +25,8 @@ shared timing, drawn on a transparent canvas at the picture's foot (a hat on an 
 hat canvas, every other layer 256 px). The bot lays them over each other at runtime. Under them all
 goes a place (backdrop/, 768x352, opaque), and a grave (memorial/, still) where a Plynling would stand.
 In a place, a hat or a held item is not its acc/ loop but a bigger still (big/, 448x328, see big.py), which
-the bot moves with the body by big/motion.json.
+the bot moves with the body by big/motion.json; and its aura is not the aura/ layer round the body but a loop
+over the whole place (air/, 96x44, one pixel a cell, see air.py), in the light air/lights.json gives that place.
 """
 import json
 import os
@@ -35,6 +37,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 from PIL import Image
 
+import air
 import big as big_items
 from common import SPECIES
 from memorials import memorial
@@ -43,7 +46,7 @@ from accessories import looks, loop, wear
 from auras import AURA_STATES, AURAS, _Spray, _bounds
 from accessories import HAT_AT, HAT_CANVAS
 from accessories import FROZEN_SHARE
-from places import PLACES
+from places import LIT, PLACES
 from places.kit import H as PLACE_H, W as PLACE_W
 from species import FROST_TINT
 from sprites import build, marks
@@ -211,6 +214,22 @@ def export_big():
     print(f"{len(files) - 1} stills and motion.json ({len(faces)} faces), {sum(map(os.path.getsize, files)) / 1e6:.1f} MB written to {folder}")
 
 
+def export_air():
+    """air/ alone: a card's auras, one pixel a cell (the bot enlarges them), and what each does to the light of each
+    place: the colours that stay lit, and what red, green and blue are multiplied by, over 256."""
+    folder = os.path.join(LAYERS, "air")
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder)
+    for aura in air.AIR:
+        first, *rest = air.frames(aura)
+        first.save(os.path.join(folder, aura + ".webp"), save_all=True, append_images=rest, duration=FRAME_MS, loop=0, lossless=True, method=6)
+    rows = {place: {"lit": ["%02x%02x%02x" % c for c in LIT[place]], "lights": {a: list(air.multipliers(place, a)) for a in air.LIGHT}} for place in PLACES}
+    with open(os.path.join(folder, "lights.json"), "w", encoding="utf-8", newline="\n") as f:
+        f.write('{"places": {\n' + ",\n".join(f'  "{k}": {json.dumps(rows[k])}' for k in sorted(rows)) + "\n}}\n")
+    files = [os.path.join(folder, n) for n in os.listdir(folder)]
+    print(f"{len(air.AIR)} auras and lights.json, {sum(map(os.path.getsize, files)) / 1e3:.0f} KB written to {folder}")
+
+
 def export_shape(sp, stage):
     """One shape's layers (base/, acc/, aura/ and marks/): how many of each, and its faces without marks."""
     counts = Counter()
@@ -262,6 +281,7 @@ def export_layers():
         done = list(pool.map(export_shape, *zip(*shapes)))
     export_backdrops()
     export_big()
+    export_air()
     counts = sum((c for c, _ in done), Counter())
     skipped_marks = set().union(*(s for _, s in done))
     total = sum(counts.values())
@@ -278,6 +298,8 @@ if __name__ == "__main__":
         export_backdrops()
     elif sys.argv[1:] == ["big"]:
         export_big()
+    elif sys.argv[1:] == ["air"]:
+        export_air()
     elif sys.argv[1:2] == ["redraw"] and len(sys.argv) == 3 and sys.argv[2] in REDRAWN:
         # A species redrawn: its bare pictures under their new version. Nothing deleted.
         sp = sys.argv[2]
@@ -294,4 +316,4 @@ if __name__ == "__main__":
         main()
     else:
         # Never fall through to main(): it deletes the whole folder first.
-        sys.exit(f"unknown mode {sys.argv[1:]}: use no argument, `layers`, `backdrops`, `foods` or `redraw <{'|'.join(REDRAWN)}>`")
+        sys.exit(f"unknown mode {sys.argv[1:]}: use no argument, `layers`, `backdrops`, `big`, `air`, `foods` or `redraw <{'|'.join(REDRAWN)}>`")

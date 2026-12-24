@@ -24,8 +24,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
     <!-- Item sprites the bot uploads as its own emojis on start (ApplicationEmojiService), and
-         her seasonal profile pictures, still and animated (SeasonalAvatarService). The one json is
-         how a Plynling's hat and held items move (Assets/Plynlings/big/motion.json). -->
+         her seasonal profile pictures, still and animated (SeasonalAvatarService). The two json are
+         how a Plynling's hat and held items move (Assets/Plynlings/big/motion.json) and what an aura
+         does to the light of a place (Assets/Plynlings/air/lights.json). -->
     <None Include="Assets\**\*.png;Assets\**\*.gif;Assets\**\*.webp;Assets\**\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>

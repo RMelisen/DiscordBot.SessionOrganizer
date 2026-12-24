@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.15.0 — 2026-12-24
+
+- On its card, a Plynling's aura fills the whole place, and the place answers: night falls for the fireflies, rain leaves puddles, petals cover the ground.
+
 ## 9.14.0 — 2026-12-24
 
 - `/plynling adopt` asks for a boy or a girl (`gender:`), so its name can suit it; it is no longer a surprise.

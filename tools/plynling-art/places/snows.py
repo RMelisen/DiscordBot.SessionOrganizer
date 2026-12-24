@@ -297,4 +297,6 @@ def flocons(f):
     return c
 
 
+# The colours that stay lit when an aura changes the light (air.py).
+LIT = {"aurore_boreale": (WINDOW, WINDOW_LIT, *LIT_SNOW), "flocons": ()}
 PLACES = {"aurore_boreale": aurore_boreale, "flocons": flocons}

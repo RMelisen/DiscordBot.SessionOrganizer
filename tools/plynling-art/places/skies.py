@@ -163,4 +163,6 @@ def nuit_etoilee(f):
     return c
 
 
+# The colours that stay lit when an aura changes the light (air.py).
+LIT = {"nuit_etoilee": (*MOON, STAR, STAR_WARM, WINDOW, WINDOW_LIT)}
 PLACES = {"nuit_etoilee": nuit_etoilee}

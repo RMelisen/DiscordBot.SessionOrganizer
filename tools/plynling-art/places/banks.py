@@ -225,4 +225,6 @@ def riviere(f):
     return c
 
 
+# The colours that stay lit when an aura changes the light (air.py).
+LIT = {"plage": (), "riviere": ()}
 PLACES = {"plage": plage, "riviere": riviere}

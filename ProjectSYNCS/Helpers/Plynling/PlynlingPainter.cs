@@ -22,22 +22,24 @@ namespace ProjectSYNCS.Helpers;
 /// its foot. Back to front: the base, the accessories (their pixels replace what's under them), the
 /// mood marks repainted over an accessory (only with a right-hand or a big item, which may cover them), then
 /// the aura, whose particles land only where the picture is nearly empty (auras.py SHADOW_ALPHA). The
-/// place, when the look has one, goes under that finished picture: laid first, it would leave the aura no
-/// empty pixel to land on. In a place, a hat or a held item is its bigger still (big/), moved with the body by
-/// <see cref="PlynlingMotion"/>; an item without one shows its small drawing.
+/// place, when the look has one, goes under that finished picture. In a place, a hat or a held item is its
+/// bigger still (big/), moved with the body by <see cref="PlynlingMotion"/>; an item without one shows its small
+/// drawing. There the aura isn't the layer round the body but one loop for the whole place (air/), laid on it in the
+/// light <see cref="PlynlingLights"/> gives it, under the Plynling: so nothing passes in front of it, and one
+/// drawing serves every shape and every hat. An aura without a usable loop is today's, round the body.
 /// </remarks>
 public static class PlynlingPainter
 {
     private const int Tick = 125;
     private const byte ShadowAlpha = 90;
-    private const int CacheSize = 256;                  // about 50 KB each in a place: some 13 MB when full
+    private const int CacheSize = 256;                  // 50 to 70 KB each in a place: some 15 MB when full
     private const int SlowDrawMs = 500;
     private const string AccessoryPrefix = "cos.accessory.";
 
     /// <summary>The place of a Plynling without a thème, and of a thème whose place has no file.</summary>
     public const string DefaultBackdrop = "clairiere";
 
-    /// <summary>The layers' root: base/, acc/, big/, aura/, marks/, backdrop/, memorial/. The checks point it at the repo copy.</summary>
+    /// <summary>The layers' root: base/, acc/, big/, aura/, air/, marks/, backdrop/, memorial/. The checks point it at the repo copy.</summary>
     public static string AssetsRoot { get; set; } = Path.Combine(AppContext.BaseDirectory, "Assets", "Plynlings");
 
     /// <summary>Where a failed draw is reported, once per look (the checks capture it).</summary>
@@ -46,6 +48,7 @@ public static class PlynlingPainter
     private static readonly BoundedMap<PlynlingLook, byte[]> Cache = new(CacheSize);
     // Failures aren't cached (the art may appear after a redeploy); this only keeps the log quiet.
     private static readonly BoundedSet<PlynlingLook> Reported = new(CacheSize);
+    private static readonly BoundedSet<string> BadLoops = new(CacheSize);
     // One picture at a time: two clicks on one card draw it once, and a picture in a place takes about
     // 90 MB of frames while it is drawn, which the Pi shouldn't pay several times over.
     private static readonly Lock Drawing = new();
@@ -214,11 +217,14 @@ public static class PlynlingPainter
         if (marks is not null && !File.Exists(marks)) marks = null;
         // An adult in a hat has an aura with more room above; a baby's picture already has it.
         var tall = items.Any(IsHat) && !look.Shape.EndsWith("_baby", StringComparison.Ordinal);
-        var aura = look.Aura is null ? null : Layer("aura", $"{shapeFace}_{look.Aura}{(tall ? "_tall" : "")}");
+        var behind = place is null ? null : Load(place);
+        var air = behind is null || look.Aura is null ? null : LoadAir(Layer("air", look.Aura), behind);
+        var aura = look.Aura is null || air is not null ? null : Layer("aura", $"{shapeFace}_{look.Aura}{(tall ? "_tall" : "")}");
         var bare = look.Memorial is { } memorial ? Layer("memorial", memorial) : Layer("base", shapeFace + (look.Dirty ? "_dirty" : ""));
         var picture = Compose(bare, accessories, marks, aura);
         if (look.Visit) picture = OnVisitCanvas(picture);
-        if (place is not null) picture = OnBackdrop(picture, Load(place));
+        if (behind is not null)
+            picture = OnBackdrop(picture, behind, air, air is null ? null : PlynlingLights.Load(AssetsRoot)?.Of(Path.GetFileNameWithoutExtension(place!), look.Aura!));
         return Encode(picture.W, picture.H, picture.Frames, picture.Delays);
     }
 
@@ -254,13 +260,55 @@ public static class PlynlingPainter
     // The strip of ground under a sprite's foot in a place: 3 cells (FOOT in tools/plynling-art/backdrops.py).
     private const int GroundUnderFoot = 24;
 
+    private const int LoopTicks = 16;                   // the loop every drawing shares (FRAMES in motion.py)
+
+    // The aura that fills a place, one pixel a cell; null without one, or when it can't be used (said once).
+    private static Frames? LoadAir(string path, Frames place)
+    {
+        if (!File.Exists(path)) return null;
+        try
+        {
+            var air = Load(path);
+            if (air.W * CellSize == place.W && air.H * CellSize == place.H && air.Ticks.Count == LoopTicks) return air;
+            throw new InvalidDataException($"{air.W}x{air.H} over {air.Ticks.Count} ticks");
+        }
+        catch (Exception ex)
+        {
+            bool first;
+            lock (BadLoops) first = BadLoops.Add(path);
+            if (first) Log($"[PlynlingPainter] no {Path.GetFileNameWithoutExtension(path)} that fills its place: {ex.GetType().Name}: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>A tick of the place in the aura's light, with the aura's cells on it.</summary>
+    private static Rgba32[] Filled(Frames place, int t, Frames air, PlynlingLights.Light? light)
+    {
+        var bare = place.Ticks[place.Ticks.Count == 1 ? 0 : t];
+        var cells = air.Ticks[t];
+        var o = new Rgba32[bare.Length];
+        for (var y = 0; y < air.H; y++)
+        {
+            var row = o.AsSpan(y * CellSize * place.W, place.W);
+            for (var x = 0; x < air.W; x++)
+            {
+                var c = bare[y * CellSize * place.W + x * CellSize];
+                if (light is not null) c = light.On(c);
+                if (cells[y * air.W + x] is { A: not 0 } s) c = Over(s, c);
+                row.Slice(x * CellSize, CellSize).Fill(c);
+            }
+            for (var i = 1; i < CellSize; i++) row.CopyTo(o.AsSpan((y * CellSize + i) * place.W, place.W));
+        }
+        return o;
+    }
+
     /// <summary>The finished picture standing in a place: centred across, its foot on the ground.</summary>
-    private static Picture OnBackdrop(Picture p, Frames place)
+    private static Picture OnBackdrop(Picture p, Frames place, Frames? air, PlynlingLights.Light? light)
     {
         int ox = (place.W - p.W) / 2, oy = place.H - GroundUnderFoot - p.H;
         if (ox < 0 || oy < 0) throw new InvalidOperationException($"a {p.W}x{p.H} px picture doesn't fit a {place.W}x{place.H} px place");
         var ticks = p.Frames.SelectMany((f, i) => Enumerable.Repeat(f, p.Delays[i] / Tick)).ToList();
-        var length = Math.Max(ticks.Count, place.Ticks.Count);
+        var length = Math.Max(Math.Max(ticks.Count, place.Ticks.Count), air?.Ticks.Count ?? 1);
         if (new[] { ticks.Count, place.Ticks.Count }.Any(n => n != length && n != 1))
             throw new InvalidOperationException($"loop lengths differ: {ticks.Count} and {place.Ticks.Count} ticks");
 
@@ -268,7 +316,7 @@ public static class PlynlingPainter
         var delays = new List<int>();
         for (var t = 0; t < length; t++)
         {
-            var o = (Rgba32[])place.Ticks[place.Ticks.Count == 1 ? 0 : t].Clone();
+            var o = air is null ? (Rgba32[])place.Ticks[place.Ticks.Count == 1 ? 0 : t].Clone() : Filled(place, t, air, light);
             var over = ticks[ticks.Count == 1 ? 0 : t];
             for (var y = 0; y < p.H; y++)
             for (var x = 0; x < p.W; x++)

@@ -22,7 +22,8 @@ thème or cadre), so a newcomer has a choice; checks section 61 pins the two.
 - **On the card no cosmetic costs a component**: a thème is the accent and the place the Plynling stands in,
   accessoires and aura are **drawn on its picture**, titre and accessoires ride in the heading's text (see
   `plynling/art.md`, *Décors*). **A new thème needs its place first**: `backdrop/<short key>.webp`, drawn in
-  `tools/plynling-art/places/` (checks section 92 fails without it; the bot would show the clearing, which everyone has for free).
+  `tools/plynling-art/places/` (checks section 92 fails without it; the bot would show the clearing, which everyone has for free), with
+  the colours that stay lit at night in that file's `LIT`, then `python export.py air` (section 94 fails without its lights).
 - **Three accessories** (two in 8.9.0, three in 8.16.0): a Plynling wears up to `AccessoryFit.MaxWorn`
   (3), in `AccessoryKey`, `Accessory2Key`, `Accessory3Key`, never one under an empty earlier slot (the
   Accessoire slot is one slot with a picker per worn item plus one for the next:
@@ -73,7 +74,8 @@ thème or cadre), so a newcomer has a choice; checks section 61 pins the two.
   (« Entouré d'éclairs », `AccessoryNotices.StartsWithVowelSound`). Not drawn on
   the sick and frozen faces: the try-on then says « Son aura ne se voit pas tant qu'il est malade ou gelé. »
   Art and file cost: `plynling/art.md`. **A new aura costs ~126 layer files**: draw it in
-  `auras.py`, add its key to `AURAS`, `python export.py layers`, a 22×22 icon in `tools/item-art/icons.py`, a catalogue
+  `auras.py`, add its key to `AURAS`, **draw it again filling a card's place** in `air_auras.py` (`AIR`; section 94 fails without it, and the
+  card would show the small one), `python export.py layers`, a 22×22 icon in `tools/item-art/icons.py`, a catalogue
   line, and its `Entry` in section 64. A new accessory or style likewise costs only its layers: draw it
   in `accessories.py`, `python export.py layers`. **A new hat or held item needs a second, bigger drawing for the card**, in
   `big.py` (`HATS` or `HELD`, its colours in `SWAPS`): checks section 93 fails without it, and the card would show the small one.

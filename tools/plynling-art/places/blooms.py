@@ -424,4 +424,6 @@ def feuilles_mortes(f):
     return c
 
 
+# The colours that stay lit when an aura changes the light (air.py).
+LIT = {"cerisiers": (), "torii": ((255, 252, 224), (255, 240, 176), (255, 220, 140), (255, 250, 200), (255, 232, 150)), "feuilles_mortes": ()}
 PLACES = {"cerisiers": cerisiers, "torii": torii, "feuilles_mortes": feuilles_mortes}

@@ -1,8 +1,27 @@
 # Verdicts
 
 What was judged on the places a Plynling stands in (`places/`), and why: the owner's picks and the blind reader's misses
-(`backdrops.py --blind`); and on the bigger hats and held items of a card (`big.py`). Read it before drawing one, with `../item-art/VERDICTS.md`. Newest first; the **lesson** is the part
+(`backdrops.py --blind`); on the bigger hats and held items of a card (`big.py`); and on the auras that fill its place (`air_auras.py`). Read it before drawing one, with `../item-art/VERDICTS.md`. Newest first; the **lesson** is the part
 that applies to the next place. One that holds for every place moves into the README, *The places*.
+
+## 2026-12-24: auras that fill the place
+
+The thirteen auras, drawn again for the whole place. The owner chose « the place answers » over more specks alone, with no clouds for the rain. The
+first four (bulles, pétales, lucioles, averse): kept. The nine others: snow, flies and lightning sent back, then all thirteen kept. No blind
+read: nobody but the owner and me has looked at them.
+
+- **Refused by the owner**: snow in two white heaps ("the snow on the ground feels off": they read as clouds cut by the frame), an apple core at its feet
+  (one more little mushroom, red over cream; redrawn with an outline and a stem, then removed: "remove the apple"), thin far bolts one at a time
+  (weak), and snowflakes redrawn with eight arms of two blues ("worse": the plain ones came back).
+- **Killed by me**: rain too faint, over puddles like lumps; pink bubbles; stars falling straight down (ornaments on strings: some lean now); leaves and
+  flakes that fell in pairs; a solid white patch of snow under the feet (a platform); round clods of it (stones).
+- **Found by measuring, not by looking**: fireflies blinking together, a bolt crossing a sun (it loses its own light there), the velvet stage's paper moon
+  half dark by night (its colours differ under the spotlight).
+- **Weak, left as it is**: golden leaves light the velvet stage at three tenths only, since gold on red velvet gives the pink of the caps. A starving Plynling is
+  paler, and the check looks at the content face only: a reviewer measured 90 cases over its limit because of the light (a starving Rosé in the rain on the autumn leaves,
+  35 % of its outline). The worst were looked at: still plain to see.
+- **Lessons**: what lies on the ground has holes, and the ground shows through; a filled shape with a clean edge is an object. An extra thing nobody asked
+  for has to be recognised at once, or it goes. When one part of a picture is sent back, redraw that part and leave the rest alone.
 
 ## 2026-12-24: bigger hats and held items
 

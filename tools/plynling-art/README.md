@@ -93,6 +93,8 @@ Placeholder pixel art for the Plynlings, drawn by code so a tweak is an edit, no
   `AURA_STATES` (happy, content, sad, hungry, starving, sleeping) — must match `AuraMoods` in the bot.
   Approved by the owner on the preview sheets (`python auras.py <outdir>`: faces, accessories, and an
   animated WebP per aura) — redraw through them.
+- `air.py`, `air_auras.py` — the 13 auras again, filling the place on a card: the light, the checks and the sheets in the first, the
+  drawings in the second. See *Auras that fill the place* below.
 - `memorials.py` — the five memorial tiers (cairn → statue), each carrying the species' accent colour.
 - `places/` — the places a Plynling stands in on its card (« décors »), one file per theme, one function of the
   frame per place; `backdrops.py` checks and previews them. See *The places* below.
@@ -106,7 +108,8 @@ Placeholder pixel art for the Plynlings, drawn by code so a tweak is an edit, no
 
 Requires Python 3 and Pillow. Run from this folder: `python export.py` (everything, after deleting the
 old files), `python export.py layers` (the layers only), `python export.py backdrops` (among the layers, only the places and
-the graves) or `python export.py big` (among the layers, only the card's bigger hats and held items).
+the graves), `python export.py big` (among the layers, only the card's bigger hats and held items) or `python export.py air` (among
+the layers, only the auras that fill a card's place, and their lights).
 
 **Changing the art:** bump `ART_VERSION` in `export.py` **and** `PlynlingArt.Version` in the
 bot, re-export, commit, push. The bot links to GitHub raw URLs on `main`, and Discord caches
@@ -128,12 +131,13 @@ new names (the bot links those); its old bare files stay for posted messages. A 
 
 Two more folders, written by `export_backdrops` and also alone by `python export.py backdrops`: `backdrop/<place>` (768×352,
 opaque) and `memorial/<species>_<tier>` (the graves of `memorials.py`, still). A third, by `export_big` and alone by `python export.py big`:
-`big/<shape>_<acc>[_<full style>]` (448×328, still) and `big/motion.json`, how each face moves them.
+`big/<shape>_<acc>[_<full style>]` (448×328, still) and `big/motion.json`, how each face moves them. A fourth, by `export_air` and alone by
+`python export.py air`: `air/<aura>` (96×44, one pixel a cell, a loop) and `air/lights.json`, what each does to the light of each place.
 
 ## The places
 
 A card shows its Plynling standing in a place: `clairiere` by default, else its thème's own, under the thème's key. The bot
-lays the finished picture (hat, aura and all) over the place, so a place is drawn alone, with nothing of the Plynling in it.
+lays the aura, then the finished Plynling, over the place, so a place is drawn alone, with nothing of either in it.
 
 - **The canvas** is 96×44 cells, every one opaque, 16 frames. The Plynling's 32×32 picture sits at column 32, row 9, its foot on row 40;
   a hat's 40-cell canvas is centred on the same foot. The ground covers columns 28 to 68 from row 36 down.
@@ -156,7 +160,12 @@ lays the finished picture (hat, aura and all) over the place, so a place is draw
 - `python backdrops.py <outdir> [key…]` writes the previews: the card at Discord's size, the 14 shapes, the loop.
   `--blind <keys…>` writes the empty places numbered without their names, for a reader who hasn't seen them; `--key` gives the answers.
 
-A new place: a function in `places/`, its key in that file's `PLACES`, `--check`, the previews, then `python export.py backdrops`.
+- **What gives light is declared** in the file's `LIT`: the exact colours of its moon, flames, lamps and windows, which stay as they are when an
+  aura darkens the place. Never sand, petals or leaves. `air.py --check` refuses a colour the place doesn't use (a spotlight or a haze over
+  a lamp gives it other colours: declare those too), and `python air.py --lights <file>` shows the 24 places in each light.
+
+A new place: a function in `places/`, its key in that file's `PLACES`, its lights in `LIT`, `--check` (`backdrops.py`, then `air.py`), the previews,
+then `python export.py backdrops` and `python export.py air`.
 
 ## Bigger on the card: big.py
 
@@ -177,6 +186,29 @@ face at rest (`still`), and the bot moves it up and down with the body (`offsets
 
 A new hat or held item: its small drawing first (`accessories.py`), then `HATS` or `HELD` here with its colours in `SWAPS`, where the
 sheets show it in `HOME`, `--check`, the sheets, then `python export.py big`.
+
+## Auras that fill the place: air.py, air_auras.py
+
+On a card an aura has the whole place: a transparent loop over its 96×44 cells, made once for every shape. An aura is a function of the frame
+in `air_auras.py`, drawing on an `Air`; the bot lays it on the place, under the Plynling.
+
+- **Three depths**: many small things far off, some at middle size, a few big ones close to us. The big ones stay at the sides (columns 0 to 14
+  and 81 to 95), where the cap never is.
+- **The place answers**: something on the ground in the middle (puddles, petals, thin snow, arcs of current), or a light (`LIGHT`), or both. What lies
+  there and doesn't move keeps to columns 28 to 68, from row 36 down, the one part every place leaves free; a faint frost (alpha under 128) may
+  go further.
+- **Nothing crosses sideways** (the owner's rule): things fall, rise, turn or hover. `falling` gives a thing its drift and its turn from its height, so
+  that it comes back to its start with the loop; its sway is 2 cells at most.
+- **Never a flash.** `FLASH` allows the aura's own light 2 % of the picture's average between two frames, on the darkest places too. What
+  flares must be paid for by what fades: the bolts overlap, and fireflies each have their own phase.
+- **The light multiplies**: a colour under 1 on red, green or blue. A place that is already dark takes less (`share`), and `TAKES` holds the
+  pairs where the usual share lost a Plynling against its background or turned the place an ugly colour.
+- `python air.py --check` (about a minute) refuses a loop that jumps, something solid lying outside the middle, a flash, a Plynling lost in the light
+  (more than 15 % of its outline, as for the places, on the content face only) and a lit colour the place doesn't use.
+  `python air.py <outdir> [aura…]` writes each aura moving in four places, what the owner judges.
+
+A new aura: the small one first (`auras.py`), then its function and its key in `AIR` here, its light in `LIGHT` if it has one, where the sheets
+show it in `SEEN_IN`, `--check`, the sheets, then `python export.py air`.
 
 ## Looking closely: zoom.py and lint.py
 

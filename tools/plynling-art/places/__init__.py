@@ -5,3 +5,7 @@ from places import banks, blooms, embers, fields, groves, heights, rooms, shores
 PLACES = {**woods.PLACES, **shores.PLACES, **skies.PLACES, **rooms.PLACES, **groves.PLACES, **fields.PLACES, **heights.PLACES, **snows.PLACES,
           **embers.PLACES, **stage.PLACES, **blooms.PLACES,
           **banks.PLACES}
+
+# By place, the colours an aura's light leaves alone: a moon, flames, lamps, windows. () for a place without any.
+LIT = {key: lit for file in (woods, shores, skies, rooms, groves, fields, heights, snows, embers, stage, blooms, banks)
+       for key, lit in file.LIT.items()}

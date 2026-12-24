@@ -351,4 +351,6 @@ def arc_en_ciel(f):
     return c
 
 
+# The colours that stay lit when an aura changes the light (air.py).
+LIT = {"ciel": (*SUN, FIRE), "aurore": tuple(RISING[:3]), "arc_en_ciel": ()}
 PLACES = {"ciel": ciel, "aurore": aurore, "arc_en_ciel": arc_en_ciel}

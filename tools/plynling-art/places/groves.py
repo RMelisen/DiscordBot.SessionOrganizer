@@ -540,4 +540,6 @@ def jardin_bambou(f):
     return c
 
 
+# The colours that stay lit when an aura changes the light (air.py).
+LIT = {"foret": (), "sous_bois": (), "champignonniere": (LAMP, LAMP_LIT), "jardin_bambou": (FLAME, FLAME_LIT)}
 PLACES = {"foret": foret, "sous_bois": sous_bois, "champignonniere": champignonniere, "jardin_bambou": jardin_bambou}

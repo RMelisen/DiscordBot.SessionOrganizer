@@ -21,13 +21,13 @@ Part of `docs/agents/plynling.md`: read that first.
 - **Dressed pictures are drawn at runtime** (8.9.0, several accessories make pre-rendering every
   combination impossible): `PlynlingPainter` composes the bare picture with `PlynlingLook` (accessories with their
   styles and sides, aura, marks) from layers in `ProjectSYNCS/Assets/Plynlings/` (`base`, `acc`, `big`, `aura`,
-  `marks`; ImageSharp 3.1.12) and keeps a **bounded cache**. A draw that fails falls back to the bare
+  `air`, `marks`; ImageSharp 3.1.12) and keeps a **bounded cache**. A draw that fails falls back to the bare
   link. **A card built through `SpriteOf` is sent through `Helpers/Core/CardSend`**, which attaches the drawn
   pictures (`SendCardAsync` / `ShowCardAsync` of `SyncsModuleBase` do, in a command or a click). **After any art change re-export the layers**:
   `python tools/plynling-art/export.py layers`. Checks sections 62 and 64 check the layers, 70
   (`PaintChecks`) the painter and 71 (`AccessoryFitChecks`) the wearing rules. `MarksFaces` in
   `AccessoryArtChecks` is hardcoded to the faces that carry mood marks — update it with `export.py`.
-  A new accessory, style or aura costs only its layers (a hat or a held item has a second drawing: *Bigger on the card*, below). The pre-rendered `_with_`/`_aura_` files were
+  A new accessory, style or aura costs only its layers (a hat, a held item or an aura has a second drawing for the card: *Bigger on the card* and *Auras that fill the place*, below). The pre-rendered `_with_`/`_aura_` files were
   retired on 2026-11-25: posted messages from 8.5.0–8.8.x may show a broken image.
 - **What the dressed picture shows**: the Plynling's `Outfit` — or the try-on's, which `CardHead`
   passes. Angry (a visit face) is never dressed. The aura shows only on the faces in
@@ -53,8 +53,8 @@ French says « décor », the code `Backdrop` (« scene » is a visit story).
   keep the square picture.
 - **It is one more field of the look**: `PlynlingLook.Backdrop`, the segment « bg-foret » in the file name, before the items.
   `Grave` and `Empty` are looks too, so all three go through the painter, its cache and `CardSend`. Never with `Visit`.
-- **The place goes under the finished picture** (`PlynlingPainter.OnBackdrop`): an aura lands only on empty pixels, so an opaque
-  place laid first would leave it none. The foot stands 24 px (`FOOT`, 3 cells) above the bottom edge.
+- **The place goes under the finished picture** (`PlynlingPainter.OnBackdrop`), the card's own aura between the two (*Auras that fill the
+  place*, below). The foot stands 24 px (`FOOT`, 3 cells) above the bottom edge.
 - **A card always goes out**: a thème without its file stands in the clearing; a species without art (the sunflowers) or a failed
   draw gives the small linked picture beside the heading, as before.
 - **So every card is drawn, bare ones too**: about 200 ms on a PC against 80 for the small picture, then cached. `Draw` takes one lock, so two
@@ -82,4 +82,24 @@ one from `tools/plynling-art/big.py` on the card alone (the owner's choice: card
   any big item, which reaches further than a small one.
 - **Mittens are drawn after a big held item**, not before as on the small picture: the still carries bare fingers and covers the whole hand.
 - Both files come from `python export.py big` (or `layers`): **redraw a species' cap or arms, change its motion or an item's style, and they must
-  be exported again**. The csproj copies `Assets/**/*.json` for this one table. Checks section 93 (`BigItemChecks`).
+  be exported again**. The csproj copies `Assets/**/*.json` for this table and `air/lights.json`. Checks section 93 (`BigItemChecks`).
+
+### Auras that fill the place
+
+On a card an aura fills the whole place, and the place answers: night falls for the fireflies, rain leaves puddles, petals cover the ground.
+Everywhere else (visits, events, journal, stats) it stays the few specks round the body (`aura/`).
+
+- **One loop per aura, for every shape and hat**: `air/<aura's short key>.webp`, 96×44, one pixel a cell, 16 frames; the painter enlarges it ×8.
+  Drawn once, because it depends on the place's size only, never on the body.
+- **The order**: the place, in the aura's light; the aura; the finished Plynling. So nothing passes in front of it, and **it keeps its own
+  colours**: only the place is recoloured.
+- **The light** is `air/lights.json` (`PlynlingLights`): for each place, the colours that stay lit (moon, flame, window) and, for each of the eight auras
+  that change the light, what red, green and blue are multiplied by, over 256. **A place redrawn with a new lit colour declares it in `LIT`**, or
+  its lamp goes out at night with the rest.
+- **The fallbacks**: a loop that is missing, unreadable or of another size gives the small aura round the body, in the place's own light; a table that
+  is missing or not whole leaves every place in its own light. A loop or a table that can't be used is said once in the log, **a loop that isn't there
+  says nothing** (checks section 94 finds it). A thème without its place takes the clearing's lights.
+- **Never a flash**: `python air.py --check` refuses an aura whose own light moves the picture's average by more than 2 % from one frame to
+  the next, on any place. Lightning strikes all the time: each bolt starts, faint, as the last one goes out.
+- Both files come from `python export.py air` (or `layers`); **a place added, or its colours changed, means exporting again**, since its light depends on
+  how dark it is. How one is drawn: `tools/plynling-art/README.md`, *Auras that fill the place*. Checks section 94 (`AirChecks`).
