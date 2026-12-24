@@ -4,6 +4,25 @@ What was judged on the places a Plynling stands in (`places/`), and why: the own
 (`backdrops.py --blind`). Read it before drawing one, with `../item-art/VERDICTS.md`. Newest first; the **lesson** is the part
 that applies to the next place. One that holds for every place moves into the README, *The places*.
 
+## 2026-12-23: the last ten
+
+Aurore boréale, flocons, braises, velours, caverne aux trésors; cerisiers, plage, feuilles mortes, rivière, torii. Two blind readers, five places each:
+all ten named at first glance (a few file names had shown in what they were given; both said the pictures were obvious without). Kept by the owner.
+
+- **Fixed after the reads**: a cave's way out drawn as a pale oval (a pool, a glow: now sky, a hill and trees through a jagged mouth), a bench whose
+  back and seat ran different ways (seen from the front now), a red bridge taken for a fence (its arch, its planks, a stream under it), a carrot over
+  a dark mouth (a duck's beak: shorter, the mouth three pebbles), a white sail on a white cloud, a moon cut by the curtain, a leaping trout (a white
+  blob: a heron now), stalks in a row (an iron fence: they fan out of one tuft), a window's light like a rug (two slanting panes).
+- **Flat, found by squinting** (the owner asked): in grey, blurred and cut to seven tones, four of the ten fell into one or two. Torii: islands and sea were
+  cut-outs (folds, a pine shore, lanterns shrinking towards the far gate, the posts' shadows). Flocons: one white sheet (three banks, long blue shadows,
+  a dark bough close to us). Caverne: the chest seen dead front, near rock as pale as far rock (a dark side, a lid with an inside, near dark and far
+  pale). Feuilles mortes: a bench without a seat's depth.
+- **Not read again**: the fixes after the reads, and these four. Looked at by me only.
+- **Killed by me, before any reader**: flames in one cone, warm light laid over blue ground (brown: it multiplies), the public's heads in front of
+  the stage (crumbs), a squirrel in fallen leaves (nobody would have found it).
+- **Lessons**: a thing near a big one of its own colour doesn't exist. Bars at even steps are a fence, whatever they were meant to be. Light on the
+  ground needs the shape of what it comes through.
+
 ## 2026-12-23: the open skies
 
 Ciel, aurore, arc-en-ciel, lavande, désert, with depth and motion from the start. Two blind reads: all five named by the first; the second had seen

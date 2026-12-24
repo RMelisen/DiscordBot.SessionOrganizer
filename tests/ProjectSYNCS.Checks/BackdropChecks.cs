@@ -20,13 +20,6 @@ public static class BackdropChecks
     // The place in pixels, and the strip of ground under a sprite's foot (tools/plynling-art/backdrops.py).
     private const int W = 768, H = 352, Foot = 24;
 
-    // The thèmes whose place isn't drawn yet: they show the clearing. Each batch of drawings empties it.
-    private static readonly string[] NotDrawnYet =
-    [
-        "braises", "aurore_boreale", "velours", "cerisiers", "plage", "feuilles_mortes",
-        "flocons", "caverne_tresors", "riviere", "torii",
-    ];
-
     public static void Run(Action<string> fail)
     {
         _fail = fail;
@@ -208,8 +201,7 @@ public static class BackdropChecks
     {
         var themes = CosmeticCatalog.All.Where(c => c.Slot == CosmeticSlot.Theme).Select(c => c.Key["cos.theme.".Length..]).ToList();
         foreach (var key in themes)
-            Expect(File.Exists(PlacePath(key)) != NotDrawnYet.Contains(key), $"the thème {key} has no place, or has one and is still in NotDrawnYet");
-        Expect(NotDrawnYet.All(themes.Contains), $"NotDrawnYet names no thème: {string.Join(", ", NotDrawnYet.Except(themes))}");
+            Expect(File.Exists(PlacePath(key)), $"the thème {key} has no place");
         foreach (var path in Directory.GetFiles(Path.Combine(PlynlingPainter.AssetsRoot, "backdrop"), "*.webp"))
         {
             var key = Path.GetFileNameWithoutExtension(path);
