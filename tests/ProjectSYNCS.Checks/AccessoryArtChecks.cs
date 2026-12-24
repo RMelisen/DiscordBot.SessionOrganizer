@@ -41,7 +41,7 @@ public static class AccessoryArtChecks
 
     // Every style of an accessory: the product of its choices' options, joined by « _ » in choice
     // order; a single null for an accessory without choices.
-    private static IEnumerable<string?> StylesOf(string key)
+    internal static IEnumerable<string?> StylesOf(string key)
     {
         IEnumerable<string?> styles = new string?[] { null };
         foreach (var (_, options) in AccessoryStyles.Choices(key))

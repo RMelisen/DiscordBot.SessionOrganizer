@@ -75,7 +75,8 @@ thème or cadre), so a newcomer has a choice; checks section 61 pins the two.
   Art and file cost: `plynling/art.md`. **A new aura costs ~126 layer files**: draw it in
   `auras.py`, add its key to `AURAS`, `python export.py layers`, a 22×22 icon in `tools/item-art/icons.py`, a catalogue
   line, and its `Entry` in section 64. A new accessory or style likewise costs only its layers: draw it
-  in `accessories.py`, `python export.py layers`.
+  in `accessories.py`, `python export.py layers`. **A new hat or held item needs a second, bigger drawing for the card**, in
+  `big.py` (`HATS` or `HELD`, its colours in `SWAPS`): checks section 93 fails without it, and the card would show the small one.
 - **Retired cosmetics**: the sac à dos and the casque audio left the catalogue in 8.5.0; the data
   migration `RetireBackpackAndHeadphones` refunded 1 200 cailloux a copy and took them off. The
   Citrouilles cadre (`cos.grave.citrouilles`, autumn) left in 8.8.0, the owner's call;

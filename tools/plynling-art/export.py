@@ -16,13 +16,17 @@ Dressed pictures are not exported: the bot draws them from the layers. The pre-r
     python export.py redraw coprin   # a species in REDRAWN: its new bare files; then re-export the layers
     python export.py layers   # the layers the bot draws dressed pictures from, into ProjectSYNCS/Assets/Plynlings
     python export.py backdrops   # only the places and the graves among those layers (a few seconds)
+    python export.py big      # only the hats and held items of a card among those layers (a few seconds)
 
 The layers (export_layers) are the same pictures taken apart: the plain sprite, each accessory
 alone, each aura's raw particles and the mood extras alone, every one an 8x lossless loop on the
 shared timing, drawn on a transparent canvas at the picture's foot (a hat on an adult: the 320 px
 hat canvas, every other layer 256 px). The bot lays them over each other at runtime. Under them all
 goes a place (backdrop/, 768x352, opaque), and a grave (memorial/, still) where a Plynling would stand.
+In a place, a hat or a held item is not its acc/ loop but a bigger still (big/, 448x328, see big.py), which
+the bot moves with the body by big/motion.json.
 """
+import json
 import os
 import shutil
 import sys
@@ -31,14 +35,17 @@ from concurrent.futures import ProcessPoolExecutor
 
 from PIL import Image
 
+import big as big_items
 from common import SPECIES
 from memorials import memorial
 from motion import FRAMES, FRAME_MS
 from accessories import looks, loop, wear
 from auras import AURA_STATES, AURAS, _Spray, _bounds
 from accessories import HAT_AT, HAT_CANVAS
+from accessories import FROZEN_SHARE
 from places import PLACES
 from places.kit import H as PLACE_H, W as PLACE_W
+from species import FROST_TINT
 from sprites import build, marks
 
 ART_VERSION = 7
@@ -180,6 +187,30 @@ def export_backdrops():
     print(f"{len(PLACES)} places and {len(SPECIES) * 5} graves written to {LAYERS}")
 
 
+def export_big_shape(sp, stage):
+    """One shape's stills in big/, and its rows of motion.json by face."""
+    shape = f"{sp}{'_baby' if stage == 'baby' else ''}"
+    for acc, style, im in big_items.stills(sp, stage):
+        im.resize((im.width * 8, im.height * 8), Image.NEAREST).save(
+            os.path.join(LAYERS, "big", f"{shape}_{acc}" + (f"_{style}" if style else "") + ".webp"), lossless=True, method=6)
+    return {f"{shape}_{state}": dict(zip(("held", "hat"), big_items.offsets(sp, stage, state))) for state in big_items.STATES}
+
+
+def export_big():
+    """big/ alone: a card's hats and held items, and how each face moves them (rows, positive is down).
+    The ice's tint is in the table too, so the bot's copy of it can't drift from the drawings'."""
+    folder = os.path.join(LAYERS, "big")
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder)
+    with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
+        faces = {k: v for part in pool.map(export_big_shape, *zip(*big_items.SHAPES)) for k, v in part.items()}
+    with open(os.path.join(folder, "motion.json"), "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps({"tint": FROST_TINT, "share": FROZEN_SHARE})[:-1] + ', "faces": {\n'
+                + ",\n".join(f'  "{k}": {json.dumps(faces[k])}' for k in sorted(faces)) + "\n}}\n")
+    files = [os.path.join(folder, n) for n in os.listdir(folder)]
+    print(f"{len(files) - 1} stills and motion.json ({len(faces)} faces), {sum(map(os.path.getsize, files)) / 1e6:.1f} MB written to {folder}")
+
+
 def export_shape(sp, stage):
     """One shape's layers (base/, acc/, aura/ and marks/): how many of each, and its faces without marks."""
     counts = Counter()
@@ -230,6 +261,7 @@ def export_layers():
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
         done = list(pool.map(export_shape, *zip(*shapes)))
     export_backdrops()
+    export_big()
     counts = sum((c for c, _ in done), Counter())
     skipped_marks = set().union(*(s for _, s in done))
     total = sum(counts.values())
@@ -244,6 +276,8 @@ if __name__ == "__main__":
         export_layers()
     elif sys.argv[1:] == ["backdrops"]:
         export_backdrops()
+    elif sys.argv[1:] == ["big"]:
+        export_big()
     elif sys.argv[1:2] == ["redraw"] and len(sys.argv) == 3 and sys.argv[2] in REDRAWN:
         # A species redrawn: its bare pictures under their new version. Nothing deleted.
         sp = sys.argv[2]

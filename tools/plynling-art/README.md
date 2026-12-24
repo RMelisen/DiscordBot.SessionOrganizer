@@ -78,6 +78,7 @@ Placeholder pixel art for the Plynlings, drawn by code so a tweak is an edit, no
   stays clean on a muddy Plynling and takes the ice tint on a frozen one. Every placement and colour
   was approved by the owner species by species — redraw through the preview sheets
   (`python accessories.py <outdir>`) and show them before exporting.
+- `big.py` — the hats and held items again, bigger, for the card alone. See *Bigger on the card* below.
 - `auras.py` — the 13 cosmetic auras, animated around the Plynling over the 16-frame loop (Petits cœurs, hearts rising and fading at the sides, and Gouttes de pluie, two rain clouds raining to the foot, came in 8.21.0; the
   later five: Mouches, Confettis, Éclairs, Étoiles filantes, and Carpes koï — three small side-view
   koï drifting round flat ovals beside the stem, a faint ripple trailing; the first six:
@@ -104,8 +105,8 @@ Placeholder pixel art for the Plynlings, drawn by code so a tweak is an edit, no
   `_with_`/`_aura_` files were retired on 2026-11-25.
 
 Requires Python 3 and Pillow. Run from this folder: `python export.py` (everything, after deleting the
-old files), `python export.py layers` (the layers only) or `python export.py backdrops` (among the layers, only the places and
-the graves).
+old files), `python export.py layers` (the layers only), `python export.py backdrops` (among the layers, only the places and
+the graves) or `python export.py big` (among the layers, only the card's bigger hats and held items).
 
 **Changing the art:** bump `ART_VERSION` in `export.py` **and** `PlynlingArt.Version` in the
 bot, re-export, commit, push. The bot links to GitHub raw URLs on `main`, and Discord caches
@@ -123,10 +124,11 @@ new names (the bot links those); its old bare files stay for posted messages. A 
 
 ## Layers for runtime drawing
 
-`python export.py layers` writes `ProjectSYNCS/Assets/Plynlings/` (deleted first; about 17 400 files, 14 MB, a minute and a half on half the cores), the pictures the bot lays over each other instead of reading a pre-dressed file: `base/<shape>_<face>[_dirty]`, `acc/<shape>_<face>_<acc>[_<full style>]` (clean faces only: dirty shares the clean layer), `aura/<shape>_<face>_<aura>[_tall]` (raw, unmasked particles; `_tall` is the 320 px hat canvas, adults only) and `marks/<shape>_<face>` (heart, sweat, « z », frost; no file for content and sad). Every file is an 8x lossless loop on the shared 125 ms timing, its layers sitting at the foot of the largest canvas in play. `sprites.marks()` draws the mood extras alone.
+`python export.py layers` writes `ProjectSYNCS/Assets/Plynlings/` (deleted first; about 18 600 files, 15 MB, a minute and a half on half the cores), the pictures the bot lays over each other instead of reading a pre-dressed file: `base/<shape>_<face>[_dirty]`, `acc/<shape>_<face>_<acc>[_<full style>]` (clean faces only: dirty shares the clean layer), `aura/<shape>_<face>_<aura>[_tall]` (raw, unmasked particles; `_tall` is the 320 px hat canvas, adults only) and `marks/<shape>_<face>` (heart, sweat, « z », frost; no file for content and sad). Every file is an 8x lossless loop on the shared 125 ms timing, its layers sitting at the foot of the largest canvas in play. `sprites.marks()` draws the mood extras alone.
 
 Two more folders, written by `export_backdrops` and also alone by `python export.py backdrops`: `backdrop/<place>` (768×352,
-opaque) and `memorial/<species>_<tier>` (the graves of `memorials.py`, still).
+opaque) and `memorial/<species>_<tier>` (the graves of `memorials.py`, still). A third, by `export_big` and alone by `python export.py big`:
+`big/<shape>_<acc>[_<full style>]` (448×328, still) and `big/motion.json`, how each face moves them.
 
 ## The places
 
@@ -155,6 +157,26 @@ lays the finished picture (hat, aura and all) over the place, so a place is draw
   `--blind <keys…>` writes the empty places numbered without their names, for a reader who hasn't seen them; `--key` gives the answers.
 
 A new place: a function in `places/`, its key in that file's `PLACES`, `--check`, the previews, then `python export.py backdrops`.
+
+## Bigger on the card: big.py
+
+A card shows its Plynling in a place, with room around it, so its hat and what it holds have a second drawing there: 10 hats, each large
+(adult caps 24 cells wide or more) and small (the others and the babies), and 15 held items. Each is drawn once per shape, on the content
+face at rest (`still`), and the bot moves it up and down with the body (`offsets`).
+
+- **The sizes are the owner's**: what fits in a hand is at most about half the body's width (14 cells); a toy, a lamp or a balloon a
+  little more; what is long in life stays long. A hat is at most 10 rows tall (what fits over the Amanite at the top of its hop) and sits two rows into the cap.
+- **Look at the item's name in `CosmeticCatalog` and at its shop icon before drawing it**: the « bocal » holds a ladybug, not a fish; the cup is white.
+- **An outline that belongs to the item**, darker than its own colour, all the way round: it is what separates it from 24 places. It
+  follows the colour picked (`SWAPS`). A white item gets a dark one (`h`), or it is gone on snow.
+- The fingers are painted back over what is held, in the species' own tones (`FINGERS`). Only light is half clear (alpha 89 at most).
+- `python big.py --check [item…]` (30 s) refuses one that is missing, cut off, over the face, below the ground, in more pieces than on
+  the adult Cèpe, or that wouldn't follow the body.
+  `python big.py <outdir>` writes the three sheets the owner judges (hats on the 14 shapes, held items beside the small ones, every colour).
+  `--blend` lists, for each item, the places whose colours are nearest its edge.
+
+A new hat or held item: its small drawing first (`accessories.py`), then `HATS` or `HELD` here with its colours in `SWAPS`, where the
+sheets show it in `HOME`, `--check`, the sheets, then `python export.py big`.
 
 ## Looking closely: zoom.py and lint.py
 

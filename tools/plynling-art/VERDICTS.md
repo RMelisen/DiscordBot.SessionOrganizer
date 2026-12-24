@@ -1,8 +1,25 @@
 # Verdicts
 
 What was judged on the places a Plynling stands in (`places/`), and why: the owner's picks and the blind reader's misses
-(`backdrops.py --blind`). Read it before drawing one, with `../item-art/VERDICTS.md`. Newest first; the **lesson** is the part
+(`backdrops.py --blind`); and on the bigger hats and held items of a card (`big.py`). Read it before drawing one, with `../item-art/VERDICTS.md`. Newest first; the **lesson** is the part
 that applies to the next place. One that holds for every place moves into the README, *The places*.
+
+## 2026-12-24: bigger hats and held items
+
+Ten hats and fifteen held items, drawn again for the card. The first mock-ups, all enlarged alike: "sometime they are too big (the cup for
+exemple) and it feels off". Drawn again at sizes between: "Sizes are right". The three sheets, every colour and every shape: kept. No blind read:
+nobody but the owner and me has looked at them.
+
+- **Wrong thing, drawn from memory**: a goldfish in the « bocal » (an insect jar: a ladybug on a leaf now), a red cup (its icon is white: the
+  owner picked white), an ice cream with one scoop (its icon has two).
+- **Fixed before the sheets**: a flower crown as three loose flowers (a garland that goes down round the cap now), a pale halo lost in the sky (a dark
+  gold edge), a white pompom, an onigiri and a cup without a dark side on snow, a bonnet whose outline stayed bordeaux in every colour.
+- **Fixed after the owner's yes, on a reviewer's word**: the lantern's stick, in three pieces on six of the seven babies (raised three rows, it skipped
+  some: one line now), and mittens hidden under what the hand held, which no sheet showed since each item was drawn alone.
+- **Weak, left as it is**: the blue cap and the blue nightcap in front of a night sky, the braises or the throne room, where 7 cells in 10 of their edge, or
+  more, are nearly the background's colour (`--blend`): their light blue and white carry them. A frozen katana before the cherry trees: the ice pales everything.
+- **Lessons**: an item's size is what it is in life, against the hand that holds it, not a factor. Name and icon before the first pixel.
+  A thing worn on a round cap bends with it. A sheet of single items hides what two of them do together: show pairs too.
 
 ## 2026-12-23: the last ten
 

@@ -20,10 +20,11 @@ namespace ProjectSYNCS.Helpers;
 /// is written whole (Source blending, RestoreToBackground disposal), so a pixel going transparent stays so.
 /// The largest canvas in play wins (an adult in a hat: the 320 px hat canvas) and every layer sits at
 /// its foot. Back to front: the base, the accessories (their pixels replace what's under them), the
-/// mood marks repainted over an accessory (only with a right-hand item, which may cover them), then
+/// mood marks repainted over an accessory (only with a right-hand or a big item, which may cover them), then
 /// the aura, whose particles land only where the picture is nearly empty (auras.py SHADOW_ALPHA). The
 /// place, when the look has one, goes under that finished picture: laid first, it would leave the aura no
-/// empty pixel to land on.
+/// empty pixel to land on. In a place, a hat or a held item is its bigger still (big/), moved with the body by
+/// <see cref="PlynlingMotion"/>; an item without one shows its small drawing.
 /// </remarks>
 public static class PlynlingPainter
 {
@@ -36,7 +37,7 @@ public static class PlynlingPainter
     /// <summary>The place of a Plynling without a thème, and of a thème whose place has no file.</summary>
     public const string DefaultBackdrop = "clairiere";
 
-    /// <summary>The layers' root: base/, acc/, aura/, marks/, backdrop/, memorial/. The checks point it at the repo copy.</summary>
+    /// <summary>The layers' root: base/, acc/, big/, aura/, marks/, backdrop/, memorial/. The checks point it at the repo copy.</summary>
     public static string AssetsRoot { get; set; } = Path.Combine(AppContext.BaseDirectory, "Assets", "Plynlings");
 
     /// <summary>Where a failed draw is reported, once per look (the checks capture it).</summary>
@@ -170,6 +171,14 @@ public static class PlynlingPainter
     private static bool RightHand(WornAccessory item) =>
         AccessoryFit.Category(item.Key) == AccessoryCategory.Held && item.Style is { } s && (s == "droite" || s.EndsWith("_droite", StringComparison.Ordinal));
 
+    private static bool IsHat(WornAccessory item) => AccessoryFit.Category(item.Key) == AccessoryCategory.Hat;
+
+    private const string Frozen = "frozen";
+
+    // One accessory of a picture: its layer, a loop of its own; or a big still, with how many cells lower it sits on
+    // each tick, and the table whose ice tints it when it is frozen.
+    private sealed record Worn(string Path, int[]? Rows = null, PlynlingMotion? Ice = null);
+
     private static byte[] Paint(PlynlingLook look)
     {
         // Under to over: neck, hands, eyes, hat, head, held (unknown keys last, ties by key).
@@ -186,13 +195,28 @@ public static class PlynlingPainter
         if (place is not null && !File.Exists(place)) place = Layer("backdrop", DefaultBackdrop);
         if (look.IsEmpty) return File.ReadAllBytes(place!);
         var shapeFace = $"{look.Shape}_{look.Face}";
-        var accessories = items.Select(i => Layer("acc", $"{shapeFace}_{Name(i)}{(i.Style is null ? "" : "_" + i.Style)}")).ToList();
+        Worn Wear(WornAccessory item)
+        {
+            var drawing = Name(item) + (item.Style is null ? "" : "_" + item.Style);
+            var still = Layer("big", $"{look.Shape}_{drawing}");
+            if (look.Backdrop is not null && File.Exists(still)
+                && PlynlingMotion.Load(AssetsRoot) is { } motion && motion.Faces.TryGetValue(shapeFace, out var rows))
+                return new Worn(still, IsHat(item) ? rows.Hat : rows.Held, look.Face == Frozen ? motion : null);
+            return new Worn(Layer("acc", $"{shapeFace}_{drawing}"));
+        }
+        var worn = items.Select(i => (Category: AccessoryFit.Category(i.Key), Layer: Wear(i))).ToList();
+        // A big held item covers the whole hand: mittens close round it instead of vanishing under it.
+        if (worn.Any(w => w is { Category: AccessoryCategory.Held, Layer.Rows: not null }))
+            worn = worn.OrderBy(w => w.Category == AccessoryCategory.Hands).ToList();
+        var accessories = worn.Select(w => w.Layer).ToList();
         // No marks file is normal for a face without mood extras (content, sad).
-        var marks = items.Any(RightHand) ? Layer("marks", shapeFace) : null;
+        var marks = items.Any(RightHand) || accessories.Any(a => a.Rows is not null) ? Layer("marks", shapeFace) : null;
         if (marks is not null && !File.Exists(marks)) marks = null;
-        string? Aura(bool tall) => look.Aura is null ? null : Layer("aura", $"{shapeFace}_{look.Aura}{(tall ? "_tall" : "")}");
+        // An adult in a hat has an aura with more room above; a baby's picture already has it.
+        var tall = items.Any(IsHat) && !look.Shape.EndsWith("_baby", StringComparison.Ordinal);
+        var aura = look.Aura is null ? null : Layer("aura", $"{shapeFace}_{look.Aura}{(tall ? "_tall" : "")}");
         var bare = look.Memorial is { } memorial ? Layer("memorial", memorial) : Layer("base", shapeFace + (look.Dirty ? "_dirty" : ""));
-        var picture = Compose(bare, accessories, marks, Aura);
+        var picture = Compose(bare, accessories, marks, aura);
         if (look.Visit) picture = OnVisitCanvas(picture);
         if (place is not null) picture = OnBackdrop(picture, Load(place));
         return Encode(picture.W, picture.H, picture.Frames, picture.Delays);
@@ -277,27 +301,26 @@ public static class PlynlingPainter
     /// </summary>
     public static byte[] Compose(string basePath, IReadOnlyList<string> accessoryPaths, string? marksPath, string? auraPath)
     {
-        var p = Compose(basePath, accessoryPaths, marksPath, _ => auraPath);
+        var p = Compose(basePath, accessoryPaths.Select(a => new Worn(a)).ToList(), marksPath, auraPath);
         return Encode(p.W, p.H, p.Frames, p.Delays);
     }
 
     // The composed frames before encoding, with the bare sprite's size (the visit canvas is measured from it).
     private sealed record Picture(int W, int H, int BareW, int BareH, List<Rgba32[]> Frames, List<int> Delays);
 
-    // `aura(tall)`: the aura layer for the canvas in play (the 320 px hat canvas has its own).
-    private static Picture Compose(string basePath, IReadOnlyList<string> accessoryPaths, string? marksPath, Func<bool, string?> aura)
+    private static Picture Compose(string basePath, IReadOnlyList<Worn> worn, string? marksPath, string? auraPath)
     {
         var bare = Load(basePath);
-        var accessories = accessoryPaths.Select(Load).ToList();
+        var accessories = worn.Select(a => a.Ice is { } ice ? Iced(Load(a.Path), ice) : Load(a.Path)).ToList();
         int w = accessories.Select(l => l.W).Append(bare.W).Max(), h = accessories.Select(l => l.H).Append(bare.H).Max();
         var marks = marksPath is null ? null : Load(marksPath);
-        var auraPath = aura(h > bare.H);
         var particles = auraPath is null ? null : Load(auraPath);
 
         var all = accessories.Append(bare).Append(marks).Append(particles).OfType<Frames>().ToList();
-        var length = all.Max(l => l.Ticks.Count);
-        if (all.Any(l => l.Ticks.Count != length && l.Ticks.Count != 1))
-            throw new InvalidOperationException($"loop lengths differ: {string.Join(", ", all.Select(l => l.Ticks.Count))} ticks");
+        var loops = all.Select(l => l.Ticks.Count).Concat(worn.Select(a => a.Rows?.Length ?? 1)).ToList();
+        var length = loops.Max();
+        if (loops.Any(n => n != length && n != 1))
+            throw new InvalidOperationException($"loop lengths differ: {string.Join(", ", loops)} ticks");
         if (all.Any(l => l.W > w || l.H > h))
             throw new InvalidOperationException("a layer is larger than the canvas");
 
@@ -312,7 +335,11 @@ public static class PlynlingPainter
             else Array.Clear(o);                       // the base may not fill a hat canvas
             if (covered is not null) Array.Clear(covered);
             Place(bare, t, w, o, covered, Pass.Base);
-            foreach (var layer in accessories) Place(layer, t, w, o, covered, Pass.Accessory);
+            for (var a = 0; a < accessories.Count; a++)
+            {
+                if (worn[a].Rows is { } rows) Place(accessories[a], t, w, o, covered, Pass.Still, rows[t] * CellSize);
+                else Place(accessories[a], t, w, o, covered, Pass.Accessory);
+            }
             if (marks is not null) Place(marks, t, w, o, covered, Pass.Marks);
             if (particles is not null) Place(particles, t, w, o, covered, Pass.Aura);
             for (var i = 0; i < o.Length; i++)
@@ -322,14 +349,19 @@ public static class PlynlingPainter
         return new Picture(w, h, bare.W, bare.H, frames, delays);
     }
 
-    private enum Pass { Base, Accessory, Marks, Aura }
+    private enum Pass { Base, Accessory, Still, Marks, Aura }
 
-    // Lays the layer's tick `t` (a still: its one frame) at its foot on the canvas `o` (`w` wide).
-    private static void Place(Frames layer, int t, int w, Rgba32[] o, bool[]? covered, Pass pass)
+    private const int CellSize = 8;                     // every layer is exported at 8 px a cell
+
+    private static Frames Iced(Frames still, PlynlingMotion ice) =>
+        still with { Ticks = still.Ticks.Select(t => Array.ConvertAll(t, p => p.A == 0 ? p : ice.Iced(p))).ToList() };
+
+    // Lays the layer's tick `t` (a still: its one frame) at its foot on the canvas `o` (`w` wide), `down` px lower.
+    private static void Place(Frames layer, int t, int w, Rgba32[] o, bool[]? covered, Pass pass, int down = 0)
     {
         var px = layer.Ticks[layer.Ticks.Count == 1 ? 0 : t];
-        int ox = (w - layer.W) / 2, oy = o.Length / w - layer.H;
-        for (var y = 0; y < layer.H; y++)
+        int h = o.Length / w, ox = (w - layer.W) / 2, oy = h - layer.H + down;
+        for (var y = Math.Max(0, -oy); y < layer.H && y + oy < h; y++)
         {
             var row = (y + oy) * w + ox;
             if (pass == Pass.Base)
@@ -348,6 +380,13 @@ public static class PlynlingPainter
                         o[i] = s;
                         if (covered is not null) covered[i] = true;
                         break;
+                    // Its half-clear pixels are light: on the place around it, never on the Plynling.
+                    case Pass.Still:
+                        if (s.A == 255) o[i] = s;
+                        else if (o[i].A < ShadowAlpha) o[i] = Over(s, o[i]);
+                        else break;
+                        if (covered is not null) covered[i] = true;
+                        break;
                     // Elsewhere the base already carries the mark: repaint only what an accessory covered.
                     case Pass.Marks:
                         if (covered![i]) o[i] = Over(s, o[i]);
@@ -364,7 +403,7 @@ public static class PlynlingPainter
     // Source over destination, straight alpha.
     private static Rgba32 Over(Rgba32 s, Rgba32 d)
     {
-        if (s.A == 255) return s;
+        if (s.A == 255 || d.A == 0) return s;
         float sa = s.A / 255f, da = d.A / 255f, oa = sa + da * (1 - sa);
         if (oa <= 0) return default;
         byte C(byte sc, byte dc) => (byte)Math.Round((sc * sa + dc * da * (1 - sa)) / oa);

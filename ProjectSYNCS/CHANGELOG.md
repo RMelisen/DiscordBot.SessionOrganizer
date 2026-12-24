@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.12.0 — 2026-12-24
+
+- On its card, a Plynling's hats and the things it holds are bigger, and its lantern gives light.
+
 ## 9.11.0 — 2026-12-24
 
 - A Plynling's card opens with a wide, animated picture of it standing in a place: a forest clearing, or the place of the theme it wears.

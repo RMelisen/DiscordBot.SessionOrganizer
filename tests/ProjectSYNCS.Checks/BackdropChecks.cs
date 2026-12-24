@@ -73,7 +73,7 @@ public static class BackdropChecks
         var looks = new[]
         {
             Bare("cepe"),
-            Bare("amanite") with { First = new("cos.accessory.couronne", null), Aura = "bulles" },
+            Bare("amanite") with { First = new("cos.accessory.echarpe", "rouge_haut"), Aura = "bulles" },     // a hat is bigger there: section 93
             Bare("coprin_baby", dirty: true),
             Bare("rose", "frozen"),
             PlynlingLook.Grave("cepe", 5, PlynlingPainter.DefaultBackdrop),

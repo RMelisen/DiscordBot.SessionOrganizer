@@ -20,14 +20,14 @@ Part of `docs/agents/plynling.md`: read that first.
   renaming every species' files. How to export one: `tools/plynling-art/README.md`.
 - **Dressed pictures are drawn at runtime** (8.9.0, several accessories make pre-rendering every
   combination impossible): `PlynlingPainter` composes the bare picture with `PlynlingLook` (accessories with their
-  styles and sides, aura, marks) from layers in `ProjectSYNCS/Assets/Plynlings/` (`base`, `acc`, `aura`,
+  styles and sides, aura, marks) from layers in `ProjectSYNCS/Assets/Plynlings/` (`base`, `acc`, `big`, `aura`,
   `marks`; ImageSharp 3.1.12) and keeps a **bounded cache**. A draw that fails falls back to the bare
   link. **A card built through `SpriteOf` is sent through `Helpers/Core/CardSend`**, which attaches the drawn
   pictures (`SendCardAsync` / `ShowCardAsync` of `SyncsModuleBase` do, in a command or a click). **After any art change re-export the layers**:
   `python tools/plynling-art/export.py layers`. Checks sections 62 and 64 check the layers, 70
   (`PaintChecks`) the painter and 71 (`AccessoryFitChecks`) the wearing rules. `MarksFaces` in
   `AccessoryArtChecks` is hardcoded to the faces that carry mood marks — update it with `export.py`.
-  A new accessory, style or aura costs only its layers. The pre-rendered `_with_`/`_aura_` files were
+  A new accessory, style or aura costs only its layers (a hat or a held item has a second drawing: *Bigger on the card*, below). The pre-rendered `_with_`/`_aura_` files were
   retired on 2026-11-25: posted messages from 8.5.0–8.8.x may show a broken image.
 - **What the dressed picture shows**: the Plynling's `Outfit` — or the try-on's, which `CardHead`
   passes. Angry (a visit face) is never dressed. The aura shows only on the faces in
@@ -65,3 +65,21 @@ French says « décor », the code `Backdrop` (« scene » is a visit story).
   place is drawn and judged: `tools/plynling-art/README.md`, *The places*, and `VERDICTS.md` beside it (what readers mistook, what the
   owner refused). Checks section 92 (`BackdropChecks`), which also refuses a place whose pictures weigh over 80 KB: time goes with weight,
   and the warm line times an ordinary place. Fewer tints in what glows brings it down.
+
+### Bigger on the card: hats and held items
+
+In a place there is room, so a hat and a held item have **two drawings**: the small one of `accessories.py` everywhere, and a bigger
+one from `tools/plynling-art/big.py` on the card alone (the owner's choice: card only, each at the size that suits it).
+
+- **One still per shape and look**, `big/<shape>_<accessory>[_<style>].webp` (448×328, 1,162 of them), not a loop per face: 0.3 MB instead
+  of thousands of files. `PlynlingMotion` reads `big/motion.json`, which says how many cells lower each face puts it on each tick; a hat
+  has its own row, since a starving cap sags. The ice's tint is in that table too, and the painter applies it.
+- **`Backdrop` decides**: a look without one (a visit, an event, the journal) never touches `big/`.
+- **The small drawing is the fallback**, item by item: no still, a face the table doesn't know, or no table that can be used (missing,
+  or one row short anywhere: said once in the log). The
+  sugegasa has no still on purpose: it is already cut to each cap.
+- **Its light is half clear, and lands only where the Plynling isn't** (`Pass.Still`): the lantern's, the halo's. Mood marks are painted again over
+  any big item, which reaches further than a small one.
+- **Mittens are drawn after a big held item**, not before as on the small picture: the still carries bare fingers and covers the whole hand.
+- Both files come from `python export.py big` (or `layers`): **redraw a species' cap or arms, change its motion or an item's style, and they must
+  be exported again**. The csproj copies `Assets/**/*.json` for this one table. Checks section 93 (`BigItemChecks`).
