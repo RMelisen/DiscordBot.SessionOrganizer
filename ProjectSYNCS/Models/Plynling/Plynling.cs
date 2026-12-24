@@ -12,7 +12,7 @@ public enum PlynlingSpecies
     Coprin,                                                         // a mushroom, appended later
 }
 
-// Rolled 50/50 at adoption and never changed. Male is 0 so the column's default is a real
+// Chosen by its owner at adoption and never changed. Male is 0 so the column's default is a real
 // value for the rows that predate it.
 public enum PlynlingGender { Male, Female }
 

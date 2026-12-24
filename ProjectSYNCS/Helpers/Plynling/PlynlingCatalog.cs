@@ -106,9 +106,6 @@ public static class PlynlingCatalog
     public static PlynlingSpecies RollSpecies(PlynlingFamily family) =>
         PickSpecies(family, Random.Shared.Next(InFamily(family).Count()));
 
-    public static PlynlingGender RollGender() =>
-        Random.Shared.Next(2) == 0 ? PlynlingGender.Male : PlynlingGender.Female;
-
     // The tombstone a Plynling gets: by its score (PlynlingScore), never below its floor — the tier its age
     // gave a Plynling already dead when the score shipped, so a partly estimated history never demotes a
     // grave. Every picture and line of a grave reads this one.

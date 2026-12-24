@@ -30,7 +30,7 @@ Toutes mes commandes commencent par `/` : tape `/` dans Discord et la liste appa
 | `/schedule create` | Planifie une session de jeu en une ligne (`title` + `when`, par exemple « samedi 21h »), et les autres s'inscrivent en un clic. | [Sessions et soirées](sessions.md) |
 | `/when create` | Tu ne sais pas quand ? Propose plusieurs créneaux et laisse chacun voter pour ses disponibilités. | [Sondages, votes et tirages](sondages.md) |
 | `/level` | Ta carte : ton niveau, ta progression, ton rang et tes succès. | [Niveaux et classements](niveaux.md) |
-| `/plynling adopt` | Adopte ton Plynling, un petit champignon à nourrir et à garder en vie. C'est gratuit (`name` : son nom). | [Plynlings](plynlings/index.md) |
+| `/plynling adopt` | Adopte ton Plynling, un petit champignon à nourrir et à garder en vie. C'est gratuit (`name` : son nom, `gender` : garçon ou fille, à toi de choisir). | [Plynlings](plynlings/index.md) |
 | `/arcade` | Mes jeux : duels, course de Plynlings, blackjack contre moi, loterie… avec des cailloux en jeu. Essaie `/arcade duel`. | [L'arcade](arcade.md) |
 | `/tonight` | « Qui est chaud ce soir ? » Assez de monde dit oui, et ça devient une vraie session. | [Sessions et soirées](sessions.md) |
 

@@ -104,19 +104,19 @@ public partial class PlynlingService
 
     public Task<(AdoptOutcome Outcome, Plynling? Plynling)> AdoptAsync(
         ulong guildId, ulong ownerId, string name, PlynlingSpecies species, DateTimeOffset now,
-        PlynlingGender? gender = null, PlynlingPassion? passion = null) =>
+        PlynlingGender gender, PlynlingPassion? passion = null) =>
         UnitAsync(() => AdoptOnceAsync(guildId, ownerId, name, species, now, gender, passion));
 
     private async Task<(AdoptOutcome Outcome, Plynling? Plynling)> AdoptOnceAsync(
         ulong guildId, ulong ownerId, string name, PlynlingSpecies species, DateTimeOffset now,
-        PlynlingGender? gender, PlynlingPassion? passion)
+        PlynlingGender gender, PlynlingPassion? passion)
     {
         var current = await GetCurrentAsync(guildId, ownerId, now);
         if (current is { DiedAt: null }) return (AdoptOutcome.AlreadyHasOne, current);
 
-        // Rolled here unless given, so PlynlingLife.Create stays pure and the harnesses
-        // can pin a gender or a passion.
-        var plynling = PlynlingLife.Create(guildId, ownerId, name, species, gender ?? PlynlingCatalog.RollGender(), now);
+        // The passion is rolled here unless given, so PlynlingLife.Create stays pure and the
+        // harnesses can pin one.
+        var plynling = PlynlingLife.Create(guildId, ownerId, name, species, gender, now);
         plynling.Passion = passion ?? PlynlingPassions.RollInnate(Random.Shared);
         _db_context.Plynlings.Add(plynling);
         try

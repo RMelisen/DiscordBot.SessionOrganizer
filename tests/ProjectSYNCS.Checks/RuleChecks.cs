@@ -519,5 +519,15 @@ public static class RuleChecks
             if (!new[] { 0, 1, 2 }.Any(p => ProjectSYNCS.Commands.PlynlingModule.BuildHelpEmbed(p).Description?.Contains("`;daily`") == true))
                 Fail("daily: /plynling help doesn't name ;daily");
         }
+
+        // /plynling adopt: the gender is offered both ways, and must be chosen.
+        {
+            var option = typeof(ProjectSYNCS.Commands.PlynlingModule).GetMethod("AdoptAsync")!.GetParameters().Single(p => p.Name == "gender");
+            var choices = option.GetCustomAttributes(typeof(Discord.Interactions.ChoiceAttribute), false)
+                .Cast<Discord.Interactions.ChoiceAttribute>().ToDictionary(c => c.Name, c => (ProjectSYNCS.Models.PlynlingGender)(int)c.Value);
+            if (choices.Count != 2 || choices["Garçon"] != ProjectSYNCS.Models.PlynlingGender.Male
+                || choices["Fille"] != ProjectSYNCS.Models.PlynlingGender.Female) Fail("adopt: the gender choices");
+            if (option.IsOptional) Fail("adopt: the gender can be left out");
+        }
     }
 }

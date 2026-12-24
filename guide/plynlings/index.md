@@ -8,11 +8,11 @@ Un Plynling, c'est un petit champignon qui vit avec toi sur le serveur. Tu l'ado
 
 ## Adopter son Plynling
 
-**`/plynling adopt`** avec l'option `name` (son nom, 32 caractères au plus).
+**`/plynling adopt`** avec les options `name` (son nom, 32 caractères au plus) et `gender` (garçon ou fille).
 
 - C'est **gratuit**, et c'est **un seul à la fois** par personne.
 - Son **espèce** est tirée au sort parmi sept champignons, qui ont tous les mêmes chances : Amanite, Cèpe, Rosé des prés, Russule verte, Mycène, Coprin, Girolle.
-- **Garçon ou fille ?** Surprise aussi. On dit *un* ou *une* Plynling selon le cas.
+- **Garçon ou fille ?** À toi de choisir avec `gender`, et ça ne change plus ensuite. On dit *un* ou *une* Plynling selon le cas.
 - Il arrive avec **70 %** de faim et de bonheur, et tout propre.
 - Il naît avec une **passion** (la cuisine, la musique, les étoiles, les siestes…), affichée sur sa carte.
 
@@ -165,7 +165,7 @@ Chacune existe aussi en `/pl`.
 
 | Commande | Ce qu'elle fait | Détails |
 |---|---|---|
-| `/plynling adopt name:` | Adopter un Plynling (gratuit, un seul à la fois) | [Ici](#adopter-son-plynling) |
+| `/plynling adopt name: gender:` | Adopter un Plynling, garçon ou fille (gratuit, un seul à la fois) | [Ici](#adopter-son-plynling) |
 | `/plynling view [user]` | Sa carte, avec les boutons de soin | [Ici](#sa-carte) |
 | `/plynling list` | Les Plynlings vivants du serveur | [Ici](#les-autres-commandes-de-base) |
 | `/plynling help` | Le mode d'emploi dans Discord | [Ici](#les-autres-commandes-de-base) |

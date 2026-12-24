@@ -54,7 +54,11 @@ public abstract partial class PlynlingModule : SyncsModuleBase
     [NoPremiumPrank]
     [SlashCommand("adopt", "Adopter un Plynling — gratuit, mais il faudra s'en occuper")]
     public async Task AdoptAsync(
-        [Summary("name", "Son nom")] [MaxLength(InputCaps.PlynlingName)] string name)
+        [Summary("name", "Son nom")] [MaxLength(InputCaps.PlynlingName)] string name,
+        [Summary("gender", "Garçon ou fille")]
+        [Choice("Garçon", (int)PlynlingGender.Male)]
+        [Choice("Fille", (int)PlynlingGender.Female)]
+        int gender)
     {
         name = name.Trim();
         if (name.Length == 0)
@@ -73,7 +77,7 @@ public abstract partial class PlynlingModule : SyncsModuleBase
         // stay dormant until families ship (the plan's deferred Task 3 adds the family: option).
         var species = PlynlingCatalog.RollSpecies(PlynlingFamily.Mushroom);
         await DeferAsync();
-        var (outcome, plynling) = await _plynlings.AdoptAsync(Context.Guild.Id, Context.User.Id, name, species, now);
+        var (outcome, plynling) = await _plynlings.AdoptAsync(Context.Guild.Id, Context.User.Id, name, species, now, (PlynlingGender)gender);
         if (outcome != AdoptOutcome.Adopted || plynling is null)
         {
             await RefuseAsync(PlynlingText.AlreadyHasOne);

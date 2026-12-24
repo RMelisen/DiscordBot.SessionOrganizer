@@ -382,6 +382,7 @@ public static class VisitChecks
         var s = db.Service(c);
         var boy = (await s.AdoptAsync(Guild, 42, "Pix", ProjectSYNCS.Models.PlynlingSpecies.Amanite, T0 - TimeSpan.FromHours(1), ProjectSYNCS.Models.PlynlingGender.Male)).Plynling!;
         var girl = (await s.AdoptAsync(Guild, 43, "Mochi", ProjectSYNCS.Models.PlynlingSpecies.Amanite, T0 - TimeSpan.FromHours(1), ProjectSYNCS.Models.PlynlingGender.Female)).Plynling!;
+        Expect(boy.Gender == ProjectSYNCS.Models.PlynlingGender.Male && girl.Gender == ProjectSYNCS.Models.PlynlingGender.Female, "an adoption keeps the gender chosen");
         c.PlynlingRelations.Add(new ProjectSYNCS.Models.PlynlingRelation
             { PlynlingAId = Math.Min(boy.Id, girl.Id), PlynlingBId = Math.Max(boy.Id, girl.Id), Bond = bond, Affinity = affinity, Since = T0 - TimeSpan.FromDays(10) });
         await c.SaveChangesAsync();

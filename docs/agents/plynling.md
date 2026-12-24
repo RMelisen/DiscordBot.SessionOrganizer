@@ -308,7 +308,8 @@ refusals like `NoPlynling`) stays generic masculine. Short words go through `Ply
 The `plynlingui` harness bans `il`, `-le`, `mort` in `F` and `elle`, `-la`, `morte` in `M` (whole
 words, allow-list for *la mort*). `PetCooldown` has no gender (refused before the Plynling loads). Only the
 row stores a gender: compatibility comes from the ids, the art isn't gendered, journal moments are worded at
-display.
+display. The owner picks it with `/plynling adopt gender:`, required so that nobody names one without knowing it;
+it never changes afterwards.
 
 ## Families — dormant
 

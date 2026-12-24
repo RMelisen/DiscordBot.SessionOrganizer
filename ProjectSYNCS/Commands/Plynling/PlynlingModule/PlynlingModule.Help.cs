@@ -66,8 +66,8 @@ public abstract partial class PlynlingModule : SyncsModuleBase
                              "et surtout… ne l'oublie pas.\n-# Raccourcis : `/pl` au lieu de `/plynling` ; en texte, `;pl`, `;pl @…`, `;pl visit @…` (ou `;visit`), `;forage`, `;work`, `;daily`.")
             .WithColor(new Color(0xCE323A))
             .AddField("Adopter & regarder",
-                "**`/plynling adopt name:`** — Gratuit, un seul à la fois. L'espèce est tirée au sort : " +
-                "toutes ont les mêmes chances. Garçon ou fille ? Surprise.\n" +
+                "**`/plynling adopt name: gender:`** — Gratuit, un seul à la fois. " +
+                "Garçon ou fille : tu choisis. L'espèce est tirée au sort.\n" +
                 "**`/plynling view [user]`** — Sa carte, avec les boutons **Caresser** et **Nourrir**.\n" +
                 "**`/plynling list`** — Les Plynlings vivants du serveur, du plus vieux au plus jeune.\n" +
                 "**`/plynling journal [user]`** — Ses souvenirs et ses **badges**.\n" +
