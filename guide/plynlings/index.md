@@ -97,13 +97,9 @@ Par exemple, Bouton, le Cèpe de Kiwi. Bien nourri, bien caressé : je valide.
   <div class="dc-body">
     <div class="dc-head"><span class="dc-name">S.Y.N.C.S.</span><span class="dc-app">APP</span><span class="dc-time">Aujourd'hui à 19:08</span></div>
     <div class="dc-v2" style="--dc-accent: #98623a">
-      <div class="dc-section">
-        <div class="dc-grow">
-          <div class="dc-h2">Bouton</div>
-          <div>♂ Cèpe<br>À <span class="dc-mention">@Kiwi</span> · adulte · âgé de 21 j 6 h<br><b>Passion</b> : la cuisine</div>
-        </div>
-        <img class="dc-thumb" src="../assets/plynlings/plynling_cepe_happy_v5.webp" alt="Cèpe">
-      </div>
+      <img class="dc-wide" src="../assets/plynlings/carte_cepe_clairiere.webp" alt="Un Cèpe dans une clairière">
+      <div class="dc-h2">Bouton</div>
+      <div>♂ Cèpe<br>À <span class="dc-mention">@Kiwi</span> · adulte · âgé de 21 j 6 h<br><b>Passion</b> : la cuisine</div>
       <div class="dc-sep"></div>
       <div><span class="dc-code">Faim    ████████████████░░░░</span> 82 %<br><span class="dc-code">Bonheur ██████████████████░░</span> 90 %<br><span class="dc-code">Hygiène █████████████░░░░░░░</span> 65 %<br><span class="dc-code">Humeur  heureux</span><br>Niv. 4 · ⚡ 85/120</div>
       <div>🎭 <i>Loyal et tendre</i> · 🔍 🫡 ⏳ 🍯</div>
@@ -115,7 +111,7 @@ Par exemple, Bouton, le Cèpe de Kiwi. Bien nourri, bien caressé : je valide.
 </div>
 </div>
 
-**En haut**, son portrait (animé, selon son humeur du moment) et :
+**En haut**, son portrait (animé, selon son humeur du moment), dans une clairière ou dans le décor de son [thème](../cailloux.md#les-cosmetiques), et :
 
 - son **nom**, et parfois un petit titre gagné dans ses aventures ou porté en cosmétique ;
 - son **espèce**, garçon ♂ ou fille ♀, son **propriétaire**, son **âge** et son **stade** (bébé, ado, adulte, ancien) ;

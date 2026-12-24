@@ -6,7 +6,7 @@ apply to all of it) first.
 ## Cosmetics
 
 **Cosmetics are items; what a Plynling wears is six keys on it.** `CosmeticCatalog` holds the 138
-(`cos.<slot>.<name>`, stored, **append-only** — four retired, see below) with slot data (a thème's accent and banner, a titre's
+(`cos.<slot>.<name>`, stored, **append-only** — four retired, see below) with slot data (a thème's accent, a titre's
 two genders, an accessoire's article, a cadre's two sides). Each is also an `ItemInfo` of
 `ItemKind.Cosmetic`, so give, trade, autocomplete and inventory handle them unchanged; they belong to
 no set. `Plynling.ThemeKey`, `TitleKey`, `AccessoryKey`, `Accessory2Key`, `GraveKey`, `AuraKey` are read and written only through
@@ -19,9 +19,10 @@ thème or cadre), so a newcomer has a choice; checks section 61 pins the two.
 - **Losing the last one takes it off**: `InventoryService.TakeAsync` clears the key from the owner's
   *living* Plynling in the same unit of work.
 - **Cosmetics cannot be sold** (`GiveOutcome.NotSellable`) — a buy-back price invites loops.
-- On the card a thème costs one component (its banner); titre and accessoire ride in the heading
-  text — and the accessoire is also **drawn on the Plynling's picture** (8.5.0, `PlynlingArt.SpriteOf`,
-  see `plynling/art.md`).
+- **On the card no cosmetic costs a component**: a thème is the accent and the place the Plynling stands in,
+  accessoires and aura are **drawn on its picture**, titre and accessoires ride in the heading's text (see
+  `plynling/art.md`, *Décors*). **A new thème needs its place first**: `backdrop/<short key>.webp`, drawn in
+  `tools/plynling-art/places/` (checks section 92 fails without it; the bot would show the clearing, which everyone has for free).
 - **Three accessories** (two in 8.9.0, three in 8.16.0): a Plynling wears up to `AccessoryFit.MaxWorn`
   (3), in `AccessoryKey`, `Accessory2Key`, `Accessory3Key`, never one under an empty earlier slot (the
   Accessoire slot is one slot with a picker per worn item plus one for the next:
@@ -36,8 +37,8 @@ thème or cadre), so a newcomer has a choice; checks section 61 pins the two.
   (read them through `CosmeticSlots.Accessories` or `Outfit.Items`). The card line reads « Porte A, B
   et C ». A new accessory needs a category in `AccessoryFit.Category`. **A fourth slot** is a column
   pair, `MaxWorn`, one entry in `AccessoryPickerIds` (and a handler verb) and `PlynlingLook` — but the
-  Garde-robe's worst case is already 39 of 40 components (section 59 prints it; the gaps between
-  pickers cost two): it would need the pickers on their own view first.
+  Garde-robe's worst case is 37 of 40 components (section 59 prints it; the gaps between
+  pickers cost two): measure it before adding a picker, it may need the pickers on their own view first.
 - **Accessory styles** (`AccessoryStyles`): some accessories have one or two choices — a colour (nœud,
   fleur, écharpe, casquette, ballon, moufles, bonnet, éventail, and since 8.22.1 tulipe, sucette, lanterne,
   bonnet de nuit, lunettes en cœur, nœud papillon, kanzashi; the glace's choice is « Parfum », the
@@ -116,7 +117,7 @@ shop, `/plynling wardrobe` on the wardrobe (`/inventory craft` was folded into i
 click defers, then `CosmeticComponentHandler` re-reads everything (`CosmeticCards.LoadAsync`) and
 redraws in place.
 
-- **The try-on is the real card head.** `PlynlingCards.CardHead` (colour, banner, heading, sprite)
+- **The try-on is the real card head.** `PlynlingCards.CardHead` (colour, picture in its place, heading)
   is shared by the card and the screen; the screen passes a copy of the `Outfit` with the picked item
   put on (`Outfit.With`), so a preview never writes to the tracked Plynling. Anything that changes
   how a worn cosmetic shows goes through `Outfit`, so the card and the try-on stay identical. A cadre
@@ -135,7 +136,7 @@ redraws in place.
   `cosm:pick:{tab}:{week}` (the shop's select; the wardrobe's « Aucun » is `none:{slot}`). **A select
   holds 25 options, so every list select pages** (`Helpers/Core/SelectPages`): past 25, pages of 23
   with « ◀ » / « ▶ » options valued `page:{page}:{slot}:{picked}` (`CosmeticCards.PageTurn`), one
-  select whatever the count — a split would cost 2 components a select, and the Garde-robe has none
+  select whatever the count — a split would cost 2 components a select, and the Garde-robe has three
   to spare. A select opens on the page of its default option; `CosmeticView.PagedSelect` says which
   select's page was turned. The Fabrication tab keeps one select per group (`:0` Ouvrages, `:1`
   Chefs-d'œuvre; the handler reads that segment for a page turn); wardrobe ids end in `:0`. The shop
@@ -149,7 +150,8 @@ redraws in place.
   slot; refused if that accessory is no longer worn). The view (tab, slot, picked key) lives only in the
   ids, so a restart loses nothing.
   The old screens' `cos:` ids answer nothing, on purpose: a new prefix keeps every wildcard clear of them.
-- Without a living Plynling the screen still opens: shop and recipes work, the head is a plain title,
+- Without a living Plynling the screen still opens: shop and recipes work, the head is a plain title (under the
+  empty place of a thème being tried on, `PlynlingArt.EmptyPlace`),
   « …et porter » and « Porter » are hidden, and the wardrobe lists what is owned.
 
 ### Crafting — Ouvrages and Chefs-d'œuvre

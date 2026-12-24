@@ -278,15 +278,15 @@ One task per batch, each following Task 5's procedure in full, **the owner's ver
 **Files:** `README.md:629-630`, `guide/cailloux.md:234`, `guide/plynlings/soins.md:225`, `docs/agents/plynling/art.md`,
 `docs/agents/economy/cosmetics.md`, `docs/agents/economy/inventory.md:150`, `ProjectSYNCS/config.yaml`, `ProjectSYNCS/CHANGELOG.md`.
 
-- [ ] **Step 1:** Players' texts:
+- [x] **Step 1:** Players' texts:
   - README: "a **thème** that recolours its card and gives it a place to stand in (a beach, a throne room, a starry hill; without one, a forest clearing)".
   - `cailloux.md`, after « Il y a cinq sortes de cosmétiques… »: « Le **thème** donne la couleur de sa carte et le décor où il se tient : une
     plage, une salle du trône, une colline étoilée. Sans thème, il vit dans une clairière. »
   - `soins.md`: « thème de carte » becomes « thème (la couleur et le décor de sa carte) ».
   - `/help` and `/plynling help` never mention the banner: nothing to change.
-- [ ] **Step 2:** Agents' notes: how a place is drawn, chosen and falls back (`art.md`); a thème costs no component any more, and a new thème needs
+- [x] **Step 2:** Agents' notes: how a place is drawn, chosen and falls back (`art.md`); a thème costs no component any more, and a new thème needs
   its place first (`cosmetics.md`); `Banner` gone (`inventory.md`).
-- [ ] **Step 3:** Version `9.11.0` and its changelog entry: the places, the default clearing, graves, the smile.
-- [ ] **Step 4:** `dotnet build`, then all the checks. Expected: no warning, no failure.
+- [x] **Step 3:** Version `9.11.0` and its changelog entry: the places, the default clearing, graves, the smile.
+- [x] **Step 4:** `dotnet build`, then all the checks. Expected: no warning, no failure.
 - [ ] **Step 5: Owner.** On the dev guild, desktop and phone: a card, a grave, a try-on, the shop without a Plynling. Then commit, merge, update the
   Pi, and read `warm: 768x352 in N ms`. Above 800, apply the ×6 fallback of Task 1 as a patch.

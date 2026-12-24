@@ -7,8 +7,8 @@ Part of `docs/agents/plynling.md`: read that first.
   that can't animate shows frame 0, kept pixel-identical to the v2 still. Idle motion lives in
   `tools/plynling-art/motion.py`, and **nothing moves side to side** (the owner rejected every
   left-right motion) — keep motion vertical or in place.
-- **`PlynlingArt.SpriteOf` is the one way to picture a living Plynling** (card, play card, journal,
-  knock, announcements); it adds `_dirty` when hygiene < 33% and not frozen. `DirtyMoods` must match
+- **`PlynlingArt.SpriteOf` is the one way to picture a living Plynling** (play card, journal, stats,
+  knock, announcements; its own card opens with `PlaceOf`, *Décors* below); it adds `_dirty` when hygiene < 33% and not frozen. `DirtyMoods` must match
   `DIRTY_STATES` in `export.py`. Visit endings stay clean (`VisitSprite` never takes it) — a
   decision. See `tools/plynling-art/README.md` for the mud and the fly.
 - `StagedSpecies` must match `STAGED` in `export.py` (artcheck compares them). The adult filename has
@@ -16,7 +16,7 @@ Part of `docs/agents/plynling.md`: read that first.
   shrink kept the adult's full-size cap.
 - `PlynlingArt.Key` is exhaustive and **throws** on an unkeyed species (never default to one).
 - **One species redrawn = new bare names for it only**: `PlynlingArt.Redrawn` (must match `REDRAWN` in
-  `export.py`) gives its bare and visit files their own version (none since the v7 repass), instead of a `Version` bump
+  `export.py`) gives its bare and visit files their own version (8 on all seven, for the content face's smile), instead of a `Version` bump
   renaming every species' files. How to export one: `tools/plynling-art/README.md`.
 - **Dressed pictures are drawn at runtime** (8.9.0, several accessories make pre-rendering every
   combination impossible): `PlynlingPainter` composes the bare picture with `PlynlingLook` (accessories with their
@@ -42,3 +42,24 @@ Part of `docs/agents/plynling.md`: read that first.
   folder and writes the 319 bare, visit, memorial and food files at the new version (a redrawn
   species' own-version files go too); to redraw one species prefer `REDRAWN` (above), so the others
   keep their cached URLs.
+
+## Décors: the place it stands in on its card
+
+French says « décor », the code `Backdrop` (« scene » is a visit story).
+
+- **A card opens with a wide picture** (768×352) in a media gallery: `PlynlingArt.PlaceOf`, the Plynling as it is now or its
+  grave, in the place of the thème worn or tried on (`BackdropOf`), in `clairiere` without one. Only
+  `PlynlingCards.CardHead` and the shop without a Plynling (`EmptyPlace`) show it: visits, events, journal, stats and announcements
+  keep the square picture.
+- **It is one more field of the look**: `PlynlingLook.Backdrop`, the segment « bg-foret » in the file name, before the items.
+  `Grave` and `Empty` are looks too, so all three go through the painter, its cache and `CardSend`. Never with `Visit`.
+- **The place goes under the finished picture** (`PlynlingPainter.OnBackdrop`): an aura lands only on empty pixels, so an opaque
+  place laid first would leave it none. The foot stands 24 px (`FOOT`, 3 cells) above the bottom edge.
+- **A card always goes out**: a thème without its file stands in the clearing; a species without art (the sunflowers) or a failed
+  draw gives the small linked picture beside the heading, as before.
+- **So every card is drawn, bare ones too**: about 200 ms on a PC against 80 for the small picture, then cached. `Draw` takes one lock, so two
+  clicks on a card draw it once and the Pi never holds two sets of frames. `WarmUp` logs « warm: 768x352 in N ms »: above 800 on
+  the Pi, compose in cells (one pixel per 8×8 block) and enlarge ×6, so 576×264.
+- Layers: `backdrop/<thème's short key>` (24) and `memorial/<species>_<tier>` (35), written by `python export.py backdrops` or `layers`. How a
+  place is drawn and judged: `tools/plynling-art/README.md`, *The places*, and `VERDICTS.md` beside it (what readers mistook, what the
+  owner refused). Checks section 92 (`BackdropChecks`).

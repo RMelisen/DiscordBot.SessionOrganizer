@@ -147,7 +147,7 @@ they work in any server), and **the bot uploads them itself**.
   Nothing is deleted when a sprite folder is missing or yields no sprite, so a broken publish can't
   wipe the list. Messages already posted with a deleted emoji show its `:name:` instead.
 - **Emoji properties are computed**: `ItemInfo.Emoji`, `CollectionSet.Emoji`, `CosmeticInfo.Emoji`,
-  `TraitInfo.Emoji`, a thème's `Banner` and a cadre's `GraveLeft`/`GraveRight` use the uploaded
+  `TraitInfo.Emoji` and a cadre's `GraveLeft`/`GraveRight` use the uploaded
   icon, else the stored `DefaultEmoji` — so nothing breaks before or without the upload.
 - **Autocomplete is plain text**: go through `ItemCatalog.TextEmoji`, which drops custom markup.
 - **A select option must get `EmoteMarkup.Parse(emoji)`, never `new Emoji(emoji)`** (Discord

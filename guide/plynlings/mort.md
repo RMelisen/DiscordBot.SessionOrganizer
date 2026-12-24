@@ -30,7 +30,7 @@ Tous les détails pour le garder en forme sont sur [Prendre soin de lui](soins.m
 ## Quand il meurt
 
 - **Tout le serveur l'apprend** : je l'annonce dans le salon du jeu.
-- Sa **carte** devient un mémorial : « Mort il y a…, après tant de jours de vie. Il repose sous… », avec sa tombe en image. Plus aucun bouton.
+- Sa **carte** devient un mémorial : « Mort il y a…, après tant de jours de vie. Il repose sous… », avec sa tombe en image, dans le décor où il vivait. Plus aucun bouton.
 - Ses **meilleurs amis** et son ou sa **partenaire** en ont gros sur le cœur : leur bonheur chute, et ce deuil entre dans leur journal.
 - Ce qui l'attendait (ses événements en cours) est annulé.
 - Si le serveur a un rôle Plynling, tu le perds, jusqu'à ta prochaine adoption.

@@ -25,6 +25,7 @@
        </div>
        <div class="dc-v2" style="--dc-accent: #2ecc71">            (a Components V2 container)
          <div class="dc-section"><div class="dc-grow"><div class="dc-h3">Titre</div><div class="dc-sub">-# sous-texte</div></div><span class="dc-thumb dc-c1">K</span></div>
+         <img class="dc-wide" src="../assets/…" alt="…">               (a media gallery of one)
          <div class="dc-sep"></div>
          <div>Un TextDisplay</div>
        </div>
@@ -315,6 +316,13 @@
   height: 6em;
   max-width: none;
   object-fit: contain;
+  image-rendering: pixelated;
+  border-radius: 8px;
+}
+.md-typeset .dc img.dc-wide {
+  display: block;
+  width: 100%;
+  max-width: 34em;
   image-rendering: pixelated;
   border-radius: 8px;
 }

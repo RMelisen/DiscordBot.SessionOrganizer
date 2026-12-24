@@ -3,6 +3,13 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.11.0 — 2026-12-24
+
+- A Plynling's card opens with a wide, animated picture of it standing in a place: a forest clearing, or the place of the theme it wears.
+- Each of the 23 themes has its own place (a beach, a throne room, a starry hill, a treasure cave…) instead of a row of five icons, and trying one on shows it.
+- A grave stands in the place its Plynling wore.
+- The Plynlings' everyday face has a small, calmer mouth instead of a zigzag.
+
 ## 9.10.3 — 2026-12-23
 
 - The bot logs how long it takes to draw a Plynling.

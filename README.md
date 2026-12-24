@@ -547,8 +547,8 @@ Plynling: its owner is pinged in the game channel and answers like any visit.
 - **Sleep:** every Plynling sleeps from 1 am to 5 am (Paris time), with its own sleeping
   picture. It can be fed but not petted, and it never dies in its sleep — a death due at
   night happens at 5 am instead.
-- **The card** (`/plynling view`) shows it in its current mood — gently animated, each species
-  fidgeting in its own way — with its hunger, happiness and hygiene bars and **Caresser** / **Laver** /
+- **The card** (`/plynling view`) opens with a wide picture of it in its current mood, standing in a
+  forest clearing or in its thème's own place — gently animated, each species fidgeting in its own way — with its hunger, happiness and hygiene bars and **Caresser** / **Laver** /
   **Nourrir** buttons.
 - **Growing up:** *bébé* for its first week, *ado* until 14 days, *adulte*, then *ancien*
   after 6 months — counted in time actually lived, so a freeze pauses it. The card names the
@@ -626,8 +626,8 @@ Plynling: its owner is pinged in the game channel and answers like any visit.
   other person can accept for an hour (both sides are checked again at the moment of the
   swap), and `/inventory sell` turns items into cailloux (2, 5, 15 or 50 by rarity; harvests sell at
   their own price).
-- **Cosmetics:** 138 things a Plynling can wear — a **thème** that recolours its card and adds a
-  banner, a **titre** under its name (in its gender), up to three **accessoires** (« porte 🧣 une
+- **Cosmetics:** 138 things a Plynling can wear — a **thème** that recolours its card and gives
+  it a place to stand in (a beach, a throne room, a starry hill; without one, a forest clearing), a **titre** under its name (in its gender), up to three **accessoires** (« porte 🧣 une
   écharpe, … et … », from different categories, a clash replaces the other; two held items at most,
   one per hand), drawn on the Plynling's
   picture — some in a colour, a place or a side you pick for free in the wardrobe, and remembered
