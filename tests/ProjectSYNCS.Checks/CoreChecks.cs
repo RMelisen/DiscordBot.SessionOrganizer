@@ -25,6 +25,7 @@ public static class CoreChecks
         await Task.WhenAll(LoopedAsync(), LoopStoppedAsync(), AtMomentsAsync(), OneByOneAsync(), DmAsync());
         MomentsOfADay();
         await LeftRunningAsync();
+        await ShortcutAsideAsync();
         PickedThenFilledIn();
         await ReactedAsync();
         await TakenBackAsync();
@@ -319,6 +320,38 @@ public static class CoreChecks
         Background.Run(log, "feed the cat", () => throw new InvalidOperationException("no cat"));
         for (var i = 0; i < 100 && log.Lines.Count == 0; i++) await Task.Delay(20);
         if (log.Lines is not ["Warning Failed to feed the cat. no cat"]) Fail("background: a failure logged as « " + string.Join(" | ", log.Lines) + " »");
+    }
+
+    // « ;pl » draws a card, and on the Pi that can outlast the 3 seconds a click has: whoever heard the message moves on
+    // at once, a repeat is dropped, and each is counted once it has answered, well or not.
+    private static async Task ShortcutAsideAsync()
+    {
+        await using var nothing = new ServiceCollection().BuildServiceProvider();
+        var counter = new ActivityCounter();
+        var shortcuts = new PlynlingShortcutService(nothing, Microsoft.Extensions.Logging.Abstractions.NullLogger<PlynlingShortcutService>.Instance, counter);
+        var at = new DateTimeOffset(2026, 11, 2, 20, 0, 0, TimeSpan.Zero);
+        var drawn = new TaskCompletionSource();
+        var ran = 0;
+        Task Draw() { Interlocked.Increment(ref ran); return drawn.Task; }
+        var heard = Task.Run(() =>
+        {
+            shortcuts.Start(1, 7, ShortcutKind.View, at, Draw);
+            shortcuts.Start(1, 7, ShortcutKind.View, at, Draw);
+            shortcuts.Start(1, 8, ShortcutKind.Work, at, () => throw new InvalidOperationException("no cat"));
+        });
+        if (await Task.WhenAny(heard, Task.Delay(2000)) != heard) Fail("shortcut: whoever heard it waits for the card");
+        drawn.SetResult();
+        await heard;
+
+        var counted = new Dictionary<CommandKey, CommandTally>();
+        for (var i = 0; i < 100 && counted.Count < 2; i++)
+        {
+            foreach (var (key, tally) in counter.Drain().Commands) counted.Add(key, tally);
+            await Task.Delay(20);
+        }
+        if (ran != 1) Fail($"shortcut: held down, it runs {ran} times");
+        if (counted.GetValueOrDefault(new CommandKey(1, 20261102, ";pl")) != new CommandTally(1, 0)) Fail("shortcut: a card shown isn't counted as one");
+        if (counted.GetValueOrDefault(new CommandKey(1, 20261102, ";work")) != new CommandTally(1, 1)) Fail("shortcut: a failure isn't counted as one");
     }
 
     // The caller learns which emote is there, and that none is when Discord refuses.

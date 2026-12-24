@@ -9,6 +9,7 @@ the git history; versions that were skipped or only existed on a side branch are
 - Each of the 23 themes has its own place (a beach, a throne room, a starry hill, a treasure cave…) instead of a row of five icons, and trying one on shows it.
 - A grave stands in the place its Plynling wore.
 - The Plynlings' everyday face has a small, calmer mouth instead of a zigzag.
+- Typed shortcuts (`;pl`, `;work`, `;forage`…) no longer hold up everyone else's clicks while they are being answered.
 
 ## 9.10.3 — 2026-12-23
 

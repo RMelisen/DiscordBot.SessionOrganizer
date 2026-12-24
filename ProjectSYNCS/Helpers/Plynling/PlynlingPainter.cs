@@ -8,7 +8,7 @@ using Image = SixLabors.ImageSharp.Image;
 namespace ProjectSYNCS.Helpers;
 
 /// <summary>
-/// Draws a dressed Plynling (accessories, aura) from the layers tools/plynling-art exports into
+/// Draws a Plynling (its accessories, its aura, the place its card shows it in) from the layers tools/plynling-art exports into
 /// Assets/Plynlings (`python export.py layers`), as the 8× animated lossless WebP the bare
 /// pictures are. A singleton by being static: one
 /// bounded, lock-guarded cache of encoded pictures keyed by the look, reset on restart.
@@ -29,7 +29,7 @@ public static class PlynlingPainter
 {
     private const int Tick = 125;
     private const byte ShadowAlpha = 90;
-    private const int CacheSize = 256;
+    private const int CacheSize = 256;                  // about 50 KB each in a place: some 13 MB when full
     private const int SlowDrawMs = 500;
     private const string AccessoryPrefix = "cos.accessory.";
 
@@ -45,8 +45,8 @@ public static class PlynlingPainter
     private static readonly BoundedMap<PlynlingLook, byte[]> Cache = new(CacheSize);
     // Failures aren't cached (the art may appear after a redeploy); this only keeps the log quiet.
     private static readonly BoundedSet<PlynlingLook> Reported = new(CacheSize);
-    // One picture at a time: two clicks on one card draw it once, and a picture in a place holds about
-    // 17 MB of frames while it is drawn, which the Pi shouldn't pay several times over.
+    // One picture at a time: two clicks on one card draw it once, and a picture in a place takes about
+    // 90 MB of frames while it is drawn, which the Pi shouldn't pay several times over.
     private static readonly Lock Drawing = new();
 
     /// <summary>

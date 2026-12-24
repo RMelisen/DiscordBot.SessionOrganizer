@@ -37,7 +37,7 @@ shortcut is mentioned once in each help.
 one that matches nothing sets `Shortcut.BadPlace` and is answered with `PlynlingShortcut.Where`, never run
 (no forage, no wait started). See `economy/inventory.md`, *Forage places*. Grammar in `Helpers/Plynling/PlynlingShortcut` (pure: only an
 exact first word counts, so `;-;` or `;plop` stay chatter); `PlynlingShortcutService` runs them,
-first in `BotService`'s message fan-out, and **a handled message goes no further** — no XP, no
+first in `BotService`'s message fan-out and off the gateway handler (`Start`: a card is slow to draw), and **a handled message goes no further** — no XP, no
 passive cailloux, no chatter, like the slash command it stands for.
 - **They run the slash command's own code**, never a copy: `PlynlingCareService.LookAsync` (the
   daily gift included), `EarningService`, `PlynlingVisitRunner.OpenAsync` (every visit check, the scene

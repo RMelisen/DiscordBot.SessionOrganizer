@@ -52,7 +52,8 @@ def ribbon(c, f, foot, tall, low, high, seed, strength, x0=0, x1=W - 1):
         for y in range(round(y0 - h), round(y0) + 2):
             t = min(1, max(0, (y0 - y) / h))
             glow = strength * ray * ends * ((1 - t) ** 1.2 + (.35 if y >= round(y0) - 1 else 0)) * (.4 if y > y0 else 1)
-            glow = math.floor(glow * 8 + .5) / 8                         # in steps, or every cell has its own colour
+            # In five steps: with eight, the picture weighed twice any other and took the bot nearly twice as long to draw.
+            glow = math.floor(glow * 5 + .5 + (.36 * (noise(x / 1.3, y / 2.2, seed + 9) - .5) if ends < 1 else 0)) / 5
             if glow > 0:
                 c.mix(x, y, blend(low, high, min(1, math.floor(t * 5) / 4)), min(.92, glow))
 

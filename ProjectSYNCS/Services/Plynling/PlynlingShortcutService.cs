@@ -37,8 +37,8 @@ public sealed class PlynlingShortcutService
         _logger = logger;
     }
 
-    /// <summary>Runs the message if it is a shortcut, and says whether it was one.</summary>
-    public async Task<bool> HandleMessageAsync(SocketMessage rawMessage)
+    /// <summary>Whether the message is a shortcut; its answer is on its way when this returns (<see cref="Start"/>).</summary>
+    public bool HandleMessage(SocketMessage rawMessage)
     {
         if (rawMessage is not SocketUserMessage message) return false;
         if (message.Author.IsBot || message.Author.IsWebhook) return false;
@@ -47,21 +47,32 @@ public sealed class PlynlingShortcutService
         if (PlynlingShortcut.Parse(message.Content) is not { } shortcut) return false;
         // Her name for her tag (« ;pl visit syncs »): her Ping-Qilin, like « ;pl visit @SYNCS ».
         if (shortcut.Her) shortcut = shortcut with { UserId = channel.Guild.CurrentUser.Id, Her = false };
-        if (!_repeat.TryClaim((message.Author.Id, shortcut.Kind))) return true;
-
-        var success = true;
-        try
-        {
-            await RunAsync(message, channel.Guild.Id, shortcut);
-        }
-        catch (Exception ex)
-        {
-            success = false;
-            _logger.LogWarning(ex, "Shortcut {Kind} from {UserId} failed.", shortcut.Kind, message.Author.Id);
-        }
-        // Counted like the slash command it stands for (/report commands), under its own « ; » key.
-        _activity.CountCommand(channel.Guild.Id, CommandPath.Shortcut(shortcut.Kind), success, message.Timestamp, message.Author.Id);
+        Start(channel.Guild.Id, message.Author.Id, shortcut.Kind, message.Timestamp, () => RunAsync(message, channel.Guild.Id, shortcut));
         return true;
+    }
+
+    /// <summary>
+    /// Runs a shortcut off the gateway handler, unless it is a repeat. ;pl draws a card, and on the Pi that can outlast
+    /// the 3 seconds everyone else's clicks have. Public for the checks, which have no gateway to send a message.
+    /// </summary>
+    public void Start(ulong guildId, ulong userId, ShortcutKind kind, DateTimeOffset sentAt, Func<Task> run)
+    {
+        if (!_repeat.TryClaim((userId, kind))) return;
+        var command = CommandPath.Shortcut(kind);
+        Background.Run(_logger, $"run {command} for {userId}", async () =>
+        {
+            var success = false;
+            try
+            {
+                await run();
+                success = true;
+            }
+            finally
+            {
+                // Counted like the slash command it stands for (/report commands), under its own « ; » key.
+                _activity.CountCommand(guildId, command, success, sentAt, userId);
+            }
+        });
     }
 
     private async Task RunAsync(SocketUserMessage message, ulong guildId, Shortcut shortcut)

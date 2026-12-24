@@ -39,7 +39,7 @@ bot first or take all three files. WAL needs a local filesystem; never move `/da
 
 ## The image carries the Plynling layers
 
-`ProjectSYNCS/Assets/Plynlings/` (~7.9 MB of layers the bot draws dressed pictures from) ships in the
+`ProjectSYNCS/Assets/Plynlings/` (~14 MB of layers the bot draws the Plynlings' pictures from) ships in the
 image. **ImageSharp stays on 3.1.12**: from 3.2.0 on (4.x too) the package's own build step asks for a
 Six Labors licence key and lets only debug builds go on without one, so the image would stop building.
 NuGet warns about 3.1.12 at each restore (NU1902, NU1903): those advisories are about TIFF files and

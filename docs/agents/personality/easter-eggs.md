@@ -66,8 +66,8 @@ suis gratuite » (`PremiumRevealLines`), and only then is the command run.
    (edit, fetch, delete) is that follow-up, never the joke. Only the module's own methods are
    rerouted.
 2. **`[NoPremiumPrank]` exempts a command or a module**, and is required on every command that can
-   open a modal (a modal must be the first answer), that shows a picture drawn for it (a dressed Plynling:
-   the rerouted answer can't carry the file), that answers through `Context.Interaction`
+   open a modal (a modal must be the first answer), that shows a picture drawn for it (any Plynling's
+   card, a dressed one elsewhere: the rerouted answer can't carry the file), that answers through `Context.Interaction`
    (`/config`, `/blame`), or whose use must not show publicly (`/confess`). A forgotten modal gets a
    private apology instead of an exception.
 3. The roll comes before the command lookup. Slash commands only (no buttons, modals, context menus

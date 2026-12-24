@@ -478,6 +478,6 @@ public abstract partial class PlynlingModule : SyncsModuleBase
     private async Task RespondCardAsync(Plynling plynling, DateTimeOffset now, string? line)
     {
         var card = await PlynlingCards.BuildCardAsync(_plynlings, plynling, now, line);
-        await ShowCardAsync(card);      // with its drawn picture, when dressed
+        await ShowCardAsync(card);      // with its drawn picture
     }
 }

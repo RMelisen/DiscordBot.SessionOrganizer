@@ -4,7 +4,7 @@ namespace ProjectSYNCS.Helpers;
 
 /// <summary>
 /// Sends or edits a Components V2 card together with the pictures it shows by <c>attachment://</c>
-/// (a dressed Plynling, <see cref="PlynlingArt.SpriteOf"/>), so no send path forgets them: the files
+/// (a Plynling in its place or dressed, <see cref="PlynlingArt.PlaceOf"/>, <see cref="PlynlingArt.SpriteOf"/>), so no send path forgets them: the files
 /// come from <see cref="PlynlingPainter.FilesFor"/> and are disposed once sent. A new send uses the
 /// files call only when there is a file; an edit always sets <c>Attachments</c>, even to nothing, so a
 /// picture taken off never lingers. Every card goes out with the V2 flag and, unless told otherwise,

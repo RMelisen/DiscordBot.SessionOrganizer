@@ -173,7 +173,7 @@ internal sealed class BotService : IHostedService
         if (!silent) await _welcome.HandleMessageAsync(rawMessage);
         // A typed shortcut (« ;pl », « ;work »…) is a command, not talk: like the slash command it
         // stands for, nothing below sees it — no XP, no cailloux, no chatter, no tracker.
-        if (await _shortcuts.HandleMessageAsync(rawMessage)) return;
+        if (_shortcuts.HandleMessage(rawMessage)) return;
         // Every message a person writes in a guild, for /report activity (in memory: costs nothing here).
         // After the shortcut return (a shortcut is a command, counted as one) and before every
         // handler that may end the fan-out early.

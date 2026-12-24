@@ -145,7 +145,8 @@ lays the finished picture (hat, aura and all) over the place, so a place is draw
   than 15 % of a shape's outline falls within ΔE 20 of what is behind it, on any frame. The two outlines to avoid are the stems' brown
   (128, 102, 84) and the Rosé's grey (112, 104, 110).
 - **No row is one colour from edge to edge**, on any frame: a run that long costs the bot's WebP encoder 2 to 4 times a normal frame
-  (`--check` again). A wisp or a wavy edge breaks it.
+  (`--check` again). A wisp or a wavy edge breaks it. Nor may a glow have a tint per cell: ribbons of light in eight strengths instead of five
+  weighed twice any other place (checks section 92 refuses over 80 KB in the bot's encoding).
 - **Every place moves** (the owner's wish), so it is alive at a glance: water rushing up a curl, a glow that breathes, smoke, blinking
   stars, motes. Up, down or in place; nothing crosses the picture sideways. Each thing moves in its own turn (a phase per star, per tuft),
   and the ground under the foot stays still. `kit.swing`, `lit` and `along` all repeat over the 16 frames, so a loop never jumps. A glow

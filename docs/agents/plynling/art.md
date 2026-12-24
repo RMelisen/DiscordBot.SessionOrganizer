@@ -58,8 +58,10 @@ French says « décor », the code `Backdrop` (« scene » is a visit story).
 - **A card always goes out**: a thème without its file stands in the clearing; a species without art (the sunflowers) or a failed
   draw gives the small linked picture beside the heading, as before.
 - **So every card is drawn, bare ones too**: about 200 ms on a PC against 80 for the small picture, then cached. `Draw` takes one lock, so two
-  clicks on a card draw it once and the Pi never holds two sets of frames. `WarmUp` logs « warm: 768x352 in N ms »: above 800 on
+  clicks on a card draw it once and the Pi never holds two sets of frames (about 90 MB while one is drawn). **Anything that draws stays off
+  the gateway handler**: the queue behind that lock would hold up everyone's clicks. `WarmUp` logs « warm: 768x352 in N ms »: above 800 on
   the Pi, compose in cells (one pixel per 8×8 block) and enlarge ×6, so 576×264.
 - Layers: `backdrop/<thème's short key>` (24) and `memorial/<species>_<tier>` (35), written by `python export.py backdrops` or `layers`. How a
   place is drawn and judged: `tools/plynling-art/README.md`, *The places*, and `VERDICTS.md` beside it (what readers mistook, what the
-  owner refused). Checks section 92 (`BackdropChecks`).
+  owner refused). Checks section 92 (`BackdropChecks`), which also refuses a place whose pictures weigh over 80 KB: time goes with weight,
+  and the warm line times an ordinary place. Fewer tints in what glows brings it down.

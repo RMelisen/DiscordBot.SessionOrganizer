@@ -37,10 +37,10 @@ catch (StoryLoadException ex)
 
 // BotChat is static; the one thing it needs from DI is the sticker gate.
 BotChat.FollowUp = host.Services.GetRequiredService<StickerService>().TryFollowUp;
-// The painter is static too: a dressed picture it can't draw (the card falls back to the link) is logged here.
+// The painter is static too: a picture it can't draw (the card falls back to the link) is logged here.
 var painterLog = logs.CreateLogger("PlynlingPainter");
 PlynlingPainter.Log = m => painterLog.LogWarning("{Message}", m);
-// Compile the image codec off the startup path, so the first dressed card isn't the slow one.
+// Compile the image codec off the startup path, so the first card isn't the slow one.
 _ = Task.Run(PlynlingPainter.WarmUp);
 
 using (var scope = host.Services.CreateScope())

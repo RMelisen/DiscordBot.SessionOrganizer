@@ -31,6 +31,7 @@ public static class BackdropChecks
         EmptyPlace();
         EveryMemorialHasItsLayer();
         EveryThemeHasItsPlace();
+        NoPlaceIsHeavy();
         TheCardOpensWithIt();
         TheShopShowsItEmpty();
     }
@@ -195,6 +196,20 @@ public static class BackdropChecks
         foreach (var f in files) f.Dispose();
         foreach (var other in new[] { null, "cos.accessory.couronne" })
             Expect(!AccessoryArtChecks.Media(Shop(other).Components).Any(), $"the shop with {other ?? "nothing"} picked shows a picture of nobody");
+    }
+
+    // Drawing time goes with the encoded size: at 121 KB, the northern lights took nearly twice as long as any other place,
+    // and the start-up line that sizes the pictures for the Pi times an ordinary one. A bare Rosé hides the least of a place.
+    private const int Heaviest = 80 * 1024;
+
+    private static void NoPlaceIsHeavy()
+    {
+        foreach (var path in Directory.GetFiles(Path.Combine(PlynlingPainter.AssetsRoot, "backdrop"), "*.webp"))
+        {
+            var key = Path.GetFileNameWithoutExtension(path);
+            var size = PlynlingPainter.Draw(Bare("rose") with { Backdrop = key })?.Length ?? 0;
+            Expect(size is > 0 and <= Heaviest, $"a picture in {key} weighs {size / 1024} KB: slow to draw (at most {Heaviest / 1024})");
+        }
     }
 
     private static void EveryThemeHasItsPlace()
