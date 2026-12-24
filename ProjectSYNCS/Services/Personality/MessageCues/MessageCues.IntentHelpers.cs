@@ -247,6 +247,28 @@ internal static partial class MessageCues
         return false;
     }
 
+    // What may come before the vote word in a message that opens on asking for one: the asking, then
+    // « lance un », « fais-nous un petit », « tu peux faire un ».
+    private static readonly HashSet<string> _voteLeadWords = new()
+    {
+        "syncs", "sync", "stp", "svp", "please", "plz", "s", "il", "te", "vous", "plait", "plais", "hey", "eh", "yo",
+        "allez", "bon", "alors", "ok", "oui", "dis", "et", "est", "ce", "que", "tu", "peux", "pourrais", "pourras",
+        "veux", "voudrais", "bien", "pas", "j", "je", "aimerais", "faudrait", "faut", "ca", "dirait", "de", "d", "m", "aider", "a",
+        "moi", "nous", "me", "vite", "un", "une", "le", "petit", "ptit", "nouveau", "autre", "grand", "vrai", "rapide",
+        "lance", "lancer", "lances", "relance", "relancer", "relances", "fais", "fait", "faire", "fasses",
+        "cree", "creer", "crees", "organise", "organiser", "organises", "prepare", "preparer", "prepares",
+        "programme", "programmer", "planifie", "planifier", "ouvre", "ouvrir", "ouvres", "mets", "mettre",
+        "ajoute", "ajouter", "genere", "generer",
+    };
+    private static readonly HashSet<string> _voteNouns = new() { "sondage", "vote", "poll", "strawpoll" };
+
+    // A noun, so never the first word: « vote pour ban Luca stp » tells someone to vote.
+    private static bool VoteLead(List<string> tokens)
+    {
+        var noun = tokens.FindIndex(t => !_voteLeadWords.Contains(t));
+        return noun > 0 && _voteNouns.Contains(tokens[noun]);
+    }
+
     // Without a topic word, a session verb with a day or a time is still a session (« organise un
     // valo samedi 21h »), and so is a proposal said to her with one (« on se fait un lol demain ? »).
     // « fais gaffe demain » is neither: « fais » alone is no session verb. The date is read by the
@@ -261,6 +283,9 @@ internal static partial class MessageCues
             // Asked to remind, what to remind may name anything: « rappelle-moi de voter ce soir » is
             // no poll and no /tonight call.
             if (ReminderLead(tokens)) return RequestTopic.Reminder;
+            // So may what to vote on: « lance un vote pour savoir qui veut ban Luca » is no
+            // moderation, « un sondage pour ce soir » no /tonight call.
+            if (VoteLead(tokens)) return RequestTopic.Poll;
             if (topic != RequestTopic.Other) return topic;
             var sessionVerb = imperative ? _sessionVerbs.Contains(tokens[0]) : tokens.Any(_sessionVerbs.Contains);
             if (sessionVerb && ChatRequest.HasWhen(text)) return RequestTopic.Session;

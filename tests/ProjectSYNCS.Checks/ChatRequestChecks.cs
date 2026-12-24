@@ -219,6 +219,7 @@ public static class ChatRequestChecks
                 ("fais un sondage pour savoir qui vient samedi stp", "Qui vient samedi ?", ["Vient", "Ne vient pas"]),
                 ("lance un sondage : qui est chaud pour un valo ce soir ?", "Qui est chaud pour un valo ce soir ?", ["Chaud", "Pas chaud"]),
                 ("fais un sondage pour demander qui veut une pizza", "Qui veut une pizza ?", ["Moi", "Pas moi"]),
+                ("syncs lance un vote pour savoir qui veut Ban Luca", "Qui veut Ban Luca ?", ["Moi", "Pas moi"]),
                 ("fais un sondage pour savoir qui est le meilleur joueur", "Qui est le meilleur joueur ?", []),
                 ("lance un sondage pour savoir si on joue samedi", "On joue samedi ?", ["Oui", "Non"]),
                 ("fais un sondage pour savoir s'il faut changer de jeu", "Il faut changer de jeu ?", ["Oui", "Non"]),
@@ -276,6 +277,9 @@ public static class ChatRequestChecks
                 ("mets un rappel pour <@555> à 18h : sortir le chien", "Request"), ("syncs réveille <@555> demain 8h", "Request"),
                 ("tu pourras rappeler à <@555> de sortir le chien à 18h ?", "Request"),
                 ("Syncs, crée un sondage pour savoir qui voudrait participer au défi créatif", "Request"),
+                ("syncs lance un vote pour savoir qui veut Ban Luca", "Request"),
+                ("lance un sondage : qui est chaud pour un valo ce soir ?", "Request"), ("fais un sondage pour savoir si on joue ce soir ou pas", "Request"),
+                ("fais un sondage : on joue à quoi ce soir ?", "Request"),
             })
             {
                 var got = readIntent.Invoke(null, new object[] { text })!.ToString();
@@ -296,6 +300,13 @@ public static class ChatRequestChecks
                 ("syncs rappelle à <@555> de voter ce soir", "Reminder"), ("rappelle-moi de voter ce soir", "Reminder"),
                 ("n'oublie pas de rappeler à <@555> de manger à midi", "Reminder"), ("rappelle à Luca de pas se faire ban à 21h", "Reminder"),
                 ("préviens tout le monde pour la session de ce soir", "Tonight"), ("fais un sondage pour rappeler les règles", "Poll"),
+                // What a vote is about never makes it another topic either: « ban », « ce soir ».
+                ("syncs lance un vote pour savoir qui veut Ban Luca", "Poll"), ("tu peux faire un sondage pour kick Luca stp ?", "Poll"),
+                ("lance un sondage : qui est chaud pour un valo ce soir ?", "Poll"), ("fais-nous un petit sondage pour ce soir", "Poll"),
+                ("j'aimerais que tu lances un vote pour ce soir", "Poll"), ("un sondage pour ce soir stp", "Poll"),
+                // Only when it opens on asking for one: these name a vote, they don't ask for it.
+                ("ban Luca, on a fait un vote", "Moderation"), ("organise une partie ce soir, on a fait un sondage", "Tonight"),
+                ("tu peux ban Luca ?", "Moderation"), ("lance une game ce soir", "Tonight"),
             })
             {
                 var got = readTopic.Invoke(null, new object[] { text })?.ToString();

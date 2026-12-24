@@ -147,6 +147,9 @@ first. Intents answered from her records, her commands or a message passed on.
   (`personality/requests.md`, *Requests she acts on*); the others get
   `RequestLines[topic]`, which points at the command, and so does an action that can't be done (no
   readable reminder time, too late for tonight); « ce soir » wins over « session » (`/tonight`'s job);
+  a message opening on asking for a vote (`VoteLead`: « lance un vote… », « tu peux faire un petit
+  sondage… ») is a Poll whatever it's about (« … qui veut ban Luca », « … pour ce soir »), since the
+  topics are read in a fixed order and moderation and tonight come first;
   moderation is her mute-rights grievance. Papa gets `OwnerRequestLines` with the command as `{2}`
   (`RequestCommands`). An imperative without a topic is no request (« fais gaffe »). Markers that
   carry their own « pas » are listed whole (« tu veux pas… », « tu pourrais pas… »), since the
