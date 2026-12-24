@@ -73,7 +73,7 @@ Sur téléphone, `/plynling` c'est long. Je suis attentionnée, alors :
 | `;forage` ou `;forage riviere` | Envoie ton Plynling fouiller (au hasard, ou à un endroit) |
 | `;work` et `;daily` | Les mêmes que `/work` et `/daily` (marchent aussi en `;pl work`, `;pl daily`) |
 
-Pour moi, pas besoin de me taguer : `;pl syncs` montre Ping-Qilin, et `;visit syncs` t'emmène chez elle.
+Pour moi, pas besoin de me taguer : `;pl syncs` montre Ping-Qilin, et `;visit syncs` t'emmène chez elle. `/pl visit` aussi, si tu ne choisis personne.
 
 Pour `;forage`, le lieu peut s'écrire sans accent : `sommeille` ou `riviere`, `lisiere` ou `foret`, `mouilles` ou `marais`, `communal`, `puits` ou `place`.
 
@@ -177,7 +177,7 @@ Chacune existe aussi en `/pl`.
 | `/plynling wardrobe` | L'habiller avec tes cosmétiques | [Soins](soins.md) |
 | `/plynling freeze [user]` | Le geler pour les vacances | [Soins](soins.md) |
 | `/plynling thaw [user]` | Le dégeler | [Soins](soins.md) |
-| `/plynling visit user:` | Rendre visite au Plynling de quelqu'un | [Visites et relations](visites-et-relations.md) |
+| `/plynling visit [user]` | Rendre visite au Plynling de quelqu'un (au mien par défaut) | [Visites et relations](visites-et-relations.md) |
 | `/plynling relations [user]` | Ses amis, ses amours et ses ennemis | [Visites et relations](visites-et-relations.md) |
 | `/plynling train drill:` | L'entraîner (dès qu'il est ado) | [Entraînement et combats](entrainement.md) |
 | `/plynling graveyard [user]` | Le cimetière des Plynlings | [La fin, et après](mort.md) |

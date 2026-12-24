@@ -463,7 +463,7 @@ Each one is a boy or a girl, and the bot's French follows suit: *un* or *une Ply
 
 The bot has one of her own: **Ping-Qilin**, a girl Amanite whose passion is naps. Anyone can see
 her with `/plynling view user:@SYNCS`, pet and feed her from her card, and take their own Plynling
-to visit with `/plynling visit user:@SYNCS` — she answers the door herself, and picks her Plynling's reaction. She never dies: SYNCS
+to visit with `/plynling visit` (nobody chosen means her) — she answers the door herself, and picks her Plynling's reaction. She never dies: SYNCS
 looks after her — her meals and cuddles count on Ping-Qilin's card, stats and badges, and a badge she earns
 that way gets one line in the bots channel — and dresses her each morning in one of her outfits, a different
 one every day. Up to twice a day, between 10:00 and 20:00, SYNCS also takes Ping-Qilin to visit a random
@@ -496,7 +496,7 @@ Plynling: its owner is pinged in the game channel and answers like any visit.
   (take 1 to 3 pebbles in turn; whoever takes the last wins) or la chasse au trésor (find the
   buried acorn on a 4×4 grid in three digs, with « brûlant / chaud / froid » hints). Once an hour; it always
   cheers it up (+15 % happiness), and a win adds +10 % and a few cailloux.
-- **Visits:** `/plynling visit user:` sends your Plynling to someone's. One message holds the whole
+- **Visits:** `/plynling visit [user]` sends your Plynling to someone's (Ping-Qilin's if you choose nobody). One message holds the whole
   visit: a little scene somewhere in the village (skimming stones on the river, the queue at the
   oven, sheltering from the rain…) chosen for their relationship, the hour and their ages, and what your
   Plynling does there — you pick from two to four options. The message then knocks at the other

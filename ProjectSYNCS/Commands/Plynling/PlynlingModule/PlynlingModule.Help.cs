@@ -93,7 +93,7 @@ public abstract partial class PlynlingModule : SyncsModuleBase
             .AddField("Jouer & rendre visite",
                 "**`/plynling play`** — Un mini-jeu au hasard avec ton Plynling : cache-cache, pierre-papier-ciseaux, " +
                 "le sac de cailloux, mémoire, le dernier caillou ou la chasse au trésor. Une fois par heure : +15 % de bonheur, +25 % et quelques cailloux si tu gagnes.\n" +
-                "**`/plynling visit user:`** — Ton Plynling rend visite à quelqu'un : tu choisis ce qu'il fait, l'autre choisit " +
+                "**`/plynling visit [user]`** — Il va chez quelqu'un (défaut : moi) : tu choisis ce qu'il fait, l'autre choisit " +
                 "dans les 2 h comment le sien réagit. Selon leur caractère, ça se passe bien ou mal. Une visite par jour entre deux personnes.\n" +
                 "À force de se voir, ils deviennent **amis**, **meilleurs amis**… ou **rivaux** et **ennemis**. " +
                 "Un garçon et une fille très proches peuvent se déclarer (💌) et tomber **amoureux**. Plus ils s'aiment, plus leurs visites " +

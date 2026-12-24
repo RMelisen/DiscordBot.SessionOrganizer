@@ -37,6 +37,7 @@ public static class MascotCareChecks
             Outing();
             await MascotKnockAsync();
             KnockedToday();
+            NobodyChosen();
         }
         catch (Exception ex) { Expect(false, "threw: " + ex); }
         finally { PlynlingMascot.Bind(0); }
@@ -449,5 +450,16 @@ public static class MascotCareChecks
         Expect(cooldowns.OutingClaimed(G, Owner, day) && !cooldowns.OutingClaimed(G, Other, day), "OutingClaimed reads the claim");
         Expect(cooldowns.TryClaimOuting(G + 1, Owner, day), "another server is another host");
         Expect(cooldowns.TryClaimOuting(G, Owner, AppTime.NextDay(day)), "the next day, again");
+    }
+
+    // Picked on a phone, she becomes « @SYNCS#1234 », which Discord's app then refuses: /pl visit goes to her
+    // when nobody is chosen, so the option can never be required.
+    private static void NobodyChosen()
+    {
+        foreach (var group in new[] { typeof(PlynlingLongModule), typeof(PlynlingShortModule) })
+        {
+            var user = group.GetMethod(nameof(PlynlingModule.VisitAsync))!.GetParameters().Single();
+            Expect(user is { HasDefaultValue: true, DefaultValue: null }, $"{group.Name}: a visit without choosing anyone");
+        }
     }
 }

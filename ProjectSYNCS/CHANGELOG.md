@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.13.0 — 2026-12-24
+
+- `/plynling visit` (and `/pl visit`) without choosing anyone goes to SYNCS's own Plynling, which Discord's phone app fails to select.
+
 ## 9.12.0 — 2026-12-24
 
 - On its card, a Plynling's hats and the things it holds are bigger, and its lantern gives light.

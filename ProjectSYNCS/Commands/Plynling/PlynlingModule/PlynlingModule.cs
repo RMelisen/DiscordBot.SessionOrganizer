@@ -171,17 +171,19 @@ public abstract partial class PlynlingModule : SyncsModuleBase
     // An invitation, not a visit: the visitor picks what its Plynling does, then the other owner picks how theirs
     // reacts, within two hours (PlynlingVisitHandler). One message for the whole visit, and this send is the only
     // one that pings: the invited owner, since it is addressed to them. At her home nobody is invited.
+    // Nobody chosen: her home. Discord's phone app fills her in as « @SYNCS#1234 », then doesn't recognise it.
     [NoPremiumPrank]
     [SlashCommand("visit", "Emmener ton Plynling rendre visite à celui de quelqu'un")]
-    public async Task VisitAsync([Summary("user", "Chez qui aller")] IUser user)
+    public async Task VisitAsync([Summary("user", "Chez qui aller (par défaut : chez moi)")] IUser? user = null)
     {
-        var opening = await _visits.OpenAsync(Context.Guild.Id, Context.User.Id, user.Id, DateTimeOffset.UtcNow);
+        var hostId = user?.Id ?? Context.Guild.CurrentUser.Id;
+        var opening = await _visits.OpenAsync(Context.Guild.Id, Context.User.Id, hostId, DateTimeOffset.UtcNow);
         if (opening.Card is not { } card)
         {
             await RefuseAsync(opening.Refusal ?? PlynlingText.Unknown);
             return;
         }
-        await SendCardAsync(card, mentions: opening.Pings ? new AllowedMentions { UserIds = new List<ulong> { user.Id } } : AllowedMentions.None);
+        await SendCardAsync(card, mentions: opening.Pings ? new AllowedMentions { UserIds = new List<ulong> { hostId } } : AllowedMentions.None);
     }
 
     // What the cards about one Plynling open with: it, the living one or else the latest grave, or a refusal and

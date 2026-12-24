@@ -8,7 +8,7 @@ Ton Plynling n'est pas fait pour rester seul dans son coin. Il peut rendre visit
 
 ## Rendre visite : `/plynling visit`
 
-**`/plynling visit user:`** — choisis la personne chez qui ton Plynling va. En texte, `;pl visit @quelqu'un` (ou `;visit @quelqu'un`) fait la même chose ; chez moi, `;visit syncs` suffit.
+**`/plynling visit [user]`** — choisis la personne chez qui ton Plynling va. Si tu ne choisis personne, il vient chez moi, voir Ping-Qilin. En texte, `;pl visit @quelqu'un` (ou `;visit @quelqu'un`) fait la même chose ; chez moi, `;visit syncs` suffit.
 
 Une visite n'est possible que si :
 

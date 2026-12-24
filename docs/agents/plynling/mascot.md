@@ -48,7 +48,9 @@ every Ready and on `JoinedGuild`.
   (no typed variant), `/plynling view` opens with `MascotViewLines`, « Laver » answers with
   `PlynlingText.MascotBath`. These are plain `string[]`, **not** `GenderedLines` (an M half would be
   dead text).
-- **Visiting her skips the knock**: `/plynling visit user:@SYNCS` posts the visitor's options with no
+- **`/plynling visit` with nobody chosen goes to her**: Discord's phone app fills her in as « @SYNCS#1234 »
+  (bots keep their number), then doesn't recognise it, so `user` stays optional (checks section 76).
+- **Visiting her skips the knock**: `/plynling visit` posts the visitor's options with no
   ping; once its owner picks, she reacts from her own traits (`VisitOdds.MascotReaction`: the reaction
   whose leans best match her axes, ties in file order) and the visit plays at once, a
   `MascotWelcomeLines` line above the ending. Any other bot host is refused.
