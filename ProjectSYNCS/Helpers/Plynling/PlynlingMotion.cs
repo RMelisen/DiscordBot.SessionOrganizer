@@ -4,13 +4,13 @@ using SixLabors.ImageSharp.PixelFormats;
 namespace ProjectSYNCS.Helpers;
 
 /// <summary>
-/// How a card's bigger hats and held items follow the body (<c>big/motion.json</c>, written with their stills by
+/// How a card's bigger hats, held items and cap items follow the body (<c>big/motion.json</c>, written with their stills by
 /// tools/plynling-art's `python export.py big`): for each shape and face, how many cells lower they sit on each
 /// tick; and the ice's tint, so a frozen one takes the same as the small drawings.
 /// </summary>
 internal sealed record PlynlingMotion(Rgba32 Tint, double Share, IReadOnlyDictionary<string, PlynlingMotion.Rows> Faces)
 {
-    /// <summary>The rows of one face, one per tick, positive down. A starving cap sags, so its hat has its own.</summary>
+    /// <summary>The rows of one face, one per tick, positive down. A starving cap sags, so what is on it has its own.</summary>
     internal sealed record Rows(int[] Held, int[] Hat);
 
     private const int Ticks = 16;                       // the loop every drawing shares (FRAMES in motion.py)
@@ -42,7 +42,7 @@ internal sealed record PlynlingMotion(Rgba32 Tint, double Share, IReadOnlyDictio
         }
         catch (Exception ex)
         {
-            PlynlingPainter.Log($"[PlynlingPainter] no big hats or held items: {ex.GetType().Name}: {ex.Message}");
+            PlynlingPainter.Log($"[PlynlingPainter] no big hats, held items or cap items: {ex.GetType().Name}: {ex.Message}");
         }
         _last = new Loaded(root, motion);
         return motion;

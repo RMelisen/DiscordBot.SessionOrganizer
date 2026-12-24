@@ -1,11 +1,14 @@
-"""The hats and held items as a Plynling's card shows them: bigger, each at the size that suits it.
+"""The hats, the held items and what is worn on the cap, as a Plynling's card shows them: bigger, each at the size
+that suits it.
 
 Everywhere else (visits, events, the journal, the stats) they stay as accessories.py draws them. On the
 card there is room, so each has a second drawing here. It is made once per shape, on the content face at
-rest (`still`), and the bot moves it up and down with the body (`offsets`): nothing else about a hat or a
-held item changes from one frame or one face to the next. Everything not here (the sugegasa, already cut
-to each cap, and what goes at the neck, on the eyes, on the hands or on the cap) shows its small drawing
-on the card too.
+rest (`still`), and the bot moves it up and down with the body (`offsets`): nothing else about one of them
+changes from one frame or one face to the next. Everything not here (the sugegasa, already cut to each cap,
+and what goes at the neck, on the eyes or on the hands) shows its small drawing on the card too.
+
+The bow, the flower and the kanzashi are drawn in big_head.py. They lie on the cap, so their stills also hold
+black half-clear cells: a shadow, which the bot lets fall on the Plynling and never on the place.
 
 The rule of sizes: what fits in a hand is at most about half the body's width (14 cells); a toy, a lamp or
 a balloon a little more; what is long in life stays long. A hat is at most 10 rows tall, which is what
@@ -14,19 +17,22 @@ fits above the Amanite at the top of its hop, and sits two rows into the cap.
 What an item is comes from its name in CosmeticCatalog and its shop icon: look at both before drawing.
 
     python big.py --check [item…]     # what may not ship: cut off, over the face, in the ground…
-    python big.py <outdir>            # three sheets: hats.png, held.png (beside the small ones), colours.png
+    python big.py <outdir>            # four sheets: hats.png, held.png (beside the small ones), head.png, colours.png
     python big.py --blend             # for each item, the places it disappears into the most
 """
 import math
 import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 
 from PIL import Image, ImageDraw, ImageFont
 
 import accessories as acc_
+import big_head
 from accessories import ACCESSORIES, INKS, Pen, looks, loop, measured, recolour
-from common import N, SPECIES
+from big_head import HEAD
+from common import N, SPECIES, rows
 from motion import FRAMES
 from places import PLACES
 
@@ -45,12 +51,6 @@ NOT_BIG = {"sugegasa"}                      # cut to each cap already
 FINGERS = {"mystique": ((244, 238, 248), (212, 200, 226), (188, 174, 208)),
            "dore": ((250, 226, 150), (238, 204, 116), (212, 170, 84))}
 PALE_FINGERS = ((255, 252, 242), (238, 222, 196), (212, 190, 162))
-
-
-def rows(text):
-    drawing = text.split()
-    assert len({len(r) for r in drawing}) == 1, drawing
-    return drawing
 
 
 # ---- the hats: (large, small), the bottom row two rows into the cap ----------------------
@@ -477,7 +477,7 @@ def split(acc, style):
 
 def big_looks():
     """Every (accessory, style) with a big drawing, in catalogue order, spelled as in accessories.looks()."""
-    return [(a, st) for a, st in looks() if a in HATS or a in HELD]
+    return [(a, st) for a, st in looks() if a in HATS or a in HELD or a in HEAD]
 
 
 # ---- placing them -------------------------------------------------------------------------
@@ -547,10 +547,35 @@ def _held(pen, b, acc, colour, side):
         pen.put(x, y, c)
 
 
+@lru_cache(maxsize=None)
+def _content(sp, stage):
+    """A shape's content face at rest."""
+    return measured("content", sp, 0, stage)[1]
+
+
+def _head(pen, b, acc, colour, side):
+    """On the cap, at the content face's spot whatever the face: some faces of the Coprin change its cap's shape, and
+    the item would step sideways. A starving cap sags, and takes it down."""
+    content = _content(b.sp, b.stage)
+    x, y = big_head.spot(content, acc, side)
+    drawing, (cx, cy) = big_head.drawing(content, acc, side)
+    tones = big_head.tones(acc, colour)
+    y += b.rest.cap_top - content.cap_top
+    cells = {(x - cx + i, y - cy + j): ch for j, row in enumerate(drawing) for i, ch in enumerate(row) if ch != "."}
+    for u, v in cells:                       # its shadow, which the bot lets fall on the Plynling only
+        for under in ((u, v + 1), (u + 1, v + 1)):
+            if under not in cells:
+                pen.put(*under, (0, 0, 0), big_head.SHADOW)
+    for (u, v), ch in cells.items():
+        pen.put(u, v, tones[ch])
+
+
 def draw(pen, b, acc, style):
     colour, side = split(acc, style)
     if acc in HATS:
         _hat(pen, b, acc, colour)
+    elif acc in HEAD:
+        _head(pen, b, acc, colour, side)
     else:
         _held(pen, b, acc, colour, side)
 
@@ -631,21 +656,37 @@ def _shape_problems(job):
         frames = loop(state, sp, FRAMES, stage)
         held, hat = _offsets(frames, content)
         for look, im in rest.items():
-            lost, off = 0, False
-            for f, (_, b) in enumerate(frames):
+            lost, off, on_face, least = 0, False, False, 1.0
+            for f, (body, b) in enumerate(frames):
                 pen = _Watch(Image.new("RGBA", CANVAS, (0, 0, 0, 0)), b.dy)
                 draw(pen, b, *look)
                 lost = max(lost, pen.lost)
-                dy = (hat if look[0] in HATS else held)[f]
+                dy = (held if look[0] in HELD else hat)[f]
                 moved = Image.new("RGBA", CANVAS, (0, 0, 0, 0))
                 moved.paste(im, (0, dy))
                 # Moved up, the light's lowest row leaves a gap at the foot: light only, on the ground.
                 off |= _solid(moved) != _solid(pen.im)
+                if look[0] in HEAD:
+                    face, rested = _resting(moved, body, b)
+                    on_face, least = on_face or face, min(least, rested)
             if lost:
                 say(state, look, f"{lost} cells cut off")
             if off:
                 say(state, look, "moves differently")
+            if on_face:
+                say(state, look, "over the face")
+            if least < 0.4:
+                say(state, look, f"off the cap: {least:.0%} of it on the body")
     return out
+
+
+def _resting(item, body, b):
+    """Whether what is on the cap touches the face on that frame, and the share of it that lies on the body."""
+    px, under = item.load(), body.load()
+    solid = [(x - AT[0], y - AT[1]) for y in range(CANVAS[1]) for x in range(CANVAS[0]) if px[x, y][3] == 255]
+    eye = b.eye + b.dy
+    on = sum(0 <= x < N and 0 <= y < N and under[x, y][3] == 255 for x, y in solid)
+    return any(12 <= x <= 19 and eye <= y <= eye + 6 for x, y in solid), on / len(solid)
 
 
 def _pieces(im):
@@ -671,7 +712,7 @@ def _solid(im):
 def problems(accs=None):
     """What may not ship, one line per fault; empty when all is well."""
     drawn = big_looks()
-    asked = [(a, st) for a, st in looks() if ACCESSORIES[a]["family"] in ("hat", "held") and a not in NOT_BIG and (not accs or a in accs)]
+    asked = [(a, st) for a, st in looks() if ACCESSORIES[a]["family"] in ("hat", "held", "cap") and a not in NOT_BIG and (not accs or a in accs)]
     missing = sorted({a for a, st in asked if (a, st) not in drawn})
     wanted = [look for look in asked if look in drawn]
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) // 2)) as pool:
@@ -682,13 +723,19 @@ def problems(accs=None):
 # ---- looking at them ----------------------------------------------------------------------
 
 def onto(im, item, dy=0):
-    """An item laid on a sprite's canvas as the bot does it: light only where nothing stands."""
+    """An item laid on a sprite's canvas as the bot does it: light only where nothing stands, a shadow only on what does."""
     out = im.copy()
     px, it = out.load(), item.load()
     for y in range(CANVAS[1]):
         for x in range(CANVAS[0]):
             c, at = it[x, y], y + dy
-            if c[3] and 0 <= at < CANVAS[1] and (c[3] == 255 or px[x, at][3] < 90):
+            if not c[3] or not 0 <= at < CANVAS[1]:
+                continue
+            below = px[x, at]
+            if c[3] < 255 and c[:3] == (0, 0, 0):
+                if below[3] == 255:
+                    px[x, at] = tuple(round(v * (1 - c[3] / 255)) for v in below[:3]) + (255,)
+            elif c[3] == 255 or below[3] < 90:
                 px[x, at] = c
     return out
 
@@ -698,8 +745,9 @@ def card(place, sp, stage="adult", items=(), state="content", f=0, behind=None):
     im = Image.new("RGBA", CANVAS, (0, 0, 0, 0))
     im.alpha_composite(measured(state, sp, f, stage)[0], AT)
     held, hat = offsets(sp, stage, state)
-    for acc, style in items:
-        im = onto(im, still(sp, stage, acc, style), (hat if acc in HATS else held)[f])
+    rank = lambda item: (0 if item[0] in HATS else 1 if item[0] in HEAD else 2, item[0])    # AccessoryFit.InDrawOrder
+    for acc, style in sorted(items, key=rank):
+        im = onto(im, still(sp, stage, acc, style), (held if acc in HELD else hat)[f])
     out = (behind or PLACES[place](f).im).convert("RGBA")
     out.alpha_composite(im, ((out.width - CANVAS[0]) // 2, 0))
     return out
@@ -719,7 +767,8 @@ HOME = {"couronne": "royal", "haut_de_forme": "velours", "chapeau_paille": "plag
         "couronne_fleurs": "lavande", "chapeau_chinois": "torii", "bonnet_nuit": "nuit_etoilee", "chapeau_champignon": "sous_bois",
         "aureole": "ciel", "cafe": "flocons", "glace": "plage", "onigiri": "jardin_bambou", "montre_gousset": "velours", "tulipe": "prairie",
         "bocal": "foret", "katana": "cerisiers", "canne_peche": "riviere", "ballon": "arc_en_ciel", "lanterne": "clairiere", "sucette": "ciel",
-        "doudou": "royal", "eventail": "torii", "plume_doree": "feuilles_mortes", "canne": "velours"}
+        "doudou": "royal", "eventail": "torii", "plume_doree": "feuilles_mortes", "canne": "velours",
+        "noeud": "prairie", "fleur": "foret", "kanzashi": "torii"}
 
 
 def tiles(rows_, name, K, labels=None):
@@ -760,10 +809,20 @@ def _sheet(job):
         tiles([blocks[i] + blocks[i + 1] if i + 1 < len(blocks) else blocks[i] for i in range(0, len(blocks), 2)],
               os.path.join(folder, "held.png"), 4,
               ["   |   ".join(f"{a}: today, big, on a baby" for a in held[i:i + 2]) for i in range(0, len(held), 2)])
+    elif kind == "head":
+        bow, flower, pin = ("noeud", "rose_gauche"), ("fleur", "blanche_droite"), ("kanzashi", "sakura_droite")
+        wide = lambda place, sp, stage, items, state="content": crop(card(place, sp, stage, items, state), 24, 72)
+        rows_ = [[wide(HOME[a[0]], sp, stage, [a]) for sp, stage in SHAPES] for a in (bow, flower, pin)]
+        hats = [next(look for look in big_looks() if look[0] == h) for h in ("haut_de_forme", "bonnet", "couronne")]
+        rows_ += [[wide("prairie", sp, stage, [hat, bow, on]) for sp, stage in SHAPES] for hat, on in zip(hats, (pin, flower, pin))]
+        rows_ += [[wide("ciel", sp, "adult", [bow, on], state) for state in STATES] for sp, on in (("coprin", pin), ("cepe", flower))]
+        tiles(rows_, os.path.join(folder, "head.png"), 3,
+              ["noeud", "fleur", "kanzashi", "under a top hat", "under a bonnet", "under a crown",
+               "on the Coprin's faces: " + ", ".join(STATES), "on the Cèpe's faces"])
     else:
         many = [a for a in first if len({split(a, st)[0] for st in first[a]}) > 1]
         shown = lambda a: [st for st in first[a] if split(a, st)[1] in (None, "gauche")]
-        tiles([[crop(card(HOME[a], sp, "adult", [(a, st)]), 20 if a in HELD else 30, 58 if a in HELD else 68) for st in shown(a)]
+        tiles([[crop(card(HOME[a], sp, "adult", [(a, st)]), 30 if a in HATS else 20, 68 if a in HATS else 58) for st in shown(a)]
                for a, sp in zip(many, list(SPECIES) * 2)], os.path.join(folder, "colours.png"), 4,
               [a + ": " + ", ".join(split(a, st)[0] for st in shown(a)) for a in many])
 
@@ -810,4 +869,4 @@ if __name__ == "__main__":
                 print(f"{acc:20}", ", ".join(f"{key} {share} %" for share, key in worst))
         else:
             os.makedirs(args[0], exist_ok=True)
-            list(pool.map(_sheet, [(kind, args[0]) for kind in ("hats", "held", "colours")]))
+            list(pool.map(_sheet, [(kind, args[0]) for kind in ("hats", "held", "head", "colours")]))

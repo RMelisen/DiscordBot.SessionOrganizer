@@ -4,7 +4,7 @@ using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 using static PaintChecks;
 
-// 93. The bigger hats and held items of a card (tools/plynling-art/big.py, Assets/Plynlings/big): each one the bot can
+// 93. The bigger hats, held items and cap items of a card (tools/plynling-art/big.py, Assets/Plynlings/big): each one the bot can
 // ask for is drawn for every shape, as a still the painter moves with the body, and nothing else is.
 public static class BigItemChecks
 {
@@ -27,9 +27,11 @@ public static class BigItemChecks
         OnlyOnTheCard();
         NoStillIsTheSmallOne();
         LightStaysOffTheBody();
+        AShadowFallsOnTheCap();
         MarksShowOverIt();
         MittensHoldIt();
         EverythingAtOnce();
+        TwoOnACapBothShow();
         TheAuraFitsTheHat();
     }
 
@@ -38,11 +40,11 @@ public static class BigItemChecks
     private static IEnumerable<string> Shapes() =>
         PlynlingArt.StagedSpecies.SelectMany(s => new[] { PlynlingArt.Key(s), PlynlingArt.Key(s) + "_baby" });
 
-    // The hats and what is held, but the sugegasa: its small drawing is already cut to each cap.
+    // The hats, what is held and what is on the cap, but the sugegasa: its small drawing is already cut to each cap.
     private static IEnumerable<(string Key, string? Style)> Looks() =>
         from c in CosmeticCatalog.All
         where c.Slot == CosmeticSlot.Accessory && c.Key != "cos.accessory.sugegasa"
-              && AccessoryFit.Category(c.Key) is AccessoryCategory.Hat or AccessoryCategory.Held
+              && AccessoryFit.Category(c.Key) is AccessoryCategory.Hat or AccessoryCategory.Held or AccessoryCategory.Head
         from style in AccessoryArtChecks.StylesOf(c.Key)
         select (c.Key, style);
 
@@ -57,7 +59,7 @@ public static class BigItemChecks
             : new HashSet<string>();
         var missing = wanted.Except(drawn).OrderBy(n => n).ToList();
         var stray = drawn.Except(wanted).OrderBy(n => n).ToList();
-        Expect(wanted.Count == 83 * 14, $"{wanted.Count} big stills wanted");
+        Expect(wanted.Count == 107 * 14, $"{wanted.Count} big stills wanted");
         Expect(missing.Count == 0, $"{missing.Count} big still(s) missing, e.g. {string.Join(", ", missing.Take(3))}");
         Expect(stray.Count == 0, $"{stray.Count} still(s) nothing asks for, e.g. {string.Join(", ", stray.Take(3))}");
         Expect(File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", "Plynlings", "big", "motion.json")), "motion.json isn't copied into the build");
@@ -91,7 +93,9 @@ public static class BigItemChecks
 
     private static readonly WornAccessory Crown = new("cos.accessory.couronne", null), Cup = new("cos.accessory.cafe", "gauche"),
         Lantern = new("cos.accessory.lanterne", "ambree_gauche"), TopHat = new("cos.accessory.haut_de_forme", "rouge"),
-        Katana = new("cos.accessory.katana", "gauche"), Balloon = new("cos.accessory.ballon", "rouge_droite");
+        Katana = new("cos.accessory.katana", "gauche"), Balloon = new("cos.accessory.ballon", "rouge_droite"),
+        Bow = new("cos.accessory.noeud", "rose_gauche"), Flower = new("cos.accessory.fleur", "blanche_droite"),
+        Pin = new("cos.accessory.kanzashi", "sakura_droite");
 
     private static PlynlingLook Card(string shape, string face, params WornAccessory[] items) =>
         new(shape, face, false, items.ElementAtOrDefault(0), items.ElementAtOrDefault(1), null, items.ElementAtOrDefault(2), Backdrop: "clairiere");
@@ -103,7 +107,7 @@ public static class BigItemChecks
     {
         using var doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(Folder, "motion.json")));
         return doc.RootElement.GetProperty("faces").GetProperty($"{shape}_{face}")
-            .GetProperty(AccessoryFit.Category(item.Key) == AccessoryCategory.Hat ? "hat" : "held").EnumerateArray().Select(e => e.GetInt32()).ToArray();
+            .GetProperty(AccessoryFit.Category(item.Key) == AccessoryCategory.Held ? "held" : "hat").EnumerateArray().Select(e => e.GetInt32()).ToArray();
     }
 
     // The ice's tint (accessories.py: 45 % of the way to 176, 226, 255), rounded as common.lerp does.
@@ -141,10 +145,12 @@ public static class BigItemChecks
                      (Card("amanite", "content", Crown), Crown), (Card("amanite", "happy", Crown), Crown), (Card("cepe", "starving", Crown), Crown),
                      (Card("coprin_baby", "sleeping", TopHat), TopHat), (Card("cepe", "content", Cup), Cup), (Card("dore_baby", "happy", Lantern), Lantern),
                      (Card("mystique", "content", Balloon), Balloon),       // happy, the heart lies over it
+                     (Card("cepe", "starving", Bow), Bow), (Card("coprin", "sick", Bow), Bow), (Card("dore", "content", Pin), Pin),
+                     (Card("russule_baby", "happy", Pin with { Style = "sakura_gauche" }), Pin with { Style = "sakura_gauche" }),
                  })
             Expect(Shown(look, item) > 0.995, $"{look.FileName} shows {Shown(look, item):P1} of its big {item.Key}");
         // On ice, the frost star lies over a part of them.
-        foreach (var item in new[] { Crown, Cup })
+        foreach (var item in new[] { Crown, Cup, Bow })
             Expect(Shown(Card("cepe", "frozen", item), item) > 0.9, $"on ice, {item.Key} shows {Shown(Card("cepe", "frozen", item), item):P1} of itself, tinted");
         Expect(Rows("cepe", "starving", Crown)[0] == Rows("cepe", "starving", Cup)[0] + 1, "a starving cap doesn't take its hat down");
     }
@@ -154,14 +160,19 @@ public static class BigItemChecks
     // Without a place, and on a visit, the small drawings: what Compose gives from acc/, to the pixel.
     private static void OnlyOnTheCard()
     {
+        SmallWithoutAPlace(Card("cepe", "content", Crown, Lantern), "couronne", "lanterne_ambree_gauche");
+        SmallWithoutAPlace(Card("cepe", "content", Bow, Flower), "fleur_blanche_droite", "noeud_rose_gauche");
+    }
+
+    private static void SmallWithoutAPlace(PlynlingLook look, params string[] layers)
+    {
         string Layer(string folder, string name) => Path.Combine(PlynlingPainter.AssetsRoot, folder, name + ".webp");
-        var look = Card("cepe", "content", Crown, Lantern) with { Backdrop = null };
-        var small = Decode(PlynlingPainter.Compose(Layer("base", "cepe_content"),
-            new[] { Layer("acc", "cepe_content_couronne"), Layer("acc", "cepe_content_lanterne_ambree_gauche") }, null, null)).Ticks;
-        Expect(PlynlingPainter.Draw(look) is { } bytes && SameTicks(Decode(bytes).Ticks, small), "a picture without a place changed");
+        look = look with { Backdrop = null };
+        var small = Decode(PlynlingPainter.Compose(Layer("base", "cepe_content"), layers.Select(l => Layer("acc", "cepe_content_" + l)).ToArray(), null, null)).Ticks;
+        Expect(PlynlingPainter.Draw(look) is { } bytes && SameTicks(Decode(bytes).Ticks, small), $"{look.FileName}: a picture without a place changed");
         static List<uint> Colours(Rgba32[] tick) => tick.Where(p => p.A != 0).Select(p => p.PackedValue).Order().ToList();
         Expect(PlynlingPainter.Draw(look with { Visit = true }) is { } visit && Decode(visit).Ticks is var ticks && ticks.Count == small.Count
-               && ticks.Zip(small).All(p => Colours(p.First).SequenceEqual(Colours(p.Second))), "a visit picture changed");
+               && ticks.Zip(small).All(p => Colours(p.First).SequenceEqual(Colours(p.Second))), $"{look.FileName}: a visit picture changed");
     }
 
     // The small picture laid on a place: its solid pixels are all there.
@@ -253,10 +264,50 @@ public static class BigItemChecks
         Expect(around > 50_000, $"the lantern lights only {around} px around it");
     }
 
+    // What lies on the cap darkens the Plynling under its edge, on ice too, and nothing else: neither the place nor a lantern's light.
+    private static void AShadowFallsOnTheCap()
+    {
+        foreach (var (face, others) in new[] { ("content", Array.Empty<WornAccessory>()), ("starving", []), ("frozen", []), ("content", [Lantern]) })
+        {
+            if (PlynlingPainter.Draw(Card("cepe", face, [Bow, .. others])) is not { } withBytes || PlynlingPainter.Draw(Card("cepe", face, others)) is not { } withoutBytes)
+            {
+                Expect(false, $"a {face} Cèpe with a bow doesn't draw");
+                continue;
+            }
+            var (with, without) = (Decode(withBytes).Ticks, Decode(withoutBytes).Ticks);
+            var body = Decode(Path.Combine(PlynlingPainter.AssetsRoot, "base", $"cepe_{face}.webp")).Ticks;
+            var marksFile = Path.Combine(PlynlingPainter.AssetsRoot, "marks", $"cepe_{face}.webp");
+            var marks = File.Exists(marksFile) ? Decode(marksFile).Ticks : null;
+            var still = Still("cepe", Bow);
+            var rows = Rows("cepe", face, Bow);
+            int dark = 0, wrong = 0, elsewhere = 0;
+            for (var t = 0; t < rows.Length; t++)
+            for (var y = 0; y < WideH; y++)
+            for (var x = 0; x < WideW; x++)
+            {
+                int i = y * WideW + x, sy = y - rows[t] * Cell, sx = x - StillX;
+                var s = sx is >= 0 and < W && sy is >= 0 and < H ? still[sy * W + sx] : default;
+                int cell = x is >= SpriteX and < SpriteX + 256 && y is >= SpriteY and < SpriteY + 256 ? (y - SpriteY) * 256 + x - SpriteX : -1;
+                if (s.A == 255 || (cell >= 0 && marks is not null && At(marks, t)[cell].A != 0)) continue;
+                var (now, before) = (At(with, t)[i], At(without, t)[i]);
+                if (s.A != 0 && cell >= 0 && At(body, t)[cell].A == 255)
+                {
+                    byte Under(byte c) => (byte)Math.Round(c * (1 - s.A / 255.0));
+                    dark++;
+                    if (s is not { R: 0, G: 0, B: 0 } || now != new Rgba32(Under(before.R), Under(before.G), Under(before.B))) wrong++;
+                }
+                else if (now != before) elsewhere++;
+            }
+            var name = $"{face}{(others.Length > 0 ? " with a lantern" : "")}";
+            Expect(dark > 5_000 && wrong == 0, $"{name}: {wrong} of the {dark} px in the bow's shadow aren't the Cèpe's own, darker");
+            Expect(elsewhere == 0, $"{name}: the bow changes {elsewhere} px outside itself and its shadow");
+        }
+    }
+
     // The frost star over a big crown, the cold sweat over what the left hand holds: the mood stays readable.
     private static void MarksShowOverIt()
     {
-        foreach (var (shape, face, item) in new[] { ("amanite", "frozen", Crown), ("cepe", "starving", Cup), ("rose", "sleeping", TopHat) })
+        foreach (var (shape, face, item) in new[] { ("amanite", "frozen", Crown), ("cepe", "starving", Cup), ("rose", "sleeping", TopHat), ("rose", "happy", Pin), ("cepe", "frozen", Flower) })
         {
             if (PlynlingPainter.Draw(Card(shape, face, item)) is not { } bytes) { Expect(false, $"{shape} {face} with {item.Key} doesn't draw"); continue; }
             var wide = Decode(bytes).Ticks;
@@ -303,6 +354,29 @@ public static class BigItemChecks
             var look = Card(shape, "happy", TopHat, Katana, Balloon) with { Aura = "bulles" };
             foreach (var item in new[] { TopHat, Katana, Balloon })
                 Expect(Shown(look, item) > 0.8, $"{look.FileName} shows {Shown(look, item):P0} of its {item.Key}");
+            // The bow is drawn last of the three, and covers what it meets.
+            var capped = Card(shape, "happy", TopHat, Bow, Pin) with { Aura = "bulles" };
+            foreach (var (item, least) in new[] { (TopHat, 0.3), (Bow, 0.99), (Pin, 0.75) })
+                Expect(Shown(capped, item) > least, $"{capped.FileName} shows {Shown(capped, item):P0} of its {item.Key}");
+        }
+    }
+
+    // One on each side of the cap, as they are worn: the one drawn last leaves most of the other to be seen, on the narrowest cap too.
+    private static void TwoOnACapBothShow()
+    {
+        WornAccessory left = Flower with { Style = "blanche_gauche" };
+        foreach (var shape in Shapes())
+        foreach (var (under, over) in new[] { (Flower, Bow), (Pin, Bow), (left, Pin) })
+        {
+            var (below, above) = (Still(shape, under), Still(shape, over));
+            int all = 0, seen = 0;
+            for (var i = 0; i < below.Length; i++)
+            {
+                if (below[i].A != 255) continue;
+                all++;
+                if (above[i].A != 255) seen++;
+            }
+            Expect(seen >= 0.75 * all, $"{shape}: {over.Key} leaves {(double)seen / all:P0} of {under.Key} to be seen");
         }
     }
 
@@ -312,7 +386,7 @@ public static class BigItemChecks
         foreach (var (look, layer) in new[]
                  {
                      (Card("amanite_baby", "content", Crown), "amanite_baby_content_bulles"), (Card("amanite", "content", Crown), "amanite_content_bulles_tall"),
-                     (Card("amanite", "content", Cup), "amanite_content_bulles"),
+                     (Card("amanite", "content", Cup), "amanite_content_bulles"), (Card("amanite", "content", Bow), "amanite_content_bulles"),
                  })
         {
             if (PlynlingPainter.Draw(look with { Aura = "bulles", Backdrop = null }) is not { } withIt || PlynlingPainter.Draw(look with { Backdrop = null }) is not { } without)

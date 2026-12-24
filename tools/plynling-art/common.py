@@ -449,3 +449,10 @@ if __name__ == "__main__":
     mem_sp = ["amanite", "russule", "dore"]
     print(sheet(mem_sp, [1, 2, 3, 4, 5], lambda sp, t: memorial(t, sp), mem_sp,
                 ["1 cairn", "2 petite stèle", "3 stèle gravée", "4 urne", "5 statue"], "plynling_memorials_v2.png"))
+
+
+def rows(text):
+    """A drawing written as lines of letters, all the same length."""
+    drawing = text.split()
+    assert len({len(r) for r in drawing}) == 1, drawing
+    return drawing

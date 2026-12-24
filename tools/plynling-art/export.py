@@ -16,7 +16,7 @@ Dressed pictures are not exported: the bot draws them from the layers. The pre-r
     python export.py redraw coprin   # a species in REDRAWN: its new bare files; then re-export the layers
     python export.py layers   # the layers the bot draws dressed pictures from, into ProjectSYNCS/Assets/Plynlings
     python export.py backdrops   # only the places and the graves among those layers (a few seconds)
-    python export.py big      # only the hats and held items of a card among those layers (a few seconds)
+    python export.py big      # only the bigger hats, held items and cap items of a card among those layers (a few seconds)
     python export.py air      # only the auras that fill a card's place, and their lights (a second or two)
 
 The layers (export_layers) are the same pictures taken apart: the plain sprite, each accessory
@@ -24,7 +24,7 @@ alone, each aura's raw particles and the mood extras alone, every one an 8x loss
 shared timing, drawn on a transparent canvas at the picture's foot (a hat on an adult: the 320 px
 hat canvas, every other layer 256 px). The bot lays them over each other at runtime. Under them all
 goes a place (backdrop/, 768x352, opaque), and a grave (memorial/, still) where a Plynling would stand.
-In a place, a hat or a held item is not its acc/ loop but a bigger still (big/, 448x328, see big.py), which
+In a place, a hat, a held item or one on the cap is not its acc/ loop but a bigger still (big/, 448x328, see big.py), which
 the bot moves with the body by big/motion.json; and its aura is not the aura/ layer round the body but a loop
 over the whole place (air/, 96x44, one pixel a cell, see air.py), in the light air/lights.json gives that place.
 """
@@ -200,7 +200,7 @@ def export_big_shape(sp, stage):
 
 
 def export_big():
-    """big/ alone: a card's hats and held items, and how each face moves them (rows, positive is down).
+    """big/ alone: a card's hats, held items and cap items, and how each face moves them (rows, positive is down).
     The ice's tint is in the table too, so the bot's copy of it can't drift from the drawings'."""
     folder = os.path.join(LAYERS, "big")
     shutil.rmtree(folder, ignore_errors=True)

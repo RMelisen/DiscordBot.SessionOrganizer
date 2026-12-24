@@ -1,8 +1,27 @@
 # Verdicts
 
 What was judged on the places a Plynling stands in (`places/`), and why: the owner's picks and the blind reader's misses
-(`backdrops.py --blind`); on the bigger hats and held items of a card (`big.py`); and on the auras that fill its place (`air_auras.py`). Read it before drawing one, with `../item-art/VERDICTS.md`. Newest first; the **lesson** is the part
+(`backdrops.py --blind`); on the bigger hats, held items and cap items of a card (`big.py`, `big_head.py`); and on the auras that fill its place (`air_auras.py`). Read it before drawing one, with `../item-art/VERDICTS.md`. Newest first; the **lesson** is the part
 that applies to the next place. One that holds for every place moves into the README, *The places*.
+
+## 2026-12-24: the bow, the flower and the kanzashi, bigger
+
+On the card alone, on the edge of the cap (the owner's pick). The bow and the flower passed once
+drawn by hand, leaning. The kanzashi took many rounds. No blind read: nobody but the owner and me has looked at them.
+
+- **Refused by the owner**: the three first tries, the small drawings enlarged ("they don't look very good"); an adult kanzashi of its own ("not
+  symmetric"), then one built on a perfect star ("worse"), then one with threads of the same length ("I prefer when the gold thingy were
+  uneven") and separate petals ("not good. Maybe base yourself on the old baby one"). Kept: **the baby's blossom, for everyone**, with a
+  vein and a lit rim on each petal, a shiny pin and softer marks between the petals. Also refused: a golden heart, beads that hang lower.
+- **Killed by me, before the owner**: a silk weave (noise), stamens (spots), petals placed by a formula (blurred: at 11 cells, each one is
+  placed by hand).
+- **Found by the reviewer**: on the baby Coprin and Mystique, two cap items hid each other (58 % of the lower one left). Two cells further out,
+  both read (`NARROWEST`).
+- **Weakest**: the red kanzashi on the red Amanite, the yellow flower on the Doré. On a narrow cap, even one cap item hides about half of a
+  crown. On ice, a white flower or bow on the right swallows part of the frost star, white too.
+- **Lessons**: **a drawing that works small may be the one to keep**: enlarge the room around it, not the thing. Two dark marks side by side
+  read as eyes, a thread under each lower petal as two legs with shoes. Texture is one lighter and one darker tone that follow the
+  form. What is worn reads as stuck on until a shadow falls under it.
 
 ## 2026-12-24: auras that fill the place
 

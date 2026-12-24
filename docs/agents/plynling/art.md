@@ -27,7 +27,7 @@ Part of `docs/agents/plynling.md`: read that first.
   `python tools/plynling-art/export.py layers`. Checks sections 62 and 64 check the layers, 70
   (`PaintChecks`) the painter and 71 (`AccessoryFitChecks`) the wearing rules. `MarksFaces` in
   `AccessoryArtChecks` is hardcoded to the faces that carry mood marks — update it with `export.py`.
-  A new accessory, style or aura costs only its layers (a hat, a held item or an aura has a second drawing for the card: *Bigger on the card* and *Auras that fill the place*, below). The pre-rendered `_with_`/`_aura_` files were
+  A new accessory, style or aura costs only its layers (a hat, a held item, one worn on the cap or an aura has a second drawing for the card: *Bigger on the card* and *Auras that fill the place*, below). The pre-rendered `_with_`/`_aura_` files were
   retired on 2026-11-25: posted messages from 8.5.0–8.8.x may show a broken image.
 - **What the dressed picture shows**: the Plynling's `Outfit` — or the try-on's, which `CardHead`
   passes. Angry (a visit face) is never dressed. The aura shows only on the faces in
@@ -66,19 +66,23 @@ French says « décor », the code `Backdrop` (« scene » is a visit story).
   owner refused). Checks section 92 (`BackdropChecks`), which also refuses a place whose pictures weigh over 80 KB: time goes with weight,
   and the warm line times an ordinary place. Fewer tints in what glows brings it down.
 
-### Bigger on the card: hats and held items
+### Bigger on the card: hats, held items and cap items
 
-In a place there is room, so a hat and a held item have **two drawings**: the small one of `accessories.py` everywhere, and a bigger
-one from `tools/plynling-art/big.py` on the card alone (the owner's choice: card only, each at the size that suits it).
+In a place there is room, so a hat, a held item and what is worn on the cap (bow, flower, kanzashi) have **two drawings**: the small one of
+`accessories.py` everywhere, and a bigger one from `tools/plynling-art/big.py` and `big_head.py` on the card alone (the owner's choice: card only, each at the size that suits it).
 
-- **One still per shape and look**, `big/<shape>_<accessory>[_<style>].webp` (448×328, 1,162 of them), not a loop per face: 0.3 MB instead
-  of thousands of files. `PlynlingMotion` reads `big/motion.json`, which says how many cells lower each face puts it on each tick; a hat
-  has its own row, since a starving cap sags. The ice's tint is in that table too, and the painter applies it.
+- **One still per shape and look**, `big/<shape>_<accessory>[_<style>].webp` (448×328, 1,498 of them), not a loop per face: 0.4 MB instead
+  of thousands of files. `PlynlingMotion` reads `big/motion.json`, which says how many cells lower each face puts it on each tick; what is
+  on the cap, hats included, has its own row (`OnCap`), since a starving cap sags. The ice's tint is in that table too, and the painter applies it.
 - **`Backdrop` decides**: a look without one (a visit, an event, the journal) never touches `big/`.
 - **The small drawing is the fallback**, item by item: no still, a face the table doesn't know, or no table that can be used (missing,
   or one row short anywhere: said once in the log). The
   sugegasa has no still on purpose: it is already cut to each cap.
-- **Its light is half clear, and lands only where the Plynling isn't** (`Pass.Still`): the lantern's, the halo's. Mood marks are painted again over
+- **A cap item lies on the cap's edge, where the content face puts it**, whatever the face: the Coprin's cap has another shape when it is
+  hungry, frozen or sick, and the item would step sideways.
+- **Its light is half clear, and lands only where the Plynling isn't** (`Pass.Still`): the lantern's, the halo's. **A half-clear
+  pixel that is exactly black is a shadow, the other way round** (`IsShadow`): under a cap item, it falls on the Plynling and never on the place,
+  and the ice leaves it black. So no light is ever pure black. Mood marks are painted again over
   any big item, which reaches further than a small one.
 - **Mittens are drawn after a big held item**, not before as on the small picture: the still carries bare fingers and covers the whole hand.
 - Both files come from `python export.py big` (or `layers`): **redraw a species' cap or arms, change its motion or an item's style, and they must

@@ -22,8 +22,8 @@ namespace ProjectSYNCS.Helpers;
 /// its foot. Back to front: the base, the accessories (their pixels replace what's under them), the
 /// mood marks repainted over an accessory (only with a right-hand or a big item, which may cover them), then
 /// the aura, whose particles land only where the picture is nearly empty (auras.py SHADOW_ALPHA). The
-/// place, when the look has one, goes under that finished picture. In a place, a hat or a held item is its
-/// bigger still (big/), moved with the body by <see cref="PlynlingMotion"/>; an item without one shows its small
+/// place, when the look has one, goes under that finished picture. In a place, a hat, a held item or one
+/// on the cap is its bigger still (big/), moved with the body by <see cref="PlynlingMotion"/>; an item without one shows its small
 /// drawing. There the aura isn't the layer round the body but one loop for the whole place (air/), laid on it in the
 /// light <see cref="PlynlingLights"/> gives it, under the Plynling: so nothing passes in front of it, and one
 /// drawing serves every shape and every hat. An aura without a usable loop is today's, round the body.
@@ -176,6 +176,9 @@ public static class PlynlingPainter
 
     private static bool IsHat(WornAccessory item) => AccessoryFit.Category(item.Key) == AccessoryCategory.Hat;
 
+    // On the cap or over it: it goes down with a starving cap, which sags.
+    private static bool OnCap(WornAccessory item) => AccessoryFit.Category(item.Key) is AccessoryCategory.Hat or AccessoryCategory.Head;
+
     private const string Frozen = "frozen";
 
     // One accessory of a picture: its layer, a loop of its own; or a big still, with how many cells lower it sits on
@@ -204,7 +207,7 @@ public static class PlynlingPainter
             var still = Layer("big", $"{look.Shape}_{drawing}");
             if (look.Backdrop is not null && File.Exists(still)
                 && PlynlingMotion.Load(AssetsRoot) is { } motion && motion.Faces.TryGetValue(shapeFace, out var rows))
-                return new Worn(still, IsHat(item) ? rows.Hat : rows.Held, look.Face == Frozen ? motion : null);
+                return new Worn(still, OnCap(item) ? rows.Hat : rows.Held, look.Face == Frozen ? motion : null);
             return new Worn(Layer("acc", $"{shapeFace}_{drawing}"));
         }
         var worn = items.Select(i => (Category: AccessoryFit.Category(i.Key), Layer: Wear(i))).ToList();
@@ -401,8 +404,11 @@ public static class PlynlingPainter
 
     private const int CellSize = 8;                     // every layer is exported at 8 px a cell
 
+    // A still's shadow is stored as black, half clear (big_head.py); any other half-clear pixel is light.
+    private static bool IsShadow(Rgba32 p) => p is { R: 0, G: 0, B: 0, A: not 0 and not 255 };
+
     private static Frames Iced(Frames still, PlynlingMotion ice) =>
-        still with { Ticks = still.Ticks.Select(t => Array.ConvertAll(t, p => p.A == 0 ? p : ice.Iced(p))).ToList() };
+        still with { Ticks = still.Ticks.Select(t => Array.ConvertAll(t, p => p.A == 0 || IsShadow(p) ? p : ice.Iced(p))).ToList() };
 
     // Lays the layer's tick `t` (a still: its one frame) at its foot on the canvas `o` (`w` wide), `down` px lower.
     private static void Place(Frames layer, int t, int w, Rgba32[] o, bool[]? covered, Pass pass, int down = 0)
@@ -428,10 +434,10 @@ public static class PlynlingPainter
                         o[i] = s;
                         if (covered is not null) covered[i] = true;
                         break;
-                    // Its half-clear pixels are light: on the place around it, never on the Plynling.
+                    // Its half-clear pixels are a shadow, on the Plynling and never on the place, or light, the other way round.
                     case Pass.Still:
                         if (s.A == 255) o[i] = s;
-                        else if (o[i].A < ShadowAlpha) o[i] = Over(s, o[i]);
+                        else if (IsShadow(s) ? o[i].A == 255 : o[i].A < ShadowAlpha) o[i] = Over(s, o[i]);
                         else break;
                         if (covered is not null) covered[i] = true;
                         break;

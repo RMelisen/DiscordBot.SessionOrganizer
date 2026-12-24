@@ -3,6 +3,10 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.15.1 — 2026-12-24
+
+- On a Plynling's card, the bow, the flower and the kanzashi are bigger and redrawn, on the edge of its cap.
+
 ## 9.15.0 — 2026-12-24
 
 - On its card, a Plynling's aura fills the whole place, and the place answers: night falls for the fireflies, rain leaves puddles, petals cover the ground.
