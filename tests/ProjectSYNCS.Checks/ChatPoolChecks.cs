@@ -63,7 +63,7 @@ public static class ChatPoolChecks
         Covers("ReplyContextLines", typeof(ReplyContext));
         Covers("ChatFactLines", typeof(ChatFact));
         var owner = (IDictionary)Field("OwnerIntentLines");
-        if (owner.Count != 27) Fail($"OwnerIntentLines has {owner.Count} keys, expected 27");
+        if (owner.Count != 28) Fail($"OwnerIntentLines has {owner.Count} keys, expected 28");
 
         // 3. Sulk reactions parse.
         foreach (var r in (string[])Field("StreakSulkReactions"))
@@ -114,7 +114,7 @@ public static class ChatPoolChecks
             ("ah bon", "LowEffort"), ("bah oui", "LowEffort"), ("d'accord", "LowEffort"), ("ok ok", "LowEffort"),
             ("nan", "LowEffort"), ("oui mais demain", "None"), ("je t'aime plus que tout", "Love"), ("je t'aime plus", "None"),
             ("pourquoi t'as dit ça", "Question"), ("est-ce que tu viens ce soir", "Question"), ("quand est-ce qu'on joue", "NextSession"),
-            ("quand tu veux", "None"), ("quel plaisir", "None"), ("comment ça", "None"),
+            ("quand tu veux", "None"), ("quel plaisir", "None"), ("comment ça", "Question"),
 
             // Misses from /debug answers: told to hush while being called something.
             ("Chut vil amas de chrome et de micropuces", "ShutUp"), ("chuuut espèce de machine", "ShutUp"),

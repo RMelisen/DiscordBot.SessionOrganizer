@@ -45,6 +45,8 @@ internal static partial class MessageCues
         "tu veux venir", "venir jouer", "tu veux jouer avec nous", "tu viens jouer", "tu viens avec nous",
         "viens je t attends", "viens on t attend", "viens manger",
         "tu joues avec nous", "tu joues avec moi", "joue avec nous", "joue avec moi", "viens on joue",
+        "viens boire un verre", "viens boire un coup", "je t offre un verre", "je t offre un coup", "je t offre un cafe", "je te paye un verre",
+        "je te paye un cafe", "je te paie un verre", "je te paie un cafe",
     };
 
     // The phrases above that turn into an uninvitation when negated.

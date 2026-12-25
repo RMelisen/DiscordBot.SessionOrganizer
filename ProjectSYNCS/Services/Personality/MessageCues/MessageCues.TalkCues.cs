@@ -17,7 +17,8 @@ internal static partial class MessageCues
         "je te kiffe", "jte kiffe", "je t kiffe", "je craque pour toi",
         "je suis amoureux de toi", "je suis amoureuse de toi", "amoureux de toi", "amoureuse de toi",
         "je suis fou de toi", "je suis folle de toi",
-        "tu veux etre ma copine", "tu veux etre ma meuf", "sois ma copine", "tu veux etre ma valentine",
+        "on t aime", "on t adore", "tu me plais", "t es l amour de ma vie", "tu es l amour de ma vie", "t es la femme de ma vie", "tu es la femme de ma vie", "je tiens a toi", "marry me", "tu veux etre ma petite amie", "veux tu etre ma petite amie",
+        "sois ma petite amie", "tu veux etre ma copine", "tu veux etre ma meuf", "sois ma copine", "tu veux etre ma valentine",
         "epouse moi", "epouses moi", "tu veux m epouser", "veux tu m epouser", "marie toi avec moi",
         "je veux t epouser", "on se marie", "tu veux te marier avec moi", "marions nous",
         "sors avec moi", "tu veux sortir avec moi", "on sort ensemble",
@@ -26,20 +27,22 @@ internal static partial class MessageCues
         "love you", "i love you", "love u", "luv u", "luv you", "love ya", "ily", "ilysm",
         // Missing her is the same affection, answered from the same pool.
         "tu m as manque", "tu m a manque", "tu m avais manque", "tu m as trop manque", "tu m as grave manque",
-        "tu me manques", "tu me manque", "tu me manques trop", "i missed you", "missed you", "miss you",
+        "tu nous as manque", "tu me manques", "tu me manque", "tu me manques trop", "i missed you", "missed you", "miss you",
     };
 
     // « excuse » alone is left out: « c'est une excuse » is the noun. So is a bare « je voulais
     // pas »: « je voulais pas venir » apologises for nothing.
     private static readonly string[] _apologyPhrases =
     {
+        "je le pensais pas", "je pensais pas ce que j ai dit", "on se reconcilie",
         "pardon", "pardonne moi", "pardonnez moi", "desole", "desolee", "desoler", "dsl", "dsle", "deso",
         "excuse moi", "excusez moi", "je m excuse", "mes excuses", "toutes mes excuses", "scuse moi",
         "sorry", "sry", "sowwy", "my bad", "my b", "mea culpa",
         "c est ma faute", "c ma faute", "ma faute", "je regrette", "je retire ce que j ai dit", "j ai abuse",
         "tu me pardonnes", "tu me pardonne", "tu m excuses", "tu m excuse",
         "je voulais pas te vexer", "je voulais pas te blesser", "je voulais pas dire ca",
-        "pas fait expres", "c etait pas expres", "c etait pas voulu",
+        "pas fait expres", "c etait pas expres", "c etait pas voulu", "mille excuses", "c etait pas contre toi", "c est pas contre toi",
+        "j ai ete mechant", "j ai ete mechante",
     };
 
     // « oups » apologises only as (nearly) the whole reply: « oups j'ai raté le boss » is about the
@@ -53,6 +56,9 @@ internal static partial class MessageCues
         "je rigolais", "jrigolais", "je plaisantais", "je blaguais", "je deconnais", "jdeconnais", "je retire",
         "c etait pour rire", "c etait pour de rire", "c etait une blague", "c etait pour plaisanter", "c est pour rire",
         "je disais ca pour rire", "je dis ca pour rire", "c etait de l humour", "just kidding", "jk",
+        "je rigole", "jrigole", "je plaisante", "je blague", "je deconne", "jdeconne", "jdec", "je te taquine", "jte taquine", "je te charrie",
+        "c est pour rigoler", "c etait pour rigoler", "c est une blague", "c est de l humour", "c est de l ironie", "c etait de l ironie",
+        "c est ironique", "c etait ironique", "c est du second degre", "c etait du second degre",
     };
     private static readonly HashSet<string> _backpedalFollowers = new()
     {
@@ -73,7 +79,23 @@ internal static partial class MessageCues
         "comment tu te portes", "tu te portes bien", "comment va", "comment allez vous", "vous allez bien",
         "ta journee", "passe une bonne journee", "how are you", "how r u", "hru", "how you doing",
         "ca va ou quoi", "bien ou quoi ou bien",
+        "sa roule", "ca farte", "tu va bien", "tout va bien", "tout roule", "tu te sens comment", "tu tiens le choc", "passe une bonne nuit", "ta journee s est bien passee",
+        "ta nuit s est bien passee", "ca se passe la vie", "cmt va", "cmt vas tu", "cmt tu vas",
     };
+    // « comment tu vas » needs no « ? », however « comment » is typed.
+    private static readonly HashSet<string> _howOpeners = new() { "comment", "cmt", "coment", "koman" };
+
+    // « bien merci et toi ? », « nickel et toi », « bof et toi ? »: how they are, then hers asked. Nothing but
+    // these before the « et toi »: « j'ai pris le rouge et toi ? » asks something else.
+    private static readonly HashSet<string> _fineWords = new()
+    {
+        "bien", "merci", "nickel", "super", "oui", "ouais", "bof", "ca", "sa", "va", "vais", "je", "moi", "tranquille", "tranquillou", "pas", "mal", "au",
+        "top", "parfait", "impec", "roule", "tout", "tres", "trop", "la", "forme", "bah", "ben", "comme", "un", "moyen", "crevee", "creve", "fatigue",
+        "fatiguee", "salut", "coucou", "hello", "slt", "cv",
+    };
+    private const int MaxFineAndYouTokens = 7;
+    private static bool IsFineAndYou(List<string> t) =>
+        t.Count is > 2 and <= MaxFineAndYouTokens && EndsWith(t, "et toi") && t.Take(t.Count - 2).All(_fineWords.Contains);
 
     // What may follow such a phrase when it asks after her: nothing, a « ? » (IsClosingAsk), or
     // one of these. No « ce » and no « pour »: « ça va ce soir ? » and « ça va pour demain ? » ask
@@ -91,6 +113,7 @@ internal static partial class MessageCues
 
     private static readonly string[] _whoAreYouPhrases =
     {
+        "qui est ton maitre", "c est qui ton maitre", "rappelle moi ton nom", "tu me rappelles ton nom",
         "t es qui", "tu es qui", "tes qui", "t es ki", "tes ki", "qui es tu", "qui est tu", "c est qui toi",
         "t es quoi", "tu es quoi", "c est quoi toi", "tu sers a quoi", "a quoi tu sers",
         "comment tu t appelles", "tu t appelles comment", "c est quoi ton nom", "ton nom c est quoi",
@@ -103,6 +126,9 @@ internal static partial class MessageCues
         "ton createur c est qui", "ton pere c est qui", "ton papa c est qui", "c est qui ta mere", "c est qui ta maman",
         "qui est ta mere", "qui est ta maman", "pourquoi tu t appelles", "ton nom veut dire", "ton nom ca veut dire",
         "ton nom signifie",
+        "c est quoi ton role", "ton role c est quoi", "c est quoi ton but", "ton but c est quoi", "t as ete creee par qui", "tu as ete creee par qui",
+        "t as ete codee par qui", "tu as ete codee par qui", "qui t a fabrique", "qui t a fabriquee", "qui t a developpe", "qui t a developpee",
+        "qui t a invente", "qui t a inventee", "tu fais quoi comme bot",
     };
 
     private static readonly string[] _whatAreYouDoingPhrases =
@@ -115,6 +141,7 @@ internal static partial class MessageCues
         // « où es-tu ? »: where she is, like « t'es où ». « ou es tu » can't be the « or » of a choice.
         "ou es tu", "ou est tu", "ou tu es", "ou t es",
         "tu t ennuies", "tu t occupes comment", "what are you doing", "wyd", "whatcha doing",
+        "kestufe", "kestu fais", "kestufais", "keske tu fais", "keske tu fai", "kesk tu fais", "kestufou", "tu fesais quoi",
         "tu faisais quoi", "t etais ou", "tu etais ou", "ou t etais", "ou tu etais", "t etais passee ou",
         "t as fait quoi aujourd", "tu as fait quoi aujourd", "t as fait quoi de beau", "tu as fait quoi de beau",
         "what s up", "whats up", "wassup",
@@ -124,7 +151,7 @@ internal static partial class MessageCues
     {
         "bonne nuit", "bonne nuit a tous", "bne nuit", "bn nuit", "bonnuit", "bonne nuitee", "nuit nuit",
         "good night", "goodnight", "gn", "nighty night", "sleep well", "dors bien",
-        "beaux reves", "fais de beaux reves", "doux reves",
+        "beaux reves", "fais de beaux reves", "doux reves", "douce nuit",
     };
 
     // Going to sleep, said rather than wished: only closing the message or a sentence, or before
@@ -139,6 +166,9 @@ internal static partial class MessageCues
         "dodo", "au dodo", "go dodo", "je vais faire dodo", "je vais dodo", "jvais dodo",
         "je pars dormir", "jpars dormir", "je pars me coucher", "je file dormir", "jvais au lit", "j vais au lit",
         "j vais dormir", "au lit", "dodo pour moi", "au lit pour moi",
+        "jvais pioncer", "j vais pioncer", "je vais aller dormir", "jvais aller dormir", "je vais pas tarder a dormir",
+        "je vais pas tarder a aller dormir", "je dois dormir", "je dois aller dormir", "je dois aller me coucher", "faut que je dorme",
+        "faut que j aille dormir", "faut que j aille me coucher", "temps d aller dormir", "je suis au lit",
     };
     private static readonly HashSet<string> _sleepFollowers = new()
     {
@@ -159,6 +189,7 @@ internal static partial class MessageCues
         "je file", "je me casse", "je me tire", "je me barre", "je me sauve", "je decolle", "je m en vais", "je vous laisse",
         "je dois y aller", "faut que j y aille", "je vais y aller", "je vais y go", "je deco", "je me deco",
         "je dois y go", "il faut que j y aille", "je dois te laisser", "je dois vous laisser",
+        "bonne fin de soiree", "a la semaine pro", "a un de ces quatre", "a un de ces 4",
     };
 
     // « dors bien » wishes it; « tu dors bien la nuit ? » asks about it.
@@ -188,7 +219,8 @@ internal static partial class MessageCues
         "je sais pas trop", "je sais plus", "bof je sais pas", "mouais peut etre", "j en sais rien", "jen sais rien",
         "chais pas", "chai pas", "chaipas", "chepa", "chais po", "qui sait", "on sait jamais", "si ca se trouve",
         "pas sur", "pas sure", "j hesite", "50 50", "idk", "dunno", "maybe", "perhaps",
-        "bonne question", "va savoir", "allez savoir",
+        "bonne question", "va savoir", "allez savoir", "j en sais trop rien", "ca se discute", "laisse moi reflechir", "j y reflechis",
+        "je vais y reflechir",
     };
 
     // The same, but a negator before them reverses them: « pas possible », « c'est pas probable ».
@@ -220,6 +252,9 @@ internal static partial class MessageCues
         "tu es programme", "t es programme", "tu es programmee", "t es programmee", "t existerais pas",
         "tu existerais pas", "sans nous t existes pas", "sans nous tu existes pas", "t es qu une machine",
         "t es juste une machine", "t es qu un robot", "t es qu un programme", "t es qu un script", "t es qu un tas",
+        "es tu un robot", "es tu un vrai bot", "t es une intelligence artificielle", "tu es une intelligence artificielle", "tu peux ressentir", "tu fais des reves", "t es vraiment une ia", "t es vraiment un bot", "t es vraiment un robot", "t es un vrai bot",
+        "t es une vraie ia", "t es un chatbot", "tu es un chatbot", "t es pilotee par", "tu es pilotee par", "t es pas humaine", "tu es pas humaine",
+        "t es pas humain", "t es pas une vraie personne", "t as une conscience", "tu as une conscience",
         "espece de machine", "espece de robot", "espece de bot", "espece de tas",
     };
 
@@ -228,6 +263,7 @@ internal static partial class MessageCues
     // the whole reply, and « c'est vrai » and « vrai » not as a question (« c'est vrai ? » is « really? »).
     private static readonly string[] _youAreRightPhrases =
     {
+        "100 d accord",
         "t as raison", "tu as raison", "ta raison", "tas raison", "t a raison", "t as pas tort", "tu as pas tort",
         "t avais raison", "vous avez raison", "elle a raison", "syncs a raison",
         "trop raison", "grave raison", "tellement raison", "totalement raison", "completement raison",
@@ -245,6 +281,14 @@ internal static partial class MessageCues
     };
     private const int MaxAgreementTokens = 3;
     private static readonly string[] _cestVrai = { "c est vrai", "c est clair", "en effet" };
+
+    // Disagreeing, in words that hold an agreement: read first, and « d'accord avec toi », « tout à fait »
+    // and the rest then agree with nothing.
+    private static readonly string[] _disagreePhrases =
+    {
+        "pas d accord", "pas trop d accord", "pas du tout d accord", "pas vraiment d accord", "pas tout a fait", "pas tellement d accord",
+        "pas entierement d accord", "plus d accord", "pas raison", "pas trop raison", "pas toujours raison",
+    };
 
     // Disagreeing with her. The phrases count in a reply of MaxDisagreementTokens at most; the single
     // words only as (nearly) the whole reply — « c'est un faux compte » is not a contradiction — and
@@ -266,7 +310,11 @@ internal static partial class MessageCues
         "ca veut rien dire", "sa veut rien dire", "ca a aucun sens", "ca n a aucun sens", "c est a dire rien", "cest a dire rien",
         "argument non valide", "argument non valable", "argument invalide", "argument refuse", "argument rejete",
         "argument irrecevable", "objection rejetee",
+        "tu te goures", "tu te gourres", "tu te trompe", "absolument faux", "nimporte quoi", "tu dis que des conneries", "tu dis que des betises",
+        "tu dis que de la merde", "tu comprends rien", "tu comprends jamais rien", "tu captes rien", "tu piges rien",
     };
+    // « merci mais non merci » declines.
+    private static readonly HashSet<string> _notWrongBefore = new() { "merci" };
 
     // Answering her back: not what she said, but who she is to say it. Both in a short reply, like the
     // agreements; the room says these to each other too, so a follow-up never reads them (RoomIntents).
@@ -279,6 +327,7 @@ internal static partial class MessageCues
     };
     private static readonly string[] _backAtYouPhrases =
     {
+        "dit celle qui", "dit la bot", "dit le bot", "dixit la bot", "dixit celle qui",
         "je te retourne le compliment", "je te retourne la politesse", "je te le retourne", "retour a l envoyeur",
         "je te renvoie le compliment", "je te renvoie la politesse", "je te le renvoie",
         "c est celui qui dit qui est", "celui qui dit qui est", "je peux en dire autant", "je pourrais en dire autant",
@@ -347,7 +396,7 @@ internal static partial class MessageCues
     private static readonly string[] _requestMarkers =
     {
         "tu peux", "peux tu", "tu pourrais", "pourrais tu", "tu veux bien", "tu voudrais", "est ce que tu peux",
-        "tu sais faire", "stp", "svp", "s il te plait", "s il te plais", "s il vous plait",
+        "tu sais faire", "stp", "svp", "s il te plait", "s il te plais", "s il vous plait", "n oublie pas de me",
         // These carry their own « pas », which would otherwise cancel the marker: « tu veux pas
         // lancer un sondage ? » asks for one.
         "tu veux pas", "tu pourrais pas", "tu voudrais pas",
@@ -363,14 +412,17 @@ internal static partial class MessageCues
         "organise", "organiser", "lance", "lancer", "relance", "fais", "fait", "cree", "creer", "prepare", "programme",
         "planifie", "rappelle", "mute", "ban", "kick", "vire", "tire", "montre", "aide",
         "ouvre", "ajoute", "mets", "trouve", "choisis", "genere", "envoie", "donne", "annule", "decale", "reporte",
-        "modifie", "previens", "melange",
+        "modifie", "previens", "melange", "prevois", "separe", "repartis", "repartit", "divise",
     };
+    // Openers of two words: « réveille-toi » is said to her, « rappel moi », « met moi » are how the verb is typed, « rappel : session à
+    // 21h » announces.
+    private static readonly string[] _requestImperativePhrases = { "reveille moi", "reveille nous", "rappel moi", "met moi", "met un", "met nous" };
     // The imperatives that set something up: with a day or a time and no topic word, a session
     // (« lance un valo samedi »). Not « fais », « mets », « donne »: « fais gaffe demain » plans nothing.
     private static readonly HashSet<string> _sessionVerbs = new()
     {
         "organise", "organiser", "lance", "lancer", "relance", "relancer", "cree", "creer", "prepare", "preparer",
-        "programme", "programmer", "planifie", "planifier",
+        "programme", "programmer", "planifie", "planifier", "prevois",
     };
 
     // A proposal said to her, which with a day or a time is a session (« on se fait un valo samedi
@@ -389,7 +441,7 @@ internal static partial class MessageCues
             "timeout", "warn", "punis", "punir", "exclus", "exclure" }),
         (RequestTopic.Poll, new[] { "sondage", "sondages", "vote", "voter", "votes", "poll", "strawpoll" }),
         (RequestTopic.Reminder, new[] { "rappel", "rappels", "rappelle", "rappelles", "rappeler", "remind", "remindme",
-            "previens", "prevenir", "reveiller", "fais moi penser", "fait moi penser" }),
+            "previens", "prevenir", "reveiller", "reveille moi", "reveille nous", "fais moi penser", "fait moi penser" }),
         (RequestTopic.Teams, new[] { "equipe", "equipes", "team", "teams", "groupes" }),
         (RequestTopic.Giveaway, new[] { "giveaway", "giveaways", "tirage", "concours", "loterie", "tombola" }),
         (RequestTopic.Quiz, new[] { "quiz", "interro", "questionnaire", "trivia", "culture generale", "culture g" }),

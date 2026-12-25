@@ -12,7 +12,7 @@ internal static partial class MessageCues
     /// <item>Calling her a liar (« t'es une menteuse », « pourquoi tu mens ? »): short and aimed at her it is
     /// teasing, and Disbelief answers it, from Papa too, whose mean pool would take it as hurt. A longer insult
     /// stays one (Disbelief is six words at most).</item>
-    /// <item>Feeling down, when it speaks to nobody: « journée de merde » swears at the day, « j'en ai marre de
+    /// <item>Feeling down or grieving, when it speaks to nobody: « journée de merde » swears at the day, « j'en ai marre de
     /// toi » at her.</item>
     /// <item>A relay: the words are someone else's, and she refuses to carry an insult rather than roast the one
     /// who asked.</item>
@@ -24,7 +24,7 @@ internal static partial class MessageCues
         if (mood.Emotion != EmotionKind.Mean) return false;
         var intent = ReadIntent(content);
         return intent is not (ChatIntent.Disbelief or ChatIntent.Relay or ChatIntent.DoYouLoveMe or ChatIntent.RateMe)
-               && !(intent == ChatIntent.Down && !SpeaksToSomeone(content));
+               && !(intent is ChatIntent.Down or ChatIntent.Grief && !SpeaksToSomeone(content));
     }
 
     /// <summary>The same, from the text alone.</summary>
@@ -97,13 +97,38 @@ internal static partial class MessageCues
         for (int i = 0; i < tokens.Count; i++)
         {
             if (!Matches(tokens[i], cues)) continue;
-            if (IsNegated(tokens, i)) continue;
+            if (IsNegated(tokens, i) || IsPlea(tokens, i) || DislikesAThing(tokens, i)) continue;
 
             score += IsWeak(tokens[i]) ? WeakWeight : StrongWeight;
         }
 
         return score;
     }
+
+    // « sois gentille », « un peu de respect », « tout doux »: asked of her, or telling her off, not praise.
+    private static bool IsPlea(List<string> tokens, int i) =>
+        i > 0 && (tokens[i - 1] is "sois" or "soyez" or "soit"
+                  || (tokens[i - 1] == "de" && tokens[i] == "respect")
+                  || (tokens[i - 1] is "tout" or "toute" && tokens[i] is "doux" or "douce"));
+
+    // « je déteste ce jeu », « il déteste le poisson », « je hais les araignées »: a dislike told, no insult to
+    // her and nothing for /shame. An insult when it is hers (« je déteste ta voix »), her (« ce bot ») or a
+    // person (« ce mec »); someone's name after the verb stays one too.
+    private static bool DislikesAThing(List<string> tokens, int i)
+    {
+        if (tokens[i] is not ("deteste" or "hais") || tokens.Any(_secondPerson.Contains)) return false;
+        var at = i + 1;
+        while (at < tokens.Count && tokens[at] is "trop" or "vraiment" or "tellement" or "tous" or "toutes" or "grave" or "bien") at++;
+        if (at >= tokens.Count) return false;
+        if (tokens[at] is "noel" or "halloween" or "ca" or "quand") return true;
+        return at + 1 < tokens.Count
+               && tokens[at] is "ce" or "cet" or "cette" or "ces" or "le" or "la" or "les" or "l" or "mon" or "ma" or "mes" or "un" or "une"
+               && !_someoneDisliked.Contains(tokens[at + 1]);
+    }
+    private static readonly HashSet<string> _someoneDisliked = new()
+    {
+        "bot", "bots", "robot", "ia", "machine", "mec", "meuf", "gars", "fille", "type", "garce", "gamin", "gamine", "personne",
+    };
 
     // A cue matches on the token as written, or on the token with every repeated
     // letter squashed — so both "gentilllle" (-> "gentille") and "nuuuul"
@@ -168,6 +193,12 @@ internal static partial class MessageCues
         for (var i = 0; i < tokens.Count; i++)
         {
             if (!PhraseStartsAt(tokens, i, phrase)) continue;
+            // « envie de rien », « peur de rien »: no « you're welcome ».
+            if (phrase == "de rien" && i > 0 && _notWelcomeAfter.Contains(tokens[i - 1])) continue;
+            // « tu m'énerves pas »: the « ne » dropped, the negator lands after the verb.
+            if (phrase.StartsWith("tu m") && i + phrase.Split(' ').Length is var next && next < tokens.Count
+                && (tokens[next] is "pas" or "jamais" || (tokens[next] == "plus" && !(next + 1 < tokens.Count && tokens[next + 1] == "que"))))
+                continue;
             var cancelled = i > 0
                             && (_phraseNegators.Contains(tokens[i - 1]) || _phraseNegators.Contains(Squash(tokens[i - 1])))
                             && IsNegatorAt(tokens, i - 1);
@@ -176,6 +207,11 @@ internal static partial class MessageCues
 
         return false;
     }
+
+    private static readonly HashSet<string> _notWelcomeAfter = new()
+    {
+        "besoin", "envie", "manque", "parle", "parlent", "parti", "partie", "partir", "peur", "rien", "sert", "vient",
+    };
 
     // ---- Said to the listener ---------------------------------------------------
     // « t'es trop forte », « tu es la plus belle », « t'es une star », « t'es conne », « t'es une
@@ -199,7 +235,7 @@ internal static partial class MessageCues
     {
         "a", "an", "absolument", "assez", "bien", "bot", "carrement", "completement", "deja", "fille", "franchement",
         "grave", "gros", "grosse", "hyper", "ia", "juste", "l", "la", "le", "ma", "meme", "meuf", "mon", "petit",
-        "petite", "plus", "quand", "really", "robot", "sacre", "sacree", "sale", "si", "so", "such", "the", "tellement",
+        "petite", "plus", "plutot", "qu", "quand", "really", "robot", "sacre", "sacree", "sale", "si", "so", "such", "the", "tellement",
         "totalement", "toujours", "tres", "trop", "ultra", "un", "une", "very", "vieille", "vieux", "vrai", "vraie",
         "vraiment", "vrmt",
     };
@@ -216,7 +252,7 @@ internal static partial class MessageCues
     private static readonly HashSet<string> _youAreMeanWords = new()
     {
         "blague", "bug", "buse", "cauchemar", "catastrophe", "cinglee", "dechet", "derangee", "echec", "erreur",
-        "gamine", "homophobe", "honte", "lent", "lente", "moisi", "moisie", "peste", "pire", "plaie", "poubelle",
+        "aigrie", "flinguee", "gamine", "hautaine", "homophobe", "honte", "lent", "lente", "malaisante", "moisi", "moisie", "peste", "pire", "plaie", "poubelle",
         "quiche", "raciste", "sexiste", "sorciere", "tanche", "taree", "vipere",
     };
 
@@ -306,10 +342,9 @@ internal static partial class MessageCues
         if (string.IsNullOrWhiteSpace(content)) return false;
 
         var tokens = TypedText.Words(content).Select(Shorten).ToList();
-        if (tokens.Count is 0 or > MaxBarePraiseTokens) return false;
-
         var joined = string.Join(' ', tokens);
         if (_barePraisePhrases.Contains(joined) || _barePraisePhrases.Contains(Squash(joined))) return true;
+        if (tokens.Count is 0 or > MaxBarePraiseTokens) return false;
 
         var praise = tokens.Count(t => Matches(t, _barePraiseWords));
         return praise == 1
@@ -330,6 +365,12 @@ internal static partial class MessageCues
     {
         "la classe", "quelle classe", "pas mal", "trop la classe", "grave la classe", "pas mal du tout",
         "pas mal syncs", "la classe syncs",
+        // From the second probe.
+        "la meilleure", "le meilleur", "les meilleurs", "bisou", "un bisou", "gros bisou", "pas bete", "c est pas bete", "pas bete ca", "pas con", "pas con ca", "c est pas con", "malin", "c est malin ca", "bien envoye", "bien balance",
+        "ca c est envoye", "c est envoye", "elle est bien envoyee celle la", "je m incline", "j suis fan", "je suis fan", "jsuis fan", "chui fan",
+        "t es pas mal", "t es pas si mal", "t es pas mal du tout", "c est pas mal", "t as du style", "t as du talent", "quel talent", "jolie robe",
+        "trop aimable", "trop bon", "trop bonne", "trop bon ca", "c est beau", "que c est beau", "c est si beau", "aw", "aww", "oh aww", "10 10", "11 10",
+        "20 20", "100 100",
     };
 
     // « wesh », « wsh syncs », « revoilà »: greetings only as the whole message, give or take a name.

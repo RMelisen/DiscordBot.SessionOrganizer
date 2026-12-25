@@ -24,7 +24,9 @@ first. Intents answered from her records, her commands or a message passed on.
   by score, ties by the pair's hash — the same answer whichever side comes first. The subject is
   read on the raw text, so « de @Luca » keeps its mention; a mention at either edge (hers, on the
   mention path) is dropped when something is left. Sent with mentions muted (`QuotedMentions`): the
-  reply ping stays, nothing quoted pings. The same for everyone, Papa included.
+  reply ping stays, nothing quoted pings. The same for everyone, Papa included. « note X », « tu recommandes
+  X ? », « que vaut X ? », « tu trouves X beau ? » ask it too, not « note bien l'heure », « note la recette » (writing
+  down), nor « on s'en fiche de ton avis » (`ShutUp`).
 - **`Ship`** (`Helpers/Personality/ShipAsk`, `ShipAskKind`) → `/ship`'s whole answer
   (`Verdicts.Ship`, shared with the command, so chat and command agree), muted mentions, the
   same for everyone, Papa included. « moi » is the asker and « toi » is her, as `/ship` reads them.
@@ -93,7 +95,10 @@ first. Intents answered from her records, her commands or a message passed on.
   (« je lui dis quoi ? »). « X ou Y ? » with nothing else (`MessageCues.ReadChoice`: « Valo ou LoL ? »,
   « je joue ou je dors ? », « pile ou face ») flips between the sides, quoted as written, in
   `ChoiceLines`. Each side is one to four words; not « … ou pas / quoi ? », not a side opening on « tu »
-  or a question word (« tu dors ou quoi », « c'est vrai ou faux ? »). « tu préfères X ou Y ? » stays an
+  or a question word (« tu dors ou quoi », « c'est vrai ou faux ? »).
+  Without a « ? », one word against one word (« valo ou lol »), never a day, a number or « plus ou moins »,
+  which answer her; « j'hésite entre X et Y » and « je prends quoi, X ou Y ? » are choices too. A vote
+  written as its title (« petit sondage pizza ou burger ? ») is a `Request`, read first. « tu préfères X ou Y ? » stays an
   `Opinion`, read first. A pick among more (`Helpers/Personality/ChoiceList`, read early in
   `ReadIntent` so tags survive and « tirage au sort » isn't a giveaway): « choisis / tire au sort /
   pioche / désigne entre X, Y et Z » (two options are enough after the verb, tags allowed:
@@ -121,7 +126,8 @@ first. Intents answered from her records, her commands or a message passed on.
   command for the topic the message names (`MessageCues.ReadTopic` → `HelpCommands`: like
   `RequestCommands`, but the quiz points at its leaderboard, which anyone can open), `/help` when
   none. A request that names a topic stays a `Request` (« tu peux m'aider à lancer un sondage ? »).
-  Papa gets `OwnerRequestLines` with the same `{2}`.
+  « c'est quoi un plynling », « comment on gagne des cailloux ? » (`AsksAboutAThing`: only what the server
+  has and nothing else does) are Help too. Papa gets `OwnerRequestLines` with the same `{2}`.
 - **`AboutHer`**: her age, birthday, home and favourites (`HerTopic`, `MessageCues.ReadHerTopic`;
   « ton X préféré » is a possessive then « préféré » within three words; « t'aimes quel X »,
   « tu préfères quoi comme X », hobbies, passions and loisirs are favourites too — read before

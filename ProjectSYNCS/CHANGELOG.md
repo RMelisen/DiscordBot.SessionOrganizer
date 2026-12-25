@@ -3,6 +3,13 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.16.0 — 2026-12-25
+
+- Told that someone or a pet has died, SYNCS answers gently, with lines of their own.
+- She understands hundreds of everyday messages she used to roast or misread: bad news, short replies (« moi aussi », « pourquoi »), making up with her, choices without a question mark, « note la raclette ».
+- « dans 20 minutes rappelle-moi la pizza », the time said first, sets the reminder, and « petit sondage pizza ou burger ? » offers the vote.
+- Disliking a game or a Monday no longer counts as an insult for `/shame`.
+
 ## 9.15.2 — 2026-12-24
 
 - Asking SYNCS in chat for a vote gets a vote, even when it is about a ban or about tonight.

@@ -41,6 +41,11 @@ scored over the whole message.
    « la classe », « pas mal », « ok cool ») stays `None` for reactions and `/shame`, but said to her
    each path takes it as kind (below).
 
+9. **A dislike of a thing is no insult** (`DislikesAThing`): « je déteste ce jeu », « je déteste le lundi » score
+   nothing, or `/shame` counts them. « je déteste ce bot », « … ce mec », « … ta voix » still do. « chiant » is weak
+   (« c'est chiant ce niveau »), « chiante » is not.
+10. **Asking her to be kind is not praise** (`IsPlea`): « sois gentille », « un peu de respect », « tout doux ».
+
 `IsMistakenIdentity` is an identity check, not a mood, and stays a plain `bool`.
 
 ### Vocabulary rules

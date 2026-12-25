@@ -14,6 +14,10 @@ first. Greetings and goodbyes, and the readings that catch what nothing more pre
   message is skipped first (`SkipHello`: « slt cv ? », « wesh bien ? »), and once greeted a short one
   needs no `?` (« wsh cv », « salut ça va »; not « salut ça va bien merci »), nor one ending « ou
   quoi » (« ça va ou quoi »).
+- **No answer to wishes** (« joyeux noël », « bonne année », « joyeux anniversaire »): the owner had them
+  removed, so they get her usual lines. « c'est mon anniv » is news of theirs (`Sharing`).
+- « bien et toi ? », « nickel et toi » ask it back (`IsFineAndYou`: only words of how they are before « et
+  toi »); « et toi ? » alone stays a `Question`.
 - **Farewells are short** (8 tokens at most), and « à plus » / « à toute » / « à tte » count only
   opening or closing the message, never after « y », « en », « il »… (« y en a plus », « il a toute
   la nuit »). « a+ » and « @+ » are read as « à plus » before tokenizing. `_closingGoodbyePhrases`

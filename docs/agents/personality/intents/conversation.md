@@ -57,7 +57,8 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   Papa gets his twins, Tata `TataIntentLines`; neither reads the records.
 - **`AreYouUpset`** (« t'es fâchée ? », « tu boudes ? », « t'es triste ? », « t'es jalouse ? », « tu me fais
   la tête ? »): only asked, closing or before `_upsetFollowers` (« t'es triste » said flat is slang for
-  lame). Denial that confirms; Papa's twin can't hold it and it's never him.
+  lame). Soothing it is the same reading, said (« boude pas », « sois pas fâchée », « jalouse ? », « t'es
+  jalouse »): whole message only. Denial that confirms; Papa's twin can't hold it and it's never him.
 - **`WhatsYourProblem`** (« c'est quoi ton problème », « t'as un problème avec moi ? »), **`YouDontKnowMe`**
   (« c'est mal me connaître », « tu me connais pas », « tu sais rien de moi »; asked, « tu me connais pas ? » stays
   `RememberMe`) and **`BackAtYou`** (« je te retourne / renvoie le compliment », « toi-même », « parle pour toi », « c'est celui qui dit qui
@@ -92,6 +93,16 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   rather than `Sharing`'s « euh… ok ? ». A sad message often swears (« journée de merde »), so
   `MessageCues.IsMean` lets `Down` through the mean check like `Disbelief` — unless it speaks to
   someone (`MessageCues.SpeaksToSomeone`): « j'en ai marre de toi » stays an insult.
+  Bad news of theirs counts too (`_badNewsPhrases`: a job, a breakup, an exam, their health, a night
+  without sleep), closing the sentence or before when it happened: « il m'a quitté en pleine game » and
+  « je me suis fait virer du vocal » are the game. « je suis fatigué » stays `Sharing`.
+- **`Grief`** (`MessageCues.WholeMessage`): someone or an animal of theirs has died. Apart from `Down`,
+  whose lines say trees look dead in winter and talk of games gone wrong. « mon / ma / notre » + who
+  can be lost (`_lovedOnes`, a Plynling included; never « perso », « PC », « équipe », « souris ») + how it is
+  said, closing or before when it happened: « mon chat est mort de rire », « … au premier round »,
+  « … dans Red Dead » are not. Also « j'ai perdu ma grand-mère », « la mort de mon père », « faire piquer mon
+  chat ». Never asked, never while laughing. Her lines carry **no jab, no command and no word on who
+  it was** (person, pet or Plynling), and `IsMean` lets it through like `Down`.
 - **Missing her** (« tu m'as manqué », « tu me manques ») is `Love`, from the same pool.
 - **`AreYouThere`**: « t'es là ? », « tu dors ? », « y a quelqu'un ? », closing the message or its
   question or followed by `_thereFollowers` (« t'es là ce soir ? » asks whether she'll come,
@@ -102,7 +113,8 @@ first. Intents about the exchange itself: what is said to her, and how she takes
   gone, closing too: « t'as crash ? », « tu bugs ? », « t'es cassée ? » (no « t'as planté », the
   garden's « t'as planté quoi ? »). Her silence noticed, closing too: « tu m'ignores ? », « tu réponds plus ? », « t'es
   morte ? » (not « … à ma question ? », which is `AnswerMe`, not « t'es morte de rire »). No « tu
-  m'entends » / « tu me reçois »: voice-chat checks. « t'es où ? » and « où es-tu ? » ask where she is:
+  m'entends » / « tu me reçois »: voice-chat checks. Not after « que », « quand », « si »: « heureusement que
+  t'es là » is kind. « t'es où ? » and « où es-tu ? » ask where she is:
   `WhatAreYouDoing`, not this.
 - **`AnswerMe`**: the answer she didn't give, wanted. « réponds à ma question », « t'as pas répondu »,
   « j'attends ta réponse », « tu esquives » (closing or before `_answerMeFollowers`: « tu esquives bien

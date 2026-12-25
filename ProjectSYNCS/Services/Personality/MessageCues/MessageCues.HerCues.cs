@@ -23,6 +23,14 @@ internal static partial class MessageCues
         "tu beug", "tu beugues", "t es buggee", "t es cassee", "tu es cassee", "t es en panne", "tu es en panne",
         "t es en ligne", "tu es en ligne", "t es connectee", "y a personne", "il y a personne",
     };
+    // The same, only asked: « tu dors jamais toi » says so, « t'es de retour » may greet.
+    private static readonly string[] _areYouThereAsked =
+    {
+        "t es revenue", "tu es revenue", "t es de retour", "tu es de retour", "t es debout", "tu es debout", "tu dis rien", "tu dis plus rien",
+        "tu parles plus", "t es muette", "tu es muette", "t as perdu ta langue", "tu as perdu ta langue",
+    };
+    // « heureusement que t'es là », « dis-moi quand t'es là ».
+    private static readonly HashSet<string> _notThereAfter = new() { "que", "qu", "quand", "si", "comme" };
     private static readonly HashSet<string> _thereFollowers = new()
     {
         "syncs", "sync", "toi", "la", "encore", "ou", "quoi", "hein", "pas", "oui", "dis", "maintenant",
@@ -107,13 +115,13 @@ internal static partial class MessageCues
         {
             "ton anniversaire", "ton anniv", "ton anni", "ta date de naissance", "t es nee quand", "tu es nee quand",
             "quand es tu nee", "quand est ce que t es nee", "t es nee le", "tu es nee le", "ta naissance",
-            "your birthday",
+            "your birthday", "nee en quelle annee", "t as ete creee quand", "tu as ete creee quand", "t es de quelle annee",
         }),
         (HerTopic.Home, new[]
         {
             "t habites ou", "tu habites ou", "tu vis ou", "ou tu vis", "ou tu habites", "ou est ce que tu vis",
             "ou est ce que tu habites", "tu viens d ou", "d ou tu viens", "d ou viens tu", "tu tournes sur quoi",
-            "tu tournes ou", "t es hebergee ou", "tu es hebergee ou",
+            "tu tournes ou", "t es hebergee ou", "tu es hebergee ou", "t es nee ou", "tu es nee ou",
             "where do you live",
         }),
         (HerTopic.Favourite, new[]
@@ -176,6 +184,7 @@ internal static partial class MessageCues
         "qui te fait craquer",
         "t as un petit ami", "tu as un petit ami", "t as un petit copain", "tu as un petit copain", "t as une petite amie",
         "tu as une petite amie", "t as une petite copine", "tu as une petite copine", "tu as une copine",
+        "t es mariee", "tu es mariee", "c est qui ton mec", "c est qui ton copain", "tu cherches l amour",
     };
 
     // The same asked short, closing the message or before _crushFollowers (IsClosingAsk): « tu kiffes
@@ -184,7 +193,7 @@ internal static partial class MessageCues
     private static readonly string[] _crushClosingPhrases =
     {
         "tu kiffes qui", "t kiffes qui", "tu aimes qui", "t aimes qui", "tu aimes bien qui", "t aimes bien qui",
-        "t as quelqu un", "tu as quelqu un",
+        "t as quelqu un", "tu as quelqu un", "tu sors avec qui", "t sors avec qui",
     };
     private static readonly HashSet<string> _crushFollowers = new()
     {
@@ -198,6 +207,7 @@ internal static partial class MessageCues
     // declares) and Apology (« désolé, tu m'en veux ? » apologises).
     private static readonly string[] _doYouLoveMePhrases =
     {
+        "c est qui ton prefere", "c est qui ta preferee", "c est moi ton prefere", "c est moi le prefere", "c est moi ta preferee", "c est moi la preferee", "qui est ton prefere", "t as un prefere", "t as une preferee", "tu as un prefere",
         "tu m aimes", "tu m aime", "t m aimes", "tu maimes", "tu m adores", "tu m adore", "tu me kiffes",
         "tu me kiffe", "tu m apprecies", "tu m apprecie", "tu me detestes", "tu me deteste", "tu me hais",
         "tu m en veux", "tu m en veut", "tu me supportes", "tu me supporte",
@@ -206,6 +216,18 @@ internal static partial class MessageCues
         "do you love me", "do you hate me",
         "on est amis", "on est amies", "on est potes", "on est copains", "on est copines", "on est bff",
         "tu veux etre mon ami", "tu veux etre mon amie", "tu veux etre ma pote", "tu veux etre mon pote",
+    };
+    // Only asked: said, « t'es mon amie » is a kindness.
+    private static readonly string[] _doYouLoveMeAsked =
+    {
+        "je t ai manque", "je t ai manquee", "je te manque", "t es mon amie", "tu es mon amie", "t es ma pote", "tu es ma pote", "on est toujours amis",
+        "on est toujours potes", "on est toujours copains", "tu veux qu on soit amis", "tu veux qu on soit amies", "tu veux qu on soit potes",
+        "contente de me voir", "content de me voir", "tu nous aimes",
+    };
+    // Her made to say it: before Love, which holds the same « je t'aime ».
+    private static readonly string[] _sayYouLoveMePhrases =
+    {
+        "dis je t aime", "dis moi je t aime", "dis que tu m aimes", "dis moi que tu m aimes", "dis le que tu m aimes",
     };
     private static readonly HashSet<string> _lovesMeFollowers = new()
     {
@@ -235,6 +257,8 @@ internal static partial class MessageCues
     private static readonly string[] _rememberMeAskedPhrases =
     {
         "tu me connais", "tu me reconnais", "je suis qui", "qui suis je", "c est qui moi", "who am i",
+        "tu te souviens", "tu te rappelles", "tu m as reconnu", "tu m as reconnue", "tu sais quoi sur moi", "tu sais quoi de moi",
+        "t as oublie mon nom", "tu as oublie mon nom", "t as oublie mon prenom",
     };
     private static readonly HashSet<string> _rememberFollowers = new()
     {

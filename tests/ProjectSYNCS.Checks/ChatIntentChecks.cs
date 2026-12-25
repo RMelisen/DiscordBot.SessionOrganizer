@@ -65,6 +65,7 @@ public static class ChatIntentChecks
             ("Relay", new[] { "dis à <@555> que c'est un caca", "tu peux dire à <@555> qu'il est en retard ?", "dis bonjour à <@555>", "répète à <@555> : t'as gagné" }),
             ("Invite", new[] { "je t'invite", "viens jouer avec nous", "tu veux venir ?", "t'es invitée", "viens je t'attends" }),
             ("Uninvite", new[] { "on t'invite pas", "t'es pas invitée", "je te désinvite", "on ne t'invite jamais" }),
+            ("Grief", new[] { "mon chat est mort", "ma grand-mère est décédée hier", "j'ai perdu mon chien", "mon papy nous a quittés" }),
         };
 
         string WithTrailingName(string s) =>
@@ -268,7 +269,7 @@ public static class ChatIntentChecks
             // Joke and FunFact.
             ("raconte une blague", "Joke"), ("raconte-moi une blague", "Joke"), ("fais-moi rire", "Joke"), ("une blague ?", "Joke"),
             ("t'as une blague ?", "Joke"), ("tu peux me raconter une blague ?", "Joke"), ("tu connais des blagues ?", "Joke"),
-            ("c'est une blague ?", "Question"), ("sans blague", "None"), ("pas de blague ce soir", "None"),
+            ("c'est une blague ?", "Disbelief"), ("sans blague", "LowEffort"), ("pas de blague ce soir", "None"),
             ("un fun fact ?", "FunFact"), ("dis-moi un truc", "FunFact"), ("raconte-moi quelque chose", "FunFact"),
             ("apprends-moi un truc", "FunFact"), ("dis moi un truc intéressant", "FunFact"),
             ("dis-moi un truc, tu viens ce soir ?", "Question"), ("dis quelque chose à Luca de ma part", "None"),

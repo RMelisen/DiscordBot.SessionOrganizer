@@ -10,7 +10,7 @@ Each intent's own rules are in a topic file under `personality/intents/`: read t
 | Topic | Intents | File |
 |---|---|---|
 | Answers from her data and her commands | `Relay`, `Invite` / `Uninvite`, `Opinion`, `Ship`, `NextSession`, `MyStats`, `Roll`, `TakeSides`, `RateMe`, `ShouldI`, `Joke`, `FunFact`, `Blame`, `Help`, `AboutHer`, `Request` | `intents/asks.md` |
-| The conversation itself | `DemandApology`, `ShutUp`, `Yes` / `No` and open answers, `DoYouLoveMe`, `RememberMe`, `AreYouUpset`, the retorts, `Scam`, `Down`, missing her, `AreYouThere`, `AnswerMe`, `Crush`, `Bored`, `Thanks`, `Disbelief`, `Maybe`, `AreYouABot`, `YouAreRight` / `YouAreWrong` | `intents/conversation.md` |
+| The conversation itself | `DemandApology`, `ShutUp`, `Yes` / `No` and open answers, `DoYouLoveMe`, `RememberMe`, `AreYouUpset`, the retorts, `Scam`, `Down`, `Grief`, missing her, `AreYouThere`, `AnswerMe`, `Crush`, `Bored`, `Thanks`, `Disbelief`, `Maybe`, `AreYouABot`, `YouAreRight` / `YouAreWrong` | `intents/conversation.md` |
 | Small talk and the catch-alls | `HowAreYou`, farewells and goodbyes (the clock, the week), « ça faisait longtemps », `Laughter`, `Question`, `Sharing`, `LowEffort`, her temperature | `intents/small-talk.md` |
 
 ## Listening — intents, reply context, streaks, facts
@@ -19,14 +19,15 @@ What makes her answer the message rather than its mood alone. Four pieces, all i
 
 ### Intents — `MessageCues.ReadIntent`
 
-`ChatIntent`, read on messages aimed at her: `Relay`, `Love`, `DemandApology`, `Apology`, `ShutUp`, `DoYouLoveMe`,
+`ChatIntent`, read on messages aimed at her: `Relay`, `Grief`, `Love`, `DemandApology`, `Apology`, `ShutUp`, `DoYouLoveMe`,
 `HowAreYou`, `AreYouThere`, `AnswerMe`, `WhoAreYou`, `RememberMe`, `MyStats`, `AboutHer`, `AreYouABot`, `AreYouUpset`, `WhatsYourProblem`, `Crush`,
 `WhatAreYouDoing`, `Ship`, `TakeSides`, `Opinion`, `RateMe`, `Blame`, `NextSession`, `ShouldI`, `Roll`, `Joke`,
 `FunFact`, `Uninvite`, `Invite`, `Help`, `Request`, `Down`, `Bored`, `Goodnight`, `Goodbye`, `Scam`, `Disbelief`, `Maybe`,
 `Yes`, `No`, `YouDontKnowMe`, `BackAtYou`, `YouAreRight`, `YouAreWrong`,
 `Thanks`, `Laughter` (the **specific** ones, which outrank a reply's context), then `Question`,
 `Sharing` and `LowEffort` (which only catch what nothing more precise did). First match wins, in that order —
-**the order is load-bearing**: `DemandApology` before `Apology` (« dis pardon » holds « pardon »),
+**the order is load-bearing**: `Grief` before all but the short messages (« mon chat est mort, je l'aimais »),
+`DemandApology` before `Apology` (« dis pardon » holds « pardon »),
 `MyStats` before `AboutHer` (« mon niveau » is theirs), `TakeSides` before `Opinion`, `NextSession`
 before `ShouldI` (« on joue ce soir ou pas ? ») and `Request` (« tu peux me dire c'est quand la prochaine
 session ? »), `Roll` before `Request` (« tu peux lancer un dé ? »), `AboutHer` before `Opinion` (« tu aimes quoi comme jeu ? » would rate
@@ -61,12 +62,17 @@ line. A tag inside an `Opinion` or `Ship` subject doesn't count: « Syncs, tu pe
 asks her about Luca, and gets the verdict. A `Relay` opened or closed by her name is said to her
 whatever it tags (`ChatterService.TryHandleTalkedAboutAsync` reads it before `AddressesHer`). A mean message reads no intent on any path
 (a `Relay` excepted: the words are someone else's, and she refuses an insult herself; and
-`MessageCues.IsMean` lets `Disbelief`, a `Down` said to nobody, `DoYouLoveMe` and `RateMe` through,
+`MessageCues.IsMean` lets `Disbelief`, a `Down` or `Grief` said to nobody, `DoYouLoveMe` and `RateMe` through,
 `intents/conversation.md`). A reply that is only a Discord sticker has no
 text to read; it is answered as `LowEffort`, like an emote alone.
 
 ### Reading a message — every intent
 
+- **A short message that means one thing said alone, and another inside a sentence, goes in
+  `MessageCues.WholeMessage`** (`ReadWholeMessage`, read first of all): « c'est toi » (retort; « c'est toi
+  qui organises » isn't), « je pars », « moi aussi », « pourquoi ». Three lists: whatever its
+  punctuation (`_alone`), only asked (`_aloneAsked`), only said (`_aloneSaid`). An entry there can never
+  take a longer message, so it is the safest place to teach her a new short one.
 - **Phrases, not bare words**, like the mean side; every cue survives `TypedText.Words` (« t'es qui »
   is `t es qui`). Chat spellings are listed explicitly (« jtaime », « tes qui », « sava », « jvais
   dormir », English loans): squashing only collapses repeated letters, it doesn't restore a dropped
@@ -101,10 +107,10 @@ text to read; it is answered as `LowEffort`, like an emote alone.
 
 ### Papa
 
-- **Papa has twins for twenty-seven intents** (`OwnerIntentLines`: ça va, tu fais quoi, je t'aime,
+- **Papa has twins for twenty-eight intents** (`OwnerIntentLines`: ça va, tu fais quoi, je t'aime,
   pardon, bonne nuit, peut-être, t'es un bot, t'as raison, t'as tort, t'es là, réponds-moi, merci, je m'ennuie,
   t'as un crush, son âge et sa maison, fais genre, sa journée, un coup de mou, oui, non, tu m'aimes,
-  tu te souviens de moi, t'es fâchée, excuse-toi, chut, je t'invite, on t'invite pas) plus `OwnerRequestLines` (his requests and his help); an
+  tu te souviens de moi, t'es fâchée, excuse-toi, chut, je t'invite, on t'invite pas, un deuil) plus `OwnerRequestLines` (his requests and his help); an
   opinion, a ship, a yes-or-no, a blame, a joke, a fun fact, the schedule, his numbers, a roll, a
   side taken, a message to pass on and his own rating are the same for him as for anyone. Any other intent from him goes on to his usual pools; he never
   gets `Question` or `LowEffort`.

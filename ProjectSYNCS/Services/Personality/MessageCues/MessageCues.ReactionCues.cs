@@ -13,9 +13,12 @@ internal static partial class MessageCues
     {
         "merci", "mercii", "merci beaucoup", "merci bien", "merci mille fois", "mille mercis", "grand merci",
         "je te remercie", "jte remercie", "je vous remercie", "cimer", "thanks", "thank you", "thank u", "tysm",
-        "c est gentil", "c est trop gentil",
+        "c est gentil", "c est trop gentil", "tu me sauves la vie", "tu m as sauve la vie",
     };
-    private static readonly string[] _thanksShortWords = { "ty", "thx", "mrc", "mci", "merki", "mrci" };
+    private static readonly string[] _thanksShortWords =
+    {
+        "ty", "thx", "mrc", "mci", "merki", "mrci", "mersi", "gracias", "arigato", "arigatou", "danke", "tu me sauves",
+    };
 
     // Not buying what she said: « fais genre », « mon œil », « avoue ». Teasing more than
     // contradicting, so it gets its own pool — typically after one of her denials. In a reply of
@@ -24,7 +27,7 @@ internal static partial class MessageCues
     // that one is meant.
     private static readonly string[] _disbeliefPhrases =
     {
-        "fais genre", "fait genre", "c est ca ouais", "c est ca oui", "mais oui c est ca", "ouais c est ca",
+        "ca sent le mytho", "ca sent le mensonge", "fais genre", "fait genre", "c est ca ouais", "c est ca oui", "mais oui c est ca", "ouais c est ca",
         "oui oui c est ca", "mais bien sur", "mais oui bien sur", "on te croit", "on y croit", "je te crois pas",
         "j te crois pas", "jte crois pas", "je te crois moyen", "personne te croit", "mon oeil", "a d autres",
         "cause toujours", "ben voyons", "bah voyons", "et la marmotte", "pas credible", "t es pas credible",
@@ -40,6 +43,7 @@ internal static partial class MessageCues
     {
         "t es sure", "tu es sure", "t es sur", "tu es sur", "t es sure de toi", "tu es sure de toi", "t es sur de toi",
         "sure de toi", "t es sure de ca", "tu es sure de ca", "t es serieuse", "tu es serieuse", "t es serieux",
+        "pour de vrai", "c est une blague", "tu blagues", "tu deconnes",
     };
     private static readonly HashSet<string> _seriousWords = new() { "serieux", "serieusement", "seriously", "srx" };
     // « ça m'étonnerait », « j'en doute »: closing a sentence or before _doubtFollowers, so « ça
@@ -48,6 +52,9 @@ internal static partial class MessageCues
     {
         "ca m etonnerait", "ca m etonnerais", "sa m etonnerait", "j en doute", "jen doute", "permets moi d en douter",
         "j y crois pas", "jy crois pas", "j y crois moyen",
+        // Thinking she jokes, asked or not.
+        "tu rigoles", "tu plaisantes", "tu te moques de moi", "tu te fous de moi", "tu te fous de ma gueule", "tu te fiches de moi",
+        "tu te payes ma tete",
     };
     private static readonly HashSet<string> _doubtFollowers = new()
     {
@@ -104,6 +111,7 @@ internal static partial class MessageCues
         "je suis plie", "je suis pliee", "jsuis plie", "jsuis pliee", "plie de rire", "pliee de rire",
         "je pleure de rire", "j en pleure", "tu me tues", "tu m as tue", "ca m a tue",
         "trop drole", "t es drole", "t es trop drole", "c est drole", "tu es drole", "trop marrant",
+        "tu m as fait rire", "tu m as bien fait rire", "tu m as fait trop rire", "tu me fais trop rire", "hilarante",
         "t es marrante", "tu es marrante", "hilarant", "bonne blague", "elle est bonne celle la",
     };
 
@@ -225,9 +233,11 @@ internal static partial class MessageCues
     [GeneratedRegex(@"«[^»]*»|“[^”]*”|""[^""]*""|^>.*$", RegexOptions.Multiline)]
     private static partial Regex QuotedSpeechRegex();
 
-    // « a+ » / « @+ » is « à plus »: the tokenizer would keep only the « a ».
-    [GeneratedRegex(@"(?<![\w<])[aà@]\s?\+(?!\w)", RegexOptions.IgnoreCase)]
+    // « a+ » / « @+ » is « à plus »: the tokenizer would keep only the « a », and nothing of a « ++ » alone.
+    [GeneratedRegex(@"(?<![\w<])[aà@]\s?\+(?!\w)|^\s*\+{2,}\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex APlusRegex();
+    [GeneratedRegex(@"^\s*\+\s?1\s*!*\s*$")]
+    private static partial Regex PlusOneRegex();
 
     // Mentions (« <@123> »), custom emotes and links are dropped before reading, or a mention
     // would tokenize into a number and count as a word.

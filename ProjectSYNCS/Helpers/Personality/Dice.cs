@@ -51,7 +51,7 @@ public static partial class Dice
 
     private static readonly Dictionary<string, int> CountWords = new()
     {
-        ["un"] = 1, ["une"] = 1, ["deux"] = 2, ["trois"] = 3, ["quatre"] = 4, ["cinq"] = 5, ["six"] = 6, ["les"] = 2,
+        ["un"] = 1, ["une"] = 1, ["deux"] = 2, ["trois"] = 3, ["quatre"] = 4, ["cinq"] = 5, ["six"] = 6, ["les"] = 2, ["le"] = 1,
     };
 
     // What may follow the die word: the end, the faces, or a closer. « un dé de tes sorts » is no die.

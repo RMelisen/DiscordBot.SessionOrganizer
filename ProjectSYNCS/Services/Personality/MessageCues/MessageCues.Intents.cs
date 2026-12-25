@@ -53,18 +53,29 @@ internal static partial class MessageCues
         // « Pardon ? » alone is "what did you say", not an apology.
         if (t.Count == 1 && t[0] == "pardon" && asks) return ChatIntent.Question;
 
-        if (FindPhrase(t, _lovePhrases, cancelAfter: true, cancelBefore: true)) return ChatIntent.Love;
+        // « +1 »: the tokenizer keeps only the « 1 ».
+        if (PlusOneRegex().IsMatch(stripped)) return ChatIntent.YouAreRight;
+        // The short messages that mean one thing said alone (MessageCues.WholeMessage).
+        if (ReadWholeMessage(t, asks) is { } whole) return whole;
         var breaks = QuestionBreaks(stripped);
+        var sentenceBreaks = SentenceBreaks(stripped);
+        // Before anything a sad message also holds: « mon chat est mort, je l'aimais ».
+        if (!asks && !IsLaughing(t, stripped, content) && IsGrief(t, sentenceBreaks)) return ChatIntent.Grief;
+        // « dis je t'aime » asks for the words, it doesn't say them.
+        if (IsClosingAsk(t, _sayYouLoveMePhrases, breaks, _lovesMeFollowers)) return ChatIntent.DoYouLoveMe;
+        if (FindPhrase(t, _lovePhrases, cancelAfter: true, cancelBefore: true)) return ChatIntent.Love;
         // Before the apology: « dis pardon » asks for one, it doesn't give one.
         if (FindPhrase(t, _demandApologyPhrases, cancelAfter: false, cancelBefore: true, notAfter: _notDemandAfter)
             || (asks && IsClosingAsk(t, _demandApologyAsked, breaks, _noWords)))
             return ChatIntent.DemandApology;
         if (FindPhrase(t, _apologyPhrases, cancelAfter: false, cancelBefore: true)
             || (t.Count <= MaxShortApologyTokens && FindPhrase(t, _apologyShortWords, cancelAfter: false, cancelBefore: false))
-            || (t.Count <= MaxBackpedalTokens && IsClosingAsk(t, _backpedalPhrases, SentenceBreaks(stripped), _backpedalFollowers)))
+            || (!asks && t.Count <= MaxBackpedalTokens && IsClosingAsk(t, _backpedalPhrases, sentenceBreaks, _backpedalFollowers)))
             return ChatIntent.Apology;
         if (IsShutUp(t)) return ChatIntent.ShutUp;
-        if (IsClosingAsk(t, _doYouLoveMePhrases, breaks, _lovesMeFollowers)) return ChatIntent.DoYouLoveMe;
+        if (IsClosingAsk(t, _doYouLoveMePhrases, breaks, _lovesMeFollowers)
+            || (asks && IsClosingAsk(t, _doYouLoveMeAsked, breaks, _lovesMeFollowers)))
+            return ChatIntent.DoYouLoveMe;
         // « comment tu vas » needs no « ? » to be a question; « cv », « tranquille »… count opening a
         // short one (« cv et toi ? »), past a hello (« slt cv ? »). Greeted, a short one needs no « ? »
         // either (« wsh cv », « salut ça va »), nor one ending « ou quoi » (« ça va ou quoi »).
@@ -72,11 +83,13 @@ internal static partial class MessageCues
         var isOpener = afterHello.Count is > 0 and <= MaxHowAreYouOpenerTokens && _howAreYouOpeners.Contains(afterHello[0])
                        && afterHello.Skip(1).All(_askingFollowers.Contains);
         var greetedShort = afterHello.Count < t.Count && afterHello.Count is > 0 and <= MaxHowAreYouOpenerTokens;
-        if ((asks || (t.Count > 0 && t[0] == "comment") || greetedShort || EndsWith(t, "ou quoi"))
-            && (IsClosingAsk(t, _howAreYouPhrases, breaks, _askingFollowers) || isOpener))
+        if (((asks || (t.Count > 0 && _howOpeners.Contains(t[0])) || greetedShort || EndsWith(t, "ou quoi"))
+             && (IsClosingAsk(t, _howAreYouPhrases, breaks, _askingFollowers) || isOpener))
+            || IsFineAndYou(t))
             return ChatIntent.HowAreYou;
         // « t'es là ? », « réveille-toi », « syncs reviens », or her name alone with a « ? » (« syncs ? »).
-        if (IsClosingAsk(t, _areYouTherePhrases, breaks, _thereFollowers)
+        if (IsClosingAsk(t, _areYouTherePhrases, breaks, _thereFollowers, notAfter: _notThereAfter)
+            || (asks && IsClosingAsk(t, _areYouThereAsked, breaks, _thereFollowers, notAfter: _notThereAfter))
             || (t.Count <= MaxWakeUpTokens && FindPhrase(t, _wakeUpPhrases, cancelAfter: false, cancelBefore: false))
             || IsComeBack(t)
             || (asks && nameAlone)
@@ -114,6 +127,8 @@ internal static partial class MessageCues
         if ((asks || (t.Count > 0 && _nextSessionOpeners.Contains(t[0])))
             && FindPhrase(t, _nextSessionPhrases, cancelAfter: false, cancelBefore: false))
             return ChatIntent.NextSession;
+        // Before the choice: « petit sondage pizza ou burger ? » wants the vote, not her pick.
+        if (OpensOnVote(t, stripped)) return ChatIntent.Request;
         if (IsShouldI(t, stripped, asks, breaks)) return ChatIntent.ShouldI;
         // Before the request: « tu peux lancer un dé ? » wants the roll.
         if (Dice.Read(stripped) is not null) return ChatIntent.Roll;
@@ -132,10 +147,10 @@ internal static partial class MessageCues
         if (FindPhrase(t, _helpPhrases, cancelAfter: true, cancelBefore: true)
             || _helpAlone.Contains(string.Join(' ', t))
             || (t.Count <= MaxHelpClosingTokens && _helpClosingPhrases.Any(p => EndsWith(t, p)))
-            || (t.Any(_featureWords.Contains) && FindPhrase(t, _howToPhrases, cancelAfter: false, cancelBefore: true)))
+            || (t.Any(_featureWords.Contains) && FindPhrase(t, _howToPhrases, cancelAfter: false, cancelBefore: true))
+            || ((asks || t.Count <= MaxThingTokens) && AsksAboutAThing(t)))
             return ChatIntent.Help;
         if (topic is not null) return ChatIntent.Request;
-        var sentenceBreaks = SentenceBreaks(stripped);
         // Before boredom and the farewells: « journée de merde, je vais dormir » is the day, said.
         if (IsDown(t, stripped, content, asks, sentenceBreaks)) return ChatIntent.Down;
         if (t.Count <= MaxBoredTokens
@@ -187,7 +202,8 @@ internal static partial class MessageCues
                 || IsClosingAsk(t, _backAtYouClosing, sentenceBreaks, _backAtYouFollowers)))
             return ChatIntent.BackAtYou;
 
-        if ((t.Count <= MaxDisagreementTokens && FindPhrase(t, _youAreRightPhrases, cancelAfter: false, cancelBefore: false))
+        var disagrees = t.Count <= MaxDisagreementTokens && FindPhrase(t, _disagreePhrases, cancelAfter: false, cancelBefore: false);
+        if ((!disagrees && t.Count <= MaxDisagreementTokens && FindPhrase(t, _youAreRightPhrases, cancelAfter: false, cancelBefore: false))
             || (!asks && t.Count <= MaxDisagreementTokens && FindPhrase(t, _cestVrai, cancelAfter: false, cancelBefore: false))
             || (!asks && t.Count <= MaxAgreementTokens && !t.Contains("pas")
                 && t.Any(w => _youAreRightWords.Contains(w) || _youAreRightWords.Contains(Squash(w))))
@@ -195,7 +211,8 @@ internal static partial class MessageCues
             return ChatIntent.YouAreRight;
 
         if (t.Count <= MaxDisagreementTokens
-            && (FindPhrase(t, _youAreWrongPhrases, cancelAfter: false, cancelBefore: false)
+            && (disagrees
+                || FindPhrase(t, _youAreWrongPhrases, cancelAfter: false, cancelBefore: false, notFollowedBy: _notWrongBefore)
                 || (t.Count <= MaxShortDisagreementTokens && FindPhrase(t, _youAreWrongShortPhrases, cancelAfter: false, cancelBefore: false))
                 || (t.Count <= MaxAgreementTokens && FindPhrase(t, _youAreWrongWords, cancelAfter: false, cancelBefore: true))))
             return ChatIntent.YouAreWrong;
@@ -209,15 +226,19 @@ internal static partial class MessageCues
         // One word asked is a question too (« pourquoi ? », « vraiment ? », « preuve ? »), unless it is
         // one of the low-effort words (« ok ? », « hein ? »).
         if (asks && (t.Count >= 2 || (t.Count == 1 && !IsLowEffortWord(t[0])))) return ChatIntent.Question;
-        if (t.Count >= MinUnmarkedQuestionTokens
+        if (t.Count >= MinUnmarkedQuestionTokens && !(t[0] == "what" && t[1] == "a")
             && (_questionOpeners.Contains(t[0])
                 || (t[0] == "ou" && !_notQuestionAfterOu.Contains(t[1]))
                 || _questionOpenerPhrases.Any(p => PhraseStartsAt(t, 0, p))))
             return ChatIntent.Question;
 
-        if (!asks && t.Count is >= MinSharingTokens and <= MaxSharingTokens && IsSharing(t)) return ChatIntent.Sharing;
+        // « je m'incline », « j'suis fan » are praise in a « je », not news (IsBarePraise).
+        if (!asks && t.Count is >= MinSharingTokens and <= MaxSharingTokens && IsSharing(t)
+            && !_barePraisePhrases.Contains(string.Join(' ', t)))
+            return ChatIntent.Sharing;
 
         if (t.Count == 0 || (t.Count <= MaxLowEffortTokens && t.All(IsLowEffortWord))
+            || _lowEffortPhrases.Contains(string.Join(' ', t))
             || _lowEffortPhrases.Contains(string.Join(' ', t.SkipWhile(w => w is "ah" or "oh" or "bon" or "bah" or "ok"))))
             return ChatIntent.LowEffort;
 
@@ -273,12 +294,21 @@ internal static partial class MessageCues
 
     // A laugh anywhere: a laughter word or run (« mdr », « hahaha »), a phrase, an emoji, GigaLaugh.
     private static bool IsLaughing(List<string> t, string stripped, string content) =>
-        t.Any(w => _laughterWords.Contains(w) || _laughterWords.Contains(Shorten(w))
-                   || _laughterWords.Contains(Squash(w))
-                   || (Squash(w).Length >= 4 && LaughRunRegex().IsMatch(Squash(w))))
+        t.Where((w, i) => (_laughterWords.Contains(w) || _laughterWords.Contains(Shorten(w))
+                           || _laughterWords.Contains(Squash(w))
+                           || (Squash(w).Length >= 4 && LaughRunRegex().IsMatch(Squash(w))))
+                          && !IsTheGameLol(t, i)).Any()
         || FindPhrase(t, _laughterPhrases, cancelAfter: false, cancelBefore: true)
         || _laughterSymbols.Any(stripped.Contains)
         || _laughterEmoteIds.Any(content.Contains);
+
+    // « valo ou lol », « une game de lol », « t'es sur lol ? »: League of Legends, not a laugh.
+    private static bool IsTheGameLol(List<string> t, int i) =>
+        t[i] == "lol" && ((i > 0 && _beforeAGame.Contains(t[i - 1])) || (i + 1 < t.Count && t[i + 1] is "ou" or "vs"));
+    private static readonly HashSet<string> _beforeAGame = new()
+    {
+        "a", "au", "de", "du", "sur", "un", "ou", "vs", "le", "session", "game", "partie", "entre",
+    };
 
     // Feeling down, about themselves (see _downSubjects and the lists after it). Not while laughing.
     private static bool IsDown(List<string> t, string stripped, string content, bool asks, HashSet<int> sentenceBreaks)
@@ -287,7 +317,8 @@ internal static partial class MessageCues
         if (FindPhrase(t, _downPhrases, cancelAfter: false, cancelBefore: true)) return true;
         if (!asks && _downAnswers.Contains(string.Join(' ', t.SkipWhile(_downAnswerFillers.Contains)))) return true;
         if (!asks && (FindPhrase(t, _downDayPhrases, cancelAfter: false, cancelBefore: true)
-                      || IsClosingAsk(t, _downClosingPhrases, sentenceBreaks, _downFollowers)))
+                      || IsClosingAsk(t, _downClosingPhrases, sentenceBreaks, _downFollowers)
+                      || IsClosingAsk(t, _badNewsPhrases, sentenceBreaks, _badNewsFollowers)))
             return true;
 
         foreach (var subject in _downSubjects)
@@ -355,17 +386,28 @@ internal static partial class MessageCues
         // Astonishment, said back to her: « ouf », « c'est chaud », « ah ouais ».
         "ouf", "dingue", "chaud", "fou", "c est ouf", "c est chaud", "c est dingue", "c est fou", "ouais", "ah ouais",
         "ah ouais chaud", "ouais chaud",
+        // From the second probe. No « rien » (it answers « tu fais quoi ? ») and no « deal », « vendu »: agreed.
+        "ok d accord", "d accord", "pas de soucis", "pas de souci", "okok", "si tu le dis", "si tu veux", "ouais si tu veux", "admettons", "ma foi", "bah ecoute", "ben ecoute", "ben dis donc", "dis donc",
+        "bah dis donc", "eh ben", "eh bah", "eh bien", "mon dieu", "omg", "bruh", "bro", "uwu", "owo", "tres bien", "pas de probleme", "no problem",
+        "pas grave", "c est pas grave", "c est rien", "laisse tomber", "oublie", "oublie ca", "nvm", "nevermind", "peu importe", "je sais",
+        "oui je sais", "je savais", "je le savais", "sans blague", "sans deconner", "tiens donc", "tiens tiens", "forcement", "mais oui", "oh que oui",
+        "oh que non", "que oui", "que non", "boomer", "pas ouf", "bof bof", "mouais bof",
     };
 
     // Agreeing, the whole message: « tellement », « same », « bien sûr » (under a question of hers,
     // ReadAnswer reads « bien sûr » as a yes first).
-    private static readonly HashSet<string> _agreeAlone = new() { "tellement", "same", "bien sur", "oui bien sur", "c est sur", "trop" };
+    private static readonly HashSet<string> _agreeAlone = new()
+    {
+        "tellement", "same", "bien sur", "oui bien sur", "c est sur", "trop", "c est ca", "c est exactement ca", "exactement ca", "voila c est ca",
+        "oui c est ca", "tu m as convaincu", "tu m as convaincue", "un point pour toi", "je suis de ton avis", "pareil", "moi aussi", "moi pareil",
+        "moi non plus", "idem", "bien d accord", "tu l as dit", "je te le fais pas dire", "ca se tient", "based", "amen",
+    };
 
     // Not buying it, the whole message: « preuve ? », « sources ? », « prouve-le », « mon cul ».
     private static readonly HashSet<string> _disbeliefAlone = new()
     {
         "preuve", "preuves", "des preuves", "prouve", "prouve le", "source", "sources", "ta source", "tes sources",
-        "source stp", "mon cul", "t as des preuves", "t as une source",
+        "source stp", "mon cul", "t as des preuves", "t as une source", "serieux", "serieusement", "srx",
     };
 
     // What her name means, read with the name still in (the address is stripped before the other rules):

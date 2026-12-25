@@ -11,6 +11,7 @@ internal static partial class MessageCues
     // request names a topic (« tu peux m'aider à organiser une session ? »).
     private static readonly string[] _helpPhrases =
     {
+        "comment on monte de niveau", "comment monter de niveau", "comment on monte en niveau", "comment monter en niveau", "comment je monte de niveau",
         "comment ca marche", "comment ca fonctionne", "comment ca s utilise",
         "comment on utilise", "comment t utiliser", "comment on t utilise", "comment je t utilise",
         "tu sais faire quoi", "qu est ce que tu sais faire", "que sais tu faire", "tu peux faire quoi",
@@ -21,7 +22,8 @@ internal static partial class MessageCues
         "sais pas comment t utiliser", "sais pas comment on t utilise", "sais pas comment je t utilise",
         "help", "aide moi", "aidez moi", "a l aide", "j ai besoin d aide", "besoin d aide", "tu peux m aider",
         "tu pourrais m aider",
-        "comment tu marches", "comment tu fonctionnes",
+        "comment tu marches", "comment tu fonctionnes", "montre moi les commandes", "montre les commandes", "donne moi les commandes",
+        "c est quoi tes fonctions", "c est quoi tes fonctionnalites", "quoi comme fonctionnalites", "quoi comme fonctions", "quoi comme commandes",
     };
     // Only as the whole message: « merci pour ton aide » thanks, « au secours ce lag » despairs.
     private static readonly HashSet<string> _helpAlone = new() { "aide", "sos", "au secours", "aide stp", "aide svp", "aide moi stp" };
@@ -51,15 +53,42 @@ internal static partial class MessageCues
         "quiz", "commande", "commandes",
     };
 
+    // What the server has that nothing else does: « c'est quoi un plynling ? », « comment on gagne des
+    // cailloux ? ». The thing within ThingWindow words of the asking, so « c'est quoi le nom de ton plynling ? »
+    // asks something else.
+    private static readonly string[] _thingAsks =
+    {
+        "c est quoi", "comment on gagne", "comment je gagne", "comment gagner", "comment avoir", "comment on a", "comment j ai", "comment obtenir",
+        "comment on obtient", "ca sert a quoi", "a quoi servent", "a quoi sert", "a quoi ca sert", "comment marchent", "comment marche",
+        "comment j adopte", "comment on adopte", "comment adopter",
+    };
+    private static readonly HashSet<string> _things = new() { "plynling", "plynlings", "cailloux", "caillou", "xp" };
+    private static readonly HashSet<string> _thingLeads = new() { "un", "une", "des", "de", "d", "du", "les", "le", "l", "la", "mes", "plus", "ces" };
+
+    private const int MaxThingTokens = 5;
+    private static bool AsksAboutAThing(List<string> t)
+    {
+        foreach (var phrase in _thingAsks)
+            for (var i = 0; i < t.Count; i++)
+            {
+                if (!PhraseStartsAt(t, i, phrase)) continue;
+                var at = i + phrase.Split(' ').Length;
+                while (at < t.Count && _thingLeads.Contains(t[at])) at++;
+                if (at < t.Count && _things.Contains(t[at])) return true;
+            }
+        return false;
+    }
+
     // Boredom, said to her: she has games for that. A negator around cancels (« je m'ennuie pas »).
     // No bare « rien à faire »: « j'en ai rien à faire » doesn't care. In a message of MaxBoredTokens at most.
     // Never followed by « de » (_missingWords): « je m'ennuie de toi » misses someone.
     private static readonly string[] _boredPhrases =
     {
+        "jmennuie", "je mennuie", "je me fais iech", "c est vide ici", "c est desert ici",
         "je m ennuie", "jm ennuie", "je m emmerde", "je me fais chier", "jme fais chier", "je me fais ch",
         "on s ennuie", "on s emmerde", "on se fait chier",
         "je sais pas quoi faire", "jsp quoi faire", "j sais pas quoi faire",
-        "c est mort ici", "c est calme ici", "personne joue",
+        "c est mort ce soir", "y a personne ici", "ya personne ici", "il y a personne ici", "c est mort ici", "c est calme ici", "personne joue",
         "i m bored", "im bored", "so bored", "boring", "ennui", "l ennui",
         "en train de m ennuyer", "occupe moi", "divertis moi", "distrais moi", "amuse moi",
     };
@@ -76,7 +105,7 @@ internal static partial class MessageCues
         "ici", "la", "aujourd", "ce", "cet", "cette", "en", "sur", "de", "du", "dans", "a", "pendant", "trop",
     };
     // « on fait quoi ? » only closing the message: « on fait quoi pour la session de samedi » plans.
-    private static readonly string[] _boredClosingPhrases = { "on fait quoi", "on fait koi", "on fait quoi la" };
+    private static readonly string[] _boredClosingPhrases = { "on fait quoi", "on fait koi", "on fait quoi la", "on fait quoi maintenant" };
     private const int MaxBoredTokens = 10;
 
     // Feeling down, said about themselves: she answers with something gentle to hold on to. Never
@@ -114,6 +143,43 @@ internal static partial class MessageCues
         "au fond du trou", "gros seum", "la vie est nulle", "la vie est dure", "ma vie est dure", "moral a zero",
         "le moral a zero", "je suis une merde", "envie de mourir", "envie de disparaitre", "je veux mourir",
         "je veux disparaitre",
+        // From the second probe.
+        "je pete un cable", "jpete un cable", "j ai le coeur brise", "j ai personne a qui parler", "au fond du gouffre", "moral dans les chaussettes", "j ai le bourdon", "envie de rien", "au bout de ma vie", "tout le monde me deteste",
+        "personne ne m aime",
+    };
+    // Bad news of theirs: a job, a breakup, an exam, their health (someone lost is Grief). Told, not asked, and
+    // closing the sentence or before when it happened: « il m'a quitté en pleine game » is the game, « je me
+    // suis fait virer du vocal » the voice channel.
+    private static readonly string[] _badNewsPhrases =
+        new[] { "j ai rate", "jai rate", "j ai loupe", "j ai foire", "j ai plante", "j ai pas eu" }
+            .SelectMany(_ => new[]
+            {
+                "mon exam", "mon examen", "mes exams", "mes examens", "mes partiels", "mon partiel", "mon permis", "mon bac", "mon concours", "mon annee",
+                "mon entretien", "mon oral", "mon diplome",
+            }, (lead, exam) => lead + " " + exam)
+            .Concat(new[] { "bras", "poignet", "pied", "doigt", "dos", "nez", "jambe", "cheville", "main", "epaule", "clavicule", "genou" }
+                .SelectMany(part => new[] { "casse", "pete", "foule", "tordu" },
+                    (part, verb) => $"me suis {verb} {(part is "jambe" or "cheville" or "main" or "clavicule" ? "la" : part is "epaule" ? "l" : "le")} {part}"))
+            .Concat(new[] { "m a trompe", "m a trompee", "on a rompu", "a rompu avec moi", "m a quitte", "m a quittee", "m a largue", "m a larguee", "m a plaque", "m a plaquee" })
+            .Concat(new[]
+            {
+                "suis fait larguer", "suis fait plaquer", "suis fait virer", "suis fait licencier", "suis fait virer du boulot", "suis fait virer du taf",
+                "ai perdu mon boulot", "ai perdu mon job", "ai perdu mon travail", "ai perdu mon taf", "ai perdu mon emploi",
+                "est a l hopital", "suis a l hopital", "suis a l hosto", "sors de l hopital", "sors de l hosto",
+                "suis en depression", "fais une depression", "suis en burn out", "suis en burnout", "fais un burn out", "fais un burnout",
+                "rien va", "rien ne va", "rien va plus", "rien ne va plus", "j ai aucun ami", "j ai pas d amis", "j ai pas un seul ami",
+                "ma vie est naze", "ma vie est nulle", "ma vie est pourrie", "ma vie est triste", "ma vie est un echec",
+                "suis pas en forme", "suis pas trop en forme", "j ai mal dormi", "j ai chope la creve", "j ai chope la grippe", "j ai chope un rhume",
+                "j ai attrape la creve", "j ai attrape la grippe", "je suis enrhume", "je suis enrhumee",
+                "j ai pas dormi de la nuit", "j ai pas ferme l oeil", "j arrive pas a dormir", "j arrive plus a dormir", "j ai pleure",
+                "personne m ecoute", "personne ne m ecoute", "personne me parle", "personne ne me parle", "personne me comprend", "personne ne me comprend",
+                "j ai mal a la tete", "j ai mal au crane", "j ai mal au ventre", "j ai mal au dos", "j ai mal aux dents", "j ai mal partout",
+                "j ai la creve", "j ai la grippe", "j ai une gastro", "j ai la gastro", "j ai le covid", "j ai de la fievre",
+                "c est pas la joie", "c est dur en ce moment", "c est pas facile en ce moment", "ca pourrait aller mieux",
+            }).ToArray();
+    private static readonly HashSet<string> _badNewsFollowers = new()
+    {
+        "hier", "aujourd", "ce", "cette", "depuis", "et", "il", "la", "encore", "syncs", "sync",
     };
     // About their day, not a question: « sale journée » closes nothing, but « t'as passé une sale
     // journée ? » asks her.
@@ -128,6 +194,7 @@ internal static partial class MessageCues
     // come), « je craque pour ce skin ». No « je pleure »: in chat it is mostly laughing.
     private static readonly string[] _downClosingPhrases =
     {
+        "je vais pas bien du tout", "je suis pas bien du tout", "je me sens pas bien du tout", "ca va pas bien", "ca va pas trop non",
         "ca va pas", "ca va pas fort", "ca va pas trop", "ca va pas du tout", "sa va pas", "pas la forme",
         "pas trop la forme", "je craque", "je vais craquer", "je suis a bout", "je suis au bout",
         "ca va pas en ce moment", "ca va pas fort en ce moment", "ca va pas trop en ce moment", "pas la forme en ce moment",
@@ -153,11 +220,13 @@ internal static partial class MessageCues
     // with /yesno's verdict. Only asked (a « ? »): « je devrais dormir » is said, not asked.
     private static readonly string[] _shouldIPhrases =
     {
+        "est ce que je vais", "est ce qu on va", "on va gagner", "je vais gagner", "ca vaut le coup", "ca vaut le cout",
         "je devrais", "jdevrais", "j devrais", "est ce que je devrais", "tu crois que je devrais", "tu penses que je devrais",
         "je ferais bien de", "je ferais mieux de", "c est une bonne idee", "bonne idee ou pas", "oui ou non",
         "je tente", "je me lance", "je l achete", "je le prends", "je la prends", "je les prends", "je le fais",
         "je la fais", "je fonce", "je lui ecris", "je lui dis", "je lui reponds", "je l appelle", "je postule",
         "should i",
+        "je dois", "tu crois que je vais", "tu penses que je vais", "tu crois qu on va", "tu penses qu on va", "tu crois que ca va marcher",
     };
     // « … ou pas ? » closing a first-person question: « j'y vais ou pas ? », « on le fait ou pas ? ».
     private static readonly HashSet<string> _firstPerson = new() { "je", "j", "jsuis", "on", "me", "m", "moi" };
@@ -171,6 +240,7 @@ internal static partial class MessageCues
     // one, and « sans blague » is surprise: only these phrases, never a bare « blague ».
     private static readonly string[] _jokePhrases =
     {
+        "une histoire drole", "balance une vanne", "raconte une vanne", "fais une vanne", "sors une vanne", "t as une vanne", "tu as une vanne",
         "raconte une blague", "raconte moi une blague", "raconte nous une blague", "raconte des blagues",
         "dis une blague", "dis moi une blague", "dis nous une blague", "fais une blague", "fais moi une blague",
         "fais nous une blague", "t as une blague", "tu as une blague", "t as pas une blague", "tu connais une blague",
@@ -180,6 +250,7 @@ internal static partial class MessageCues
         "dis quelque chose de drole", "raconte un truc drole", "tell me a joke", "say something funny",
         "sors une blague", "sors nous une blague", "sors moi une blague", "balance une blague", "balance nous une blague",
         "balance moi une blague", "envoie une blague", "envoie nous une blague", "envoie moi une blague",
+        "tu connais une bonne blague", "t as une bonne blague", "tu as une bonne blague", "fais nous marrer", "fais moi marrer",
     };
     // « une blague ? », « une blague stp »: the whole message.
     private static readonly HashSet<string> _jokeAlone = new() { "une blague", "blague", "une blague stp", "une blague svp" };
@@ -189,6 +260,7 @@ internal static partial class MessageCues
     {
         "fun fact", "un fait interessant", "un truc interessant", "dis moi un truc interessant", "apprends moi un truc",
         "apprends moi quelque chose", "apprends nous un truc", "apprends nous quelque chose", "une anecdote",
+        "raconte une histoire", "raconte moi une histoire", "raconte nous une histoire",
         "raconte une anecdote", "raconte moi une anecdote", "le saviez vous", "tu savais que quoi", "random fact",
     };
     // « dis-moi un truc », « raconte-moi quelque chose »: closing only, or « dis-moi un truc, tu viens
@@ -247,11 +319,12 @@ internal static partial class MessageCues
         "mets toi en sourdine", "mode silencieux", "baisse d un ton", "ferme ta bouche", "arrete de causer",
         "fous moi la paix", "fiche moi la paix", "laisse moi en paix", "lache moi la grappe", "va t en", "vas t en",
         "arrete de jacasser", "arrete de bavarder", "mute toi", "mets la en veilleuse", "mets la sourdine",
-        "un peu de silence", "moins de bruit", "personne t a sonne", "on t a pas sonne",
+        "un peu de silence", "moins de bruit", "personne t a sonne", "on t a pas sonne", "lache moi les baskets",
     };
     // Only closing the message: « tu parles trop » shushes her, « tu parles trop vite » doesn't.
     private static readonly string[] _shutUpClosing =
     {
+        "t as pas fini de parler", "t as fini de parler", "t as bientot fini de parler",
         "tu parles trop", "t parles trop", "tu parles beaucoup trop", "parle moins", "tu fais trop de bruit",
     };
     private static readonly HashSet<string> _shutUpClosingFollowers = new()
@@ -269,7 +342,7 @@ internal static partial class MessageCues
     private static readonly HashSet<string> _shutUpFillers = new()
     {
         "syncs", "sync", "stp", "svp", "toi", "un", "peu", "maintenant", "la", "deja", "bon", "allez", "oh", "eh", "mais",
-        "please", "pls", "hein", "merci", "s", "il", "te", "plait", "plais", "vous",
+        "please", "pls", "hein", "merci", "s", "il", "te", "plait", "plais", "vous", "bot",
     };
     private const int MaxShutUpTokens = 6;
     // She wasn't the one spoken to: « on ne t'a rien demandé », « je t'ai pas mentionnée », « je parlais pas
@@ -279,6 +352,7 @@ internal static partial class MessageCues
     // « je te parlais pas » (« … de ça » is said to her).
     private static readonly string[] _notAskedPhrases =
     {
+        "qui t a demande ton avis",
         "on ne t a rien demande", "personne ne t a rien demande", "personne ne t a demande", "on ne t a pas sonnee",
         "on ne t a pas sonne", "personne ne t a sonnee", "personne ne t a sonne", "qui t a sonnee", "qui t a sonne",
         "je t ai pas mentionnee", "je t ai pas mentionne", "je ne t ai pas mentionnee", "je ne t ai pas mentionne",
@@ -289,7 +363,9 @@ internal static partial class MessageCues
         "je m adressais pas a toi", "je ne m adressais pas a toi", "je parlais pas de toi", "je ne parlais pas de toi",
         "on parlait pas de toi", "on ne parlait pas de toi",
         "on t a pas demande ton avis", "on ne t a pas demande ton avis", "personne t a demande ton avis",
-        "personne ne t a demande ton avis", "on t a rien demande",
+        "personne ne t a demande ton avis", "on t a rien demande", "on t a pas demande", "on ne t a pas demande", "j ai pas demande ton avis",
+        "je t ai pas demande ton avis", "j ai jamais demande ton avis", "on s en fiche de ton avis", "on s en fout de ton avis",
+        "je m en fiche de ton avis", "je m en fous de ton avis", "osef de ton avis", "qui t a parle",
         // « on ne te l'a pas demandé (en même temps) »: the same, about what she just said.
         "on te l a pas demande", "on ne te l a pas demande", "personne te l a demande", "personne ne te l a demande",
         "je te l ai pas demande", "je ne te l ai pas demande",
@@ -324,11 +400,13 @@ internal static partial class MessageCues
             "c est quoi mon xp", "je suis combien au classement", "je suis ou au classement", "je suis quel rang",
             "c est quoi mon rang", "quel est mon rang", "je suis classe combien", "je suis combien dans le classement",
             "je suis level combien", "je suis lvl combien", "quel niveau je suis", "c est quoi mon level", "j ai quel level",
+            "combien d xp il me manque", "il me manque combien d xp", "il me faut combien d xp", "combien d xp il me faut", "c est quoi mon grade",
             "j ai combien de niveaux", "combien j ai de niveaux", "je suis classe ou", "c est quoi ma place au classement",
             "ma place au classement", "je suis ou dans le classement", "mon xp c est combien", "mon niveau c est combien",
         }),
         (MyStatsTopic.Balance, new[]
         {
+            "combien j ai sur mon compte", "j ai combien sur mon compte",
             "combien j ai de cailloux", "j ai combien de cailloux", "combien de cailloux j ai", "c est quoi mon solde",
             "quel est mon solde", "il me reste combien de cailloux", "combien il me reste de cailloux", "je suis riche",
             "je suis pauvre", "j ai des cailloux", "j ai combien d argent", "combien j ai d argent", "j ai combien de sous",
@@ -361,6 +439,13 @@ internal static partial class MessageCues
         "syncs", "sync", "stp", "svp", "actuel", "actuellement", "la", "maintenant", "alors", "deja", "exactement", "s",
     };
     private const int MaxMyStatsShortTokens = 4;
+    // The whole message, no « ? » needed; « solde ? » only asked (« en solde »). Not « mon plynling », which
+    // may answer a question of hers.
+    private static readonly Dictionary<string, MyStatsTopic> _myStatsAlone = new()
+    {
+        ["mon solde"] = MyStatsTopic.Balance, ["mon xp"] = MyStatsTopic.Level, ["mon niveau"] = MyStatsTopic.Level, ["mon lvl"] = MyStatsTopic.Level,
+        ["mon rang"] = MyStatsTopic.Level, ["mon classement"] = MyStatsTopic.Level,
+    };
 
     // When the next session is, or who's coming: answered from the sessions themselves. Asked only (a
     // « ? », or opening on « quand », « qui », « y a »…). Read before ShouldI (« on joue ce soir ou
@@ -386,6 +471,7 @@ internal static partial class MessageCues
         "c est quand la soiree", "c est quand la prochaine", "la prochaine c est quand", "y a du monde ce soir", "ya session",
         "session ce soir", "c est prevu quand", "c est prevu pour quand", "on rejoue quand", "quand est ce qu on rejoue",
         "on joue quel jour", "y a un event", "y a un evenement", "qui sera la ce soir", "qui sera la a la session",
+        "y a quelque chose ce soir", "ya quelque chose ce soir", "quelqu un joue ce soir", "ya un truc de prevu", "un truc de prevu", "y a quoi ce soir", "ya quoi ce soir", "quoi au programme", "qui est la ce soir",
     };
     private static readonly HashSet<string> _nextSessionOpeners = new() { "quand", "qui", "y", "ya", "il", "c", "combien", "quel" };
 

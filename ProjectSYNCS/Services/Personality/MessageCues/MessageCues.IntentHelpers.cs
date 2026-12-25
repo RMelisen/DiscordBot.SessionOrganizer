@@ -16,22 +16,44 @@ internal static partial class MessageCues
     public static (string A, string B)? ReadChoice(string content)
     {
         if (string.IsNullOrWhiteSpace(content)) return null;
-        var text = Opinion.TrimTail(_leadingAddress.Replace(CustomEmoteRegex().Replace(MentionMarkupRegex().Replace(content, " "), " "), " ")).Trim();
-        var match = ChoiceRegex().Match(text);
-        if (!match.Success) return null;
-        if (!text.EndsWith('?') && !string.Equals(text.Trim('.', '!', ' '), "pile ou face", StringComparison.OrdinalIgnoreCase))
+        try
+        {
+            // One space per run, like Opinion and ShipAsk: these patterns backtrack for minutes on a run of spaces.
+            return ReadSqueezedChoice(Opinion.TrimTail(FrenchText.OneLine(
+                _leadingAddress.Replace(CustomEmoteRegex().Replace(MentionMarkupRegex().Replace(content, " "), " "), " "))).Trim());
+        }
+        catch (RegexMatchTimeoutException)
+        {
             return null;
+        }
+    }
 
+    private static (string A, string B)? ReadSqueezedChoice(string text)
+    {
+        var match = ChoiceRegex().Match(text);
+        // « j'hésite entre pizza et burger » asks for the pick without a « ? ».
+        var torn = TornRegex().Match(text);
+        if (torn.Success) match = torn;
+        if (!match.Success) return null;
         var (a, b) = (match.Groups["a"].Value.Trim(), match.Groups["b"].Value.Trim());
         var (ta, tb) = (TypedText.Words(a), TypedText.Words(b));
         if (ta.Count is 0 or > MaxChoiceSideTokens || tb.Count is 0 or > MaxChoiceSideTokens) return null;
+        // Without a « ? », one word against one word: « valo ou lol », « pile ou face ». Not a day or a number,
+        // which answers her (« lundi ou mardi »), nor « plus ou moins », « tôt ou tard ».
+        if (!text.EndsWith('?') && !torn.Success
+            && !(ta.Count == 1 && tb.Count == 1 && !_notAChoiceUnasked.Contains(ta[0]) && !_notAChoiceUnasked.Contains(tb[0])
+                 && !ta[0].Any(char.IsDigit) && !tb[0].Any(char.IsDigit)))
+            return null;
         if (_notChoiceStart.Contains(ta[0]) || _notChoiceEnd.Contains(tb[0])) return null;
         return (a, b);
     }
 
     // The side's words, the « ou » between, and a closing « ? » (or « pile ou face » as said).
-    [GeneratedRegex(@"^(?:(?:alors|bon|du coup|bref|dis|dis moi|dis-moi)[\s,]+)?(?<a>[^?,;.!:]+?)\s+ou\s+(?<b>[^?,;.!:]+?)[\s?!.]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // « je prends quoi, valo ou lol ? », « on fait quoi : valo ou minecraft ? »: the choice after the asking.
+    [GeneratedRegex(@"^(?:(?:alors|bon|du coup|bref|dis|dis moi|dis-moi)[\s,]+)?(?:(?:je|on) (?:prend|prends|fait|fais|joue [àa]|lance|mange|choisis|choisit|regarde|met|mets|ach[èe]te)[\s-]+quoi\s*[,:]?\s+)?(?<a>[^?,;.!:]+?)\s+ou\s+(?<b>[^?,;.!:]+?)[\s?!.]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Opinion.MatchTimeoutMs)]
     private static partial Regex ChoiceRegex();
+    [GeneratedRegex(@"^(?:bon\s+)?j['’ ]?h[ée]site (?:encore |toujours |trop )?entre (?<a>[^?,;.!:]+?)\s+(?:et|ou)\s+(?<b>[^?,;.!:]+?)[\s?!.]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Opinion.MatchTimeoutMs)]
+    private static partial Regex TornRegex();
     private const int MaxChoiceSideTokens = 4;
     private static readonly HashSet<string> _notChoiceStart = new()
     {
@@ -41,6 +63,12 @@ internal static partial class MessageCues
     private static readonly HashSet<string> _notChoiceEnd = new()
     {
         "pas", "non", "quoi", "bien", "alors", "sinon", "plus", "meme", "ptet", "autre", "koi", "comment", "rien",
+    };
+
+    private static readonly HashSet<string> _notAChoiceUnasked = new()
+    {
+        "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "demain", "hier", "midi", "minuit", "matin", "soir", "deux", "trois",
+        "quatre", "plus", "moins", "tot", "tard", "un",
     };
 
     // « je devrais y aller ? », « j'y vais ou pas ? », « Valo ou LoL ? », « pile ou face ».
@@ -120,7 +148,10 @@ internal static partial class MessageCues
                     && FindPhrase(t, [phrase], cancelAfter: false, cancelBefore: false))
                     return topic;
 
+        var said = string.Join(' ', t);
+        if (_myStatsAlone.TryGetValue(said, out var alone)) return alone;
         if (!asks || t.Count > MaxMyStatsShortTokens) return null;
+        if (said == "solde") return MyStatsTopic.Balance;
         foreach (var (topic, phrases) in _myStatsShortAsks)
             if (IsClosingAsk(t, phrases, breaks, _myStatsFollowers)) return topic;
         return null;
@@ -269,14 +300,56 @@ internal static partial class MessageCues
         return noun > 0 && _voteNouns.Contains(tokens[noun]);
     }
 
+    private static readonly string[] _youRemindMe = { "que tu me rappelles", "que tu me rappelle" };
+    private static readonly string[] _remindMe = { "rappelle moi", "rappel moi", "rappelles moi", "previens moi", "reveille moi", "fais moi penser" };
+    // The words of a time. Nothing else may come before the asking: « Luca m'a dit rappelle-moi demain » tells.
+    private static readonly HashSet<string> _timeWords = new()
+    {
+        "dans", "a", "vers", "le", "la", "l", "ce", "cet", "cette", "et", "un", "une", "demain", "apres", "midi", "minuit", "matin", "soir", "aprem", "nuit",
+        "h", "heure", "heures", "min", "mins", "minute", "minutes", "jour", "jours", "semaine", "semaines", "quart", "demi", "demie", "prochain", "prochaine",
+        "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche", "dix", "vingt", "trente", "deux", "trois", "cinq", "quinze",
+        "stp", "svp", "bon", "ok", "alors", "hey", "syncs", "sync",
+    };
+    private static bool AsksReminderAfterItsTime(List<string> tokens)
+    {
+        for (var i = 1; i < tokens.Count; i++)
+        {
+            if (_remindMe.Any(p => PhraseStartsAt(tokens, i, p))) return true;
+            if (!_timeWords.Contains(tokens[i - 1]) && !char.IsDigit(tokens[i - 1][0])) return false;
+        }
+        return false;
+    }
+
+    // A vote written as its own title: « petit sondage pizza ou burger ? », « sondage : samedi ou dimanche ? ».
+    // The noun first, give or take « un petit », then a choice; « sondage nul ou quoi » has none.
+    private static bool OpensOnVote(List<string> tokens, string text)
+    {
+        var noun = PhraseStartsAt(tokens, 0, "on vote")
+            ? 1
+            : tokens.FindIndex(w => w is not ("un" or "petit" or "ptit" or "mini" or "rapide" or "nouveau" or "allez" or "bon"));
+        if (noun < 0 || !_voteNouns.Contains(tokens[noun]) || tokens.Count < noun + 4 || !text.Contains('?')) return false;
+        var or = tokens.FindIndex(noun + 1, w => w == "ou");
+        return or > noun + 1 && or < tokens.Count - 1 && tokens[^1] is not ("quoi" or "pas" or "non");
+    }
+
     // Without a topic word, a session verb with a day or a time is still a session (« organise un
     // valo samedi 21h »), and so is a proposal said to her with one (« on se fait un lol demain ? »).
     // « fais gaffe demain » is neither: « fais » alone is no session verb. The date is read by the
     // same readers as /schedule create's (ChatRequest.HasWhen), so what counts as one never drifts.
     private static RequestTopic? ReadRequestTopic(List<string> tokens, string text)
     {
+        // « sondage : pizza ou sushi ? » is one, whatever its « ? » looks like.
+        if (OpensOnVote(tokens, text)) return RequestTopic.Poll;
+        // « tu me rappelles dans 2h ? » asks for a reminder; « tu me rappelles ton nom ? » doesn't.
+        // So does « dans 20 minutes rappelle-moi la pizza », the time said first. « rappelle-toi » asks to remember.
+        if (tokens.Count > 1 && tokens[0].StartsWith("rappel") && tokens[1] is "toi" or "vous") return null;
+        if ((PhraseStartsAt(tokens, 0, "tu me rappelles") || AsksReminderAfterItsTime(tokens)
+             || (ReminderLead(tokens) && FindPhrase(tokens, _youRemindMe, cancelAfter: false, cancelBefore: false)))
+            && ChatRequest.HasWhen(text))
+            return RequestTopic.Reminder;
         var marker = FindPhrase(tokens, _requestMarkers, cancelAfter: true, cancelBefore: false, notAfter: _notRequestAfter);
-        var imperative = tokens.Count > 0 && _requestImperatives.Contains(tokens[0]);
+        var imperative = tokens.Count > 0
+                         && (_requestImperatives.Contains(tokens[0]) || _requestImperativePhrases.Any(p => PhraseStartsAt(tokens, 0, p)));
         var topic = FindTopic(tokens);
         if (marker || imperative)
         {
@@ -330,10 +403,12 @@ internal static partial class MessageCues
         foreach (var (topic, phrases) in _aboutHerPhrases)
             if (FindPhrase(tokens, phrases, cancelAfter: false, cancelBefore: false)) return topic;
 
-        // « ton jeu préféré », « c'est quoi ta couleur favorite ».
+        // « ton jeu préféré », « c'est quoi ta couleur favorite », « t'as un animal préféré ? ».
         for (var i = 0; i < tokens.Count; i++)
         {
-            if (!_yourWords.Contains(tokens[i])) continue;
+            if (!_yourWords.Contains(tokens[i])
+                && !(i >= 2 && tokens[i] is "un" or "une" && tokens[i - 1] == "as" && tokens[i - 2] is "t" or "tu"))
+                continue;
             for (var j = i + 1; j <= Math.Min(tokens.Count - 1, i + FavouriteWindow); j++)
                 if (_favouriteWords.Contains(tokens[j])) return HerTopic.Favourite;
         }
@@ -386,9 +461,9 @@ internal static partial class MessageCues
     // One of the phrases asking something of her: closing the message or its own question (« salut,
     // ça va ? tu viens ce soir ? »), or followed by one of the followers (« toi », « bien »…) — never
     // by anything else, a negator included (« ça va pas la tête », « comment tu vas faire », « t'es là
-    // ce soir ? »).
+    // ce soir ? »). Right after a word of notAfter it doesn't count (« heureusement que t'es là »).
     private static bool IsClosingAsk(List<string> tokens, string[] phrases, HashSet<int> questionBreaks,
-        HashSet<string> followers)
+        HashSet<string> followers, HashSet<string>? notAfter = null)
     {
         foreach (var phrase in phrases)
         {
@@ -396,6 +471,7 @@ internal static partial class MessageCues
             for (var i = 0; i + length <= tokens.Count; i++)
             {
                 if (!PhraseStartsAt(tokens, i, phrase)) continue;
+                if (notAfter is not null && i > 0 && notAfter.Contains(tokens[i - 1])) continue;
                 var end = i + length;
                 if (end == tokens.Count || questionBreaks.Contains(end) || followers.Contains(tokens[end])) return true;
             }

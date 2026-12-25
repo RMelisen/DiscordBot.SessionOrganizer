@@ -33,12 +33,24 @@ public static partial class Opinion
 
     // « t'en penses quoi de X », « que penses-tu de X », « ton avis sur X », « tu aimes X ». « penses? »:
     // « tu pense quoi » is how it's often typed.
-    [GeneratedRegex(@"(?<!\w)(?:t['’ ]?en penses? quoi|tu en penses? quoi|tu penses? quoi|que penses?[- ]tu|qu['’ ]?est[- ]ce que tu penses?|ton avis sur|t['’ ]?as un avis sur|tu as un avis sur|tu aimes|t['’ ]?aimes|tu kiffes|t['’ ]?kiffes)\s+(?<rest>.+)$",
+    [GeneratedRegex(@"(?<!\w)(?:t['’ ]?en penses? quoi|tu en penses? quoi|tu penses? quoi|que penses?[- ]tu|qu['’ ]?est[- ]ce que tu penses?|ton avis sur|t['’ ]?as un avis sur|tu as un avis sur|ton opinion sur|un avis sur(?=[^?]*\?)|tu aimes|t['’ ]?aimes|(?<!\b(?:je|on|il|elle|ils|elles|ne|qui|personne)\s)t['’ ]?aime(?=\s[^?]+\?)|tu kiffes|t['’ ]?kiffes|tu recommandes(?!\s+(?:un|une|des|ou)\b)|que vaut(?!\s+mieux)|tu (?:notes|donnes|donnerais|mets|mettrais) combien(?:\s+[àa](?=\s))?)\s+(?<rest>.+)$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeoutMs)]
     private static partial Regex AboutRegex();
 
-    // « X, t'en penses quoi ? », « X : ton avis ? ».
-    [GeneratedRegex(@"^(?<rest>.+?)[\s,:]+(?:t['’ ]?en penses? quoi|tu en penses? quoi|qu['’ ]?en penses?[- ]tu|ton avis)[\s?!.]*$",
+    // « note Luca », « tu peux noter la pizza ananas ? », « donne une note à la raclette »: opening the message
+    // only. « note bien l'heure », « note que je viens » and « note le rendez-vous » write something down.
+    [GeneratedRegex(@"^(?:(?:tu peux|peux[- ]tu|tu pourrais)\s+)?(?:(?:note|notes|noter)|(?:donne|donnes|donner|mets|mettre)(?:[- ](?:moi|nous))?\s+une note\s+[àa])\s+(?![:,(])(?!(?:bien|que|qu|[çc]a|cela|moi|toi|nous|tout|dans|sur|pour|quelque|ce|cet|cette|ces|mon|ma|mes|ton|ta|tes|un|une|des)\b|(?:l['’]\s*|la |le |les )(?:heure|date|adresse|rendez|rdv|num[ée]ro|nom|jour|code|mot|id[ée]e|point|lien|prix|score|fait|recette|liste|commande|question)\b)(?<rest>.+?)(?:\s+sur\s+(?:10|20|100|dix|vingt|cent))?[\s?!.]*$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeoutMs)]
+    private static partial Regex NoteRegex();
+
+    // « tu trouves Luca beau ? »: a subject, then what he may be.
+    [GeneratedRegex(@"(?<!\w)tu (?:trouves|trouve)\s+(?!(?:que|qu|pas|[çc]a|moi|me)\b)(?<rest>.+?)\s+(?:beau|belle|bien|bon|bonne|bons|bonnes|cool|dr[ôo]le|dr[ôo]les|sympa|moche|nul|nulle|nuls|nulles|mignon|mignonne|int[ée]ressant|int[ée]ressante|fort|forte|joli|jolie|styl[ée]e?)\s*\?",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeoutMs)]
+    private static partial Regex FindRegex();
+
+    // « X, t'en penses quoi ? », « X : ton avis ? ». « ton avis » needs its comma, or a « ? » after a subject:
+    // « j'ai pas demandé ton avis », « on s'en fiche de ton avis », « c'est quoi ton avis ? » name nothing.
+    [GeneratedRegex(@"^(?<rest>.+?)(?:[\s,:]+(?:t['’ ]?en penses? quoi|tu en penses? quoi|qu['’ ]?en penses?[- ]tu)|\s*[,:]\s*ton avis|(?<!\b(?:de|donne|donner|demand\w+|changer?|avoir|veux|veut|quoi|et|est|que|dis|dire))\s+ton avis(?=\s*\?))[\s?!.]*$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeoutMs)]
     private static partial Regex BeforeRegex();
 
@@ -113,6 +125,12 @@ public static partial class Opinion
 
         var about = AboutRegex().Match(text);
         if (about.Success && Clean(about.Groups["rest"].Value) is { } subject) return new OpinionAsk(subject, null);
+
+        var note = NoteRegex().Match(text);
+        if (note.Success && Clean(note.Groups["rest"].Value) is { } noted) return new OpinionAsk(noted, null);
+
+        var find = FindRegex().Match(text);
+        if (find.Success && Clean(find.Groups["rest"].Value) is { } found) return new OpinionAsk(found, null);
 
         var before = BeforeRegex().Match(text);
         if (before.Success && Clean(before.Groups["rest"].Value) is { } leading) return new OpinionAsk(leading, null);

@@ -67,6 +67,9 @@ namespace ProjectSYNCS.Services;
 //     TalkedAboutInsidesLines .. her logs, code or fans talked about, untagged
 //     TypedCommandLines ........ « /visit syncs »: one of her commands written as a message
 //
+//   [Replies.Moments] The moments a stock answer would spoil
+//     IntentLines[Grief] ....... « mon chat est mort » (MomentIntentLines)
+//
 //   [Replies.Week] The week in her greetings and goodbyes (GreetingLines, ClockIntentLines)
 //     WeekGreetingLines · WeekGoodbyeLines .......... keyed by WeekMoment: Monday morning, Friday evening…
 //     OwnerWeekGreetingLines · OwnerWeekGoodbyeLines  his twins
@@ -148,7 +151,7 @@ namespace ProjectSYNCS.Services;
 //                                peut-être, t'es un bot, t'as raison, t'as tort, t'es là, merci,
 //                                je m'ennuie, t'as un crush, son âge et sa maison, fais genre, sa journée,
 //                                oui, non, tu m'aimes, tu te souviens de moi, t'es fâchée,
-//                                je t'invite, on t'invite pas)
+//                                je t'invite, on t'invite pas, un deuil)
 //     OwnerGoodbyeLines ........ his goodbye, by the clock  |  OwnerDaytimeGoodnightLines .. his nap
 //     OwnerRequestLines ........ his requests, with the command as {2}
 //     OwnerVersionLines ........ him asking her version, with it as {2}

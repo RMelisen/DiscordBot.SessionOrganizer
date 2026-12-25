@@ -228,4 +228,7 @@ Section(() => BigItemChecks.Run(Fail));
 // 94. The auras that fill the place on a card, and the light each puts on it: AirChecks.cs.
 Section(() => AirChecks.Run(Fail));
 
+// 95. What is said to her, second probe: sad news, wishes, jokes taken back, and the look-alikes: ChatMisreadChecks.cs.
+Section(ChatMisreadChecks.Run);
+
 return await RunAsync(args);

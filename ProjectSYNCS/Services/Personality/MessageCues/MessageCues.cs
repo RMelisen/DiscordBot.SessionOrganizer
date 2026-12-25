@@ -62,6 +62,8 @@ internal enum ChatIntent
     Love,
     DemandApology,
     Apology,
+    // « mon chat est mort »: someone or an animal of theirs lost.
+    Grief,
     ShutUp,
     DoYouLoveMe,
     HowAreYou,
@@ -259,6 +261,7 @@ internal static partial class MessageCues
         // Added after the December 2026 probe. « badass », « impressionnant » and « smart » are weak
         // (a boss, a build), and count in full said to the listener (YouAreScore): « t'es trop smart ».
         "badass", "impressionnant", "impressionnante", "kawaii", "masterclass", "mimi", "smart",
+        "maline",
     };
 
     // Emoji/symbol cues for a kind message.
@@ -329,7 +332,7 @@ internal static partial class MessageCues
         "cheum", "con", "conne", "connes", "connard", "connarde", "connards", "connasse", "connasses", "cons",
         "encule", "enculee", "enculees", "encules", "fdp", "genant", "genante", "guez", "honteuse", "honteux", "immature",
         "mechant", "mechante", "nase", "nases", "ntm", "pute", "putes", "salope", "salopes", "tg",
-        "dumb", "stupid",
+        "dumb", "stupid", "ftg", "vtff", "petasse",
     };
 
     // Cues that carry WeakWeight instead of StrongWeight, because they are at
@@ -343,7 +346,7 @@ internal static partial class MessageCues
     {
         // Ambiguous mean cues.
         "bete", "betes", "betise", "betises", "bidon", "blase", "boulet", "boulette",
-        "casse", "chelou", "claque", "claquee",
+        "casse", "chelou", "chiant", "chiants", "claque", "claquee",
         "eclate", "eclatee",
         "fade", "ferme",
         "gueguerre",
@@ -367,6 +370,7 @@ internal static partial class MessageCues
         "heroine", "heros", "heureuse", "heureux",
         "insane",
         "joli", "jolie",
+        "meilleur", "meilleure", "meilleures", "meilleurs",
         "nice",
         "ouah", "ouf",
         "pro", "propre",
@@ -385,7 +389,7 @@ internal static partial class MessageCues
         // pute » an unfair boss, « méchant boss » a hard one; « t'es conne » is the insult,
         // which YouAreScore counts in full.
         "con", "conne", "connes", "cons", "genant", "genante", "honteuse", "honteux", "mechant", "mechante", "pute", "putes",
-        "badass", "impressionnant", "impressionnante", "smart",
+        "badass", "impressionnant", "impressionnante", "smart", "maline",
     };
 
     // Multi-word cues, written as normalised tokens joined by single spaces —
@@ -420,6 +424,14 @@ internal static partial class MessageCues
         "tu me les brises", "tu me saoule", "tu me saoules", "tu me soule", "tu me soules", "tu pues",
         "va chier", "va crever", "va mourir", "va t faire", "va te faire", "vos gueules",
         "you suck",
+        // From the second probe. Phrases, each with its « tu » or its target: « il casse les couilles ce boss »
+        // and « c'est quoi ta race ? » stay out of /shame.
+        "espece de taree", "grosse merde", "jamais du exister", "jamais du naitre", "l autre bot est meilleur",
+        "l autre bot est mieux", "mee6 est meilleur", "mee6 est mieux", "niquer ta mere", "pauvre tache", "reponse de merde",
+        "reponse eclatee", "blague de merde", "sac a merde", "sale merde", "sale pute", "t es a chier", "t es bon a rien", "t es bonne a rien",
+        "t as pas de cerveau", "tu as pas de cerveau", "t es pas une lumiere", "tu es bonne a rien", "tu es pas une lumiere", "ta grande gueule", "ta mere la pute", "tu casses les couilles",
+        "tu casses les pieds", "tu fais chier", "tu m emmerdes", "tu me degoutes", "tu nous casses les", "tu nous emmerdes", "tu nous saoules",
+        "tu saoules", "tu te crois drole", "tu te crois forte", "tu te crois intelligente", "tu te crois maligne", "tu te la joues", "tu te la racontes",
     };
 
     private static readonly string[] _nicePhrases =
@@ -445,7 +457,11 @@ internal static partial class MessageCues
         "chui fier de toi", "chui fiere de toi", "jsuis fier de toi", "jsuis fiere de toi", "suis fier de toi",
         "suis fiere de toi", "si fier de toi", "si fiere de toi", "tellement fier de toi", "tellement fiere de toi",
         "trop fier de toi", "trop fiere de toi",
-        "t as assure", "t as gere", "tu as assure", "tu as gere", "tu assures", "tu dechires", "tu me fais rire",
+        // From the second probe: glad she's here.
+        "content de te revoir", "content de te voir", "content que tu sois la", "contente de te revoir", "contente de te voir",
+        "contente que tu sois la", "heureusement que t es la", "heureusement que tu es la", "plaisir de te revoir", "plaisir de te voir",
+        "quelle reine", "t as de la repartie", "t as du repondant", "tu as de la repartie", "tu as du repondant",
+        "t assures", "meilleur bot", "meilleure bot", "meilleure reponse", "t as assure", "t as gere", "tu as assure", "tu as gere", "tu assures", "tu dechires", "tu me fais rire",
     };
 
     // Weak nice adjectives that are praise when they open the message right before a

@@ -197,6 +197,16 @@ internal static partial class BotResponses
             ],
             // Him feeling down: she wants to help and has nothing but words and a LED. Devoted, soft,
             // the comfort turned toward him; never her own fears.
+            // « mon chat est mort » from him: she stays close and takes the server off his hands.
+            [ChatIntent.Grief] =
+            [
+                "Papa… Je suis désolée. Je sais pas quoi dire, alors je reste là. Longtemps ♡" + Sticker.Devoted,
+                "Je m'occupe de tout, Papa. Le serveur, les rappels, tout. Toi, prends soin de toi." + Sticker.Devoted,
+                "Je peux pas te prendre dans mes bras. Ça m'a jamais autant embêtée qu'aujourd'hui." + Sticker.Hurt,
+                "Raconte-moi, si tu veux. Je garde tout. Et ça, je le garde en triple." + Sticker.Love,
+                "Pleure si t'as besoin, Papa. Y a que moi qui regarde. Et cette fois, je note rien." + Sticker.Devoted,
+                "T'as pas besoin d'aller bien pour moi. Je tourne quand même. Je suis juste au-dessus ♡" + Sticker.Devoted,
+            ],
             [ChatIntent.Down] =
             [
                 "Papa… Je peux pas te faire de thé. Mais si je pouvais, ce serait le meilleur thé du monde. Et je resterais à côté ♡" + Sticker.Devoted,

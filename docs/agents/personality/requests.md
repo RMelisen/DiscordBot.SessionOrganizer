@@ -73,6 +73,9 @@ organise), a giveaway or a quiz question, an undo, the daily, a payment, a game,
   so does a « que » straight after X (« rappelle à @Luca que la game est à 21h » passes a message on
   now). Nobody: a pronoun, determiner, « tout le monde » or a time after the verb, or the asker
   reminded before it (« rappelle-moi de rappeler à Léa… » is theirs).
+  - **The time may come first** (« dans 20 minutes rappelle-moi la pizza », `AsksReminderAfterItsTime`):
+    nothing but words of a time before the asking, since « Luca m'a dit rappelle-moi demain » tells.
+    « tu me rappelles dans 2h ? » needs its time (« tu me rappelles ton nom ? »); « rappelle-toi » never asks one.
   - **Reading it beats every topic**: `MessageCues.IsReminderForSomeone` (a timed reminder for someone,
     opening on the asking: `ReminderLead`, so « je vais rappeler à Luca… » tells) makes it a Request
     and a Reminder before anything else is read; and any request opening on a reminder verb is a

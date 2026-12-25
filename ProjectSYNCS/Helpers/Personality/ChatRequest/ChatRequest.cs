@@ -116,6 +116,7 @@ public static partial class ChatRequest
     private static readonly HashSet<string> ReminderStrip = new(AskWords.Concat(ReminderVerbs).Concat(new[]
     {
         "fais", "fait", "faire", "moi", "me", "m", "nous", "de", "d", "a", "un", "petit", "pour", "si", "to",
+        "mets", "met", "mettre", "n", "oublie", "oublies", "faut", "faudrait", "que",
     }));
 
     // What a reminder may end on that isn't its own: politeness and her name.
