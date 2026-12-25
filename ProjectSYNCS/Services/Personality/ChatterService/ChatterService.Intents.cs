@@ -13,10 +13,13 @@ internal sealed partial class ChatterService
     /// A pool, and what its lines' {2} and {3} stand for: her temperature, an opinion's subject and
     /// verdict, a request's command. <see cref="Mentions"/> is set when {2}/{3} quote the person's
     /// own words (an opinion's subject), which may hold a mention: shown, never pinged.
-    /// <see cref="Kind"/> is the AnswerKinds key `/debug answers` counts it by.
+    /// <see cref="Kind"/> is the AnswerKinds key `/debug answers` counts it by. <see cref="Topic"/> is what the
+    /// answer is about, for « et Luca ? » and « pourquoi ? » after it (<see cref="TopicOf"/> when not set).
     /// </summary>
     private readonly record struct IntentPick(string[] Pool, string A, string B, AllowedMentions? Mentions, string Kind, string? Badge = null)
     {
+        public AnswerTopic? Topic { get; init; }
+
         public static IntentPick Of(string[] pool, string kind) => new(pool, string.Empty, string.Empty, null, kind);
     }
 
@@ -49,7 +52,7 @@ internal sealed partial class ChatterService
     // answer is actually out, never when the pick was merely built and a later branch cut it off.
     private async Task SendPickAsync(SocketUserMessage message, IntentPick pick, string name, string weekday, string what)
     {
-        if (await ReplyWithTypingAsync(message, Format(pick, name, weekday), what, pick.Mentions) is not null && pick.Badge is { } badge)
+        if (await ReplyWithTypingAsync(message, Format(pick, name, weekday), what, pick.Mentions, TopicOf(pick)) is not null && pick.Badge is { } badge)
             Award(message, badge);
     }
 
@@ -88,9 +91,7 @@ internal sealed partial class ChatterService
         if (intent == ChatIntent.TakeSides) return TryTakeSides(message, out pick);
         if (intent == ChatIntent.RateMe)
         {
-            // /rate's verdict on « moi », the asker: Papa and Tata get their fixed verdicts, as /rate gives them.
-            var verdict = Verdicts.Rate("moi", message.Author.Id, _client.CurrentUser.Id, _picker);
-            pick = new IntentPick(BotResponses.RateMeLines, verdict, string.Empty, null, AnswerKinds.Intent(intent));
+            pick = RateMePick(message.Author.Id);
             return true;
         }
         // Answered from the sessions and from their records (TryAnswerFromRecords), for everyone: a fact
@@ -216,21 +217,26 @@ internal sealed partial class ChatterService
     // written (ChoiceLines, {2} chosen, {3} not). Among more (ChoiceList): ChoiceManyLines.
     private static IntentPick ShouldIPick(SocketUserMessage message)
     {
-        var kind = AnswerKinds.Intent(ChatIntent.ShouldI);
         // « choisis entre Valo, LoL et CS », « tire au sort entre @A, @B et @C »: one of them.
         if (ChoiceList.Read(message.Content ?? string.Empty) is { } options)
         {
             var picked = Random.Shared.Next(options.Count);
-            return new IntentPick(BotResponses.ChoiceManyLines, options[picked], ChoiceList.Others(options, picked),
-                QuotedMentions, kind);
+            var others = ChoiceList.Others(options, picked);
+            return new IntentPick(BotResponses.ChoiceManyLines, options[picked], others, QuotedMentions, AnswerKinds.Intent(ChatIntent.ShouldI))
+                { Topic = new AnswerTopic(AnswerTopicKind.Choice, options[picked], others) };
         }
-        var yes = Random.Shared.Next(2) == 0;
-        if (MessageCues.ReadChoice(message.Content ?? string.Empty) is { } choice)
-        {
-            var (chosen, rejected) = yes ? (choice.A, choice.B) : (choice.B, choice.A);
-            return new IntentPick(BotResponses.ChoiceLines, chosen, rejected, QuotedMentions, kind);
-        }
-        return IntentPick.Of(yes ? BotResponses.YesLines : BotResponses.NoLines, kind);
+        return MessageCues.ReadChoice(message.Content ?? string.Empty) is { } choice ? ChoicePick(choice.A, choice.B) : YesNoPick();
+    }
+
+    private static IntentPick YesNoPick() =>
+        IntentPick.Of(Random.Shared.Next(2) == 0 ? BotResponses.YesLines : BotResponses.NoLines, AnswerKinds.Intent(ChatIntent.ShouldI))
+            with { Topic = new AnswerTopic(AnswerTopicKind.YesNo) };
+
+    private static IntentPick ChoicePick(string a, string b)
+    {
+        var (chosen, rejected) = Random.Shared.Next(2) == 0 ? (a, b) : (b, a);
+        return new IntentPick(BotResponses.ChoiceLines, chosen, rejected, QuotedMentions, AnswerKinds.Intent(ChatIntent.ShouldI))
+            { Topic = new AnswerTopic(AnswerTopicKind.Choice, chosen, rejected) };
     }
 
     // « lance un dé », « 1d20 », « un nombre entre 1 et 100 »: the roll itself (Helpers/Personality/Dice),
@@ -254,17 +260,21 @@ internal sealed partial class ChatterService
         pick = default;
         if (TakeSides.Read(message.Content ?? string.Empty) is not { } ask) return false;
 
-        var kind = AnswerKinds.Intent(ChatIntent.TakeSides);
-        var (asker, self) = (message.Author.Id, _client.CurrentUser.Id);
-        if ((ask.B ?? OtherPerson(message, self)) is not { } b)
-        {
-            pick = IntentPick.Of(BotResponses.IntentLines[ChatIntent.TakeSides], kind);
-            return true;
-        }
-
-        var (winner, loser) = Verdicts.Prefer(ask.A, b, asker, self);
-        pick = new IntentPick(BotResponses.TakeSidesLines, SideName(winner, asker), SideName(loser, asker), QuotedMentions, kind);
+        var asker = message.Author.Id;
+        // Against whom? « et Luca ? » answers it.
+        pick = (ask.B ?? OtherPerson(message, _client.CurrentUser.Id)) is { } b
+            ? SidesPick(ask.A, b, asker)
+            : IntentPick.Of(BotResponses.IntentLines[ChatIntent.TakeSides], AnswerKinds.Intent(ChatIntent.TakeSides))
+                with { Topic = new AnswerTopic(AnswerTopicKind.Sides, AnswerTopic.Side(ask.A, asker)) };
         return true;
+    }
+
+    private IntentPick SidesPick(string a, string b, ulong asker)
+    {
+        var (winner, loser) = Verdicts.Prefer(a, b, asker, _client.CurrentUser.Id);
+        return new IntentPick(BotResponses.TakeSidesLines, SideName(winner, asker), SideName(loser, asker), QuotedMentions,
+                AnswerKinds.Intent(ChatIntent.TakeSides))
+            { Topic = new AnswerTopic(AnswerTopicKind.Sides, AnswerTopic.Side(winner, asker), AnswerTopic.Side(loser, asker)) };
     }
 
     // Who else a message is about (« qui a raison ? », « on irait bien ensemble ? »): the person tagged (not
@@ -304,15 +314,17 @@ internal sealed partial class ChatterService
         var (called, answered) = _listening.Take(message.Channel.Id, message.Author.Id, now);
         if (!called && !answered) return false;
 
-        if (message.ReferencedMessage is not null || message.MentionedEveryone || message.MentionedRoles.Count > 0
-            || message.MentionedUsers.Any(u => u.Id != _client.CurrentUser.Id))
-            return false;
+        if (message.ReferencedMessage is not null || message.MentionedEveryone || message.MentionedRoles.Count > 0) return false;
         if (_breakdown.IsActive(message.Channel.Id)) return false;
         var isOwner = message.Author.Id == OwnerId;
         if (!isOwner && _hush.IsHushed(message.Channel.Id, now)) return false;
 
         var content = message.Content ?? string.Empty;
-        if (!called && !MessageCues.ThreatensShutdown(content) && !MessageCues.ThreatensBan(content) && !AsksHer(content, message, isOwner)) return false;
+        // Tagging someone else is talking to them, unless it asks about them after her answer (« et @Luca ? »).
+        var toSomeoneElse = message.MentionedUsers.Any(u => u.Id != _client.CurrentUser.Id);
+        var forHer = !toSomeoneElse
+                     && (called || MessageCues.ThreatensShutdown(content) || MessageCues.ThreatensBan(content) || AsksHer(content, message, isOwner));
+        if (!forHer && !PicksUp(message)) return false;
 
         _logger.LogInformation("{Name} went on talking to her without her name — {Why}.", ResolveName(message.Author),
             called ? "after calling her" : "after her answer");

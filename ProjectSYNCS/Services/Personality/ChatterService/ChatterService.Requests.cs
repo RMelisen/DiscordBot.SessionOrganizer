@@ -261,9 +261,7 @@ internal sealed partial class ChatterService
     // matched, or what the full name matched (none or several), with the name to quote back.
     private static (IReadOnlyList<ulong> Found, string Typed) FindMember(SocketGuild guild, string typed)
     {
-        var members = guild.Users.Where(u => !u.IsBot)
-            .Select(u => new MemberName.Candidate(u.Id, new[] { u.Nickname, u.GlobalName, u.Username, BotResponses.DisplayNameFor(u) }))
-            .ToList();
+        var members = Candidates(guild);
         var words = typed.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var first = MemberName.Match(typed, members);
         if (first.Count == 1 || words.Length < 2) return (first, typed);
@@ -274,6 +272,11 @@ internal sealed partial class ChatterService
         }
         return (first, typed);
     }
+
+    private static List<MemberName.Candidate> Candidates(SocketGuild guild) =>
+        guild.Users.Where(u => !u.IsBot)
+            .Select(u => new MemberName.Candidate(u.Id, new[] { u.Nickname, u.GlobalName, u.Username, BotResponses.DisplayNameFor(u) }))
+            .ToList();
 
     private async Task<bool> DealTeamsAsync(SocketUserMessage message, ChatPath path, string name, string weekday)
     {

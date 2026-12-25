@@ -28,6 +28,12 @@ public static class MyStats
         _ => (All(s), string.Empty),
     };
 
+    /// <summary>The same in one piece, for a line about someone else: « niveau 12, n° 4 du classement », « Pixel (12 jours) ».</summary>
+    public static string? Said(RecapStats s, MyStatsTopic topic) => Describe(s, topic) is not { } said ? null
+        : said.B.Length == 0 ? said.A
+        : topic == MyStatsTopic.Plynling ? $"{said.A} ({said.B})"
+        : $"{said.A}, {said.B}";
+
     // « niveau 12, n° 4 du classement, 1 250 cailloux et Pixel (12 jours) ».
     private static string All(RecapStats s)
     {

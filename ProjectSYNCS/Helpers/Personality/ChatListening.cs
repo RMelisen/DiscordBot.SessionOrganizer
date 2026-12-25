@@ -31,13 +31,52 @@ public sealed class ChatListening
     {
         public DateTimeOffset? CalledAt;
         public DateTimeOffset? AnsweredAt;
+        public AnswerTopic? Topic;
+        public bool Interrupted;
     }
 
     /// <summary>They called her and nothing else: their next message is for her.</summary>
     public void Called(ulong channelId, ulong userId, DateTimeOffset now) => Update(channelId, userId, now, e => e.CalledAt = now);
 
     /// <summary>She answered them: what they ask her next is heard without her name.</summary>
-    public void Answered(ulong channelId, ulong userId, DateTimeOffset now) => Update(channelId, userId, now, e => e.AnsweredAt = now);
+    /// <param name="topic">What the answer was about, for « et Luca ? » and « pourquoi ? » (<see cref="FollowOn"/>);
+    /// null forgets the last one.</param>
+    public void Answered(ulong channelId, ulong userId, DateTimeOffset now, AnswerTopic? topic = null) =>
+        Update(channelId, userId, now, e => (e.AnsweredAt, e.Topic, e.Interrupted) = (now, topic, false));
+
+    /// <summary>Someone spoke there: what anyone else asks next may be for them, not for her (<see cref="About"/>).</summary>
+    public void Heard(ulong channelId, ulong speakerId)
+    {
+        lock (_lock)
+            foreach (var ((channel, user), entry) in _entries)
+                if (channel == channelId && user != speakerId) entry.Interrupted = true;
+    }
+
+    /// <summary>
+    /// What her last answer to them was about, within <see cref="Window"/>, and whether nobody else has spoken since:
+    /// only then is « pourquoi ? » without her name surely for her.
+    /// </summary>
+    public (AnswerTopic? Topic, bool Alone) About(ulong channelId, ulong userId, DateTimeOffset now)
+    {
+        lock (_lock)
+            return _entries.TryGetValue((channelId, userId), out var entry) && entry.AnsweredAt is { } at && now - at <= Window
+                ? (entry.Topic, !entry.Interrupted)
+                : (null, false);
+    }
+
+    /// <summary>
+    /// The same for a message that does name her (« @SYNCS et moi ? »): her last answer to them, else her last one to
+    /// anyone there.
+    /// </summary>
+    public AnswerTopic? Nearest(ulong channelId, ulong userId, DateTimeOffset now)
+    {
+        lock (_lock)
+        {
+            bool Fresh(Entry e) => e.AnsweredAt is { } at && now - at <= Window;
+            if (_entries.TryGetValue((channelId, userId), out var own) && Fresh(own)) return own.Topic;
+            return _entries.Where(e => e.Key.Channel == channelId && Fresh(e.Value)).Select(e => e.Value).MaxBy(e => e.AnsweredAt)?.Topic;
+        }
+    }
 
     /// <summary>
     /// Whether this message from them follows a call or an answer of hers, within <see cref="Window"/>.

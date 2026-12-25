@@ -54,8 +54,9 @@ public static partial class Opinion
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeoutMs)]
     private static partial Regex BeforeRegex();
 
-    // Leading words that aren't the subject: « de la pizza » is « pizza », as /rate would be typed.
-    [GeneratedRegex(@"^(?:(?:de|du|des|sur|le|la|les|un|une|bien|vraiment)\s+|[dl]['’]\s*)+",
+    // Leading words that aren't the subject: « de la pizza » is « pizza », as /rate would be typed, and « tu aimes
+    // pas la pizza ? » asks about the pizza too.
+    [GeneratedRegex(@"^(?:(?:de|du|des|sur|le|la|les|un|une|bien|vraiment|pas)\s+|[dl]['’]\s*)+",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeoutMs)]
     private static partial Regex LeadingRegex();
 

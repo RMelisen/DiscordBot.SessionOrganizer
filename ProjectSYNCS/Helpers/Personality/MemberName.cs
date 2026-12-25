@@ -11,7 +11,8 @@ namespace ProjectSYNCS.Helpers;
 /// <item>a name or one of its words cut short, three letters at least (« rodh » for
 /// « Rodhengard », « kiw » for « xX_Kiwi_Xx »).</item>
 /// </list>
-/// The caller decides what none or several mean; it never guesses between two.
+/// The caller decides what none or several mean; it never guesses between two. Where the word may be no name at
+/// all (« et LoL ? »), it leaves the third tier out (<c>cut: false</c>): « lol » is not Lolita.
 /// </summary>
 public static class MemberName
 {
@@ -20,7 +21,7 @@ public static class MemberName
 
     public sealed record Candidate(ulong Id, IReadOnlyList<string?> Names);
 
-    public static IReadOnlyList<ulong> Match(string typed, IEnumerable<Candidate> members)
+    public static IReadOnlyList<ulong> Match(string typed, IEnumerable<Candidate> members, bool cut = true)
     {
         var key = TypedText.Normalize(typed);
         if (key.Length < 2) return Array.Empty<ulong>();
@@ -36,7 +37,7 @@ public static class MemberName
         var whole = Tier(n => n == key || n.Replace(" ", "") == flatKey);
         if (whole.Count > 0) return whole;
         var word = Tier(n => n.Split(' ').Contains(key));
-        if (word.Count > 0 || flatKey.Length < MinPrefix) return word;
+        if (word.Count > 0 || !cut || flatKey.Length < MinPrefix) return word;
         return Tier(n => n.Replace(" ", "").StartsWith(flatKey, StringComparison.Ordinal)
                          || n.Split(' ').Any(w => w.StartsWith(key, StringComparison.Ordinal)));
     }

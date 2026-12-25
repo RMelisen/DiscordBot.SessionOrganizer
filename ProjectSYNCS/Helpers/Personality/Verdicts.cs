@@ -5,6 +5,17 @@ using ProjectSYNCS.Services;
 
 namespace ProjectSYNCS.Helpers;
 
+/// <summary>How she feels about something she rated: what « pourquoi ? » is answered from.</summary>
+public enum RateFeeling
+{
+    Liked,
+    Meh,
+    Disliked,
+    Herself,
+    /// <summary>A storm, a power cut, a restart: nothing she jokes about.</summary>
+    Solemn,
+}
+
 /// <summary>
 /// Her verdict in words, on a thing (<see cref="Rating"/>) or on a pair (<see cref="Shipping"/>). In one place, so
 /// /rate, /ship, her answers in chat and in game say the same. They go out with mentions off: a rated or shipped
@@ -46,6 +57,25 @@ public static partial class Verdicts
     /// </summary>
     public static (string Chosen, string Rejected) Prefer(string a, string b, ulong askerId, ulong selfId) =>
         Opinion.Prefers(Score(a, askerId, selfId), Score(b, askerId, selfId), Rating.Key(a, askerId), Rating.Key(b, askerId)) ? (a, b) : (b, a);
+
+    /// <summary>How she feels about something named, as /rate has it.</summary>
+    public static RateFeeling Feeling(string subject, ulong askerId, ulong selfId)
+    {
+        var rated = Score(subject, askerId, selfId);
+        return rated.Kind switch
+        {
+            RatingKind.Herself => RateFeeling.Herself,
+            RatingKind.Nemesis or RatingKind.Devil or RatingKind.Mitraillette => RateFeeling.Disliked,
+            RatingKind.Special when rated.Special is RateSpecial.Storm or RateSpecial.PowerCut or RateSpecial.Restart => RateFeeling.Solemn,
+            RatingKind.Normal or RatingKind.Special => rated.Score switch
+            {
+                <= 4 => RateFeeling.Disliked,
+                <= 6 => RateFeeling.Meh,
+                _ => RateFeeling.Liked,
+            },
+            _ => RateFeeling.Liked,
+        };
+    }
 
     private static RatingResult Score(string subject, ulong askerId, ulong selfId) =>
         Rating.Rate(subject, askerId, selfId, AvailabilityService.OwnerId, BotResponses.TataId);

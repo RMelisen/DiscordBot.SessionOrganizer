@@ -30,7 +30,12 @@ internal sealed partial class ChatterService
         };
         // The /blame pools take the mention as {0}; here {0} is the name, so it goes in as {2}.
         pick = new IntentPick(BlameChatPool(pool), $"<@{result.TargetId}>", string.Empty, QuotedMentions,
-            AnswerKinds.Intent(ChatIntent.Blame));
+            AnswerKinds.Intent(ChatIntent.Blame))
+        {
+            // The dodges take the name back: there is no culprit left to explain.
+            Topic = result.Kind is BlameKind.PapaDodge or BlameKind.PapaDodgeQuokka or BlameKind.Nobody ? AnswerTopic.Other
+                : new AnswerTopic(AnswerTopicKind.Blame, $"<@{result.TargetId}>"),
+        };
         return true;
     }
 
@@ -63,18 +68,27 @@ internal sealed partial class ChatterService
         pick = default;
         if (Opinion.Read(message.Content ?? string.Empty) is not { } ask) return false;
 
-        var (asker, self) = (message.Author.Id, _client.CurrentUser.Id);
-        if (ask.Other is { } other)
-        {
-            var (chosen, rejected) = Verdicts.Prefer(ask.Subject, other, asker, self);
-            pick = new IntentPick(BotResponses.PreferLines, chosen, rejected, QuotedMentions, AnswerKinds.Intent(ChatIntent.Opinion));
-            return true;
-        }
-
-        pick = new IntentPick(BotResponses.OpinionLines, ask.Subject, Verdicts.Rate(ask.Subject, asker, self, _picker), QuotedMentions,
-            AnswerKinds.Intent(ChatIntent.Opinion));
+        pick = ask.Other is { } other ? PreferPick(ask.Subject, other, message.Author.Id) : OpinionPick(ask.Subject, message.Author.Id);
         return true;
     }
+
+    private IntentPick PreferPick(string a, string b, ulong asker)
+    {
+        var (chosen, rejected) = Verdicts.Prefer(a, b, asker, _client.CurrentUser.Id);
+        return new IntentPick(BotResponses.PreferLines, chosen, rejected, QuotedMentions, AnswerKinds.Intent(ChatIntent.Opinion))
+            { Topic = new AnswerTopic(AnswerTopicKind.Prefer, AnswerTopic.Side(chosen, asker), AnswerTopic.Side(rejected, asker)) };
+    }
+
+    private IntentPick OpinionPick(string subject, ulong asker) =>
+        new(BotResponses.OpinionLines, subject, Verdicts.Rate(subject, asker, _client.CurrentUser.Id, _picker), QuotedMentions,
+                AnswerKinds.Intent(ChatIntent.Opinion))
+            { Topic = new AnswerTopic(AnswerTopicKind.Opinion, AnswerTopic.Side(subject, asker)) };
+
+    // /rate's verdict on « moi », the asker: Papa and Tata get their fixed verdicts, as /rate gives them.
+    private IntentPick RateMePick(ulong asker) =>
+        new(BotResponses.RateMeLines, Verdicts.Rate("moi", asker, _client.CurrentUser.Id, _picker), string.Empty, null,
+                AnswerKinds.Intent(ChatIntent.RateMe))
+            { Topic = new AnswerTopic(AnswerTopicKind.Opinion, AnswerTopic.Side("moi", asker)) };
 
     // « ship X et Y », « X et moi ça match ? »: /ship's whole answer (Verdicts.Ship), so chat and
     // the command agree. « on irait bien ensemble ? » ships the asker with whoever « on » is; « c'est
@@ -84,8 +98,12 @@ internal sealed partial class ChatterService
     private bool TryShip(SocketUserMessage message, out IntentPick pick)
     {
         pick = default;
-        if (ShipAsk.Read(message.Content ?? string.Empty) is not { } ask) return false;
+        return ShipAsk.Read(message.Content ?? string.Empty) is { } ask && TryShip(ask, message, out pick);
+    }
 
+    private bool TryShip(ShipPair ask, SocketUserMessage message, out IntentPick pick)
+    {
+        pick = default;
         var guild = (message.Channel as SocketGuildChannel)?.Guild;
         var (asker, self) = (message.Author.Id, _client.CurrentUser.Id);
         var (a, b, pool) = (ask.A, ask.B, BotResponses.ShipChatLines);
@@ -111,7 +129,8 @@ internal sealed partial class ChatterService
         var heart = Shipping.IsSelfWithHer(a, b, asker, self, OwnerId, BotResponses.TataId) ? MemberBadges.Keys.Heart : null;
 
         var answer = Verdicts.Ship(a, b, asker, self, _picker, side => Verdicts.NameOf(side, guild, _client));
-        pick = new IntentPick(pool, answer, string.Empty, QuotedMentions, AnswerKinds.Intent(ChatIntent.Ship), heart);
+        pick = new IntentPick(pool, answer, string.Empty, QuotedMentions, AnswerKinds.Intent(ChatIntent.Ship), heart)
+            { Topic = new AnswerTopic(AnswerTopicKind.Ship, AnswerTopic.Side(a, asker), AnswerTopic.Side(b, asker)) };
         return true;
     }
 
@@ -223,7 +242,7 @@ internal sealed partial class ChatterService
         {
             var nudge = _picker.Format(BotResponses.StreakNudgeLines, name, weekday, count);
             Count(message, path, AnswerKinds.StreakNudge);
-            await ReplyWithTypingAsync(message, nudge, "streak nudge");
+            await ReplyWithTypingAsync(message, nudge, "streak nudge", topic: AnswerTopic.Other);
             return true;
         }
         if (count < ConversationStreak.EndAt) return false;
@@ -258,7 +277,7 @@ internal sealed partial class ChatterService
         }
 
         Count(message, path, kind);
-        await ReplyWithTypingAsync(message, line, what);
+        await ReplyWithTypingAsync(message, line, what, topic: AnswerTopic.Other);
     }
 
     // One of her records about this person, or the line it was going to replace (counted as that
@@ -280,7 +299,7 @@ internal sealed partial class ChatterService
                 _logger.LogInformation("{Name} gets one of her records — {Fact}.", name, fact.Kind);
                 var line = _picker.Format(pool, name, weekday, fact.A, fact.B);
                 Count(message, path, AnswerKinds.Fact(fact.Kind));
-                await ReplyWithTypingAsync(message, line, $"fact line ({fact.Kind})", AllowedMentions.None);
+                await ReplyWithTypingAsync(message, line, $"fact line ({fact.Kind})", AllowedMentions.None, AnswerTopic.Other);
                 return;
             }
 
@@ -293,7 +312,7 @@ internal sealed partial class ChatterService
         }
 
         Count(message, path, kind);
-        await ReplyWithTypingAsync(message, fallback, what);
+        await ReplyWithTypingAsync(message, fallback, what, topic: AnswerTopic.Other);
     }
 
     // Whether the message replied to asked something: a bare « oui » only answers a question.
@@ -331,17 +350,21 @@ internal sealed partial class ChatterService
         {
             await using var scope = _services.CreateAsyncScope();
             var sp = scope.ServiceProvider;
+            var content = message.Content ?? string.Empty;
+            var top = intent == ChatIntent.MyStats ? ChatActions.ReadTop(content) : null;
+            var sessions = intent == ChatIntent.NextSession
+                ? await sp.GetRequiredService<EventService>().GetUpcomingOrRunningAsync(guildId)
+                : [];
             var line = intent switch
             {
                 ChatIntent.DoYouLoveMe => LovesMeLine(await sp.GetRequiredService<BotFeedbackService>()
                     .GetTallyAsync(guildId, message.Author.Id, StatsPeriod.Month), name, weekday),
-                ChatIntent.NextSession => NextSessionLine(await sp.GetRequiredService<EventService>()
-                    .GetUpcomingOrRunningAsync(guildId), guildId, name, weekday),
-                ChatIntent.MyStats when ChatActions.ReadTop(message.Content ?? string.Empty) is { } top =>
+                ChatIntent.NextSession => NextSessionLine(sessions, guildId, name, weekday),
+                ChatIntent.MyStats when top is not null =>
                     TopLine(await sp.GetRequiredService<XpService>().GetRankingAsync(guildId, top.View, top.Period), top,
                         message.Author.Id, name, weekday),
                 ChatIntent.MyStats => MyStatsLine(await sp.GetRequiredService<RecapService>()
-                    .GetAsync(guildId, message.Author.Id, StatsPeriod.AllTime), message.Content ?? string.Empty, name, weekday),
+                    .GetAsync(guildId, message.Author.Id, StatsPeriod.AllTime), MessageCues.ReadMyStatsTopic(content) ?? MyStatsTopic.All, name, weekday),
                 _ => RemembersLine(await sp.GetRequiredService<RecapService>()
                     .GetAsync(guildId, message.Author.Id, StatsPeriod.AllTime), name, weekday),
             };
@@ -349,7 +372,17 @@ internal sealed partial class ChatterService
             if (line is not null)
             {
                 Count(message, path, AnswerKinds.Intent(intent));
-                await ReplyWithTypingAsync(message, line, $"{what}, from her records", AllowedMentions.None);
+                var topic = intent switch
+                {
+                    ChatIntent.NextSession => new AnswerTopic(AnswerTopicKind.Session) { SessionId = sessions.FirstOrDefault()?.Id ?? 0 },
+                    // The XP ranking is the levels'; the voice and reaction ones have no one-person answer here.
+                    ChatIntent.MyStats when top is { View: not LeaderboardView.Xp } => AnswerTopic.Other,
+                    ChatIntent.MyStats => new AnswerTopic(AnswerTopicKind.Stats)
+                        { Stats = top is not null ? MyStatsTopic.Level : MessageCues.ReadMyStatsTopic(content) ?? MyStatsTopic.All },
+                    ChatIntent.DoYouLoveMe => new AnswerTopic(AnswerTopicKind.Love),
+                    _ => AnswerTopic.Other,
+                };
+                await ReplyWithTypingAsync(message, line, $"{what}, from her records", AllowedMentions.None, topic);
                 return;
             }
         }
@@ -359,7 +392,7 @@ internal sealed partial class ChatterService
         }
 
         Count(message, path, plain.Kind);
-        await ReplyWithTypingAsync(message, Format(plain, name, weekday), what, plain.Mentions);
+        await ReplyWithTypingAsync(message, Format(plain, name, weekday), what, plain.Mentions, TopicOf(plain));
     }
 
     // Whether she loves them is the last 30 days only, so a grudge can be worked off: more bad bots
@@ -386,22 +419,24 @@ internal sealed partial class ChatterService
         if (next.PhaseAt(DateTimeOffset.UtcNow) == SessionPhase.InProgress)
             return _picker.Format(BotResponses.SessionRunningLines, name, weekday, title, $"<t:{unix}:R>");
 
+        return _picker.Format(BotResponses.SessionNextLines, name, weekday, $"{title}, <t:{unix}:F> (<t:{unix}:R>)", RosterOf(next, guildId));
+    }
+
+    private string RosterOf(SessionEvent session, ulong guildId)
+    {
         var guild = _client.GetGuild(guildId);
-        var joined = next.Participants
+        var joined = session.Participants
             .Where(p => p.Status == ParticipantStatus.Joined)
             .OrderBy(p => p.JoinedAt)
             .Select(p => Discord.Format.Sanitize(guild?.GetUser(p.UserId) is { } user ? ResolveName(user) : p.Username))
             .ToList();
-        var maybes = next.Participants.Count(p => p.Status == ParticipantStatus.Maybe);
-        return _picker.Format(BotResponses.SessionNextLines, name, weekday,
-            $"{title}, <t:{unix}:F> (<t:{unix}:R>)", SessionRoster.Describe(joined, maybes));
+        return SessionRoster.Describe(joined, session.Participants.Count(p => p.Status == ParticipantStatus.Maybe));
     }
 
     // Their level, cailloux or Plynling, all-time (/recap's numbers), by what they asked. Nothing to
     // show on that topic (no XP yet, no living Plynling) has its own pool.
-    private string MyStatsLine(RecapStats stats, string content, string name, string weekday)
+    private string MyStatsLine(RecapStats stats, MyStatsTopic topic, string name, string weekday)
     {
-        var topic = MessageCues.ReadMyStatsTopic(content) ?? MyStatsTopic.All;
         if (MyStats.Describe(stats, topic) is { } said)
             return _picker.Format(BotResponses.MyStatsLines[topic], name, weekday, said.A, said.B);
         var empty = topic == MyStatsTopic.Plynling ? BotResponses.MyPlynlingEmptyLines : BotResponses.MyLevelEmptyLines;

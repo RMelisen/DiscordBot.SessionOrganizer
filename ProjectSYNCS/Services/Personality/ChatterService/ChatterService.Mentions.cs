@@ -63,6 +63,11 @@ internal sealed partial class ChatterService
             && TryNamedRepost(message, ResolveName(message.Author), ChatPath.Mention))
             return;
 
+        // « @SYNCS et Luca ? », « pourquoi ? » about what she just answered them. The same for Papa.
+        if ((message.Author.Id == OwnerId || !_hush.IsHushed(message.Channel.Id, DateTimeOffset.UtcNow))
+            && await TryFollowOnAsync(message, ChatPath.Mention, ResolveName(message.Author), weekday))
+            return;
+
         if (message.Author.Id == OwnerId)
         {
             var ownerMood = MessageCues.Analyze(content);
@@ -229,6 +234,10 @@ internal sealed partial class ChatterService
         }
 
         var weekday = CurrentWeekday();
+        // « et Luca ? », « pourquoi ? »: about the answer replied to, or the last one. Above the mood: « et Quokka ? »
+        // asks about her rival, it insults nobody.
+        if (await TryFollowOnAsync(message, ChatPath.Reply, name, weekday)) return;
+
         var isOwner = message.Author.Id == OwnerId;
         var mean = MessageCues.IsMean(mood, content);
         var chouchou = !mean && await IsChouchouAsync(message);

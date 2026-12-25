@@ -94,6 +94,16 @@ namespace ProjectSYNCS.Services;
 //     MyStatsLines · MyLevelEmptyLines · MyPlynlingEmptyLines  their own numbers, asked in chat
 //     HowAreYouTempLines ....... « ça va ? » with her real temperature, on the Pi
 //
+//   [Replies.FollowOn] « et Luca ? », « pourquoi ? » right after one of her answers (ChatterService.FollowOn)
+//     WhyLines · OwnerWhyLines · WhyAgainLines  « pourquoi ? » after anything, Papa's, the third in a row
+//     WhyOpinionLines .......... keyed by RateFeeling: why that note
+//     WhyChosenLines · WhyShipLines · WhyYesNoLines · WhyBlameLines  after a choice, a ship, a yes or no, a culprit
+//     BlameAlsoLines ........... « et Luca ? » after a culprit
+//     TheirStatsLines .......... keyed by MyStatsTopic, « et Luca ? » after their own numbers · TheirStatsEmptyLines
+//     SessionOtherLines · SessionNoOtherLines  « et samedi ? » after a session
+//     SessionRosterLines · SessionRosterYouLines  keyed by RollCall: « et Luca ? », « et moi ? » after a session
+//     FollowOnWhoLines ......... a name she can't place, after numbers or a session
+//
 //   [Replies.RequestActions] Requests she acts on (ChatterService.Requests)
 //     RequestActionLines ....... keyed by RequestTopic (Session, Tonight, Poll): her offer, {2} what she read
 //     OwnerRequestActionLines .. his twin, any topic

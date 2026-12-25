@@ -17,7 +17,7 @@ of that name in the file below.
 |---|---|---|
 | How chat is read, and in what order | *`MessageCues`*, *Vocabulary rules*, *`ChatterService.HandleMessageAsync` — branch order* | `personality/cues.md` |
 | What a message aimed at her is asking | *Listening*, *Intents — `MessageCues.ReadIntent`*; each intent's rules in `personality/intents/` (asks, conversation, small talk), indexed there | `personality/intents.md` |
-| The rest of listening, and its stats | *Two-step messages*, *Reply context*, *Late replies*, *Edited or deleted after she answered*, *Under her cards*, *Conversation streaks*, *Her records, quoted*, *Messages she passes on*, *Answer stats — `/debug answers`* | `personality/listening.md` |
+| The rest of listening, and its stats | *Two-step messages*, *Follow-up memory*, *Reply context*, *Late replies*, *Edited or deleted after she answered*, *Under her cards*, *Conversation streaks*, *Her records, quoted*, *Messages she passes on*, *Answer stats — `/debug answers`* | `personality/listening.md` |
 | What she does when asked in chat | *Requests she acts on* (sessions, votes, reminders, teams, sign-ups, undo, cailloux, games, `/when`) | `personality/requests.md` |
 | Emote reactions and pictures | *Reactions and emotes*, *Sticker follow-ups* | `personality/reactions.md` |
 | Who she likes, fears and names | *Favouritism*, *Shutdown threats*, *Talked about*, *`RivalryService`* | `personality/people.md` |

@@ -132,6 +132,9 @@ internal sealed partial class ChatterService
     {
         if (rawMessage is not SocketUserMessage message) return;
 
+        // Once someone else has spoken, « pourquoi ? » without her name may be for them (ChatListening.About).
+        if (message.Author.Id != _client.CurrentUser.Id) _listening.Heard(message.Channel.Id, message.Author.Id);
+
         // Bots are ignored, with one exception: the level-up bot's "passage de
         // niveau" announcement, which we congratulate.
         if (message.Author.IsBot)
@@ -255,6 +258,10 @@ internal sealed partial class ChatterService
             what = "named relay";
             pick = relayPick;
         }
+        // « syncs et Luca ? », « et syncs ? »: about what she just answered them.
+        else if ((addressed || _listening.About(message.Channel.Id, message.Author.Id, DateTimeOffset.UtcNow).Alone)
+                 && await TryFollowOnAsync(message, ChatPath.Name, name, CurrentWeekday()))
+            return true;
         // Someone defending her (« laissez syncs tranquille »), even rudely to the others: never a backbite.
         else if (talk == NameTalk.Defended)
         {
@@ -456,14 +463,17 @@ internal sealed partial class ChatterService
     // kind of constant that drifts apart. `what` only labels the log line. Through
     // GlitchService, so a very rare line comes out corrupted and is quietly fixed.
 
+    // `topic` is what the answer is about, for « et Luca ? » and « pourquoi ? » after it
+    // (ChatterService.FollowOn); none, and they aren't read as following it.
     // Every answer keeps her listening to that person for a moment (ChatListening), and is
     // watched for an hour in case the message it answers is edited or deleted (ReplyWatchService).
     // Null when the send failed (BotChat), which the secret-badge sites check.
     private async Task<IUserMessage?> ReplyWithTypingAsync(
-        SocketUserMessage replyTo, string line, string what, AllowedMentions? allowedMentions = null)
+        SocketUserMessage replyTo, string line, string what, AllowedMentions? allowedMentions = null, AnswerTopic? topic = null)
     {
-        if (!replyTo.Author.IsBot) _listening.Answered(replyTo.Channel.Id, replyTo.Author.Id, DateTimeOffset.UtcNow);
+        if (!replyTo.Author.IsBot) _listening.Answered(replyTo.Channel.Id, replyTo.Author.Id, DateTimeOffset.UtcNow, topic);
         var sent = await _glitch.ReplyWithTypingAsync(replyTo, line, _logger, what, allowedMentions);
+        if (sent is not null && topic is not null) _topics.Set(sent.Id, topic);
         if (sent is not null)
             _watch.Watch(replyTo, sent, Sticker.Strip(line), ResolveName(replyTo.Author), MessageCues.IsMean(replyTo.Content ?? string.Empty),
                 replyTo.Author.Id == OwnerId);

@@ -3,6 +3,12 @@
 Every version that reached the add-on, newest first. Entries up to 6.5.0 were reconstructed from
 the git history; versions that were skipped or only existed on a side branch are absent.
 
+## 9.17.0 — 2026-12-25
+
+- SYNCS remembers what she just answered: « et @X ? », « et moi ? » or « et samedi ? » right after asks her the same thing about them, and « pourquoi ? » gets a reason that fits, all without repeating her name.
+- It works after her opinions, choices, ships, culprits, levels, cailloux, Plynlings and sessions, and by replying to one of her answers later on.
+- « tu aimes pas la pizza ? » is about the pizza, no longer about « pas la pizza ».
+
 ## 9.16.0 — 2026-12-25
 
 - Told that someone or a pet has died, SYNCS answers gently, with lines of their own.

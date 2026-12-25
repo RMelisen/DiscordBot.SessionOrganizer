@@ -11,6 +11,12 @@ public static class ChatMisreadChecks
     private static readonly MethodInfo isMean = cues.GetMethod("IsMean", BindingFlags.Public | BindingFlags.Static, new[] { typeof(string) })!;
     private static readonly MethodInfo isBarePraise = cues.GetMethod("IsBarePraise", BindingFlags.Public | BindingFlags.Static)!;
 
+    // « tu aimes pas X ? » asks about X, not about « pas X ».
+    private static readonly (string Said, string? Subject)[] opinions =
+    {
+        ("tu aimes pas la pizza ?", "pizza"), ("t'aimes pas Minecraft ?", "Minecraft"), ("pourquoi t'aimes pas Minecraft ?", "Minecraft"), ("tu aimes la pizza ?", "pizza"),
+    };
+
     private static string Intent(string s) => readIntent.Invoke(null, new object[] { s })!.ToString()!;
 
     // « Expected | a ; b ; c »: one reading, and what must be read so.
@@ -316,6 +322,9 @@ public static class ChatMisreadChecks
 
     public static void Run()
     {
+        foreach (var (said, subject) in opinions)
+            if (Opinion.Read(said)?.Subject is var got && got != subject) Fail($"Opinion.Read(\"{said}\") is about « {got} », expected « {subject} »");
+
         foreach (var (expected, said) in reads)
             foreach (var text in said)
                 if (Intent(text) is var got && got != expected) Fail($"ReadIntent(\"{text}\") = {got}, expected {expected}");

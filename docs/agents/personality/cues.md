@@ -85,21 +85,21 @@ From the top:
 4. **Shutdown-by-name** (ambient, see `people.md`).
 5. **Talked about** (ambient, her name; see `people.md`). After shutdown-by-name, which names her too.
 5b. **Follow-up** (`ChatListening`, see `listening.md`, *Two-step messages*): no tag, no reply, no name, from someone she
-   is still listening to. After the talked-about branch, so a message naming her is read there.
+   is still listening to, « et Luca ? » and « pourquoi ? » about her last answer included (*Follow-up memory*). After the talked-about branch, so a message naming her is read there.
 6. **Quoicoubeh**, then **Tron** (ambient, last of all).
 
 Everything aimed at her returns before the two ambient branches are reached.
 
 **Inside the reply path** (`HandleReplyToBotAsync`), first match wins: Inabot → shutdown threat →
-**hush gate** (`ChatHush`, see `ShutUp`) → **under her cards** (`CardReplyService`) → breakdown roll → **streak gate** (the sulk, the nudge, the ending; `listening.md`) → Papa mean (`OwnerMeanReplies`) → **specific intent** → Papa's
+**hush gate** (`ChatHush`, see `ShutUp`) → **under her cards** (`CardReplyService`) → breakdown roll → **follow-up memory** (`TryFollowOnAsync`, `listening.md`) → **streak gate** (the sulk, the nudge, the ending; `listening.md`) → Papa mean (`OwnerMeanReplies`) → **specific intent** → Papa's
 pet name → **reply context** → nice → greeting → **question / low effort** → **open answer** → bare praise (`NiceReplies`) → reference roll → Tata warmth → fallback
 (`OwnerComebacks` for Papa; otherwise a fact line, or `Comebacks`). A mean reply
 from anyone else skips intents and context and is roasted, as it always was. **The mention path**
-runs the same streak gate, then specific intent → **mean, roasted** like a reply (`Comebacks`) → greeting →
+runs the follow-up memory and the same streak gate, then specific intent → **mean, roasted** like a reply (`Comebacks`) → greeting →
 Tata warmth → question → **kind** (`Nice` or bare praise: `NiceReplies`) → her tag used as her
 name (talked about, `people.md`) → fallback (`Interrogations`, or a fact line), with a command written as a
 message read first of all, below the threat and the rescue; Papa's mentions try his intent twin, then his pet
-name, before `OwnerGreetings`. **The talked-about path** answers a specific intent too (« syncs, ça va ? »
+name, before `OwnerGreetings`. **The talked-about path** answers a follow-up right after a named relay, and a specific intent too (« syncs, ça va ? »
 addresses her), before the greeting, and a question put to her by name after it (`AsksHerByName`,
 `intents.md`), then a compliment said to her by name (`AddressesHer`, `Nice` or bare praise:
 `NiceReplies`; « j'ai adoré la session, syncs était là » is not to her). Answering the content outranks

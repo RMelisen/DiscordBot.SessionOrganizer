@@ -1,4 +1,4 @@
-# Personality — listening: two-step messages, reply context, cards, streaks, facts, answer stats
+# Personality — listening: two-step messages, follow-up memory, reply context, cards, streaks, facts, answer stats
 
 Part of the personality subsystem: read `docs/agents/personality.md` (the index and the rules
 that apply to all of it) first.
@@ -15,12 +15,48 @@ person), in memory, `ChatListening.Window` (60 s).
 - **An answer**: every line she sends through `ReplyWithTypingAsync` keeps her listening to the
   person she answered. Within the window, a message is heard only when it plainly asks her
   something: a specific intent `TryIntent` answers, not mean, and not one the room shares
-  (`RoomIntents`: a laugh, « peut-être », « t'as raison », a goodbye), or a shutdown threat.
+  (`RoomIntents`: a laugh, « peut-être », « t'as raison », a goodbye), a shutdown threat, or a
+  follow-up to that answer (below).
 - **Never** a message said to someone else (a reply to another message, another person, a role or
-  everyone tagged), nor while hushed (Papa excepted) or during a breakdown.
+  everyone tagged), nor while hushed (Papa excepted) or during a breakdown. The one tag let through
+  is the person asked about: « et @Luca ? » (`FollowOnAsk.Names`), not « et toi @Luca ? ».
 - **Read as a reply, not a mention** (`HandleReplyToBotAsync`): the mention pools speak of being
   tagged. With no message replied to, it reads no post context and no yes-or-no. The streak treats a
   follow-up like any reply: it counts only if it wears her patience.
+
+### Follow-up memory — `FollowOn`
+
+« et Luca ? », « et samedi ? », « pourquoi ? » right after one of her answers. Pure rules in
+`Helpers/Personality/FollowOn` (`Read` the message, `Plan` the answer from what the last one was
+about), the chat side in `ChatterService.FollowOn`, section 96 of the checks.
+
+- **What she remembers is an `AnswerTopic`**, set where the answer is built (`IntentPick.Topic`) and
+  passed to `ReplyWithTypingAsync`. **An answer sent with no topic forgets the last one**, on purpose:
+  after a condolence, Papa's hurt, a card or an offer, « pourquoi ? » must not get a quip about an
+  older subject. A new kind of answer that « et X ? » should follow sets its own; any other pick
+  counts as `Other`, which only « pourquoi ? » follows (`TopicOf`).
+- **Two memories.** Per person (`ChatListening`, 60 s), and per message of hers (`_topics`, the last
+  300): a reply to one of her answers picks up from that one, however old and whoever asks. A reply to
+  someone else never does. Named or tagged, someone she hasn't answered picks up from her last answer
+  there (`ChatListening.Nearest`).
+- **Without her name, only while nobody else has spoken** since her answer (`ChatListening.Heard`,
+  every author but her), « et … » only with a « ? », and after numbers or a session only for a name
+  she finds; two members share it, and she asks for a tag (`FollowOnWhoLines`). Otherwise the room is talking to itself.
+- **Sides are stored as `<@id>`** when they mean the asker (`AnswerTopic.Side`): « moi » said later,
+  by someone else, is someone else.
+- **The answer is the full question's**: same builders, same verdicts (`OpinionPick`, `SidesPick`,
+  `TryShip`…), so « et la pizza ? » and « t'en penses quoi de la pizza ? » can't disagree. Asked about
+  what she already ruled on (« et LoL ? » after choosing Valo over LoL), she stands by it: a why.
+- **A why never claims a fact**, and follows how she feels about the subject (`Verdicts.Feeling`). The
+  storm, the power cut and the restart keep their solemn lines, however often it is asked. From the
+  third in a row (`FollowOn.PatientWhys`) she tires of it, except with Papa.
+- **Numbers and sessions are read off the gateway**, and only what `/recap` and the card already show
+  everyone. Someone who declined and someone who said nothing get the same line.
+- **Where it sits**: above the mood in the reply path (« et Quokka ? » asks about her rival, it isn't a
+  roast's cue), after the hush and the breakdown everywhere. It wears no patience, but a conversation
+  she ended stays ended. Counted as `follow:and` / `follow:why`.
+- **`MessageCues.ReadFollowOn` gives way to any specific intent**: « et mon plynling ? » or « et si on
+  jouait ? » already has its own answer. A new intent can take a follow-up over; section 96 says so.
 
 ### Reply context — `HerMessages`
 

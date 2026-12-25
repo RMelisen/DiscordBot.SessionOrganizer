@@ -906,7 +906,10 @@ The bot is more than a scheduler: it answers when spoken to and reacts to the ro
   apologise and she refuses. Tell her « chut » and she goes quiet in that channel for half an
   hour, answering only with a sulky reaction. A question can come in two messages: « syncs ? »,
   then « t'es en quelle version ? » without her name, and she answers; right after she answers
-  you, she still hears what you ask her next for a minute.
+  you, she still hears what you ask her next for a minute. She remembers what she just said, too:
+  « et @X ? », « et moi ? » or « et samedi ? » asks her the same thing about them, and
+  « pourquoi ? » gets you a reason, or something that passes for one. Reply to one of her older
+  answers and it works there as well.
   Ask how something works and she points you to `/help`
   or the right command. Ask her to set something up and she reads what you asked for and does it,
   or gets it ready for you to confirm:

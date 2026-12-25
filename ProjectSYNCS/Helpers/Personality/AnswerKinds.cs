@@ -78,6 +78,10 @@ public static class AnswerKinds
     // A reply under the morning hello struck by its fun fact (FunFactReactionLines).
     public const string FunFactReaction = "context:MorningHello:fun-fact";
 
+    // « et Luca ? », « pourquoi ? » picking up from her last answer (FollowOn).
+    public const string FollowOnAnd = "follow:and";
+    public const string FollowOnWhy = "follow:why";
+
     internal static string Intent(ChatIntent intent) => "intent:" + intent;
     // A request she acted on (a session or vote offered, a reminder saved, teams dealt), apart from
     // the requests she only pointed at a command for (intent:Request).
